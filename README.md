@@ -498,6 +498,25 @@ per room, so it does not tell members apart — any member can send as any other
 Send a push to every device on a Connect+ account with `CarterClient.notify(...)` or
 the stdlib-only `carterkit.notify_http(...)`.
 
+A push can also say where it opens in the app, for a tap and for each button:
+
+```python
+from carterkit import Button, Target
+
+await hub.notify("Scanner", "Ready for a scan",
+                 open=Target(control="scan", big=True),   # a tap opens the control on its own sheet
+                 buttons=[Button("go", "Scan now", open=Target(control="scan", press=True)),
+                          Button("later", "Later", callback=on_later)],
+                 expires_in=3600)                         # the inbox stops offering the buttons after an hour
+```
+
+`Target` takes `control`, `tab` (a tab id), `layout` (defaults to the push's layout), `big` and
+`press`; `link=` opens any link the app routes instead. `press=True` presses a button in the
+push's own layout: at once when it stays on the phone or sends to this hub's channel, after
+the app's confirmation otherwise. Targets ride in `data`, unsealed, like `layout_id`. The
+app's notification inbox keeps them; a callback button pressed there reaches
+`on_notif_action` with `late: True` and `ageSeconds`.
+
 ### Security defaults
 
 - The embedded `LocalRelay` (and `Hub()` / `ui.serve()` with no connection) gets a

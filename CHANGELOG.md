@@ -5,6 +5,10 @@ All notable changes to **carterkit** are documented here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- Notification targets (CAR-TER aif-aialq.2, app branch only so far): `notify(open=Target(...), link=..., buttons=[Button(id, title, open=Target(...))], expires_in=...)` says where a tap or a button opens in the app (`tab`, `control`, `big`, `press`). It rides in `data` as `target`, `buttonTargets` and `expiresAt`, so the relay needs no change. `notify_http` takes the same arguments; `buttons=` is `actions=` by its other name. `on_notif_action` frames replayed from the app's inbox carry `late` and `ageSeconds`.
+
 ## [0.22.0] — 2026-11-12
 
 Hub audio: layouts with a player, AirPlay and an `audio` block validate, and a carterkit hub's routing layout dials a LAN or self-hosted relay with routing granted. ControlDocs at CAR-TER master 0dc00d99.

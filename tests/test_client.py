@@ -4,6 +4,7 @@ import asyncio
 import base64
 import io
 import json
+import time
 
 import pytest
 
@@ -728,6 +729,110 @@ def test_room_client_notify_encrypt_false_stays_clear():
             ckclient.notify_http = orig
         p = captured["payload"]
         assert p["title"] == "Plain" and "data" not in p
+
+    asyncio.run(run())
+
+
+# ─── notification targets (T1: open / link / per-button targets / expires_in) ──
+
+
+def _capture_http():
+    captured = {}
+
+    def fake_send(url, headers, body_bytes):
+        captured["payload"] = json.loads(body_bytes.decode())
+        return {"sent": 1, "stale": 0}
+    return captured, fake_send
+
+
+def test_notify_http_serializes_targets_into_data():
+    from carterkit import Button, Target
+    captured, fake_send = _capture_http()
+    notify_http("https://v/", "jwt", "Water", "Long flow event", layout_id="water",
+                data={"ruleId": "flow"}, open=Target(control="scan", big=True),
+                buttons=[Button("label", "Shower", open=Target(control="label-shower", press=True)),
+                         Button("ignore", "Ignore")],
+                expires_in=3600, _send=fake_send)
+    p = captured["payload"]
+    assert p["layoutId"] == "water"
+    assert p["data"]["ruleId"] == "flow"
+    assert p["data"]["target"] == {"control": "scan", "big": True}
+    assert p["data"]["buttonTargets"] == {"label": {"control": "label-shower", "press": True}}
+    # A target button opens the app; the target itself never rides on the action object.
+    assert p["actions"] == [{"id": "label", "title": "Shower", "foreground": True},
+                            {"id": "ignore", "title": "Ignore"}]
+    assert 0 < p["data"]["expiresAt"] - time.time() <= 3600
+
+
+def test_notify_http_link_and_dict_forms():
+    from carterkit import Target
+    captured, fake_send = _capture_http()
+    notify_http("https://v/", "jwt", "T", "B", link="carter://glance?layout=garage",
+                actions={"open": {"title": "Open bay", "open": {"tab": "bays", "layout": "garage"}},
+                         "web": {"title": "Docs", "link": "https://example.com/doc"}},
+                _send=fake_send)
+    p = captured["payload"]
+    assert p["data"] == {"target": {"link": "carter://glance?layout=garage"},
+                         "buttonTargets": {"open": {"layout": "garage", "tab": "bays"},
+                                           "web": {"link": "https://example.com/doc"}}}
+    assert Target(control="fan", tab=1).to_wire() == {"tab": 1, "control": "fan"}
+
+
+def test_notify_without_targets_sends_no_data():
+    captured, fake_send = _capture_http()
+    notify_http("https://v/", "jwt", "T", "B", actions=[{"id": "ack", "title": "Ack"}], _send=fake_send)
+    assert "data" not in captured["payload"]
+
+
+def test_notify_target_validation():
+    from carterkit import Button, Target
+    ok = lambda *a: {}
+    with pytest.raises(ValueError, match="need a control"):
+        Target(press=True)
+    with pytest.raises(ValueError, match="names a layout"):
+        Target()
+    with pytest.raises(ValueError, match="tab"):
+        Target(tab=True)
+    with pytest.raises(ValueError, match="not both"):
+        notify_http("https://v/", "jwt", "t", "b", open=Target(control="x"), link="https://x/", _send=ok)
+    with pytest.raises(ValueError, match="not both"):
+        notify_http("https://v/", "jwt", "t", "b", actions=[], buttons=[], _send=ok)
+    with pytest.raises(ValueError, match="calls back"):
+        Button("a", "A", open=Target(control="x"), callback=lambda d: None)
+    with pytest.raises(ValueError, match="inline reply"):
+        Button("a", "A", link="https://x/", text_input=True)
+    with pytest.raises(ValueError, match="expires_in"):
+        notify_http("https://v/", "jwt", "t", "b", expires_in=0, _send=ok)
+    with pytest.raises(ValueError, match="already carries"):
+        notify_http("https://v/", "jwt", "t", "b", data={"target": {}}, link="https://x/", _send=ok)
+    with pytest.raises(ValueError, match="unknown target"):
+        notify_http("https://v/", "jwt", "t", "b", open={"control": "x", "colour": "red"}, _send=ok)
+
+
+def test_client_notify_targets_with_callbacks_and_late_replay():
+    from carterkit import Button, Target
+
+    async def run():
+        captured = {}
+        taps = []
+        c = _notify_client()
+        orig = _capture_notify(ckclient, captured)
+        try:
+            await c.notify("Scan", "Ready to scan", open=Target(control="scan", big=True),
+                           buttons=[Button("ack", "Got it", callback=taps.append),
+                                    Button("go", "Scan now", open=Target(control="scan", press=True))],
+                           expires_in=600)
+        finally:
+            ckclient.notify_http = orig
+        p = captured["payload"]
+        assert p["data"]["target"] == {"control": "scan", "big": True}
+        assert p["data"]["buttonTargets"] == {"go": {"control": "scan", "press": True}}
+        assert all("open" not in a for a in p["actions"])
+        # A callback replayed from the app's inbox arrives late, with its age.
+        late = {"msg_type": "notif_action", "notifId": p["notifId"], "actionId": "ack",
+                "late": True, "ageSeconds": 900}
+        await c._sock.handlers["broadcast"](late)
+        assert taps and taps[0]["late"] is True and taps[0]["ageSeconds"] == 900
 
     asyncio.run(run())
 

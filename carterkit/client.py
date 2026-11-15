@@ -29,7 +29,7 @@ import uuid
 from collections import OrderedDict
 from urllib.parse import urlsplit
 
-from .notifications import notification_action
+from .notifications import notification_action, target_wire
 from . import localdata
 from .localdata import LocalDataError
 
@@ -180,7 +180,8 @@ def _normalize_actions(actions):
             authentication_required=item.get("authentication_required", item.get("authenticationRequired", False)),
             text_input=item.get("text_input", item.get("textInput", False)),
             text_input_button_title=item.get("text_input_button_title", item.get("textInputButtonTitle")),
-            text_input_placeholder=item.get("text_input_placeholder", item.get("textInputPlaceholder")))
+            text_input_placeholder=item.get("text_input_placeholder", item.get("textInputPlaceholder")),
+            open=item.get("open"), link=item.get("link"))
         aid = action["id"]
         if aid in seen:
             raise ValueError("action ids must be unique")
@@ -191,10 +192,50 @@ def _normalize_actions(actions):
     return wire, callbacks
 
 
+#: Longest `expires_in` a notification's buttons may stay live in the inbox.
+_MAX_EXPIRES_IN = 30 * 24 * 3600
+
+
+def _with_routing(data, wire_actions, open=None, link=None, expires_in=None, now=None):
+    """Move T1 routing into `data` (the relay copies `data` keys to the payload top level and
+    drops unknown fields on actions): `target` from `open=`/`link=`, `buttonTargets` from
+    buttons that open something, `expiresAt` from `expires_in`. Returns (data, actions)."""
+    routing = {}
+    target = target_wire(open, link)
+    if target is not None:
+        routing["target"] = target
+    button_targets = {}
+    if wire_actions is not None:
+        clean = []
+        for action in wire_actions:
+            action = dict(action)
+            opens = action.pop("open", None)
+            if opens is not None:
+                button_targets[action["id"]] = opens
+            clean.append(action)
+        wire_actions = clean
+    if button_targets:
+        routing["buttonTargets"] = button_targets
+    if expires_in is not None:
+        if isinstance(expires_in, bool) or not isinstance(expires_in, (int, float)) \
+                or not (0 < expires_in <= _MAX_EXPIRES_IN):
+            raise ValueError(f"expires_in must be seconds in (0, {_MAX_EXPIRES_IN}]")
+        routing["expiresAt"] = int((time.time() if now is None else now) + expires_in)
+    if not routing:
+        return data, wire_actions
+    if data is not None and not isinstance(data, dict):
+        raise ValueError("data must be a dict")
+    clash = sorted(set(routing) & set(data or {}))
+    if clash:
+        raise ValueError(f"data already carries {clash}; use open=/link=/buttons/expires_in")
+    return {**(data or {}), **routing}, wire_actions
+
+
 def notify_http(validator_url, session_jwt, title, body, *, subtitle=None, channel=None,
                 category=None, badge=None, sound="default", interruption=None,
                 relevance=None, thread_id=None, image=None, sender=None, actions=None,
-                notif_id=None, data=None, glance=None, silent=False, layout_id=None, timeout=10, _send=None):
+                notif_id=None, data=None, glance=None, silent=False, layout_id=None, timeout=10,
+                open=None, link=None, buttons=None, expires_in=None, _send=None):
     """Send a one-shot push to every device on the account (POST /alerts/notify).
 
     Stdlib-only. `validator_url` is the Connect+ validator base URL; `session_jwt` is the
@@ -216,6 +257,13 @@ def notify_http(validator_url, session_jwt, title, body, *, subtitle=None, chann
     `CarterClient.notify`, not here); `notif_id` is echoed back by button taps. `sound`
     is a sound file name bundled in the app, "default", or "none" (silent) — remote
     sound URLs are not a thing APNs supports.
+
+    Where a tap opens (all ride in `data`, unsealed, like `layout_id`): `open` is a
+    `Target(control=..., tab=..., big=..., press=...)` for the body tap, `link` any link
+    the app opens instead. `buttons` is `actions` by its other name; a button built with
+    `Button(id, title, open=Target(...))` (or `link=`) opens that target rather than
+    calling back. `expires_in` (seconds) is when the in-app inbox stops offering the
+    buttons; a callback button replayed there arrives with `late: True` and `ageSeconds`.
 
     Ambient-surface fields:
 
@@ -265,10 +313,15 @@ def notify_http(validator_url, session_jwt, title, body, *, subtitle=None, chann
     if notif_id is not None and len(notif_id) > 64:
         raise ValueError("notif_id must be <= 64 chars")
     sender = _normalize_sender(sender)
+    if buttons is not None:
+        if actions is not None:
+            raise ValueError("pass actions= or buttons=, not both")
+        actions = buttons
     wire_actions, callbacks = _normalize_actions(actions)
     if callbacks:
         raise ValueError("action callbacks need a mesh connection — use "
                          "CarterClient.notify(); notify_http sends buttons only")
+    data, wire_actions = _with_routing(data, wire_actions, open=open, link=link, expires_in=expires_in)
 
     if silent:
         # A background push must carry NO alert/sound/badge — including any of
@@ -1065,6 +1118,8 @@ class CarterClient:
     def on_notif_action(self, handler):
         """Catch-all for notification button taps: handler(data) gets the flat
         `notif_action` frame with notifId, actionId, optional threadId and userText.
+        A button pressed later from the app's inbox carries `late: True` and
+        `ageSeconds` (since the notification arrived); decide whether it still applies.
         The handler can be used as a decorator and should be restored at startup.
         Per-send callbacks passed via notify(actions=...) fire first."""
         self._notif_action_handler = handler
@@ -1076,7 +1131,8 @@ class CarterClient:
                      relevance=None, thread_id=None, image=None, sender=None,
                      actions=None, notif_id=None, data=None, glance=None, silent=False,
                      encrypt=None, placeholder_title="", placeholder_body="New notification",
-                     layout_id=None, timeout=10):
+                     layout_id=None, timeout=10, open=None, link=None, buttons=None,
+                     expires_in=None):
         """Send a one-shot push to every device on the account. Requires `validator_url`
         and either an owner `session_jwt` or Add Hub device credentials. Device
         authorization follows the socket's renewed token. Returns
@@ -1097,6 +1153,11 @@ class CarterClient:
         - `sender` (persona) defaults `thread_id` to the sender's name so avatar
           grouping and thread grouping agree.
         - `criticality` is an alias for `interruption`.
+        - `open=Target(control="scan", big=True)` (or `link=`) is where a tap opens;
+          `buttons=[Button("label", "Shower", open=Target(control="label-shower",
+          press=True))]` opens a target from one button; `expires_in` dims the
+          buttons in the app's inbox after that many seconds. A callback replayed
+          from the inbox arrives with `late: True` and `ageSeconds`. See `notify_http`.
         - E2EE: in a room (`room=True` + e2ee_key) the content fields — title, body,
           subtitle, image, sender — are sealed into the `enc` envelope the app's push
           extension decrypts on-device; APNs and the relay carry only
@@ -1119,6 +1180,10 @@ class CarterClient:
         sender = _normalize_sender(sender)
         if sender is not None and thread_id is None:
             thread_id = sender["name"]
+        if buttons is not None:
+            if actions is not None:
+                raise ValueError("pass actions= or buttons=, not both")
+            actions = buttons
         wire_actions, callbacks = _normalize_actions(actions)
         # Register before sending so an immediate reply cannot race registration.
         # Restore any previous callbacks if validation or the HTTP request fails.
@@ -1164,7 +1229,8 @@ class CarterClient:
                 sound=sound, interruption=interruption, relevance=relevance,
                 thread_id=thread_id, image=image, sender=sender, actions=wire_actions,
                 notif_id=notif_id, data=data, glance=glance, silent=silent,
-                layout_id=layout_id, timeout=timeout)
+                layout_id=layout_id, timeout=timeout, open=open, link=link,
+                expires_in=expires_in)
         except BaseException:
             for key, fn in keys.items():
                 if self._notif_callbacks.get(key) is fn:
