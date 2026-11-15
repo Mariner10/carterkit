@@ -811,6 +811,11 @@ class Layout(ScopeControls):
         if needs_connection(self.layout):
             self._buf.layout["connection"] = with_connection(
                 self.layout, hub.connection.layout_block(for_layout=self.layout))["connection"]
+        else:
+            from .hub import fill_room_placeholders
+            filled = fill_room_placeholders(self.layout, hub.connection)
+            if filled is not self.layout:
+                self._buf.layout["connection"] = filled["connection"]
         return hub
 
     async def notify(self, title, body, **kw):

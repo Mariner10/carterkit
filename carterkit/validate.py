@@ -630,13 +630,17 @@ def _is_placeholder(v) -> bool:
     return isinstance(v, str) and len(v) > 2 and v.startswith("<") and v.endswith(">")
 
 
+_ROOM_SLOTS = {"e2eeKey": "{{secret:room}}", "token": "{{secret:token}}"}
+
+
 def _scan_tree(layout: dict, findings: list) -> None:
     """One iterative pass over the whole document for value-level hazards."""
     secret_paths = set()
     conn = layout.get("connection")
     if isinstance(conn, dict):
         for k in ("token", "e2eeKey", "k", "refresh"):
-            if conn.get(k) and not _is_placeholder(conn.get(k)):
+            if (conn.get(k) and not _is_placeholder(conn.get(k))
+                    and conn.get(k) != _ROOM_SLOTS.get(k)):
                 secret_paths.add(f"connection.{k}")
     srcs = layout.get("sources")
     if isinstance(srcs, dict):
@@ -655,6 +659,10 @@ def _scan_tree(layout: dict, findings: list) -> None:
     for path in sorted(secret_paths):
         fix = ("; write {{secret:name}} and declare it in 'secrets' (the phone keeps the "
                "value in its Keychain)" if path.startswith("sources.") else "")
+        slot = _ROOM_SLOTS.get(path.rsplit(".", 1)[-1]) if path.startswith("connection.") else None
+        if slot:
+            fix = (f"; write {slot} instead: carterkit fills it from the hub credential on "
+                   "every send, so the layout can be committed")
         findings.append(_f("warn", "embedded_secret", path,
                            "a credential is embedded in the layout — anyone who receives "
                            "this JSON (share, export, MCP readback) receives the secret" + fix))

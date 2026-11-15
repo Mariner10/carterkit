@@ -558,6 +558,24 @@ block direct paths: [docs/direct-link.md](docs/direct-link.md).
 `carterkit pager` pages your phone to approve Claude Code tool calls (fails closed).
 Setup, the Agents layout and metrics: [docs/pager.md](docs/pager.md).
 
+## Room layouts in git
+
+A Connect+ room layout embeds the room E2EE key and token, so it could not be committed.
+Write placeholders in the connection block instead:
+
+```json
+"connection": {"url": "wss://...", "mode": "room",
+               "e2eeKey": "{{secret:room}}", "token": "{{secret:token}}",
+               "identity": {"name": "Room", "channel": "c", "role": "controller"}}
+```
+
+carterkit fills them from the hub's own credential (`device.json` / Connection) on every
+send: `Hub.adopt_layout`, `push_layout`, `save_layout`, `install`, `Layout.serve` and
+`carterkit push`. The file on disk is never rewritten. A send that still holds a
+placeholder (no credential) raises `HubError` naming the field and sends nothing; the
+phone never sees one. `validate` does not warn about a placeholder, and a literal key
+keeps its `embedded_secret` warning, suggesting the placeholder.
+
 ## Built on
 
 [`meshsocket`](https://pypi.org/project/meshsocket/) — the WebSocket mesh transport.

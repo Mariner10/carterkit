@@ -74,6 +74,35 @@ class HubError(RuntimeError):
     """A driving call that cannot work — wrong binding shape, no device, etc."""
 
 
+_ROOM_PLACEHOLDERS = (("e2eeKey", "{{secret:room}}"), ("token", "{{secret:token}}"))
+
+
+def fill_room_placeholders(layout, connection):
+    """``layout`` with ``{{secret:room}}`` / ``{{secret:token}}`` in its connection block
+    replaced by the hub's own credential (a copy; the input is untouched). A placeholder
+    left unfilled raises :class:`HubError` naming the field: the phone must never see one."""
+    conn = layout.get("connection") if isinstance(layout, dict) else None
+    if not isinstance(conn, dict):
+        return layout
+    new = dict(conn)
+    for field, ph in _ROOM_PLACEHOLDERS:
+        if new.get(field) != ph:
+            continue
+        value = None
+        if connection is not None:
+            value = (connection.e2ee_key if field == "e2eeKey"
+                     else (connection.token or connection.key))
+        if not value:
+            raise HubError(f"connection.{field} is {ph} but this hub has no "
+                           f"{'room key' if field == 'e2eeKey' else 'token'} credential "
+                           "(pass --connection / device.json); nothing was sent")
+        new[field] = value
+    for k, v in new.items():
+        if isinstance(v, str) and "{{secret:" in v:
+            raise HubError(f"connection.{k} still holds a placeholder ({v}); nothing was sent")
+    return dict(layout, connection=new)
+
+
 def _set_path(frame: dict, dotted: str, value) -> None:
     parts = dotted.split(".")
     cur = frame
@@ -258,7 +287,7 @@ class Hub(HubExtras, HubSurfaces, HubDirect):
             from .customize import needs_connection, with_connection
             if needs_connection(layout):
                 layout = with_connection(layout, self.connection.layout_block(for_layout=layout))
-        self.layout = layout
+        self.layout = fill_room_placeholders(layout, self.connection) if layout else layout
         if self.layout:
             self.__dict__.pop("_customize_held", None)    # re-read for the new layout id
             self.layout = self.with_overlay(self.layout)
@@ -338,7 +367,7 @@ class Hub(HubExtras, HubSurfaces, HubDirect):
                 f"layout has {len(findings)} error(s); nothing was sent:\n"
                 + "\n".join(f"  - [{f['kind']}] {f['where']}: {f['detail']}"
                              for f in findings))
-        req = dict(self.with_overlay(self.layout))
+        req = dict(fill_room_placeholders(self.with_overlay(self.layout), self.connection))
         req.pop("msg_type", None)
         # Only fields the phone's app version knows (its hello's appVersion/manifestHash).
         req, dropped = filter_layout(req, self.peer_app_version, self.peer_manifest_hash)
@@ -399,7 +428,8 @@ class Hub(HubExtras, HubSurfaces, HubDirect):
             raise HubError(f"layout has {len(errs)} error(s); nothing was sent")
         ver = await self.phone_app_version()
         if ver is None or not _version_newer(STUDIO_SAVE_MIN_APP, ver):
-            req = {k: v for k, v in self.layout.items() if k != "msg_type"}
+            req = {k: v for k, v in fill_room_placeholders(self.layout, self.connection).items()
+                   if k != "msg_type"}
             res = await self.client.studio_save(req, file=file, base=base,
                                                 route="layout-save")
             return dict(res, route="layout-save")
