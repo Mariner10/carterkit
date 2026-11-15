@@ -258,7 +258,8 @@ def notify_http(validator_url, session_jwt, title, body, *, subtitle=None, chann
     is a sound file name bundled in the app, "default", or "none" (silent) — remote
     sound URLs are not a thing APNs supports.
 
-    Where a tap opens (all ride in `data`, unsealed, like `layout_id`): `open` is a
+    Where a tap opens (here they ride in `data`, unsealed; `CarterClient.notify` in a room
+    seals them with the content): `open` is a
     `Target(control=..., tab=..., big=..., press=...)` for the body tap, `link` any link
     the app opens instead. `buttons` is `actions` by its other name; a button built with
     `Button(id, title, open=Target(...))` (or `link=`) opens that target rather than
@@ -1159,8 +1160,9 @@ class CarterClient:
           buttons in the app's inbox after that many seconds. A callback replayed
           from the inbox arrives with `late: True` and `ageSeconds`. See `notify_http`.
         - E2EE: in a room (`room=True` + e2ee_key) the content fields — title, body,
-          subtitle, image, sender — are sealed into the `enc` envelope the app's push
-          extension decrypts on-device; APNs and the relay carry only
+          subtitle, image, sender — and the routing (`open`/`link`, button targets,
+          `expires_in`) are sealed into the `enc` envelope the app's push extension
+          decrypts on-device; APNs and the relay carry only
           `placeholder_title`/`placeholder_body`. That is the default in a room
           (`encrypt=None`); pass `encrypt=False` to send in the clear, `encrypt=True`
           to fail loudly when no room cipher is available. Delivery hints
@@ -1207,6 +1209,17 @@ class CarterClient:
                 sealed["imageURL"] = image
             if sender is not None:
                 sealed["sender"] = sender
+            # T1 routing (open=, link=, button targets, expires_in) is sealed with the
+            # content, so a replayed envelope can't be given a new target; the app reads
+            # routing only from inside a seal (aif-8j4xt.2).
+            routing, wire_actions = _with_routing(None, wire_actions, open=open, link=link,
+                                                  expires_in=expires_in)
+            if routing:
+                clash = sorted(set(routing) & set(data or {}))
+                if clash:
+                    raise ValueError(f"data already carries {clash}; use open=/link=/buttons/expires_in")
+                sealed.update(routing)
+            open = link = expires_in = None
             data = dict(data or {})
             # Notification content rides APNs, not the mesh: no freshness/replay stamps.
             seal_session = self._session

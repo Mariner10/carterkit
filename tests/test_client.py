@@ -704,6 +704,35 @@ def test_room_client_notify_seals_content_fields():
     asyncio.run(run())
 
 
+def test_room_client_notify_seals_routing_with_the_content():
+    from carterkit import Button, Target
+
+    async def run():
+        captured = {}
+        c = CarterClient("ws://x", "tok", "home", role="device", e2ee_key=K, room=True,
+                         validator_url="https://v/", session_jwt="jwt-9")
+        c._sock = _FakeSock()
+        orig = _capture_notify(ckclient, captured)
+        try:
+            await c.notify("Door open", "Bay 2", layout_id="garage",
+                           open=Target(control="door", press=True),
+                           buttons=[Button("close", "Close", open=Target(control="close", press=True))],
+                           expires_in=600)
+        finally:
+            ckclient.notify_http = orig
+        p = captured["payload"]
+        data = p["data"]
+        # Nothing to swap beside the seal: routing is only inside it.
+        assert "target" not in data and "buttonTargets" not in data and "expiresAt" not in data
+        assert all("open" not in a for a in p["actions"])
+        clear = E2EESession.group(bytes([1]) * 32).open(data["enc"])
+        assert clear["target"] == {"control": "door", "press": True}
+        assert clear["buttonTargets"] == {"close": {"control": "close", "press": True}}
+        assert isinstance(clear["expiresAt"], int)
+
+    asyncio.run(run())
+
+
 def test_notify_encrypt_true_requires_room_cipher():
     async def run():
         c = _notify_client()  # no e2ee at all

@@ -516,7 +516,9 @@ phone first. `press=True` runs the control's one tap in the push's own layout (a
 a toggle flips; other kinds only focus). A mesh action runs at once only when the push is sealed for that layout's
 room (`notify` in a room with `e2ee_key`, `encrypt` left on): the phone opens the seal with the
 room key itself. Otherwise the phone asks first, as it does for http, mqtt and links; expand and
-a form's entry sheet need no seal. Targets ride in `data`, unsealed, like `layout_id`. The
+a form's entry sheet need no seal. In a room the targets, button targets and `expires_in` are sealed with the content, and the
+app routes a sealed push only by what is inside its seal, so a replayed push can't be given a new
+target; without a room they ride in `data`, unsealed, like `layout_id`. The
 app's notification inbox keeps them; a callback button pressed there reaches
 `on_notif_action` with `late: True` and `ageSeconds`.
 
