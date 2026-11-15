@@ -228,10 +228,11 @@ async def test_stale_nonce_is_denied(short_dir):
 # ─── metrics ─────────────────────────────────────────────────────────────────
 @arun
 async def test_one_metrics_line_per_decision(short_dir):
-    p, hub = _pager(short_dir, timeout=0.05)
+    p, hub = _pager(short_dir)
     r1 = p.submit("a", "Bash", "ls")
     await _settle()
     hub.press("approve", r1.nonce)
+    p.timeout = 0.05   # read at activation: only r2 races its deadline, r1 can't on a slow loop
     r2 = p.submit("b", "Edit", "x")
     assert (await asyncio.wait_for(r2.future, 2))[0] == "deny"   # deadline
     hub.press("approve", r2.nonce)                                # late: no new line
