@@ -32,10 +32,17 @@ def test_non_finite_numbers_are_errors():
 
 
 def test_huge_span_is_rejected_cheaply():
+    small = _layout([{"type": "gauge", "id": "g", "position": [0, 0], "span": [1, 1]}])
     lay = _layout([{"type": "gauge", "id": "g", "position": [0, 0], "span": [1500, 1500]}])
+    _kinds(small)                                        # first call reads the docs from disk
+    t0 = time.perf_counter()
+    _kinds(small)
+    base = time.perf_counter() - t0
     t0 = time.perf_counter()
     kinds = _kinds(lay)
-    assert time.perf_counter() - t0 < 0.2                # enumerates 2.25M cells today
+    # Relative to a 1x1 span, so a slow disk under the catalog can't fail it;
+    # enumerating the 2.25M cells would add well over half a second.
+    assert time.perf_counter() - t0 - base < 0.15
     assert "out_of_bounds" in kinds
 
 
