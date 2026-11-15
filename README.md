@@ -503,15 +503,17 @@ A push can also say where it opens in the app, for a tap and for each button:
 ```python
 from carterkit import Button, Target
 
-await hub.notify("Scanner", "Ready for a scan",
+await hub.notify("Scanner", "Ready for a scan", layout_id="scanner",
                  open=Target(control="scan", big=True),   # a tap opens the control on its own sheet
                  buttons=[Button("go", "Scan now", open=Target(control="scan", press=True)),
                           Button("later", "Later", callback=on_later)],
                  expires_in=3600)                         # the inbox stops offering the buttons after an hour
 ```
 
-`Target` takes `control`, `tab` (a tab id), `layout` (defaults to the push's layout), `big` and
-`press`; `link=` opens any link the app routes instead; a Shortcuts run link always asks on the
+`Target` takes `control`, `tab` (a tab id or a 0-based index), `layout` (defaults to the push's
+`layout_id`; one of them is needed), `big` and `press`. On the wire each target is one link
+(docs/LINKS.md in the CAR-TER repo): `carter://glance?layout=…&tab=…&control=…&big=1&press=1`.
+`link=` opens any link the app routes instead; a Shortcuts run link always asks on the
 phone first. `press=True` runs the control's one tap in the push's own layout (a button presses,
 a toggle flips; other kinds only focus). A mesh action runs at once only when the push is sealed for that layout's
 room (`notify` in a room with `e2ee_key`, `encrypt` left on): the phone opens the seal with the

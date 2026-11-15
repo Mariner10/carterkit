@@ -2,6 +2,8 @@
 from dataclasses import dataclass
 from typing import Optional, Union
 
+from .links import app_link
+
 _TARGET_KEYS = ("layout", "tab", "control", "big", "press")
 _MAX_ID = 256
 _MAX_LINK = 2048
@@ -12,7 +14,9 @@ class Target:
     """Where a notification opens on the phone: ``notify(open=Target(...))`` for a tap
     on the notification, ``Button(..., open=Target(...))`` for one button.
 
-    ``layout`` defaults to the notification's own layout; ``tab`` is a tab id; ``control``
+    On the wire a target is one link (docs/LINKS.md): ``carter://glance?layout=…&tab=…&
+    control=…&big=1&press=1``. ``layout`` defaults to the notification's ``layout_id``
+    (one of the two is needed); ``tab`` is a tab id or a 0-based index; ``control``
     scrolls to that control and highlights it; ``big=True`` opens the control on its own
     sheet. ``press=True`` also runs its one tap (a button presses, a toggle flips; other
     kinds only focus), and only in the notification's own layout. It runs at once when it stays on the phone (expand, a
@@ -46,40 +50,50 @@ class Target:
         if self.control is None and self.tab is None and self.layout is None:
             raise ValueError("a target names a layout, tab or control")
 
-    def to_wire(self) -> dict:
-        """The ``data.target`` / ``data.buttonTargets`` entry the app reads."""
-        out = {key: getattr(self, key) for key in ("layout", "tab", "control")
-               if getattr(self, key) is not None}
-        for key in ("big", "press"):
-            if getattr(self, key):
-                out[key] = True
-        return out
+    def to_wire(self, layout_id: Optional[str] = None) -> str:
+        """The glance link the app reads as ``data.target`` / a ``data.buttonTargets``
+        entry; ``layout_id`` (the notification's) fills a missing ``layout``."""
+        layout = self.layout or layout_id
+        if not layout:
+            raise ValueError("a target needs a layout: Target(layout=...) or notify(layout_id=...)")
+        query = {"layout": layout, "tab": self.tab, "control": self.control,
+                 "big": 1 if self.big else None, "press": 1 if self.press else None}
+        return app_link("glance", query=query, scheme=True)
 
 
-def target_wire(open=None, link=None):
-    """``open=`` (a :class:`Target` or its wire dict) or ``link=`` (any link the app
-    opens: carter://, its https link hosts, an https page) as the wire target; None
-    when neither is given."""
+def target_wire(open=None, link=None, layout_id=None):
+    """``open=`` (a :class:`Target` or its dict) or ``link=`` (any link the app opens:
+    carter://, its https link hosts, an https page, a Shortcut) as the one wire link; None
+    when neither is given. ``layout_id`` fills a Target's missing layout."""
+    target = _target(open, link)
+    return target.to_wire(layout_id) if isinstance(target, Target) else target
+
+
+def _target(open=None, link=None):
+    """Validate ``open=``/``link=``: a link string, a :class:`Target` (made into a link once
+    the notification's layout is known), or None."""
     if open is not None and link is not None:
         raise ValueError("pass open= or link=, not both")
     if link is not None:
         if not isinstance(link, str) or not link.strip() or len(link) > _MAX_LINK or ":" not in link:
             raise ValueError(f"link must be a URL <= {_MAX_LINK} chars")
-        return {"link": link.strip()}
+        return link.strip()
     if open is None:
         return None
+    if isinstance(open, str):
+        return _target(link=open)
     if isinstance(open, dict):
         if "link" in open:
             if set(open) != {"link"}:
                 raise ValueError("a link target carries only link")
-            return target_wire(link=open["link"])
+            return _target(link=open["link"])
         unknown = set(open) - set(_TARGET_KEYS)
         if unknown:
             raise ValueError(f"unknown target fields: {sorted(unknown)}")
         open = Target(**open)
     if not isinstance(open, Target):
         raise ValueError("open must be a Target (or its dict)")
-    return open.to_wire()
+    return open
 
 
 def notification_action(action_id, title, *, callback=None, destructive=False,
@@ -103,7 +117,7 @@ def notification_action(action_id, title, *, callback=None, destructive=False,
         raise ValueError("action id is reserved by iOS")
     if callback is not None and not callable(callback):
         raise ValueError("action callback must be callable")
-    target = target_wire(open, link)
+    target = _target(open, link)
     if target is not None:
         if callback is not None:
             raise ValueError("a button opens its target or calls back, not both")

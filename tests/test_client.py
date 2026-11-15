@@ -726,8 +726,8 @@ def test_room_client_notify_seals_routing_with_the_content():
         assert "target" not in data and "buttonTargets" not in data and "expiresAt" not in data
         assert all("open" not in a for a in p["actions"])
         clear = E2EESession.group(bytes([1]) * 32).open(data["enc"])
-        assert clear["target"] == {"control": "door", "press": True}
-        assert clear["buttonTargets"] == {"close": {"control": "close", "press": True}}
+        assert clear["target"] == "carter://glance?layout=garage&control=door&press=1"
+        assert clear["buttonTargets"] == {"close": "carter://glance?layout=garage&control=close&press=1"}
         assert isinstance(clear["expiresAt"], int)
 
     asyncio.run(run())
@@ -785,8 +785,9 @@ def test_notify_http_serializes_targets_into_data():
     p = captured["payload"]
     assert p["layoutId"] == "water"
     assert p["data"]["ruleId"] == "flow"
-    assert p["data"]["target"] == {"control": "scan", "big": True}
-    assert p["data"]["buttonTargets"] == {"label": {"control": "label-shower", "press": True}}
+    # Every target is one link (docs/LINKS.md); the layout defaults to layout_id.
+    assert p["data"]["target"] == "carter://glance?layout=water&control=scan&big=1"
+    assert p["data"]["buttonTargets"] == {"label": "carter://glance?layout=water&control=label-shower&press=1"}
     # A target button opens the app; the target itself never rides on the action object.
     assert p["actions"] == [{"id": "label", "title": "Shower", "foreground": True},
                             {"id": "ignore", "title": "Ignore"}]
@@ -801,10 +802,12 @@ def test_notify_http_link_and_dict_forms():
                          "web": {"title": "Docs", "link": "https://example.com/doc"}},
                 _send=fake_send)
     p = captured["payload"]
-    assert p["data"] == {"target": {"link": "carter://glance?layout=garage"},
-                         "buttonTargets": {"open": {"layout": "garage", "tab": "bays"},
-                                           "web": {"link": "https://example.com/doc"}}}
-    assert Target(control="fan", tab=1).to_wire() == {"tab": 1, "control": "fan"}
+    assert p["data"] == {"target": "carter://glance?layout=garage",
+                         "buttonTargets": {"open": "carter://glance?layout=garage&tab=bays",
+                                           "web": "https://example.com/doc"}}
+    assert Target(control="fan", tab=1).to_wire("lab") == "carter://glance?layout=lab&tab=1&control=fan"
+    assert Target(layout="lab", tab="main", control="a b", big=True, press=True).to_wire() == \
+        "carter://glance?layout=lab&tab=main&control=a%20b&big=1&press=1"
 
 
 def test_notify_without_targets_sends_no_data():
@@ -836,6 +839,8 @@ def test_notify_target_validation():
         notify_http("https://v/", "jwt", "t", "b", data={"target": {}}, link="https://x/", _send=ok)
     with pytest.raises(ValueError, match="unknown target"):
         notify_http("https://v/", "jwt", "t", "b", open={"control": "x", "colour": "red"}, _send=ok)
+    with pytest.raises(ValueError, match="needs a layout"):
+        notify_http("https://v/", "jwt", "t", "b", open=Target(control="x"), _send=ok)
 
 
 def test_client_notify_targets_with_callbacks_and_late_replay():
@@ -847,15 +852,15 @@ def test_client_notify_targets_with_callbacks_and_late_replay():
         c = _notify_client()
         orig = _capture_notify(ckclient, captured)
         try:
-            await c.notify("Scan", "Ready to scan", open=Target(control="scan", big=True),
+            await c.notify("Scan", "Ready to scan", layout_id="scanner", open=Target(control="scan", big=True),
                            buttons=[Button("ack", "Got it", callback=taps.append),
                                     Button("go", "Scan now", open=Target(control="scan", press=True))],
                            expires_in=600)
         finally:
             ckclient.notify_http = orig
         p = captured["payload"]
-        assert p["data"]["target"] == {"control": "scan", "big": True}
-        assert p["data"]["buttonTargets"] == {"go": {"control": "scan", "press": True}}
+        assert p["data"]["target"] == "carter://glance?layout=scanner&control=scan&big=1"
+        assert p["data"]["buttonTargets"] == {"go": "carter://glance?layout=scanner&control=scan&press=1"}
         assert all("open" not in a for a in p["actions"])
         # A callback replayed from the app's inbox arrives late, with its age.
         late = {"msg_type": "notif_action", "notifId": p["notifId"], "actionId": "ack",

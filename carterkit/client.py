@@ -196,12 +196,14 @@ def _normalize_actions(actions):
 _MAX_EXPIRES_IN = 30 * 24 * 3600
 
 
-def _with_routing(data, wire_actions, open=None, link=None, expires_in=None, now=None):
+def _with_routing(data, wire_actions, open=None, link=None, expires_in=None, now=None, layout_id=None):
     """Move T1 routing into `data` (the relay copies `data` keys to the payload top level and
     drops unknown fields on actions): `target` from `open=`/`link=`, `buttonTargets` from
-    buttons that open something, `expiresAt` from `expires_in`. Returns (data, actions)."""
+    buttons that open something, `expiresAt` from `expires_in`. Every target is one link
+    (a Target becomes a glance link, its layout defaulting to `layout_id`). Returns
+    (data, actions)."""
     routing = {}
-    target = target_wire(open, link)
+    target = target_wire(open, link, layout_id)
     if target is not None:
         routing["target"] = target
     button_targets = {}
@@ -211,7 +213,7 @@ def _with_routing(data, wire_actions, open=None, link=None, expires_in=None, now
             action = dict(action)
             opens = action.pop("open", None)
             if opens is not None:
-                button_targets[action["id"]] = opens
+                button_targets[action["id"]] = target_wire(opens, layout_id=layout_id)
             clean.append(action)
         wire_actions = clean
     if button_targets:
@@ -322,7 +324,8 @@ def notify_http(validator_url, session_jwt, title, body, *, subtitle=None, chann
     if callbacks:
         raise ValueError("action callbacks need a mesh connection — use "
                          "CarterClient.notify(); notify_http sends buttons only")
-    data, wire_actions = _with_routing(data, wire_actions, open=open, link=link, expires_in=expires_in)
+    data, wire_actions = _with_routing(data, wire_actions, open=open, link=link, expires_in=expires_in,
+                                       layout_id=layout_id)
 
     if silent:
         # A background push must carry NO alert/sound/badge — including any of
@@ -1213,7 +1216,7 @@ class CarterClient:
             # content, so a replayed envelope can't be given a new target; the app reads
             # routing only from inside a seal (aif-8j4xt.2).
             routing, wire_actions = _with_routing(None, wire_actions, open=open, link=link,
-                                                  expires_in=expires_in)
+                                                  expires_in=expires_in, layout_id=layout_id)
             if routing:
                 clash = sorted(set(routing) & set(data or {}))
                 if clash:
