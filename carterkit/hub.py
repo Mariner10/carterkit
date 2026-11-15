@@ -428,7 +428,7 @@ class Hub(HubExtras, HubSurfaces, HubDirect):
             raise HubError(f"layout has {len(errs)} error(s); nothing was sent")
         ver = await self.phone_app_version()
         if ver is None or not _version_newer(STUDIO_SAVE_MIN_APP, ver):
-            req = {k: v for k, v in fill_room_placeholders(self.layout, self.connection).items()
+            req = {k: v for k, v in fill_room_placeholders(self.layout, getattr(self, "connection", None)).items()
                    if k != "msg_type"}
             res = await self.client.studio_save(req, file=file, base=base,
                                                 route="layout-save")
