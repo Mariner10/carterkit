@@ -72,10 +72,12 @@
     },
     {
       "route": "glance",
-      "app": "carter://glance?layout={layout}&tab={tab}&control={control}",
+      "app": "carter://glance?layout={layout}&tab={tab}&control={control}&big=1&press=1",
       "web": null,
-      "params": {"layout": "layout id", "tab": "optional", "control": "optional"},
-      "opens": "Widget and Live Activity taps only; there is no web form."
+      "params": {"layout": "layout id", "tab": "optional: a tab id, or a 0-based index", "control": "optional control id",
+                 "big": "optional, 1: open the control on its one-control sheet",
+                 "press": "optional, 1: press the control after focus. Read only from a notification target, under NotificationPressRule; from anywhere else a glance link focuses and presses nothing"},
+      "opens": "Widget, Live Activity and notification taps (a hub's notification target is this link); there is no web form."
     }
   ],
   "fixtures": [
@@ -119,6 +121,7 @@
     {"url": "https://links.carterbeaudoin.net/movie-list-abcdefghjkmn", "route": "arrival", "fields": {"token": "abcdefghjkmn"}},
 
     {"url": "carter://glance?layout=movies&tab=Main", "route": "glance", "fields": {"layout": "movies", "tab": "Main"}},
+    {"url": "carter://glance?layout=example&tab=main&control=button-1&big=1&press=1", "route": "glance", "fields": {"layout": "example", "tab": "main", "control": "button-1", "big": "1", "press": "1"}},
 
     {"url": "carter://nonsense", "route": "unknown"},
     {"url": "https://example.com/layout.json", "route": "unknown"},
