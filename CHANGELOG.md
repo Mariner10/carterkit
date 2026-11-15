@@ -5,6 +5,11 @@ All notable changes to **carterkit** are documented here. This project follows
 
 ## [Unreleased]
 
+### Added
+
+- Notification targets (CAR-TER aif-aialq.2, aif-8j4xt.2): `notify(open=Target(...), link=..., buttons=[Button(id, title, open=Target(...))], expires_in=...)` says where a tap or a button opens in the app. Each target is one link (CAR-TER `docs/LINKS.md`): `Target(control=, tab=, layout=, big=, press=)` becomes `carter://glance?layout=…&tab=…&control=…&big=1&press=1`, its layout from `Target(layout=)` or `notify(layout_id=)`; `link=` passes any app link, https page or Shortcut link through. They ride in `data` as `target`, `buttonTargets` and `expiresAt`; in a room (`notify` with an `e2ee_key` room) they are sealed inside `enc` with the content, and the app routes a sealed push only by what is inside its seal. `notify_http` takes the same arguments; `buttons=` is `actions=` by its other name. `on_notif_action` frames replayed from the app's inbox carry `late` and `ageSeconds`.
+- Hub-served history (CAR-TER aif-aialq.4): `hub.history(series, fn(from, to, limit, step))` registers a provider; `hub.record(series, value, t=None)` feeds a built-in bounded ring (optional sqlite `path=`) that auto-provides. The hub answers the routed `history_series` and `history_query` requests (`points` / `events`, `cursor`, `truncated`, `step`; errors `unknown-series`, `range-too-large`, `busy`) and downsamples numeric series by bucket mean. New `carterkit.history`.
+
 ## [0.23.3] — 2026-11-15
 
 ### Fixed
