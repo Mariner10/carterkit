@@ -45,6 +45,7 @@ from .connection import Connection
 from .contract import is_group
 from .hub_extras import HubExtras
 from .hub_surfaces import HubSurfaces
+from .history import HubHistory
 from .direct import HubDirect
 
 log = logging.getLogger(__name__)
@@ -123,7 +124,7 @@ from .peer_caps import BASELINE_APP, filter_layout  # noqa: E402
 from .validate import _is_app_version, _version_newer  # noqa: E402
 
 
-class Hub(HubExtras, HubSurfaces, HubDirect):
+class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect):
     """The driving side of a layout: push values into syncs, handle actions.
 
     ``layout`` may be a :class:`carterkit.Layout`, a layout dict, or a path to a

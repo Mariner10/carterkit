@@ -568,6 +568,23 @@ carterkit --version               # same, as "carterkit <version>"
 binds `127.0.0.1` unless you pass `--lan`. Running it open (no key) requires
 `--insecure` and means anyone who can reach the port joins every channel.
 
+## Hub history
+
+The hub can serve chart history to the phone. Register a provider, or just record values
+and let the built-in store (a bounded ring, plus an optional sqlite file) answer:
+
+```python
+hub.history("temp", lambda frm, to, limit, step: read_points(frm, to), unit="C")
+hub.record("humidity", 41.2)                 # t defaults to now
+hub.record("cpu", 0.3, path="history.db")    # persists across restarts
+```
+
+Routed requests: `history_series` lists `{id, name, unit, kind, earliest, latest}`;
+`history_query` takes `{series, from, to, limit, downsample: auto|none|<seconds>, cursor}`
+and returns `{ok, series, points: [[t, v], ...] | events, cursor, truncated, step}`, or
+`{ok: false, error}` with `unknown-series`, `range-too-large` or `busy`. Numeric series are
+downsampled by bucket mean; `kind="event"` series return event dicts.
+
 ## Agent pager
 
 `carterkit pager` pages your phone to approve Claude Code tool calls (fails closed).

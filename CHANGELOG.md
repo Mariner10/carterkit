@@ -23,6 +23,11 @@ Studio agents (CAR-TER aif-y8nou): the guide ships in the package, Studio result
 - Studio results are truthful: an error reply raises, and a save returns only once the phone confirms it.
 - Studio peer selection probes for the Studio Session socket instead of reading roster fields.
 
+### Hub history
+
+
+- Hub-served history (CAR-TER tooling spike, Tool 4): `hub.history(series, fn(from, to, limit, step))` registers a provider; `hub.record(series, value, t=None)` feeds a built-in bounded ring (optional sqlite `path=`) that auto-provides. The hub answers the routed `history_series` and `history_query` requests (`points` / `events`, `cursor`, `truncated`, `step`; errors `unknown-series`, `range-too-large`, `busy`) and downsamples numeric series by bucket mean. New `carterkit.history`.
+
 ## [0.22.0] — 2026-11-12
 
 Hub audio: layouts with a player, AirPlay and an `audio` block validate, and a carterkit hub's routing layout dials a LAN or self-hosted relay with routing granted. ControlDocs at CAR-TER master 0dc00d99.
