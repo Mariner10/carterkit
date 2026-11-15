@@ -14,8 +14,8 @@ class Target:
 
     ``layout`` defaults to the notification's own layout; ``tab`` is a tab id; ``control``
     scrolls to that control and highlights it; ``big=True`` opens the control on its own
-    sheet. ``press=True`` also presses it (a button). The app only presses a button in the
-    notification's own layout. It runs at once when it stays on the phone (expand, a
+    sheet. ``press=True`` also runs its one tap (a button presses, a toggle flips; other
+    kinds only focus), and only in the notification's own layout. It runs at once when it stays on the phone (expand, a
     form's entry sheet), or when it is a mesh action and the push is sealed for that
     layout's room (``notify`` in a room, ``encrypt`` left on; the phone checks the seal
     itself). Anything else asks first: an unsealed push, http, mqtt, a link or Shortcut,

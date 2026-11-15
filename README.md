@@ -511,8 +511,9 @@ await hub.notify("Scanner", "Ready for a scan",
 ```
 
 `Target` takes `control`, `tab` (a tab id), `layout` (defaults to the push's layout), `big` and
-`press`; `link=` opens any link the app routes instead. `press=True` presses a button in the
-push's own layout. A mesh action runs at once only when the push is sealed for that layout's
+`press`; `link=` opens any link the app routes instead; a Shortcuts run link always asks on the
+phone first. `press=True` runs the control's one tap in the push's own layout (a button presses,
+a toggle flips; other kinds only focus). A mesh action runs at once only when the push is sealed for that layout's
 room (`notify` in a room with `e2ee_key`, `encrypt` left on): the phone opens the seal with the
 room key itself. Otherwise the phone asks first, as it does for http, mqtt and links; expand and
 a form's entry sheet need no seal. Targets ride in `data`, unsealed, like `layout_id`. The
