@@ -125,6 +125,46 @@ fields:
     description: Header label (also shows latest value)
     summary: The title and latest number
     does: Shows this text at the top left, with the newest reading at the top right.
+  - name: history
+    title: Hub history
+    tab: data
+    simple: hide
+    type: object
+    description: "A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. See [[chart#Hub history]]."
+    summary: Start the line from the hub's past readings
+    does: "Fills the line with the hub's recorded readings over the chosen span when it appears, then keeps adding live ones."
+    since: next
+  - name: hub
+    group: history
+    title: Hub
+    tab: data
+    simple: hide
+    type: string
+    description: "The hub's target_name the query is routed to. Absent: the one hub on the layout's channel."
+    summary: Which hub keeps the history
+    does: "Sends the history request to the hub with this name instead of the only hub on the channel."
+    since: next
+  - name: series
+    group: history
+    title: Series
+    tab: data
+    simple: hide
+    type: string
+    description: "The hub series id (a hub.history / hub.record name). A list uses its first entry."
+    summary: Which of the hub's recorded series to draw
+    does: "Draws the hub series with this name, e.g. temp."
+    since: next
+  - name: default
+    group: history
+    title: Span
+    tab: data
+    simple: hide
+    type: string
+    default: 1d
+    description: "How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d."
+    summary: How far back the line starts
+    does: "Loads this span of past readings, e.g. 1d for the last day."
+    since: next
   - name: defaultValue
     type: array
     description: Seed series drawn before the first sync (an array of numbers), trimmed to sparklinePoints
@@ -180,6 +220,7 @@ Inherits all [[shared-properties]]. Key fields:
 | `glowRadius` | number | `0` | Soft glow behind the line in its own colour, 0–30 pt (the same attribute on every control that has it) |
 | `lineCap` | enum | `round` | End shape of the line: `round`, `butt` or `square` (the same attribute on every control that has it) |
 | `label` | string | — | Header label (also shows latest value) |
+| `history` | object | — | `{hub, series, default}`: the line starts from the hub's recorded readings over that span |
 | `defaultValue` | number or number[] | — | Seed series drawn before the first sync (`[41, 40, 39]`); trimmed to `sparklinePoints`. See [[control-def#defaultValue per type]] |
 
 ## Data Flow
@@ -200,6 +241,11 @@ the sparkline's header value shows its last element.
 
 The sparkline renders all points in the buffer as a line path, auto-scaling Y to the min/max of the current buffer.
 
+With `history`, the sparkline asks its hub for the span when it appears (the same routed
+`history_query` as [[chart#Hub history]], `limit` = `sparklinePoints`), and the reply's values
+replace the buffer like an array payload; until a live reading arrives the header shows the
+newest of them. Live numbers keep appending after it. There is no range row on a sparkline.
+
 ## Examples
 
 ### Temperature history
@@ -216,6 +262,21 @@ A filled trend of the last 100 room temperatures, arriving live from another dev
   "tint": "#FF6B6B",
   "label": "Temperature",
   "sync": [{ "method": "meshsocket", "type": "listen", "event": "broadcast", "filter": { "room": "living" }, "valuePath": "temperature" }]
+}
+```
+
+### Backfilled from the hub
+Demonstrates `history`: the line starts with the hub's last 6 hours of `cpu` averaged into 60 points, then live `cpu` readings append.
+```json
+{
+  "type": "sparkline",
+  "id": "cpu-trend",
+  "position": [0, 0],
+  "span": [2, 2],
+  "sparklinePoints": 60,
+  "label": "CPU",
+  "history": { "series": "cpu", "default": "6h" },
+  "sync": [{ "method": "meshsocket", "type": "listen", "event": "broadcast", "filter": { "msg_type": "stats" }, "valuePath": "cpu" }]
 }
 ```
 

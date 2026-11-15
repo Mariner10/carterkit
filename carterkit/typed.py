@@ -455,6 +455,12 @@ class ScopeControls:
         glowRadius: _Num | None = None,
         lineCap: Literal['round', 'butt', 'square'] | None = None,
         maxPoints: _Num | None = None,
+        history: _Obj | None = None,
+        hub: _Str | None = None,
+        series: _StrList | None = None,
+        ranges: _StrList | None = None,
+        default: _Str | None = None,
+        limit: _Num | None = None,
         negativeColor: _Str | None = None,
         pointSize: _Num | None = None,
         positiveColor: _Str | None = None,
@@ -497,6 +503,12 @@ class ScopeControls:
             glowRadius (number, default 0): Soft glow behind bars, lines and points in their own colours, in points (0 = none). Cross-control, same on every control. Does: Adds a glow behind the marks in their own colors, 0 (off) to 30 points wide.
             lineCap (enum, default round): End shape of the lines. Cross-control, same on every control. Does: Rounds, flattens or squares the ends of line strokes. Values: round = soft half-circle ends, butt = flat ends cut exactly at the last point, square = flat ends that extend a little past the last point.
             maxPoints (number, default 100): Rolling window applied to {'append': …} pushes. Does: Caps a streaming series at 10 to 1000 points so the oldest drop off as new ones are appended.
+            history (object): A time range asked of the hub's history (carterkit hub.history / hub.record): {hub, series, ranges, default, limit}. When the chart appears and when a range is picked it sends history_query for each series and draws the reply as [t, v] points on a time axis; streamed appends extend it. No reply keeps what the chart shows. See [[#Hub history]]. Does: Asks the hub for the chosen time range of each named series when the chart appears, draws it along a time axis, and keeps adding live readings to its end.
+            hub (string): The hub's target_name the query is routed to. Absent: the one hub on the layout's channel; with several hubs on the channel, name it. Does: Sends the history request to the hub with this name instead of the only hub on the channel.
+            series (string[]): Hub series ids (hub.history / hub.record names), up to 4; each is drawn as the chart series of the same name, keeping its type and color from the dataset. A bare string is one series. Does: Draws one line per listed hub series, e.g. temp and humidity, named as the hub records them.
+            ranges (string[]): The ranges offered in a row under the plot, written as a number and a unit: m minutes, h hours, d days, w weeks, y years (15m, 1h, 1d, 7d, 30d). One range or none hides the row. Does: Shows these ranges as a row of segments under the chart; picking one loads that span from the hub.
+            default (string, default 1d): The range shown before one is picked, in the same form as ranges. Absent: the first of ranges, else 1d. Does: Loads this span first, e.g. 1d for the last day, until another range is picked.
+            limit (number, default 500): Points asked for per series; the hub averages the range into this many buckets (10-5000). Does: Asks the hub for at most this many points per series, so a long range arrives averaged rather than in full.
             negativeColor (color): Falling waterfall delta. Does: Paints waterfall bars with a negative change in this color instead of system red.
             pointSize (number, default 6): Scatter point / vertex dot diameter. Does: Sets the diameter of scatter points and line vertex dots from 2 to 20 points.
             positiveColor (color): Rising waterfall delta. Does: Paints waterfall bars with a positive change in this color instead of system green.
@@ -522,7 +534,7 @@ class ScopeControls:
         Example:
             ui.chart('cpu-chart', position=[0, 0], span=[3, 4], label='CPU / GPU', chartConfig={'showLegend': True, 'smooth': True, 'maxPoints': 60}, defaultValue='{"series":[{"name":"CPU","type":"area","values":[42,51,38,64,55]},{"name":"GPU","type":"line","values":[20,34,28,41,36]}]}', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'telemetry'}, 'valuePath': 'chart'}])
         """
-        return self._ctl("chart", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, chartConfig=chartConfig, tint=tint, formatValue=formatValue, barCornerRadius=barCornerRadius, defaultType=defaultType, bins=bins, colors=colors, datumAction=datumAction, horizontal=horizontal, lineWidth=lineWidth, glowRadius=glowRadius, lineCap=lineCap, maxPoints=maxPoints, negativeColor=negativeColor, pointSize=pointSize, positiveColor=positiveColor, scrub=scrub, showGrid=showGrid, showLegend=showLegend, showValues=showValues, showXAxis=showXAxis, showYAxis=showYAxis, smooth=smooth, stacked=stacked, totalColor=totalColor, yMax=yMax, yMin=yMin, name=name, type=type, color=color, values=values, points=points, sizes=sizes, totals=totals), props)
+        return self._ctl("chart", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, chartConfig=chartConfig, tint=tint, formatValue=formatValue, barCornerRadius=barCornerRadius, defaultType=defaultType, bins=bins, colors=colors, datumAction=datumAction, horizontal=horizontal, lineWidth=lineWidth, glowRadius=glowRadius, lineCap=lineCap, maxPoints=maxPoints, history=history, hub=hub, series=series, ranges=ranges, default=default, limit=limit, negativeColor=negativeColor, pointSize=pointSize, positiveColor=positiveColor, scrub=scrub, showGrid=showGrid, showLegend=showLegend, showValues=showValues, showXAxis=showXAxis, showYAxis=showYAxis, smooth=smooth, stacked=stacked, totalColor=totalColor, yMax=yMax, yMin=yMin, name=name, type=type, color=color, values=values, points=points, sizes=sizes, totals=totals), props)
 
     def chat(
         self, id: str | None = None, *,
@@ -1618,6 +1630,63 @@ class ScopeControls:
         """
         return self._ctl("map", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, mapStyle=mapStyle, mapInteractive=mapInteractive, mapZoom=mapZoom, label=label, tint=tint, mapConfig=mapConfig, markerStyle=markerStyle, recenter=recenter, markerSizeProperty=markerSizeProperty, markerSizeDomain=markerSizeDomain, markerSizeRange=markerSizeRange, markerColorProperty=markerColorProperty, markerLabelProperty=markerLabelProperty, rippleProperty=rippleProperty, rippleThreshold=rippleThreshold, ripple=ripple, maxMarkers=maxMarkers, center=center, markersPath=markersPath, markerLatProperty=markerLatProperty, markerLngProperty=markerLngProperty, markerIdProperty=markerIdProperty, coordinateOrder=coordinateOrder, minWeight=minWeight, markerSymbol=markerSymbol, markerSymbolProperty=markerSymbolProperty, motion=motion, motionDuration=motionDuration, hideLabel=hideLabel, controlHeight=controlHeight), props)
 
+    def model3d(
+        self, id: str | None = None, *,
+        position: Sequence[int] | None = None,
+        span: Sequence[int] | None = None,
+        listen: str | Sequence[str] | None = None,
+        when: Any = None,
+        event: str = "broadcast",
+        send: str | None = None,
+        request: bool = False,
+        payload: Any = None,
+        sensor: str | Sequence[str] | None = None,
+        sync: Sequence[dict[str, Any]] | None = None,
+        action: Any = None,
+        visible: Any = None,
+        enabled: Any = None,
+        pulse: Any = None,
+        fallback: Any = None,
+        label: _Str | None = None,
+        hideLabel: _Bool | None = None,
+        model: _Str | None = None,
+        tint: _Str | None = None,
+        finish: Literal['matte', 'satin', 'gloss', 'metal'] | None = None,
+        pointColor: Literal['auto', 'height', 'intensity', 'solid'] | None = None,
+        pointSize: _Num | None = None,
+        extent: _Num | None = None,
+        hideBackground: _Bool | None = None,
+        camera: Literal['orbit', 'fixed'] | None = None,
+        azimuth: _Num | None = None,
+        elevation: _Num | None = None,
+        upAxis: Literal['auto', 'y', 'z'] | None = None,
+        model3dConfig: _Obj | None = None,
+        **props: Any,
+    ) -> "Control":
+        """3D model: A model or scan that turns with live data
+        (catalog type `model3d`)
+
+        Fields:
+            label (string): Header label above the model. Does: Shows this text above the model in the title text size; with no text there is no header line.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line when on so the model takes the whole card.
+            model (string): URL of a model (STL binary or ASCII, PLY, USDZ) or a point cloud (PLY without faces, XYZ/PTS/CSV text, uncompressed LAS): https, data: (up to 512 KB) or file:. hub:// files are accepted and show as not available yet. Does: Loads this model or point cloud, centres it and scales it to fit the card; a download is kept on the phone by its URL. A scan over 300,000 points is thinned evenly.
+            tint (color): Colour of the model (unset = clay grey); a USDZ model and a coloured PLY keep their own colours. Does: Paints the model in this color under the scene's lights; a USDZ model and a PLY with colours keep the colors they were made with.
+            finish (enum, default satin): How the model's surface takes the light; a USDZ model keeps its own materials. Does: Sets the surface from chalky (matte) through a soft sheen (satin) and a lacquer (gloss) to polished metal that reflects the studio light. Values: matte = no shine, like chalk or raw plastic, satin = a soft sheen, gloss = a clear lacquer with a sharp highlight, metal = polished metal.
+            pointColor (enum, default auto): How points are coloured; auto uses the scan's own colours, else height. Does: Colors each point by the scan's own colors (auto, falling back to height), by height from low to high, by the scanner's return intensity, or all in the model color. Values: auto = the scan's own colors, else by height, height = dark blue low through green to yellow high, intensity = grey by how strongly each point reflected, solid = every point in the model color.
+            pointSize (number, default 1): Point size as a multiple of the automatic size. Does: Draws each point this many times its automatic size, from a quarter to four times; dense scans start with finer points than sparse ones.
+            extent (number): With no model file, the half-width of the space live points are shown in, in their units (a LiDAR's range); unset fits the points. Does: Keeps the view centred on the origin and this many units out to each side, so a sensor's sweep never resizes the view; unset, the view fits the points and only grows.
+            hideBackground (bool, default false): Remove the card behind the model. Does: Removes the card fill when on so the model floats on the layout.
+            camera (enum, default orbit): orbit lets a drag turn the view and a pinch zoom; fixed keeps the starting view. Does: With orbit one finger turns the view around the model, two fingers slide it, a pinch zooms and a double tap goes back to the start; fixed never moves. Values: orbit = drag to turn the view, two fingers to slide it, pinch to zoom, double tap to go back, fixed = the view stays where the start angle and height put it.
+            azimuth (number, default 30): Where the view starts around the up axis, in degrees. Does: Turns the starting view around the model's up axis by this many degrees, from -180 to 180.
+            elevation (number, default 20): How far above the horizon the view starts, in degrees. Does: Raises the starting view this many degrees above the horizon, from -85 (from below) to 85 (from the top).
+            upAxis (enum, default auto): The file's up axis; auto reads STL, LAS and XYZ as Z-up and USDZ and PLY as Y-up. Does: Stands the model upright by naming the axis that points up in the file; auto treats STL, LAS and XYZ as Z-up and USDZ and PLY (phone scans) as Y-up. Values: auto = STL, LAS and XYZ are Z-up; USDZ and PLY (phone scans) are Y-up, as their tools write them, y = the file's Y axis points up, z = the file's Z axis points up.
+            model3dConfig (object): grouped config object (see grouped fields).
+
+        Example:
+            ui.model3d('part', position=[0, 0], span=[4, 4], label='Bracket', model='https://example.com/models/bracket.stl')
+        """
+        return self._ctl("model3d", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, hideLabel=hideLabel, model=model, tint=tint, finish=finish, pointColor=pointColor, pointSize=pointSize, extent=extent, hideBackground=hideBackground, camera=camera, azimuth=azimuth, elevation=elevation, upAxis=upAxis, model3dConfig=model3dConfig), props)
+
     def picker(
         self, id: str | None = None, *,
         position: Sequence[int] | None = None,
@@ -2255,6 +2324,10 @@ class ScopeControls:
         colorBlend: _Num | None = None,
         tint: _Str | None = None,
         label: _Str | None = None,
+        history: _Obj | None = None,
+        hub: _Str | None = None,
+        series: _Str | None = None,
+        default: _Str | None = None,
         defaultValue: _Arr | None = None,
         **props: Any,
     ) -> "Control":
@@ -2271,12 +2344,16 @@ class ScopeControls:
             colorBlend (number, default 0): How much the zone colors blend, 0–1. 0 = hard boundaries, 1 = one smooth gradient. Needs colorByValue. Does: Softens the edges between the color zones, from sharp bands at 0 to one smooth gradient at 1.
             tint (color, default #667eea): Line and fill color. Does: Colors the line and its fill; color zones replace it when set.
             label (string): Header label (also shows latest value). Does: Shows this text at the top left, with the newest reading at the top right.
+            history (object): A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. See [[chart#Hub history]]. Does: Fills the line with the hub's recorded readings over the chosen span when it appears, then keeps adding live ones.
+            hub (string): The hub's target_name the query is routed to. Absent: the one hub on the layout's channel. Does: Sends the history request to the hub with this name instead of the only hub on the channel.
+            series (string): The hub series id (a hub.history / hub.record name). A list uses its first entry. Does: Draws the hub series with this name, e.g. temp.
+            default (string, default 1d): How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d. Does: Loads this span of past readings, e.g. 1d for the last day.
             defaultValue (array): Seed series drawn before the first sync (an array of numbers), trimmed to sparklinePoints. Does: Draws these numbers as the line until real readings arrive.
 
         Example:
             ui.sparkline('temp-history', position=[0, 0], span=[1, 3], sparklinePoints=100, sparklineFill=True, tint='#FF6B6B', label='Temperature', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'room': 'living'}, 'valuePath': 'temperature'}])
         """
-        return self._ctl("sparkline", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, sparklinePoints=sparklinePoints, lineWidth=lineWidth, sparklineFill=sparklineFill, glowRadius=glowRadius, lineCap=lineCap, colorByValue=colorByValue, colorBlend=colorBlend, tint=tint, label=label, defaultValue=defaultValue), props)
+        return self._ctl("sparkline", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, sparklinePoints=sparklinePoints, lineWidth=lineWidth, sparklineFill=sparklineFill, glowRadius=glowRadius, lineCap=lineCap, colorByValue=colorByValue, colorBlend=colorBlend, tint=tint, label=label, history=history, hub=hub, series=series, default=default, defaultValue=defaultValue), props)
 
     def stat_tile(
         self, id: str | None = None, *,
@@ -3122,6 +3199,12 @@ class BuildControls:
         glowRadius: _Num | None = None,
         lineCap: Literal['round', 'butt', 'square'] | None = None,
         maxPoints: _Num | None = None,
+        history: _Obj | None = None,
+        hub: _Str | None = None,
+        series: _StrList | None = None,
+        ranges: _StrList | None = None,
+        default: _Str | None = None,
+        limit: _Num | None = None,
         negativeColor: _Str | None = None,
         pointSize: _Num | None = None,
         positiveColor: _Str | None = None,
@@ -3164,6 +3247,12 @@ class BuildControls:
             glowRadius (number, default 0): Soft glow behind bars, lines and points in their own colours, in points (0 = none). Cross-control, same on every control. Does: Adds a glow behind the marks in their own colors, 0 (off) to 30 points wide.
             lineCap (enum, default round): End shape of the lines. Cross-control, same on every control. Does: Rounds, flattens or squares the ends of line strokes. Values: round = soft half-circle ends, butt = flat ends cut exactly at the last point, square = flat ends that extend a little past the last point.
             maxPoints (number, default 100): Rolling window applied to {'append': …} pushes. Does: Caps a streaming series at 10 to 1000 points so the oldest drop off as new ones are appended.
+            history (object): A time range asked of the hub's history (carterkit hub.history / hub.record): {hub, series, ranges, default, limit}. When the chart appears and when a range is picked it sends history_query for each series and draws the reply as [t, v] points on a time axis; streamed appends extend it. No reply keeps what the chart shows. See [[#Hub history]]. Does: Asks the hub for the chosen time range of each named series when the chart appears, draws it along a time axis, and keeps adding live readings to its end.
+            hub (string): The hub's target_name the query is routed to. Absent: the one hub on the layout's channel; with several hubs on the channel, name it. Does: Sends the history request to the hub with this name instead of the only hub on the channel.
+            series (string[]): Hub series ids (hub.history / hub.record names), up to 4; each is drawn as the chart series of the same name, keeping its type and color from the dataset. A bare string is one series. Does: Draws one line per listed hub series, e.g. temp and humidity, named as the hub records them.
+            ranges (string[]): The ranges offered in a row under the plot, written as a number and a unit: m minutes, h hours, d days, w weeks, y years (15m, 1h, 1d, 7d, 30d). One range or none hides the row. Does: Shows these ranges as a row of segments under the chart; picking one loads that span from the hub.
+            default (string, default 1d): The range shown before one is picked, in the same form as ranges. Absent: the first of ranges, else 1d. Does: Loads this span first, e.g. 1d for the last day, until another range is picked.
+            limit (number, default 500): Points asked for per series; the hub averages the range into this many buckets (10-5000). Does: Asks the hub for at most this many points per series, so a long range arrives averaged rather than in full.
             negativeColor (color): Falling waterfall delta. Does: Paints waterfall bars with a negative change in this color instead of system red.
             pointSize (number, default 6): Scatter point / vertex dot diameter. Does: Sets the diameter of scatter points and line vertex dots from 2 to 20 points.
             positiveColor (color): Rising waterfall delta. Does: Paints waterfall bars with a positive change in this color instead of system green.
@@ -3189,7 +3278,7 @@ class BuildControls:
         Example:
             ui.chart('cpu-chart', position=[0, 0], span=[3, 4], label='CPU / GPU', chartConfig={'showLegend': True, 'smooth': True, 'maxPoints': 60}, defaultValue='{"series":[{"name":"CPU","type":"area","values":[42,51,38,64,55]},{"name":"GPU","type":"line","values":[20,34,28,41,36]}]}', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'telemetry'}, 'valuePath': 'chart'}])
         """
-        return self._ctl("chart", dict(id=id, position=position, span=span, haptic=haptic, label=label, chartConfig=chartConfig, tint=tint, formatValue=formatValue, barCornerRadius=barCornerRadius, defaultType=defaultType, bins=bins, colors=colors, datumAction=datumAction, horizontal=horizontal, lineWidth=lineWidth, glowRadius=glowRadius, lineCap=lineCap, maxPoints=maxPoints, negativeColor=negativeColor, pointSize=pointSize, positiveColor=positiveColor, scrub=scrub, showGrid=showGrid, showLegend=showLegend, showValues=showValues, showXAxis=showXAxis, showYAxis=showYAxis, smooth=smooth, stacked=stacked, totalColor=totalColor, yMax=yMax, yMin=yMin, name=name, type=type, color=color, values=values, points=points, sizes=sizes, totals=totals), props)
+        return self._ctl("chart", dict(id=id, position=position, span=span, haptic=haptic, label=label, chartConfig=chartConfig, tint=tint, formatValue=formatValue, barCornerRadius=barCornerRadius, defaultType=defaultType, bins=bins, colors=colors, datumAction=datumAction, horizontal=horizontal, lineWidth=lineWidth, glowRadius=glowRadius, lineCap=lineCap, maxPoints=maxPoints, history=history, hub=hub, series=series, ranges=ranges, default=default, limit=limit, negativeColor=negativeColor, pointSize=pointSize, positiveColor=positiveColor, scrub=scrub, showGrid=showGrid, showLegend=showLegend, showValues=showValues, showXAxis=showXAxis, showYAxis=showYAxis, smooth=smooth, stacked=stacked, totalColor=totalColor, yMax=yMax, yMin=yMin, name=name, type=type, color=color, values=values, points=points, sizes=sizes, totals=totals), props)
 
     def chat(
         self, *,
@@ -4071,6 +4160,51 @@ class BuildControls:
         """
         return self._ctl("map", dict(id=id, position=position, span=span, mapStyle=mapStyle, mapInteractive=mapInteractive, mapZoom=mapZoom, label=label, tint=tint, mapConfig=mapConfig, markerStyle=markerStyle, recenter=recenter, markerSizeProperty=markerSizeProperty, markerSizeDomain=markerSizeDomain, markerSizeRange=markerSizeRange, markerColorProperty=markerColorProperty, markerLabelProperty=markerLabelProperty, rippleProperty=rippleProperty, rippleThreshold=rippleThreshold, ripple=ripple, maxMarkers=maxMarkers, center=center, markersPath=markersPath, markerLatProperty=markerLatProperty, markerLngProperty=markerLngProperty, markerIdProperty=markerIdProperty, coordinateOrder=coordinateOrder, minWeight=minWeight, markerSymbol=markerSymbol, markerSymbolProperty=markerSymbolProperty, motion=motion, motionDuration=motionDuration, hideLabel=hideLabel, controlHeight=controlHeight), props)
 
+    def model3d(
+        self, *,
+        id: str,
+        position: Sequence[int] | None = None,
+        span: Sequence[int] | None = None,
+        label: _Str | None = None,
+        hideLabel: _Bool | None = None,
+        model: _Str | None = None,
+        tint: _Str | None = None,
+        finish: Literal['matte', 'satin', 'gloss', 'metal'] | None = None,
+        pointColor: Literal['auto', 'height', 'intensity', 'solid'] | None = None,
+        pointSize: _Num | None = None,
+        extent: _Num | None = None,
+        hideBackground: _Bool | None = None,
+        camera: Literal['orbit', 'fixed'] | None = None,
+        azimuth: _Num | None = None,
+        elevation: _Num | None = None,
+        upAxis: Literal['auto', 'y', 'z'] | None = None,
+        model3dConfig: _Obj | None = None,
+        **props: Any,
+    ) -> dict[str, Any]:
+        """3D model: A model or scan that turns with live data
+        (catalog type `model3d`)
+
+        Fields:
+            label (string): Header label above the model. Does: Shows this text above the model in the title text size; with no text there is no header line.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line when on so the model takes the whole card.
+            model (string): URL of a model (STL binary or ASCII, PLY, USDZ) or a point cloud (PLY without faces, XYZ/PTS/CSV text, uncompressed LAS): https, data: (up to 512 KB) or file:. hub:// files are accepted and show as not available yet. Does: Loads this model or point cloud, centres it and scales it to fit the card; a download is kept on the phone by its URL. A scan over 300,000 points is thinned evenly.
+            tint (color): Colour of the model (unset = clay grey); a USDZ model and a coloured PLY keep their own colours. Does: Paints the model in this color under the scene's lights; a USDZ model and a PLY with colours keep the colors they were made with.
+            finish (enum, default satin): How the model's surface takes the light; a USDZ model keeps its own materials. Does: Sets the surface from chalky (matte) through a soft sheen (satin) and a lacquer (gloss) to polished metal that reflects the studio light. Values: matte = no shine, like chalk or raw plastic, satin = a soft sheen, gloss = a clear lacquer with a sharp highlight, metal = polished metal.
+            pointColor (enum, default auto): How points are coloured; auto uses the scan's own colours, else height. Does: Colors each point by the scan's own colors (auto, falling back to height), by height from low to high, by the scanner's return intensity, or all in the model color. Values: auto = the scan's own colors, else by height, height = dark blue low through green to yellow high, intensity = grey by how strongly each point reflected, solid = every point in the model color.
+            pointSize (number, default 1): Point size as a multiple of the automatic size. Does: Draws each point this many times its automatic size, from a quarter to four times; dense scans start with finer points than sparse ones.
+            extent (number): With no model file, the half-width of the space live points are shown in, in their units (a LiDAR's range); unset fits the points. Does: Keeps the view centred on the origin and this many units out to each side, so a sensor's sweep never resizes the view; unset, the view fits the points and only grows.
+            hideBackground (bool, default false): Remove the card behind the model. Does: Removes the card fill when on so the model floats on the layout.
+            camera (enum, default orbit): orbit lets a drag turn the view and a pinch zoom; fixed keeps the starting view. Does: With orbit one finger turns the view around the model, two fingers slide it, a pinch zooms and a double tap goes back to the start; fixed never moves. Values: orbit = drag to turn the view, two fingers to slide it, pinch to zoom, double tap to go back, fixed = the view stays where the start angle and height put it.
+            azimuth (number, default 30): Where the view starts around the up axis, in degrees. Does: Turns the starting view around the model's up axis by this many degrees, from -180 to 180.
+            elevation (number, default 20): How far above the horizon the view starts, in degrees. Does: Raises the starting view this many degrees above the horizon, from -85 (from below) to 85 (from the top).
+            upAxis (enum, default auto): The file's up axis; auto reads STL, LAS and XYZ as Z-up and USDZ and PLY as Y-up. Does: Stands the model upright by naming the axis that points up in the file; auto treats STL, LAS and XYZ as Z-up and USDZ and PLY (phone scans) as Y-up. Values: auto = STL, LAS and XYZ are Z-up; USDZ and PLY (phone scans) are Y-up, as their tools write them, y = the file's Y axis points up, z = the file's Z axis points up.
+            model3dConfig (object): grouped config object (see grouped fields).
+
+        Example:
+            ui.model3d('part', position=[0, 0], span=[4, 4], label='Bracket', model='https://example.com/models/bracket.stl')
+        """
+        return self._ctl("model3d", dict(id=id, position=position, span=span, label=label, hideLabel=hideLabel, model=model, tint=tint, finish=finish, pointColor=pointColor, pointSize=pointSize, extent=extent, hideBackground=hideBackground, camera=camera, azimuth=azimuth, elevation=elevation, upAxis=upAxis, model3dConfig=model3dConfig), props)
+
     def picker(
         self, *,
         id: str,
@@ -4564,6 +4698,10 @@ class BuildControls:
         colorBlend: _Num | None = None,
         tint: _Str | None = None,
         label: _Str | None = None,
+        history: _Obj | None = None,
+        hub: _Str | None = None,
+        series: _Str | None = None,
+        default: _Str | None = None,
         defaultValue: _Arr | None = None,
         **props: Any,
     ) -> dict[str, Any]:
@@ -4580,12 +4718,16 @@ class BuildControls:
             colorBlend (number, default 0): How much the zone colors blend, 0–1. 0 = hard boundaries, 1 = one smooth gradient. Needs colorByValue. Does: Softens the edges between the color zones, from sharp bands at 0 to one smooth gradient at 1.
             tint (color, default #667eea): Line and fill color. Does: Colors the line and its fill; color zones replace it when set.
             label (string): Header label (also shows latest value). Does: Shows this text at the top left, with the newest reading at the top right.
+            history (object): A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. See [[chart#Hub history]]. Does: Fills the line with the hub's recorded readings over the chosen span when it appears, then keeps adding live ones.
+            hub (string): The hub's target_name the query is routed to. Absent: the one hub on the layout's channel. Does: Sends the history request to the hub with this name instead of the only hub on the channel.
+            series (string): The hub series id (a hub.history / hub.record name). A list uses its first entry. Does: Draws the hub series with this name, e.g. temp.
+            default (string, default 1d): How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d. Does: Loads this span of past readings, e.g. 1d for the last day.
             defaultValue (array): Seed series drawn before the first sync (an array of numbers), trimmed to sparklinePoints. Does: Draws these numbers as the line until real readings arrive.
 
         Example:
             ui.sparkline('temp-history', position=[0, 0], span=[1, 3], sparklinePoints=100, sparklineFill=True, tint='#FF6B6B', label='Temperature', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'room': 'living'}, 'valuePath': 'temperature'}])
         """
-        return self._ctl("sparkline", dict(id=id, position=position, span=span, sparklinePoints=sparklinePoints, lineWidth=lineWidth, sparklineFill=sparklineFill, glowRadius=glowRadius, lineCap=lineCap, colorByValue=colorByValue, colorBlend=colorBlend, tint=tint, label=label, defaultValue=defaultValue), props)
+        return self._ctl("sparkline", dict(id=id, position=position, span=span, sparklinePoints=sparklinePoints, lineWidth=lineWidth, sparklineFill=sparklineFill, glowRadius=glowRadius, lineCap=lineCap, colorByValue=colorByValue, colorBlend=colorBlend, tint=tint, label=label, history=history, hub=hub, series=series, default=default, defaultValue=defaultValue), props)
 
     def stat_tile(
         self, *,

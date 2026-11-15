@@ -7,15 +7,15 @@ category: legal
 
 # CAR-TER Privacy Policy
 
-**Effective date:** October 28, 2026
+**Effective date:** November 15, 2026
 
-CAR-TER ("the app") is a JSON-driven remote-control app for iOS. This policy explains what data the app and its optional cloud service handle. The short version: **the app collects nothing that identifies you.** Your layouts and control traffic go only to a server you run (or, with the optional paid Connect+ feature, through our relay, described below). The one thing the app sends us on its own is **anonymous usage counts** — how many times the app was opened, which kinds of controls get used, whether a layout used a local server or Connect+ — with no identifiers, content, or location, and you can switch it off (see "Anonymous usage statistics"). If you connect an AI app, a copy of how your layouts are built goes to our cloud service so that AI can work on them (see "AI connector").
+CAR-TER ("the app") is a JSON-driven remote-control app for iOS. This policy explains what data the app and its optional cloud service handle. The short version: **the app never asks who you are, and it does not track you.** Your layouts and control traffic go only to a server you run (or, with the optional paid Connect+ feature, through our relay, described below). The one thing the app sends us on its own is **anonymous usage counts** — how many times the app was opened, which kinds of controls get used, whether a layout used a local server or Connect+ — with no identifiers, content, or location, and you can switch it off (see "Anonymous usage statistics"). If you connect an AI app, a copy of how your layouts are built goes to our cloud service so that AI can work on them (see "AI connector").
 
 ## Default use (no account, self-hosted)
 
 When you use CAR-TER with your own MeshSocket server:
 
-- The app connects **only to the server address you enter**. Your commands, telemetry, and chat messages travel between your device and your server. They are never sent to the developer.
+- Your commands, telemetry, and chat messages travel **only between your device and the server address you enter**. They are never sent to the developer.
 - Layouts, chat history, and app preferences (such as your last-opened layout and first-run state) are stored **locally on your device**. We cannot see them.
 - The app does **not** collect personal information, does **not** track you, and does **not** include advertising identifiers. The only analytics are the anonymous counts described below, which you can turn off.
 - The optional **camera control** runs entirely on your device and only when you tap to start it. Scanned codes, recognized text, and snapshots travel **only to the server you configured** — never to the developer — and the app does not store them.
@@ -55,17 +55,25 @@ Nothing below happens until you connect an AI app (for example Claude or ChatGPT
 
 - **What is copied to CAR-TER cloud** (`ai.carterbeaudoin.net`, hosted on Amazon Web Services): how your layouts are built (tabs, controls, labels, colours, the sources they read), the fields of your stores but **never the entries you typed**, which phone readings and widgets exist, the asks and hand-offs you send to your AI, the changes your AI proposes, and wireframe pictures of them (kept 7 days). Passwords and keys stay on your phone: layouts carry only placeholder names for them.
 - **Who can read it**: only the AI apps you approved on this phone, each with its own sign-in that you can revoke. Changes an AI proposes reach your phone as suggestions; anything that adds a new outgoing connection waits for you to allow it.
-- **Service log**: for reliability we log each AI request's tool name, timing and outcome against a salted hash of your space, never its content; these rows expire after 90 days.
+- **Service log**: for reliability we log each AI request's tool name, timing and outcome against a salted hash of your space, never its content; these rows expire after 90 days. If you turn on **Include my AI sessions** in Settings → Privacy & Data (off by default), the app also sends that day's random usage token with its AI requests, so a day's usage counts and AI requests can be counted together.
 - **Turning it off**: disconnect an AI on the AI page in Settings, or tap **Delete my cloud copy** there to remove the whole copy and disconnect every AI. Your layouts and entries stay on your phone.
 
 ## Rooms (live sharing)
 
 When you share a layout as a Room or join one, the layout and its control changes, plus the display name you choose for the Room, travel through our relay to everyone in that Room. If the invite includes a room key, that traffic is end-to-end encrypted and the relay cannot read it; without one it is not. Leave the Room to stop.
 
+## Direct link (hub video and audio)
+
+A video control or hub audio can use a direct link: the stream goes straight between your hub and your phone, encrypted, and not through our servers. To find a path between them, your phone and your hub ask a public STUN server (Cloudflare's or Google's) for their own network address, so that server sees your IP address. The link is set up through your Room.
+
+## Feedback
+
+If you send feedback from the app, we receive your message, the app and iOS version, the device model, whether it is the App Store or Beta app, and your email address only if you add one so we can reply. Feedback is not stored with usage counts. To have it deleted, contact us at the address below.
+
 ## Payments and push notifications
 
 - **Purchases** are handled entirely by **Apple** through the App Store. The app never receives or stores your payment details. We validate Apple's purchase receipt only to confirm your Connect+ entitlement.
-- **Push notifications** are delivered through **Apple's Push Notification service (APNs)**, acting as a processor on our behalf. The app keeps up to 200 recent notifications locally on your device for Layout Info → Notifications. Opening a layout marks its notifications read; you can delete individual notifications or that layout's history there. Notification text is never sent with usage counts.
+- **Push notifications** are delivered through **Apple's Push Notification service (APNs)**, acting as a processor on our behalf. A hub's notification can show a picture from a web address the hub names; your phone downloads it from that address. The app keeps up to 200 recent notifications locally on your device for Layout Info → Notifications. Opening a layout marks its notifications read; you can delete individual notifications or that layout's history there. Notification text is never sent with usage counts.
 
 ## Data retention and deletion
 

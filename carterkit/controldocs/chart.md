@@ -198,6 +198,74 @@ fields:
     summary: "How many recent points are kept"
     does: "Caps a streaming series at 10 to 1000 points so the oldest drop off as new ones are appended."
     group: chartConfig
+  - name: history
+    title: Hub history
+    tab: data
+    simple: hide
+    type: object
+    description: "A time range asked of the hub's history (carterkit hub.history / hub.record): {hub, series, ranges, default, limit}. When the chart appears and when a range is picked it sends history_query for each series and draws the reply as [t, v] points on a time axis; streamed appends extend it. No reply keeps what the chart shows. See [[#Hub history]]."
+    summary: Load past readings from the hub
+    does: "Asks the hub for the chosen time range of each named series when the chart appears, draws it along a time axis, and keeps adding live readings to its end."
+    since: next
+  - name: hub
+    group: history
+    title: Hub
+    tab: data
+    simple: hide
+    type: string
+    description: "The hub's target_name the query is routed to. Absent: the one hub on the layout's channel; with several hubs on the channel, name it."
+    summary: Which hub keeps the history
+    does: "Sends the history request to the hub with this name instead of the only hub on the channel."
+    since: next
+  - name: series
+    group: history
+    edit: list
+    title: Series
+    tab: data
+    simple: hide
+    type: string[]
+    description: "Hub series ids (hub.history / hub.record names), up to 4; each is drawn as the chart series of the same name, keeping its type and color from the dataset. A bare string is one series."
+    summary: Which of the hub's recorded series to draw
+    does: "Draws one line per listed hub series, e.g. temp and humidity, named as the hub records them."
+    since: next
+  - name: ranges
+    group: history
+    edit: list
+    title: Ranges
+    tab: data
+    simple: hide
+    type: string[]
+    description: "The ranges offered in a row under the plot, written as a number and a unit: m minutes, h hours, d days, w weeks, y years (15m, 1h, 1d, 7d, 30d). One range or none hides the row."
+    summary: The time ranges you can switch between
+    does: "Shows these ranges as a row of segments under the chart; picking one loads that span from the hub."
+    since: next
+  - name: default
+    group: history
+    title: First range
+    tab: data
+    simple: hide
+    type: string
+    default: 1d
+    description: "The range shown before one is picked, in the same form as ranges. Absent: the first of ranges, else 1d."
+    summary: The range shown when the chart opens
+    does: "Loads this span first, e.g. 1d for the last day, until another range is picked."
+    since: next
+  - name: limit
+    group: history
+    edit: scrub
+    depth: hold
+    title: Points per series
+    tab: data
+    simple: hide
+    min: 10
+    max: 5000
+    step: 10
+    type: number
+    default: 500
+    description: "Points asked for per series; the hub averages the range into this many buckets (10-5000)."
+    summary: How detailed the loaded line is
+    does: "Asks the hub for at most this many points per series, so a long range arrives averaged rather than in full."
+    since: next
   - name: negativeColor
     tab: style
     type: color
@@ -474,6 +542,7 @@ Inherits all [[control-def|shared fields]]. Key fields:
 | `glowRadius` | number | `0` | Soft glow behind bars, lines and points in their own colours, 0–30 pt (the same attribute on every control that has it) |
 | `lineCap` | enum | `round` | End shape of the lines: `round`, `butt` or `square` (the same attribute on every control that has it) |
 | `formatValue` | string | — | Formatter for axis + readout numbers |
+| `history` | object | — | A time range loaded from the hub's history, with a range row — see [[#Hub history]] |
 
 ## ChartConfig
 
@@ -588,6 +657,40 @@ and the device merges it into the stored dataset, trimmed to `maxPoints`:
 Forms: `{"CPU": 63.2}` (per-series by name — unknown names create new series),
 `[63.2, 41.0]` (positional), or a bare number (first series). The optional
 `category` string appends an x label alongside.
+
+On a chart showing a [[#Hub history]] range the x axis is time: each append lands as a
+`[t, value]` point (`t` from the payload's optional `"t"` in unix seconds, else the phone's
+clock) and the series keeps the range's span instead of `maxPoints`.
+
+## Hub history
+
+A chart with `history` asks its hub for a time range of recorded readings: when it comes on
+screen, when the layout's link comes up, and when a range is picked in the row under the plot.
+Hubs serve it with carterkit's `hub.history(series, fn)` provider or the built-in
+`hub.record(series, value)` store.
+
+```json
+"history": { "hub": "home-hub", "series": ["temp"], "ranges": ["1h", "1d", "7d", "30d"], "default": "1d" }
+```
+
+**Request.** One routed request per series: `route_msg` to `history.hub` (else the one hub on
+the channel) with type `history_query` and payload
+`{"msg_type": "history_query", "series": "temp", "from": <unix s>, "to": <unix s>, "limit": 500, "downsample": "auto"}`.
+
+**Reply.** `{"ok": true, "series": "temp", "points": [[t, v], ...], "cursor": null, "truncated": false, "step": 120}`;
+the hub averages the range into `limit` buckets (`step` seconds wide). A truncated reply's
+`cursor` fetches the rest (up to 3 pages). `{"ok": false, "error": "unknown-series" | "range-too-large" | "busy"}`
+and event series (`events`) draw nothing.
+
+**Drawing.** The loaded range becomes the dataset: one `points` series per hub series, named
+as the hub names it, keeping the `type` and `color` a same-named series had (so a
+`defaultValue` can style it); categories are dropped and the axis shows clock times (a day
+and a half or less) or dates. Streamed appends then extend it (see Streaming Append).
+
+**No answer.** With the link down, no hub to ask, no reply within 5 s or an error, the chart
+keeps what it shows; it asks twice more ten seconds apart, and again the next time it
+appears. Errors are listed in the layout's connection log. A range drawn in the last 30 s is
+not asked for again.
 
 ## Examples
 
@@ -724,6 +827,24 @@ Demonstrates `maxPoints` and the append push: each tick adds a reading, and the 
   "sync": [{ "method": "meshsocket", "type": "listen", "event": "broadcast", "filter": { "msg_type": "cpu_tick" }, "valuePath": "append" }]
 }
 ```
+
+### Temperature history with a range row
+Demonstrates `history`: the chart loads the last day of the hub's `temp` series on a time axis, the row under it switches to the last hour, week or month, and `temp_tick` appends extend the line.
+```json
+{
+  "type": "chart",
+  "id": "temp-history",
+  "position": [0, 0],
+  "span": [3, 4],
+  "label": "Temperature",
+  "formatValue": "%.1f°",
+  "chartConfig": { "defaultType": "line", "smooth": true },
+  "history": { "series": ["temp"], "ranges": ["1h", "1d", "7d", "30d"], "default": "1d" },
+  "defaultValue": "{\"series\":[{\"name\":\"temp\",\"type\":\"line\"}]}",
+  "sync": [{ "method": "meshsocket", "type": "listen", "event": "broadcast", "filter": { "msg_type": "temp_tick" }, "valuePath": "chart" }]
+}
+```
+The hub records and streams each reading: `hub.record("temp", 21.5)` and a broadcast `{"msg_type": "temp_tick", "chart": {"append": {"temp": 21.5}}}`.
 
 ### Glow, line ends and thick lines
 Demonstrates `glowRadius`, `lineCap`, `lineWidth` and `tint`: a thick glowing line with flat ends.

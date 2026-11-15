@@ -14,7 +14,7 @@ All notable changes to **carterkit** are documented here. This project follows
 ### Changed
 
 - The link contract is re-vendored from CAR-TER 391f18eb: a glance link carries `big` and `press`.
-- ControlDocs re-pinned to CAR-TER 8b5a6d03 (Cards `rows` input example, list and carousel doc fixes, `video` doc updates); `typed.py` and `schema.json` regenerated.
+- ControlDocs re-pinned to CAR-TER d5e4af10, the 2.0.1 release candidate: the new `model3d` control (since: next, Pro), hub history on `chart` and `sparkline`, the Cards `rows` input example, list and carousel doc fixes and `video` doc updates; `typed.py` and `schema.json` regenerated.
 
 ## [0.23.3] — 2026-11-15
 

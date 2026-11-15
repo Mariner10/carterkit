@@ -108,6 +108,7 @@
             "logConsole",
             "long-press",
             "map",
+            "model3d",
             "navigation",
             "picker",
             "pieChart",
@@ -1290,6 +1291,30 @@
                 "x-carter-type": "number",
                 "description": "Rolling window applied to {'append': \u2026} pushes"
               },
+              "history": {
+                "x-carter-type": "object",
+                "description": "A time range asked of the hub's history (carterkit hub.history / hub.record): {hub, series, ranges, default, limit}. When the chart appears and when a range is picked it sends history_query for each series and draws the reply as [t, v] points on a time axis; streamed appends extend it. No reply keeps what the chart shows. See [[#Hub history]]."
+              },
+              "hub": {
+                "x-carter-type": "string",
+                "description": "The hub's target_name the query is routed to. Absent: the one hub on the layout's channel; with several hubs on the channel, name it."
+              },
+              "series": {
+                "x-carter-type": "string[]",
+                "description": "Hub series ids (hub.history / hub.record names), up to 4; each is drawn as the chart series of the same name, keeping its type and color from the dataset. A bare string is one series."
+              },
+              "ranges": {
+                "x-carter-type": "string[]",
+                "description": "The ranges offered in a row under the plot, written as a number and a unit: m minutes, h hours, d days, w weeks, y years (15m, 1h, 1d, 7d, 30d). One range or none hides the row."
+              },
+              "default": {
+                "x-carter-type": "string",
+                "description": "The range shown before one is picked, in the same form as ranges. Absent: the first of ranges, else 1d."
+              },
+              "limit": {
+                "x-carter-type": "number",
+                "description": "Points asked for per series; the hub averages the range into this many buckets (10-5000)."
+              },
               "negativeColor": {
                 "x-carter-type": "color",
                 "description": "Falling waterfall delta"
@@ -1897,7 +1922,8 @@
                   "statTile",
                   "keyValue",
                   "airplay",
-                  "video"
+                  "video",
+                  "model3d"
                 ]
               },
               "id": {
@@ -5046,6 +5072,135 @@
           "if": {
             "properties": {
               "type": {
+                "const": "model3d"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "label": {
+                "x-carter-type": "string",
+                "description": "Header label above the model"
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
+              },
+              "model": {
+                "x-carter-type": "string",
+                "description": "URL of a model (STL binary or ASCII, PLY, USDZ) or a point cloud (PLY without faces, XYZ/PTS/CSV text, uncompressed LAS): https, data: (up to 512 KB) or file:. hub:// files are accepted and show as not available yet"
+              },
+              "tint": {
+                "x-carter-type": "color",
+                "description": "Colour of the model (unset = clay grey); a USDZ model and a coloured PLY keep their own colours"
+              },
+              "finish": {
+                "x-carter-type": "enum",
+                "description": "How the model's surface takes the light; a USDZ model keeps its own materials",
+                "examples": [
+                  "matte",
+                  "satin",
+                  "gloss",
+                  "metal"
+                ]
+              },
+              "pointColor": {
+                "x-carter-type": "enum",
+                "description": "How points are coloured; auto uses the scan's own colours, else height",
+                "examples": [
+                  "auto",
+                  "height",
+                  "intensity",
+                  "solid"
+                ]
+              },
+              "pointSize": {
+                "x-carter-type": "number",
+                "description": "Point size as a multiple of the automatic size"
+              },
+              "extent": {
+                "x-carter-type": "number",
+                "description": "With no model file, the half-width of the space live points are shown in, in their units (a LiDAR's range); unset fits the points"
+              },
+              "hideBackground": {
+                "x-carter-type": "bool",
+                "description": "Remove the card behind the model"
+              },
+              "camera": {
+                "x-carter-type": "enum",
+                "description": "orbit lets a drag turn the view and a pinch zoom; fixed keeps the starting view",
+                "examples": [
+                  "orbit",
+                  "fixed"
+                ]
+              },
+              "azimuth": {
+                "x-carter-type": "number",
+                "description": "Where the view starts around the up axis, in degrees"
+              },
+              "elevation": {
+                "x-carter-type": "number",
+                "description": "How far above the horizon the view starts, in degrees"
+              },
+              "upAxis": {
+                "x-carter-type": "enum",
+                "description": "The file's up axis; auto reads STL, LAS and XYZ as Z-up and USDZ and PLY as Y-up",
+                "examples": [
+                  "auto",
+                  "y",
+                  "z"
+                ]
+              },
+              "model3dConfig": {
+                "x-carter-type": "object",
+                "description": "grouped config object (see grouped fields)"
+              },
+              "cornerRadius": {
+                "x-carter-type": "number",
+                "description": "Control corner radius"
+              },
+              "controlPadding": {
+                "x-carter-type": "number",
+                "description": "Internal padding"
+              },
+              "surfacePrimary": {
+                "x-carter-type": "color",
+                "description": "Background fill"
+              },
+              "accentColor": {
+                "x-carter-type": "color",
+                "description": "Accent/tint color"
+              },
+              "foregroundColor": {
+                "x-carter-type": "color",
+                "description": "Primary text color"
+              },
+              "secondaryColor": {
+                "x-carter-type": "color",
+                "description": "Secondary text color"
+              },
+              "borderColor": {
+                "x-carter-type": "color",
+                "description": "Border color"
+              },
+              "borderWidth": {
+                "x-carter-type": "number",
+                "description": "Border width"
+              },
+              "labelFontSize": {
+                "x-carter-type": "number",
+                "description": "Label text size"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
                 "const": "navigation"
               }
             },
@@ -6540,6 +6695,22 @@
               "label": {
                 "x-carter-type": "string",
                 "description": "Header label (also shows latest value)"
+              },
+              "history": {
+                "x-carter-type": "object",
+                "description": "A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. See [[chart#Hub history]]."
+              },
+              "hub": {
+                "x-carter-type": "string",
+                "description": "The hub's target_name the query is routed to. Absent: the one hub on the layout's channel."
+              },
+              "series": {
+                "x-carter-type": "string",
+                "description": "The hub series id (a hub.history / hub.record name). A list uses its first entry."
+              },
+              "default": {
+                "x-carter-type": "string",
+                "description": "How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d."
               },
               "defaultValue": {
                 "x-carter-type": "array",

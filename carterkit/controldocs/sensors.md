@@ -28,6 +28,7 @@ keys:
   - { sensor: motion.yaw, name: Yaw, valueType: measurement, unit: degrees }
   - { sensor: motion.accel, name: Acceleration, valueType: measurement, unit: gravity }
   - { sensor: motion.rotation, name: Rotation rate, valueType: measurement, unit: "°/s" }
+  - { sensor: motion.attitude, name: Attitude, valueType: json }
   - { sensor: barometer, name: Air pressure, valueType: measurement, unit: kilopascals }
   - { sensor: barometer.pressure, name: Air pressure (explicit), valueType: measurement, unit: kilopascals }
   - { sensor: barometer.altitude, name: Relative altitude, valueType: measurement, unit: meters }
@@ -98,11 +99,16 @@ Demonstrates `sensor: "motion.roll"`: a gauge that tilts with the phone's roll, 
 | Pipeline | `value` means | Other keys |
 |---|---|---|
 | `heading` | Magnetic heading, 0–360° | `magnetic`, `trueHeading`, `accuracy`, `cardinal` ("WNW") |
-| `motion` | Pitch, degrees | `pitch`, `roll`, `yaw`, `accel` (g), `rotation` (°/s) |
+| `motion` | Pitch, degrees | `pitch`, `roll`, `yaw`, `accel` (g), `rotation` (°/s), `attitude` (quaternion) |
 | `barometer` | Pressure, kPa | `pressure`, `altitude` (relative m) |
 | `device` | Battery, 0–100 | `battery`, `state`, `thermal`, `lowPower`, `brightness` |
 | `audio` | Loudness, 0–100 rel. dB | `level`, `dbfs`, `peak` |
 | `location` | Speed, km/h | `latitude`, `longitude`, `speed` (m/s), `speedKmh`, `speedMph`, `course`, `altitude`, `accuracy`, `timestamp_ms` |
+
+`motion.attitude` is the phone's whole turn as a quaternion `[x, y, z, w]` (Z up,
+the frame [[model3d]] uses), so `{ "method": "sensor", "sensor": "motion.attitude" }`
+turns a 3D model with the phone. It is a JSON array, not a number: a [[model3d]]
+reads it, a gauge or label does not.
 
 Every key's friendly name, value type and unit is the `keys` table in this
 page's front matter (see [[values]]); the app's capability catalog is checked
