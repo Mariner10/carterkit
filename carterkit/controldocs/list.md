@@ -273,7 +273,8 @@ fields:
     since: next
     simple: hide
     tab: data
-    type: any
+    type: string
+    edit: inline
     description: "On a control inside a strip's itemTemplate: the item's value it starts at and follows when the hub patches that item, usually \"{{item.value}}\". A drag by the user wins for 600 ms."
     summary: The item value this control shows
     does: "Keeps this control (a slider) at its item's value, so the hub moving one item moves only that item's control."
@@ -435,6 +436,14 @@ fields:
     summary: Show the column names above the rows
     does: "Shows or hides the row of column names above a column table."
 themeFields:
+  - use: labelFontSize
+    since: next
+    summary: Size of the row text
+    does: Sets the row text size from 8 to 24 pt.
+  - use: secondaryColor
+    since: next
+    summary: The softer text color
+    does: Colors the subtitles and column names.
   - name: cardPadding
     unit: pt
     title: Card padding
@@ -816,11 +825,11 @@ The hub answers `gallery_pages` exactly as for rows (see [[#Paging]]); the grid 
 ### Two lists, one search box
 Shows one `role: search` text input driving a table. Intended effect: typing in the box narrows the rows to those whose name or room contains the text; clearing it brings every row back.
 ```json
-{ "type": "textInput", "id": "find", "position": [0, 0], "span": [1, 4], "role": "search" }
-```
-```json
 { "type": "list", "id": "devices", "position": [1, 0], "span": [4, 4], "search": "find", "searchFields": ["name", "room"],
   "listColumns": [ { "key": "name", "label": "Name" }, { "key": "room", "label": "Room" } ] }
+```
+```json
+{ "type": "textInput", "id": "find", "position": [0, 0], "span": [1, 4], "role": "search" }
 ```
 
 ### Device status list

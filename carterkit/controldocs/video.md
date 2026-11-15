@@ -62,13 +62,27 @@ themeFields:
   - use: cornerRadius
     summary: How round the card corners are
     does: Rounds the control's card corners from 0 to 30 pt (default 12).
+  - use: controlPadding
+    summary: The gap between card edge and picture
+    does: Sets the space inside the card around the picture from 0 to 24 pt (default 8).
   - use: surfacePrimary
     does: Fills the card behind the video with this color, default a faint white wash.
+  - use: secondaryColor
+    summary: The color of the title
+    does: Colors the label above the video, default a soft white.
   - use: borderColor
     summary: The card's outline color
     does: Draws the card's outline in this color, default a faint white.
   - use: borderWidth
     does: Sets the outline thickness from 0 to 5 pt (default 1).
+  - use: labelFontSize
+    does: Sets the label text size from 8 to 24 pt (default 12).
+colorSlots:
+  - slot: label
+    default: secondaryColor
+    since: next
+    summary: The color of the title
+    does: Colors the label above the video; until set it keeps the theme's secondary text color.
 ---
 
 # Video
@@ -118,6 +132,19 @@ Inherits all [[shared-fields]]. Key fields:
   "source": "printer",
   "fit": "fit",
   "hideLabel": true
+}
+```
+
+### Default camera, tinted card
+```json
+{
+  "type": "video",
+  "id": "cam",
+  "position": [0, 0],
+  "span": [4, 3],
+  "label": "Hub camera",
+  "backgroundColor": "#1E3A8A",
+  "backgroundCornerRadius": 20
 }
 ```
 

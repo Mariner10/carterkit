@@ -347,7 +347,7 @@ class ScopeControls:
         pulse: Any = None,
         fallback: Any = None,
         itemTemplate: _Obj | None = None,
-        cardColumns: Any | None = None,
+        cardColumns: _Num | None = None,
         cardStyle: _Str | None = None,
         categoryField: _Str | None = None,
         itemSpacing: _Num | None = None,
@@ -360,8 +360,8 @@ class ScopeControls:
 
         Fields:
             itemTemplate (object): A group definition ({grid, children}) drawn once per card; {{item.<field>}} in its children is replaced from that row. With grid.scale auto a card whose group is 1x5 holding a 3x15 inner grid draws its children at 1/3. Absent: the docs-browser card. Does: Lays out each card as its own small grid of controls filled in from that row; the inner grid shrinks to fit the card.
-            cardColumns (int): Cards side by side, 1-3 (default: 1 for the docs browser, else as many as the width fits). Does: Sets one to three columns of cards.
-            cardStyle (string, default tile): The card look: tile (flat rounded tiles), glass (frosted cards) or hero (large preview above the name). Does: Switches every card between the tile, glass and hero looks. Values: tile, glass, hero.
+            cardColumns (number): Cards side by side, 1-3 (default: 1 for the docs browser, else as many as the width fits). Does: Sets one to three columns of cards.
+            cardStyle (string, default tile): The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols; the template controls and bindings stay. Does: Switches every card between the tile, glass and hero looks. Values: tile, glass, hero.
             categoryField (string): The row field cards are grouped under, with a header per value (docs browser: group). Does: Puts a header above each run of cards that share this field.
             itemSpacing (number, default 8): Points between cards (0-64). Does: Widens or tightens the space between cards.
             search (string, default builtin): builtin: the list's own search box (default for old layouts); none: no filtering; or the id of a search box control that filters this list. Does: Points the cards at their own box, at none, or at a separate search box control. Values: builtin, none.
@@ -1418,7 +1418,7 @@ class ScopeControls:
         snap: Literal['none', 'item'] | None = None,
         edge: Literal['soft', 'none'] | None = None,
         itemColumns: _Num | None = None,
-        valueFrom: Any | None = None,
+        valueFrom: _Str | None = None,
         itemSpacing: _Num | None = None,
         itemStyle: Literal['plain', 'card'] | None = None,
         itemLayout: Literal['rows', 'grid'] | None = None,
@@ -1460,7 +1460,7 @@ class ScopeControls:
             snap (enum, default none): Strip: where a scroll comes to rest. none: anywhere. item: an item's edge lines up with the strip's start. Does: Makes a sideways strip settle with an item at its start, instead of stopping wherever it slows. Values: none = stops anywhere, item = settles on an item.
             edge (enum, default soft): Strip: items soften toward the strip's ends (the scroller engine's helper). none: a hard edge. Does: Softens the items that run off either end of the strip, or leaves them cut square. Values: soft = items soften at the ends, none = items are cut at the ends.
             itemColumns (number, default 1): Strip: an item's width in grid columns of the list's own width (default 1). Does: Sets how many of the list's columns one item takes; at least a finger wide.
-            valueFrom (any): On a control inside a strip's itemTemplate: the item's value it starts at and follows when the hub patches that item, usually \\"{{item.value}}\\". A drag by the user wins for 600 ms. Does: Keeps this control (a slider) at its item's value, so the hub moving one item moves only that item's control.
+            valueFrom (string): On a control inside a strip's itemTemplate: the item's value it starts at and follows when the hub patches that item, usually \\"{{item.value}}\\". A drag by the user wins for 600 ms. Does: Keeps this control (a slider) at its item's value, so the hub moving one item moves only that item's control.
             itemSpacing (number, default 2): Points between rows (0-64, default 2), and between the cards of a card grid (itemLayout: grid). Does: Opens up space between rows, so card-style rows stand apart from each other.
             itemStyle (enum, default plain): plain: rows sit inside the list's card. card: each itemTemplate row draws its template group's own card (fill, corners, theme), so rows read as separate cards; pair it with hideBackground: true and an itemSpacing. See [[#Card rows]]. Does: Gives every templated row a card of its own, styled by the template's theme, instead of lines inside one list card. Values: plain = rows sit inside the list's own card, as before, card = each templated row is its own card, styled by the template group.
             itemLayout (enum, default rows): rows: one templated row per line. grid: the itemTemplate rows as cards side by side, as many columns as keep each card 150 pt wide or more, at most 3 (2 on a phone-wide list, 3 on an iPad or in landscape, 1 on a list too narrow for two), itemSpacing apart; paging, search, row taps and itemStyle work as in rows. Needs an itemTemplate: column rows stay one per line. Any other value is rows. See [[#Card grid]]. Does: Lays the templated rows out as a grid of cards, 2 or 3 to a line by the list's width, scrolling and loading as the rows do. Values: rows = one templated row per line, as before, grid = templated rows as cards side by side, 2 or 3 columns by the list's width.
@@ -3038,7 +3038,7 @@ class BuildControls:
         position: Sequence[int] | None = None,
         span: Sequence[int] | None = None,
         itemTemplate: _Obj | None = None,
-        cardColumns: Any | None = None,
+        cardColumns: _Num | None = None,
         cardStyle: _Str | None = None,
         categoryField: _Str | None = None,
         itemSpacing: _Num | None = None,
@@ -3051,8 +3051,8 @@ class BuildControls:
 
         Fields:
             itemTemplate (object): A group definition ({grid, children}) drawn once per card; {{item.<field>}} in its children is replaced from that row. With grid.scale auto a card whose group is 1x5 holding a 3x15 inner grid draws its children at 1/3. Absent: the docs-browser card. Does: Lays out each card as its own small grid of controls filled in from that row; the inner grid shrinks to fit the card.
-            cardColumns (int): Cards side by side, 1-3 (default: 1 for the docs browser, else as many as the width fits). Does: Sets one to three columns of cards.
-            cardStyle (string, default tile): The card look: tile (flat rounded tiles), glass (frosted cards) or hero (large preview above the name). Does: Switches every card between the tile, glass and hero looks. Values: tile, glass, hero.
+            cardColumns (number): Cards side by side, 1-3 (default: 1 for the docs browser, else as many as the width fits). Does: Sets one to three columns of cards.
+            cardStyle (string, default tile): The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols; the template controls and bindings stay. Does: Switches every card between the tile, glass and hero looks. Values: tile, glass, hero.
             categoryField (string): The row field cards are grouped under, with a header per value (docs browser: group). Does: Puts a header above each run of cards that share this field.
             itemSpacing (number, default 8): Points between cards (0-64). Does: Widens or tightens the space between cards.
             search (string, default builtin): builtin: the list's own search box (default for old layouts); none: no filtering; or the id of a search box control that filters this list. Does: Points the cards at their own box, at none, or at a separate search box control. Values: builtin, none.
@@ -3894,7 +3894,7 @@ class BuildControls:
         snap: Literal['none', 'item'] | None = None,
         edge: Literal['soft', 'none'] | None = None,
         itemColumns: _Num | None = None,
-        valueFrom: Any | None = None,
+        valueFrom: _Str | None = None,
         itemSpacing: _Num | None = None,
         itemStyle: Literal['plain', 'card'] | None = None,
         itemLayout: Literal['rows', 'grid'] | None = None,
@@ -3937,7 +3937,7 @@ class BuildControls:
             snap (enum, default none): Strip: where a scroll comes to rest. none: anywhere. item: an item's edge lines up with the strip's start. Does: Makes a sideways strip settle with an item at its start, instead of stopping wherever it slows. Values: none = stops anywhere, item = settles on an item.
             edge (enum, default soft): Strip: items soften toward the strip's ends (the scroller engine's helper). none: a hard edge. Does: Softens the items that run off either end of the strip, or leaves them cut square. Values: soft = items soften at the ends, none = items are cut at the ends.
             itemColumns (number, default 1): Strip: an item's width in grid columns of the list's own width (default 1). Does: Sets how many of the list's columns one item takes; at least a finger wide.
-            valueFrom (any): On a control inside a strip's itemTemplate: the item's value it starts at and follows when the hub patches that item, usually \\"{{item.value}}\\". A drag by the user wins for 600 ms. Does: Keeps this control (a slider) at its item's value, so the hub moving one item moves only that item's control.
+            valueFrom (string): On a control inside a strip's itemTemplate: the item's value it starts at and follows when the hub patches that item, usually \\"{{item.value}}\\". A drag by the user wins for 600 ms. Does: Keeps this control (a slider) at its item's value, so the hub moving one item moves only that item's control.
             itemSpacing (number, default 2): Points between rows (0-64, default 2), and between the cards of a card grid (itemLayout: grid). Does: Opens up space between rows, so card-style rows stand apart from each other.
             itemStyle (enum, default plain): plain: rows sit inside the list's card. card: each itemTemplate row draws its template group's own card (fill, corners, theme), so rows read as separate cards; pair it with hideBackground: true and an itemSpacing. See [[#Card rows]]. Does: Gives every templated row a card of its own, styled by the template's theme, instead of lines inside one list card. Values: plain = rows sit inside the list's own card, as before, card = each templated row is its own card, styled by the template group.
             itemLayout (enum, default rows): rows: one templated row per line. grid: the itemTemplate rows as cards side by side, as many columns as keep each card 150 pt wide or more, at most 3 (2 on a phone-wide list, 3 on an iPad or in landscape, 1 on a list too narrow for two), itemSpacing apart; paging, search, row taps and itemStyle work as in rows. Needs an itemTemplate: column rows stay one per line. Any other value is rows. See [[#Card grid]]. Does: Lays the templated rows out as a grid of cards, 2 or 3 to a line by the list's width, scrolling and loading as the rows do. Values: rows = one templated row per line, as before, grid = templated rows as cards side by side, 2 or 3 columns by the list's width.

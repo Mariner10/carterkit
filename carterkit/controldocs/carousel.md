@@ -111,14 +111,12 @@ fields:
     does: "Supplies the list of pages; each group definition becomes one swipeable page holding its own controls."
   - name: itemsFrom
     since: next
-    chip: Panels
     type: string
     description: Id of the list control the hub fills with the items to page through
     summary: Makes one page for every item the hub sends
     does: "Draws one page per row the named list control holds, each from the carousel's itemTemplate with its {{item.field}} filled in; with no items yet the static pages stay."
   - name: itemTemplate
     since: next
-    chip: Panels
     type: object
     description: The page drawn for every hub item (a group whose controls use {{item.field}})
     summary: The shape every hub-fed page takes

@@ -1054,12 +1054,12 @@
                 "description": "A group definition ({grid, children}) drawn once per card; {{item.<field>}} in its children is replaced from that row. With grid.scale auto a card whose group is 1x5 holding a 3x15 inner grid draws its children at 1/3. Absent: the docs-browser card."
               },
               "cardColumns": {
-                "x-carter-type": "int",
+                "x-carter-type": "number",
                 "description": "Cards side by side, 1-3 (default: 1 for the docs browser, else as many as the width fits)."
               },
               "cardStyle": {
                 "x-carter-type": "string",
-                "description": "The card look: tile (flat rounded tiles), glass (frosted cards) or hero (large preview above the name)."
+                "description": "The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols; the template controls and bindings stay."
               },
               "categoryField": {
                 "x-carter-type": "string",
@@ -1896,7 +1896,8 @@
                   "symbol",
                   "statTile",
                   "keyValue",
-                  "airplay"
+                  "airplay",
+                  "video"
                 ]
               },
               "id": {
@@ -4524,7 +4525,7 @@
                 "description": "Strip: an item's width in grid columns of the list's own width (default 1)."
               },
               "valueFrom": {
-                "x-carter-type": "any",
+                "x-carter-type": "string",
                 "description": "On a control inside a strip's itemTemplate: the item's value it starts at and follows when the hub patches that item, usually \\\"{{item.value}}\\\". A drag by the user wins for 600 ms."
               },
               "itemSpacing": {
@@ -4597,6 +4598,14 @@
               "header": {
                 "x-carter-type": "bool",
                 "description": "Column tables (listColumns set): the sticky header row of column names. Default on."
+              },
+              "labelFontSize": {
+                "x-carter-type": "number",
+                "description": "Label text size"
+              },
+              "secondaryColor": {
+                "x-carter-type": "color",
+                "description": "Secondary text color"
               },
               "cardPadding": {
                 "x-carter-type": "number",
@@ -8178,9 +8187,17 @@
                 "x-carter-type": "number",
                 "description": "Control corner radius"
               },
+              "controlPadding": {
+                "x-carter-type": "number",
+                "description": "Internal padding"
+              },
               "surfacePrimary": {
                 "x-carter-type": "color",
                 "description": "Background fill"
+              },
+              "secondaryColor": {
+                "x-carter-type": "color",
+                "description": "Secondary text color"
               },
               "borderColor": {
                 "x-carter-type": "color",
@@ -8189,6 +8206,10 @@
               "borderWidth": {
                 "x-carter-type": "number",
                 "description": "Border width"
+              },
+              "labelFontSize": {
+                "x-carter-type": "number",
+                "description": "Label text size"
               }
             }
           }

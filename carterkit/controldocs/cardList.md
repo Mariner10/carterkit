@@ -30,6 +30,7 @@ io:
     from: [hub, mqtt, http, store]
     says: "rows: card rows for itemTemplate, a store's rows, or hub pages (paging)"
     reacts: one card per row, grouped by categoryField
+    example: [{"id": "item-1", "title": "Item 1"}]
     since: next
   - sample: {"nodes": [{"id": "item-1", "label": "Item 1", "group": "Row 1"}, {"id": "item-2", "label": "Item 2", "group": "Row 1"}, {"id": "item-3", "label": "Item 3", "group": "Row 2"}], "edges": []}
 fields:
@@ -48,7 +49,10 @@ fields:
     depth: hold
     since: next
     title: Columns
-    type: int
+    type: number
+    min: 1
+    max: 3
+    step: 1
     description: "Cards side by side, 1-3 (default: 1 for the docs browser, else as many as the width fits)."
     summary: How many cards sit side by side
     does: Sets one to three columns of cards.
@@ -63,7 +67,7 @@ fields:
     valueTitles: {"tile": "Tile", "glass": "Glass", "hero": "Hero"}
     valueSymbols: {"tile": "square", "glass": "square.fill.on.square.fill", "hero": "photo.on.rectangle"}
     default: tile
-    description: "The card look: tile (flat rounded tiles), glass (frosted cards) or hero (large preview above the name)."
+    description: "The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols; the template controls and bindings stay."
     summary: The look of each card
     does: Switches every card between the tile, glass and hero looks.
   - name: categoryField
@@ -80,6 +84,9 @@ fields:
     since: next
     title: Card spacing
     type: number
+    min: 0
+    max: 64
+    step: 1
     default: 8
     description: "Points between cards (0-64)."
     summary: Gap between cards

@@ -71,6 +71,7 @@ fields:
     does: "Switches between a plain field, a search field, or a tall multi-line field."
     valueHelp: {"default": "a plain single-line field with a rounded background", "search": "a field with a magnifying glass and a clear button", "multiline": "a tall field that grows for several lines of text"}
   - name: role
+    category: behaviour
     depth: hold
     tab: action
     type: enum
