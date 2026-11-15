@@ -63,9 +63,10 @@ def local_source(src: Path, pin: dict, tmp: str) -> Path:
 
 
 def vendored(d: Path) -> dict:
-    """The files carterkit carries: every *.md doc, the schema and the app's capabilities manifest."""
-    files = sorted(d.glob("*.md")) + sorted(d.glob("*.schema.json")) + sorted(d.glob("capabilities.json"))
-    return {p.name: p.read_bytes() for p in files}
+    """The files carterkit carries, by path under the docs dir: every *.md doc (subfolders such as
+    patterns/ and themes/ too), the schema and the app's capabilities manifest."""
+    files = sorted(d.rglob("*.md")) + sorted(d.rglob("*.schema.json")) + sorted(d.glob("capabilities.json"))
+    return {p.relative_to(d).as_posix(): p.read_bytes() for p in files}
 
 
 def main(argv=None) -> int:
@@ -113,6 +114,7 @@ def main(argv=None) -> int:
     for name in have:
         (dest / name).unlink()
     for name, data in src.items():
+        (dest / name).parent.mkdir(parents=True, exist_ok=True)
         (dest / name).write_bytes(data)
     print(f"vendored {len(src)} docs into {dest.name}/ at {pin['commit']}")
     return 0

@@ -7,7 +7,7 @@ intents: ["sleep log", "history of nights", "table of past readings", "daily log
 parts: [{"type": "chart", "role": "last 7 days"}, {"type": "list", "role": "rows with columns"}]
 surfaces: ["app"]
 theme: nordic-aurora
-rules: ["Chart first, table second: the chart answers “how is it going”, the table answers “what exactly”.", "Cap tables at about 7 rows; older history belongs to the server.", "Format numeric columns (decimal:1) so they align."]
+rules: ["Chart first, table second: the chart answers “how is it going”, the table answers “what exactly”.", "Cap tables at about 7 rows; older history belongs to the server.", "Format numeric columns (decimal:1) and set `align: numeric` so the figures line up in monospaced digits.", "A list with `listColumns` draws as a dense data table with a sticky header; add `rowStyle: inset` and `sectionField` (e.g. the week) for Settings-style groups."]
 exampleRef: intermediate/baby-monitor
 ---
 
@@ -22,7 +22,8 @@ A log is read far more than written. Lead with the trend, then give the exact ro
 
 - Chart first, table second: the chart answers “how is it going”, the table answers “what exactly”.
 - Cap tables at about 7 rows; older history belongs to the server.
-- Format numeric columns (decimal:1) so they align.
+- Format numeric columns (decimal:1) and set `align: numeric` so the figures line up in monospaced digits.
+- A list with `listColumns` draws as a dense data table with a sticky header; add `rowStyle: inset` and `sectionField` (e.g. the week) for Settings-style groups.
 
 ## Example
 
@@ -156,7 +157,8 @@ Derived from `layout-library/intermediate/baby-monitor`. Decodes as a full layou
             {
               "key": "hours",
               "label": "Hrs",
-              "format": "decimal:1"
+              "format": "decimal:1",
+              "align": "numeric"
             },
             {
               "key": "wakes",
