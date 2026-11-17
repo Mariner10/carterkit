@@ -396,3 +396,23 @@ def test_status_sensors_are_the_apps_sensor_kinds_and_null_is_absent():
         "controls.load.status[0]: status permissionDenied: sensor 'camera' is not one of heading, motion, barometer, "
         "device, audio, location"]
     assert problems(script(load={"status": [{"t": 0, "is": "ok", "sensor": None, "text": None}]})) == []
+
+
+def test_the_shape_grammar_as_built_by_kit_docs():
+    """controldocs.schema.json x-shapeGrammar (CAR-TER aif-2hguq.3): key-level ?, =literal, number lo to hi, color,
+    and a list's reference back to one of the shape's own keys."""
+    def run(value, shape):
+        p, w = [], []
+        drive._shape_problems(value, shape, "v", p, w)
+        return p, w
+    tree = {"items": [{"label": "text", "value": "number", "children?": ["items"]}]}
+    assert run({"items": [{"label": "a", "value": 1, "children": [{"label": "b", "value": 2}]}]}, tree) == ([], [])
+    assert run({"items": [{"label": "a", "value": 1, "children": [{"label": 3, "value": 2}]}]}, tree)[0] == [
+        "v.items[0].children[0].label: a number where the doc's shape says 'text'"]
+    assert run({}, {"paths?": [["number"]], "event": "=chat_response"}) == ([], ["v: no 'event' (the doc's shape has one)"])
+    assert run({"event": "chat_response"}, {"event": "=chat_response"}) == ([], [])
+    assert run({"event": "other"}, {"event": "=chat_response"})[0] == ["v.event: 'other' is not 'chat_response'"]
+    assert run({"o": 1.5}, {"o": "number 0 to 1"}) == ([], ["v.o: 1.5 is outside 0 to 1"])
+    assert run({"c": "#FF0000"}, {"c": "color?"}) == ([], [])
+    assert run({"c": 3}, {"c": "color?"})[0] == ["v.c: a number where the doc's shape says 'color?'"]
+    assert run({"p": [[1, 2]]}, {"p?": [["number"]]}) == ([], [])

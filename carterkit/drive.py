@@ -210,20 +210,25 @@ def _json_kind(v) -> str:
     return "null" if v is None else type(v).__name__
 
 
-# A shape leaf is a descriptor (ControlDocs io `shape`): "text", "number?", "hex?", "true?", "date or number",
-# "line|bar|area", "[lat, lng]", "any value", or a literal example (0, "accent"). A trailing "?" marks an optional key.
-_DESCRIPTOR_KINDS = {"number": {"number"}, "text": {"string"}, "hex": {"string"}, "symbol": {"string"},
-                     "id": {"string"}, "itemid": {"string"}, "node": {"string", "number"}, "true": {"bool"},
-                     "date": {"string", "number"}, "any": None}
+# The ControlDocs shape grammar (controldocs.schema.json x-shapeGrammar; CAR-TER tests/LayoutChecks/ShapeGrammar.swift):
+# words text, number, hex, color, symbol, id, itemId, node, true, date, "any value"; forms `word?`, `a|b|c`, `x or y`,
+# `number lo to hi`, `=literal`, `[lat, lng]`, `[[lat, lng]]`, in a list one of the shape's own keys (a reference
+# back), and the key `any key`. Optional sits on the word ("text?") for a word, on the key ("paths?": [...]) for a list
+# or object. Older docs also carry literal example values (0, "accent"); those are not checked.
+_DESCRIPTOR_KINDS = {"number": {"number"}, "text": {"string"}, "hex": {"string"}, "color": {"string"},
+                     "symbol": {"string"}, "id": {"string"}, "itemid": {"string"}, "node": {"string", "number"},
+                     "true": {"bool"}, "date": {"string", "number"}, "any": None}
 
 
 def _descriptor(leaf) -> tuple[Optional[set], bool, Optional[list]]:
-    """(accepted JSON kinds or None for any, optional, the choices of an a|b|c descriptor)."""
+    """(accepted JSON kinds or None for any, optional, the choices: of an a|b|c descriptor, or the one of =literal)."""
     if not isinstance(leaf, str):
         return ({"number"} if _is_number(leaf) else {_json_kind(leaf)}), False, None
     text = leaf.strip()
     optional = text.endswith("?")
     text = text.rstrip("?").strip()
+    if text.startswith("="):
+        return {"string"}, optional, [text[1:]]
     if "|" in text:
         return {"string"}, optional, [c.strip() for c in text.split("|")]
     if text.startswith("["):
@@ -232,38 +237,57 @@ def _descriptor(leaf) -> tuple[Optional[set], bool, Optional[list]]:
     for part in text.split(" or "):
         word = part.strip().split(" ")[0].lower()
         if word not in _DESCRIPTOR_KINDS:
-            return None, optional, None          # a literal example ("accent", "chat_response"): not checked
+            return None, optional, None          # a literal example in an older doc: not checked
         if _DESCRIPTOR_KINDS[word] is None:
             return None, optional, None
         kinds |= _DESCRIPTOR_KINDS[word]
     return kinds, optional, None
 
 
-def _shape_problems(value, shape, path: str, problems: list[str], warnings: list[str]) -> None:
+def _range(leaf) -> Optional[tuple[float, float]]:
+    """`number lo to hi`: the range, else None."""
+    import re
+    m = re.fullmatch(r"\s*number\s+(-?[\d.]+)\s+to\s+(-?[\d.]+)\s*\??\s*", leaf) if isinstance(leaf, str) else None
+    return (float(m.group(1)), float(m.group(2))) if m else None
+
+
+def _shape_problems(value, shape, path: str, problems: list[str], warnings: list[str],
+                    owners: tuple = ()) -> None:
     """`value` against the doc's `shape`: an object's keys by their descriptors (a missing required key is a warning,
-    the shapes being partial; a present key of another kind is a problem), a list's items against its first item."""
+    the shapes being partial; a present key of another kind is a problem), a list's items against its first item (a
+    string naming a key of an enclosing object, innermost first, follows that key's shape: treemap's children are
+    items)."""
     if isinstance(shape, dict):
         if not isinstance(value, dict):
             problems.append(f"{path}: a {_json_kind(value)} where the doc's shape has an object")
             return
         if list(shape) == ["any key"]:            # a map: every value against the one descriptor
             for key, item in value.items():
-                _shape_problems(item, shape["any key"], f"{path}.{key}", problems, warnings)
+                _shape_problems(item, shape["any key"], f"{path}.{key}", problems, warnings, owners + (shape,))
             return
-        for key, sub in shape.items():
-            optional = isinstance(sub, str) and sub.strip().endswith("?")
+        for raw_key, sub in shape.items():
+            key = raw_key[:-1] if raw_key.endswith("?") else raw_key
+            optional = raw_key.endswith("?") or (isinstance(sub, str) and sub.strip().endswith("?"))
             if key not in value:
                 if not optional:
                     warnings.append(f"{path}: no '{key}' (the doc's shape has one)")
             else:
-                _shape_problems(value[key], sub, f"{path}.{key}", problems, warnings)
+                _shape_problems(value[key], sub, f"{path}.{key}", problems, warnings, owners + (shape,))
         return
     if isinstance(shape, list):
         if not isinstance(value, list):
             problems.append(f"{path}: a {_json_kind(value)} where the doc's shape has a list")
-        elif shape:
-            for i, item in enumerate(value):
-                _shape_problems(item, shape[0], f"{path}[{i}]", problems, warnings)
+            return
+        if not shape:
+            return
+        item_shape = shape[0]
+        if isinstance(item_shape, str):
+            ref = next((v for o in reversed(owners) for k, v in o.items() if k.rstrip("?") == item_shape.strip()),
+                       None)
+            if ref is not None:                   # a reference back to one of the shape's own keys
+                item_shape = ref[0] if isinstance(ref, list) and ref else ref
+        for i, item in enumerate(value):
+            _shape_problems(item, item_shape, f"{path}[{i}]", problems, warnings, owners)
         return
     kinds, _, choices = _descriptor(shape)
     if value is None or kinds is None:
@@ -272,7 +296,10 @@ def _shape_problems(value, shape, path: str, problems: list[str], warnings: list
     if got not in kinds:
         problems.append(f"{path}: a {got} where the doc's shape says {shape!r}")
     elif choices is not None and value not in choices:
-        problems.append(f"{path}: '{value}' is not one of {', '.join(choices)}")
+        problems.append(f"{path}: '{value}' is not " + (f"'{choices[0]}'" if shape.strip().startswith("=")
+                                                        else f"one of {', '.join(choices)}"))
+    elif (span := _range(shape)) and not span[0] <= value <= span[1]:
+        warnings.append(f"{path}: {value} is outside {span[0]:g} to {span[1]:g}")
 
 
 def _sample(io: dict, receive_id: Optional[str]) -> Optional[dict]:
