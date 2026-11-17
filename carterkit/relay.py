@@ -56,13 +56,34 @@ def port_in_use(port: int, host: str = "127.0.0.1") -> bool:
     """True if something is already accepting connections on ``(host, port)``.
 
     A 0.0.0.0 listener also answers on 127.0.0.1, so the default probe catches the
-    common "another relay is already running" case."""
-    probe = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
-    probe.settimeout(0.3)
-    try:
-        return probe.connect_ex((host if host not in ("", "0.0.0.0") else "127.0.0.1", port)) == 0
-    finally:
-        probe.close()
+    common "another relay is already running" case. A wildcard ``host`` (a bind for the
+    LAN) also probes this machine's LAN address: a relay bound to that address alone
+    does not answer on loopback, yet a phone dialing the LAN address reaches it, and on
+    macOS a new ``*:port`` bind succeeds beside it (aif-2hguq.1.1)."""
+    return held_on(port, host) is not None
+
+
+def held_on(port: int, host: str = "127.0.0.1") -> str | None:
+    """The address on which something already accepts ``port`` (see :func:`port_in_use`),
+    or None when it is free."""
+    if host in ("", "0.0.0.0"):
+        hosts = ["127.0.0.1"]
+        lan = lan_ip()
+        if not lan.startswith("127."):
+            hosts.append(lan)
+    else:
+        hosts = [host]
+    for h in hosts:
+        probe = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+        probe.settimeout(0.3)
+        try:
+            if probe.connect_ex((h, port)) == 0:
+                return h
+        except OSError:              # an unresolvable host is not a listener
+            pass
+        finally:
+            probe.close()
+    return None
 
 
 class LocalRelay:
@@ -96,9 +117,10 @@ class LocalRelay:
         self._task: asyncio.Task | None = None
 
     async def start(self) -> "LocalRelay":
-        if port_in_use(self.port, self.host):
+        where = held_on(self.port, self.host)
+        if where is not None:
             raise RuntimeError(
-                f"port {self.port} is already in use — another relay or tester is probably "
+                f"port {self.port} is already in use on {where} — another relay or tester is probably "
                 f"running. Stop it (e.g. `pkill -f tester.py`) or pass a different port.")
         server_cls = MeshServer
         if server_cls is None:                 # pragma: no cover - guarded in __init__

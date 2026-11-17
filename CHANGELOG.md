@@ -17,6 +17,10 @@ All notable changes to **carterkit** are documented here. This project follows
 - The link contract is re-vendored from CAR-TER 391f18eb: a glance link carries `big` and `press`.
 - ControlDocs re-pinned to CAR-TER d5e4af10, the 2.0.1 release candidate: the new `model3d` control (since: next, Pro), hub history on `chart` and `sparkline`, the Cards `rows` input example, list and carousel doc fixes and `video` doc updates; `typed.py` and `schema.json` regenerated.
 
+### Fixed
+
+- A relay left on the LAN address no longer takes the phone's connection (CAR-TER aif-2hguq.1.1). `port_in_use(port, "0.0.0.0")` probes this machine's LAN address as well as loopback, so a `LocalRelay` bound for the LAN refuses to start beside a relay bound to that address alone (on macOS the new bind succeeded, and the phone reached the old relay, which refused the new key). `carterkit start` and `drive play` name the held port and address instead of starting. New `relay.held_on(port, host)` returns the address that answers.
+
 ## [0.23.3] — 2026-11-15
 
 ### Fixed

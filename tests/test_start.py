@@ -188,6 +188,53 @@ def test_start_hub_names_a_held_port(monkeypatch):
     assert any("held by another relay" in s and "--port" in s for s in out)
 
 
+def _lan_address():
+    from carterkit.relay import lan_ip
+    ip = lan_ip()
+    return None if ip.startswith("127.") else ip
+
+
+def test_a_relay_on_the_lan_address_counts_as_in_use():
+    # aif-2hguq.1.1: a stale relay bound to the LAN address alone (CARTERKIT_HOST=<ip>) does not answer on loopback.
+    # A wildcard bind must still count it: on macOS a *:port bind succeeds beside it, and a phone dialing the LAN
+    # address reaches the stale relay, which refuses the new key ("link lost").
+    import socket
+    from carterkit.relay import LocalRelay, port_in_use
+    ip = _lan_address()
+    if ip is None:
+        pytest.skip("no LAN address on this machine")
+    with socket.socket() as s:
+        s.bind((ip, 0))
+        s.listen()
+        port = s.getsockname()[1]
+        assert port_in_use(port, ip)
+        assert port_in_use(port, "0.0.0.0") and port_in_use(port, "")
+        with pytest.raises(RuntimeError, match=ip.replace(".", r"\.")):
+            asyncio.run(LocalRelay(port=port, host="0.0.0.0").start())
+
+
+def test_start_hub_names_a_port_held_on_the_lan_address(monkeypatch):
+    import carterkit.relay as relay
+
+    class Conn:
+        kind, port = "local", 18796
+        def app_url(self): return "ws://10.9.8.7:18796"
+
+    class Hub:
+        connection = Conn()
+        started = False
+        async def start(self):
+            Hub.started = True
+
+    # free on loopback, held on the address the QR advertises
+    monkeypatch.setattr(relay, "port_in_use", lambda port, host="127.0.0.1": host == "10.9.8.7")
+    out = []
+
+    assert asyncio.run(start.start_hub(Hub(), out.append, timeout=0.05)) is False
+    assert not Hub.started
+    assert any("10.9.8.7" in s and "held by another relay" in s and "--port" in s for s in out)
+
+
 def test_run_reports_a_failed_first_push(monkeypatch):
     class Hub(_FakeHub):
         async def push_layout(self, *, install=False):

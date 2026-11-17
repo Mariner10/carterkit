@@ -137,12 +137,24 @@ def serve_playground(*, host: str | None = None, port: int | None = None,
 
 
 async def start_hub(hub, out, *, name: str = "carterkit start", timeout: float = 8.0) -> bool:
-    """``hub.start()`` with the two first-run failures named: the bind failing, and a relay
-    already on the port that does not know our key (another project folder, usually), which
-    otherwise retries silently."""
+    """``hub.start()`` with the first-run failures named: the bind failing, a relay already
+    on the port that does not know our key (another project folder, usually), which otherwise
+    retries silently, and a relay on the advertised LAN address alone, which would take the
+    phone's connection while this hub starts beside it."""
+    from urllib.parse import urlparse
     from .relay import port_in_use
     port = hub.connection.port
-    taken = hub.connection.kind == "local" and port_in_use(port)
+    local = hub.connection.kind == "local"
+    taken = local and port_in_use(port)
+    # A relay on the address the QR advertises but not on loopback (an earlier run bound to
+    # the LAN address alone): the hub would start beside it, and the phone would reach it.
+    advertised = urlparse(hub.connection.app_url()).hostname or ""
+    if (local and not taken and advertised not in ("", "127.0.0.1", "localhost", "::1", "0.0.0.0")
+            and port_in_use(port, advertised)):
+        out(f"{name}: port {port} on {advertised} is held by another relay, and the phone would reach "
+            "it instead of this hub (an earlier carterkit run, usually). Stop it, or run again with "
+            "--port <other> (and --fresh to pair anew).")
+        return False
     try:
         if taken:
             await asyncio.wait_for(hub.start(), timeout=timeout)
