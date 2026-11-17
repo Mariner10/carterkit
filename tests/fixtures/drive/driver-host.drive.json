@@ -1,0 +1,86 @@
+{
+ "drive": 1,
+ "seconds": 5,
+ "connection": [
+  {
+   "t": 0,
+   "is": "connecting",
+   "host": "hub.local"
+  },
+  {
+   "t": 1,
+   "is": "connected",
+   "role": "device",
+   "channel": "home"
+  }
+ ],
+ "controls": {
+  "cpu": {
+   "pushes": [
+    {
+     "t": 0.5,
+     "v": 40
+    },
+    {
+     "t": 1.5,
+     "v": 75
+    }
+   ]
+  },
+  "fan": {
+   "status": [
+    {
+     "t": 0,
+     "is": "loading"
+    },
+    {
+     "t": 1.2,
+     "is": "ok"
+    },
+    {
+     "t": 3,
+     "is": "error",
+     "text": "Couldn't reach your server"
+    }
+   ]
+  },
+  "jobs": {
+   "emptyFirst": true,
+   "pushes": [
+    {
+     "t": 1,
+     "v": [
+      {
+       "name": "backup",
+       "detail": "running"
+      },
+      {
+       "name": "render",
+       "detail": "queued"
+      }
+     ]
+    }
+   ]
+  },
+  "events": {
+   "pushes": [
+    {
+     "t": 0.5,
+     "v": {
+      "text": "backup started",
+      "level": "info",
+      "timestamp": "2026-01-01T09:00:00Z"
+     }
+    },
+    {
+     "t": 2,
+     "v": {
+      "text": "render queue full",
+      "level": "warn",
+      "timestamp": "2026-01-01T09:00:02Z"
+     }
+    }
+   ]
+  }
+ }
+}

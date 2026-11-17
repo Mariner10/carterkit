@@ -1,0 +1,253 @@
+"""carterkit.drive: control driver scripts (CAR-TER aif-2hguq.1) checked against ControlDocs io, compiled to one stream."""
+import json
+
+import pytest
+
+from carterkit import drive
+
+HUB = {"method": "meshsocket", "type": "listen", "event": "broadcast", "filter": {"device": "server"}}
+
+LAYOUT = {
+    "liveness": {"staleAfter": 30},
+    "tabs": [{"title": "Home", "children": [
+        {"type": "gauge", "id": "cpu", "position": [0, 0], "sync": [dict(HUB, valuePath="cpu", staleAfter=2)]},
+        {"type": "statTile", "id": "load", "position": [0, 1], "sync": [dict(HUB, valuePath="load")]},
+        {"type": "list", "id": "jobs", "position": [1, 0], "sync": [dict(HUB, valuePath="jobs")]},
+        {"type": "button", "id": "go", "position": [2, 0], "label": "Go"},
+        {"type": "toggle", "id": "lamp", "position": [2, 1], "sync": [{"method": "mqtt", "topic": "lamp/state"}]},
+        {"type": "group", "id": "g", "position": [3, 0], "children": [
+            {"type": "logConsole", "id": "events", "position": [0, 0], "sync": [dict(HUB, valuePath="log")]}]},
+    ]}],
+}
+
+
+def script(**controls):
+    return {"drive": 1, "seconds": 5, "controls": controls}
+
+
+def problems(s, layout=LAYOUT):
+    return drive.check(s, layout)[0]
+
+
+def warnings(s, layout=LAYOUT):
+    return drive.check(s, layout)[1]
+
+
+# --- the format ------------------------------------------------------------------------------------------------------
+
+def test_a_whole_script_in_the_render_hosts_words_passes():
+    s = {"drive": 1, "seconds": 5,
+         "connection": [{"t": 0, "is": "connecting", "host": "hub.local"},
+                        {"t": 1, "is": "connected", "role": "device", "channel": "home"}],
+         "controls": {
+             "cpu": {"pushes": [{"t": 0.5, "v": 40}, {"t": 1.5, "v": 75}]},
+             "jobs": {"emptyFirst": True, "pushes": [{"t": 1, "v": [{"id": "a", "name": "backup"}]}]},
+             "events": {"pushes": [{"t": 0.5, "v": {"text": "backup started", "level": "info"}}]},
+             "load": {"status": [{"t": 0, "is": "loading"}, {"t": 1.2, "is": "ok"},
+                                 {"t": 3, "is": "error", "text": "Couldn't reach your server"}]},
+             "go": {"acts": [{"t": 4, "act": "tap"}]}}}
+    assert drive.check(s, LAYOUT) == ([], [])
+
+
+def test_the_version_is_required_and_a_newer_one_refused():
+    assert problems({"seconds": 5}) == ["drive: missing (the format version, 1)"]
+    assert problems({"drive": 2, "seconds": 5}) == ["drive: 2 is not a format this carterkit reads (1)"]
+
+
+def test_seconds_times_and_unknown_keys():
+    assert problems({"drive": 1, "seconds": 0}) == ["seconds: needs a number above 0, has 0"]
+    p = problems({"drive": 1, "seconds": 5, "film": "x", "controls": {
+        "cpu": {"pushes": [{"t": 6, "v": 1}, {"v": 2}]}, "nope": {}, "load": {"colour": 1}}})
+    assert "script: unknown film" in p
+    assert "controls.cpu.pushes[0]: t 6 is outside 0..5.0" in p
+    assert "controls.cpu.pushes[1]: needs a number t" in p
+    assert "controls.nope: no control with that id in the layout" in p
+    assert "controls.load: unknown colour" in p
+    back = problems(script(cpu={"pushes": [{"t": 2, "v": 1}, {"t": 1, "v": 2}]}))
+    assert back == ["controls.cpu.pushes: times go backwards"]
+
+
+def test_a_loop_period_excludes_its_end():
+    s = {"drive": 1, "seconds": 5, "loop": True, "controls": {"cpu": {"pushes": [{"t": 5, "v": 1}]}}}
+    assert problems(s) == ["controls.cpu.pushes[0]: t 5 is outside 0..5.0 (a loop's period)"]
+
+
+# --- values against io -------------------------------------------------------------------------------------------------
+
+def test_a_number_receive_takes_numbers_and_a_list_only_where_the_doc_says_so():
+    assert problems(script(cpu={"pushes": [{"t": 0, "v": "high"}]})) == [
+        'controls.cpu.pushes[0].v: "high" is not a number']
+    assert problems(script(cpu={"pushes": [{"t": 0, "v": [1, 2]}]})) == [
+        "controls.cpu.pushes[0].v: [1, 2] is not a number"]          # a gauge points at one number
+    assert problems(script(load={"pushes": [{"t": 0, "v": [31, 34, 40]}]})) == []   # a stat tile's trend
+    assert problems(script(cpu={"pushes": [{"t": 0, "v": True}]})) == [
+        "controls.cpu.pushes[0].v: true is not a number"]
+
+
+def test_json_values_follow_the_docs_shape_descriptors():
+    assert problems(script(jobs={"pushes": [{"t": 0, "v": [{"id": "a", "name": 3}]}]})) == []   # "text or number"
+    assert problems(script(jobs={"pushes": [{"t": 0, "v": [{"name": True}]}]})) == [
+        "controls.jobs.pushes[0].v[0].name: a bool where the doc's shape says 'text or number'"]
+    assert problems(script(jobs={"pushes": [{"t": 0, "v": {"name": "a"}}]})) == [
+        "controls.jobs.pushes[0].v: a object where the doc's shape has a list"]
+    # a missing required key is a warning (shapes are partial); an optional one is nothing
+    assert warnings(script(events={"pushes": [{"t": 0, "v": {"level": "info"}}, {"t": 1, "v": {"level": "x"}}]})) == [
+        "controls.events.pushes[*].v: no 'text' (the doc's shape has one)"]
+    assert warnings(script(events={"pushes": [{"t": 0, "v": {"text": "hi"}}]})) == []
+
+
+def test_descriptors():
+    assert drive._descriptor("text?") == ({"string"}, True, None)
+    assert drive._descriptor("date or number") == ({"string", "number"}, False, None)
+    assert drive._descriptor("line|bar|area?") == ({"string"}, True, ["line", "bar", "area"])
+    assert drive._descriptor("[lat, lng]") == ({"list"}, False, None)
+    assert drive._descriptor(0) == ({"number"}, False, None)
+    assert drive._descriptor("accent") == (None, False, None)        # a literal example is not checked
+
+
+def test_pushing_to_a_control_that_shows_nothing_is_refused():
+    layout = {"tabs": [{"children": [{"type": "spacer", "id": "gap", "position": [0, 0]}]}]}
+    p = problems(script(gap={"pushes": [{"t": 0, "v": 1}]}), layout)
+    assert p == ["controls.gap.pushes: a spacer shows nothing pushed (its io receives none)"]
+
+
+# --- statuses, connection, acts ------------------------------------------------------------------------------------------
+
+def test_statuses_use_the_apps_words_and_rules():
+    p = problems(script(load={"status": [
+        {"t": 0, "is": "stale"}, {"t": 1, "is": "error"}, {"t": 2, "is": "permissionDenied", "sensor": "location"},
+        {"t": 3, "is": "ok", "text": "fine"}, {"t": 4, "is": "permissionRequired"}]}))
+    assert p == ['controls.load.status[0]: status "stale" is not one of ok, loading, permissionRequired, '
+                 'permissionDenied, error, unavailable',
+                 "controls.load.status[1]: status error needs a text",
+                 "controls.load.status[3]: status ok takes no text",
+                 "controls.load.status[4]: status permissionRequired needs a sensor"]
+
+
+def test_the_connection_feed_uses_the_render_hosts_rules():
+    s = {"drive": 1, "seconds": 5, "connection": [
+        {"t": 0, "is": "connecting"}, {"t": 1, "is": "connected", "role": "device"},
+        {"t": 2, "is": "idle", "host": "x"}, {"t": 3, "is": "offline"}, {"t": 4, "is": "failed", "code": "E1"}]}
+    assert problems(s) == ["connection[0]: connection connecting needs host",
+                           "connection[1]: connection connected needs channel",
+                           "connection[2]: connection idle takes no host",
+                           'connection[3]: connection "offline" is not one of idle, connecting, connected, failed, '
+                           "reconnecting"]
+
+
+def test_acts_must_be_what_the_control_sends_on():
+    assert problems(script(go={"acts": [{"t": 1, "act": "tap"}]})) == []
+    assert problems(script(go={"acts": [{"t": 1, "act": "drop"}]})) == [
+        "controls.go.acts[0]: 'drop' is not an act a button sends on (tap)"]
+    assert problems(script(cpu={"acts": [{"t": 1, "act": "tap"}]})) == [
+        "controls.cpu.acts[0]: 'tap' is not an act a gauge sends on (it sends nothing)"]
+
+
+# --- liveness and loops ----------------------------------------------------------------------------------------------------
+
+def test_stale_after_follows_the_apps_resolution():
+    lay = {"liveness": {"staleAfter": 30}}
+    assert drive.stale_after({"sync": [dict(HUB, staleAfter=2)]}, lay) == 2
+    assert drive.stale_after({"sync": [dict(HUB, staleAfter=0)]}, lay) is None           # 0 turns it off
+    assert drive.stale_after({"sync": [HUB]}, lay) == 30                                 # the layout's default
+    assert drive.stale_after({"sync": [{"method": "meshsocket"}]}, lay) is None          # no event: not tracked
+    assert drive.stale_after({"sync": [{"method": "http", "interval": 20}]}, lay) == 60  # 3 x the poll
+    assert drive.stale_after({"sync": [{"method": "local"}]}, lay) is None
+    assert drive.stale_after({"sync": [{"method": "mqtt"}]}, {}) is None
+
+
+def test_a_loop_warns_when_its_seam_goes_stale_or_carries_a_status():
+    s = {"drive": 1, "seconds": 5, "loop": True, "controls": {
+        "cpu": {"pushes": [{"t": 1, "v": 40}, {"t": 2, "v": 75}]},            # 4 s seam > staleAfter 2
+        "load": {"status": [{"t": 2, "is": "error", "text": "down"}]}}}
+    assert warnings(s) == [
+        "controls.cpu: the loop's seam leaves 4 s without a push, past its staleAfter 2 s: it reads stale at every seam",
+        "controls.load.status: the first period starts ok but every later one starts error (carried over the seam); "
+        "add a status at t 0"]
+
+
+# --- compile -------------------------------------------------------------------------------------------------------------------
+
+def test_compile_orders_events_and_builds_each_pushs_hub_frame():
+    s = {"drive": 1, "seconds": 5,
+         "connection": [{"t": 0, "is": "connected", "role": "device", "channel": "home"}],
+         "controls": {"go": {"acts": [{"t": 1, "act": "tap"}]},
+                      "cpu": {"pushes": [{"t": 1, "v": 40}], "status": [{"t": 1, "is": "loading"}]},
+                      "lamp": {"pushes": [{"t": 0.5, "v": True}]}}}
+    stream = drive.compile(s, LAYOUT)
+    assert [(e["t"], e["kind"], e.get("control")) for e in stream] == [
+        (0, "connection", None), (0.5, "push", "lamp"), (1, "status", "cpu"), (1, "push", "cpu"), (1, "act", "go")]
+    cpu = stream[3]
+    assert cpu["value"] == 40 and cpu["frame"] == {"device": "server", "cpu": 40}
+    lamp = stream[1]
+    assert lamp["frame"] is None and "no sync binding" not in lamp["wire"]    # mqtt: no meshsocket frame builder yet
+    assert stream[0] == {"t": 0, "kind": "connection", "is": "connected", "role": "device", "channel": "home"}
+
+
+def test_compile_refuses_a_script_with_problems():
+    with pytest.raises(drive.DriveError) as err:
+        drive.compile(script(cpu={"pushes": [{"t": 0, "v": "x"}]}), LAYOUT)
+    assert err.value.problems == ['controls.cpu.pushes[0].v: "x" is not a number']
+
+
+def test_a_nested_control_is_found_and_framed():
+    stream = drive.compile(script(events={"pushes": [{"t": 0, "v": {"text": "hi"}}]}), LAYOUT)
+    assert stream[0]["frame"] == {"device": "server", "log": {"text": "hi"}}
+
+
+# --- default motion ----------------------------------------------------------------------------------------------------------
+
+def test_default_motion_comes_from_the_docs_alone():
+    s, warns = drive.default_script(LAYOUT)
+    assert s["drive"] == 1 and s["loop"] is True and s["seconds"] == 6
+    assert s["controls"]["cpu"] == {"pushes": [{"t": 0.5, "v": 40}, {"t": 2.5, "v": 75}, {"t": 4.5, "v": 40}]}
+    assert s["controls"]["go"]["pushes"][0]["v"] == "true"            # a button shows a value too; tap only if it can't
+    assert drive.check(s, LAYOUT)[0] == []
+    assert warns == []
+
+
+def test_every_doc_drives_itself_without_a_problem():
+    """Every control's own io sample and next fit its own io: the checks and the docs agree."""
+    docs = drive._docs_by_type(None)
+    types = sorted(t for t, d in docs.items() if (d.get("io") or {}).get("receives") or (d.get("io") or {}).get("emits"))
+    layout = {"tabs": [{"children": [{"type": t, "id": "c-" + t, "position": [i, 0]} for i, t in enumerate(types)]}]}
+    s, _ = drive.default_script(layout)
+    assert len(s["controls"]) > 30
+    assert drive.check(s, layout)[0] == []
+
+
+# --- the render target --------------------------------------------------------------------------------------------------------
+
+def test_to_scene_is_the_render_hosts_feeds_with_the_loop_unrolled():
+    s = {"drive": 1, "seconds": 2, "loop": True,
+         "connection": [{"t": 0, "is": "connected", "role": "device", "channel": "home"}],
+         "controls": {"cpu": {"pushes": [{"t": 0.5, "v": 40}, {"t": 1.5, "v": 75}]},
+                      "jobs": {"emptyFirst": True, "pushes": [{"t": 1, "v": [{"name": "a"}]}]},
+                      "load": {"status": [{"t": 0, "is": "loading"}, {"t": 1, "is": "ok"}]},
+                      "go": {"acts": [{"t": 1, "act": "tap"}]}}}
+    scene = drive.to_scene(s, LAYOUT, seconds=5)
+    assert scene["data"]["cpu"]["pushes"] == [{"t": 0.5, "v": 40}, {"t": 1.5, "v": 75}, {"t": 2.5, "v": 40},
+                                              {"t": 3.5, "v": 75}, {"t": 4.5, "v": 40}]
+    assert scene["data"]["jobs"]["emptyFirst"] is True
+    assert scene["data"]["load"]["status"][:3] == [{"t": 0, "is": "loading"}, {"t": 1, "is": "ok"},
+                                                   {"t": 2, "is": "loading"}]
+    assert [c["t"] for c in scene["connection"]] == [0, 2, 4]
+    assert "go" not in scene["data"]                                     # acts are not scene inputs yet
+    json.dumps(scene)                                                    # plain JSON for the scene file
+
+
+# --- the contract with the render host ---------------------------------------------------------------------------------------
+
+def test_the_render_hosts_driver_fixture_is_a_drive_script():
+    """CAR-TER's Packages/CARTERRender/Tests/CARTERRenderScriptTests/Fixtures/driver/driver-host.scene.json (its data and
+    connection, copied here as a drive script with its layout): the same words, so it checks clean and to_scene gives
+    the scene's feeds back unchanged; every push has a hub frame."""
+    from pathlib import Path
+    here = Path(__file__).parent / "fixtures" / "drive"
+    script, layout = here / "driver-host.drive.json", here / "driver-host.layout.json"
+    assert drive.check(script, layout) == ([], [])
+    s = json.loads(script.read_text())
+    scene = drive.to_scene(script, layout)
+    assert scene["data"] == s["controls"] and scene["connection"] == s["connection"]
+    pushes = [e for e in drive.compile(script, layout) if e["kind"] == "push"]
+    assert len(pushes) == 5 and all(e["frame"] is not None for e in pushes)

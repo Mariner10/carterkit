@@ -1,0 +1,511 @@
+"""Control driver scripts (CAR-TER aif-2hguq.1): one script format, in the wire's own words, that drives any control.
+
+The same script feeds a render (reels, the visual census, layout previews), tests, a .carter package's ``demo/`` loop
+(the app and the MCP play it as a live preview before install) and a live phone (replayed as hub frames). It names
+what a real server or the user would do, per control id, over time; this module checks it against the controls' ControlDocs
+``io`` and compiles it into one event stream that every player only replays.
+
+Format, version 1 (JSON; self-contained: nothing in it is render-only)::
+
+    {
+      "drive": 1,                          # the format version (required; a newer one is refused, never guessed)
+      "seconds": 6,                        # the script's length; with "loop", its period
+      "loop": true,                        # a demo has no end: the script repeats every `seconds`
+      "connection": [                      # the layout's link over time (optional)
+        {"t": 0, "is": "connecting", "host": "hub.local"},
+        {"t": 1, "is": "connected", "role": "device", "channel": "home"}
+      ],
+      "controls": {
+        "cpu":  {"pushes": [{"t": 0.5, "v": 40}, {"t": 1.5, "v": 75}]},       # the source sends a value
+        "fan":  {"status": [{"t": 3, "is": "error", "text": "Couldn't reach your server"}]},
+        "jobs": {"pushes": [{"t": 1, "v": [{"name": "backup"}]}], "emptyFirst": true},
+        "go":   {"acts": [{"t": 4, "act": "tap"}]}                            # the user does something
+      }
+    }
+
+- ``pushes``: ``v`` must fit the control's io receive (its type; a ``json`` value the shape of the doc's example).
+  Liveness is never set: a control goes stale when its pushes stop for longer than its staleAfter, as in the app.
+- ``status``: the app's ValueStatus words: ok, loading, permissionRequired / permissionDenied (with a ``sensor``),
+  error / unavailable (with a ``text``). Each holds from its ``t``; ok before the first.
+- ``connection``: idle, connecting (``host``), connected (``role``, ``channel``), failed (``code``), reconnecting.
+- ``acts``: a user act, one of the control's io emits ``when`` (tap, change, drop...).
+- ``emptyFirst``: the control shows empty before its first push even when the layout gives it a default.
+
+These are the render scene's own words (CARTERRenderScript's Feed: ``data.<id>.pushes / status / emptyFirst`` and the
+scene's ``connection``), so :func:`to_scene` is a copy with the loop unrolled.
+"""
+from __future__ import annotations
+
+import json
+import math
+from datetime import datetime
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Optional, Union
+
+FORMAT_VERSION = 1
+STATUS_WORDS = ("ok", "loading", "permissionRequired", "permissionDenied", "error", "unavailable")
+CONNECTION_WORDS = ("idle", "connecting", "connected", "failed", "reconnecting")
+_CONNECTION_FIELDS = {"idle": (), "reconnecting": (), "connecting": ("host",), "connected": ("role", "channel"),
+                      "failed": ("code",)}
+_CONTROL_KEYS = ("pushes", "status", "acts", "emptyFirst")
+
+# Default motion (design note, section 2): empty, then the doc's sample, its next, the sample again; then it loops.
+DEFAULT_SECONDS = 6.0
+_DEFAULT_PUSH_TIMES = (0.5, 2.5, 4.5)
+_DEFAULT_ACT_TIME = 3.0
+
+
+class DriveError(ValueError):
+    """A script that cannot be played: every problem, each at its path."""
+
+    def __init__(self, problems: list[str]):
+        self.problems = problems
+        super().__init__("; ".join(problems))
+
+
+# --- inputs --------------------------------------------------------------------------------------------------------
+
+def load(script: Union[dict, str, Path]) -> dict:
+    """A script from a dict, a JSON text or a path."""
+    if isinstance(script, dict):
+        return script
+    if isinstance(script, Path) or (isinstance(script, str) and not script.lstrip().startswith("{")):
+        return json.loads(Path(script).read_text(encoding="utf-8"))
+    return json.loads(script)
+
+
+@lru_cache(maxsize=4)
+def _docs_by_type(docs_dir: Optional[str]) -> dict[str, dict]:
+    from . import catalog, controldocs_dir
+    return {d["type"]: d for d in catalog.parse_all(docs_dir or controldocs_dir()).values()}
+
+
+def _controls(layout) -> dict[str, dict]:
+    """Every control by id, nested ones included (the walk Hub.push uses)."""
+    from .hub import _walk_children
+    if isinstance(layout, (str, Path)):
+        layout = json.loads(Path(layout).read_text(encoding="utf-8"))
+    if hasattr(layout, "to_dict"):
+        layout = layout.to_dict()
+    return {c["id"]: c for c in _walk_children(layout or {}) if isinstance(c.get("id"), str) and c.get("type")}
+
+
+def _layout_dict(layout) -> dict:
+    if isinstance(layout, (str, Path)):
+        return json.loads(Path(layout).read_text(encoding="utf-8"))
+    if hasattr(layout, "to_dict"):
+        return layout.to_dict()
+    return layout or {}
+
+
+# --- liveness (the app's LivenessMonitor.resolve; CARTERRender's ScriptedLiveness.threshold) ------------------------
+
+def stale_after(control: dict, layout: dict) -> Optional[float]:
+    """Seconds without a push before the control reads stale, or None when it is not tracked."""
+    layout_default = ((layout or {}).get("liveness") or {}).get("staleAfter")
+    for sync in control.get("sync") or []:
+        if not isinstance(sync, dict):
+            continue
+        method = sync.get("method", "meshsocket")
+        if method == "meshsocket":
+            if not sync.get("event"):          # the app tracks a meshsocket binding only when it names its event
+                continue
+        elif method not in ("mqtt", "sensor", "http"):
+            continue
+        explicit = sync.get("staleAfter")
+        if isinstance(explicit, (int, float)):
+            if explicit > 0:
+                return float(explicit)
+            continue
+        poll = sync.get("interval")
+        if method == "http" and isinstance(poll, (int, float)) and layout_default != 0:
+            return float(max(layout_default or 0, 3 * poll))
+        if isinstance(layout_default, (int, float)) and layout_default > 0:
+            return float(layout_default)
+    return None
+
+
+# --- checks ----------------------------------------------------------------------------------------------------------
+
+def _is_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _json_kind(v) -> str:
+    if isinstance(v, bool):
+        return "bool"
+    if _is_number(v):
+        return "number"
+    if isinstance(v, str):
+        return "string"
+    if isinstance(v, list):
+        return "list"
+    if isinstance(v, dict):
+        return "object"
+    return "null" if v is None else type(v).__name__
+
+
+# A shape leaf is a descriptor (ControlDocs io `shape`): "text", "number?", "hex?", "true?", "date or number",
+# "line|bar|area", "[lat, lng]", "any value", or a literal example (0, "accent"). A trailing "?" marks an optional key.
+_DESCRIPTOR_KINDS = {"number": {"number"}, "text": {"string"}, "hex": {"string"}, "symbol": {"string"},
+                     "id": {"string"}, "itemid": {"string"}, "node": {"string", "number"}, "true": {"bool"},
+                     "date": {"string", "number"}, "any": None}
+
+
+def _descriptor(leaf) -> tuple[Optional[set], bool, Optional[list]]:
+    """(accepted JSON kinds or None for any, optional, the choices of an a|b|c descriptor)."""
+    if not isinstance(leaf, str):
+        return ({"number"} if _is_number(leaf) else {_json_kind(leaf)}), False, None
+    text = leaf.strip()
+    optional = text.endswith("?")
+    text = text.rstrip("?").strip()
+    if "|" in text:
+        return {"string"}, optional, [c.strip() for c in text.split("|")]
+    if text.startswith("["):
+        return {"list"}, optional, None
+    kinds: set = set()
+    for part in text.split(" or "):
+        word = part.strip().split(" ")[0].lower()
+        if word not in _DESCRIPTOR_KINDS:
+            return None, optional, None          # a literal example ("accent", "chat_response"): not checked
+        if _DESCRIPTOR_KINDS[word] is None:
+            return None, optional, None
+        kinds |= _DESCRIPTOR_KINDS[word]
+    return kinds, optional, None
+
+
+def _shape_problems(value, shape, path: str, problems: list[str], warnings: list[str]) -> None:
+    """`value` against the doc's `shape`: an object's keys by their descriptors (a missing required key is a warning,
+    the shapes being partial; a present key of another kind is a problem), a list's items against its first item."""
+    if isinstance(shape, dict):
+        if not isinstance(value, dict):
+            problems.append(f"{path}: a {_json_kind(value)} where the doc's shape has an object")
+            return
+        if list(shape) == ["any key"]:            # a map: every value against the one descriptor
+            for key, item in value.items():
+                _shape_problems(item, shape["any key"], f"{path}.{key}", problems, warnings)
+            return
+        for key, sub in shape.items():
+            optional = isinstance(sub, str) and sub.strip().endswith("?")
+            if key not in value:
+                if not optional:
+                    warnings.append(f"{path}: no '{key}' (the doc's shape has one)")
+            else:
+                _shape_problems(value[key], sub, f"{path}.{key}", problems, warnings)
+        return
+    if isinstance(shape, list):
+        if not isinstance(value, list):
+            problems.append(f"{path}: a {_json_kind(value)} where the doc's shape has a list")
+        elif shape:
+            for i, item in enumerate(value):
+                _shape_problems(item, shape[0], f"{path}[{i}]", problems, warnings)
+        return
+    kinds, _, choices = _descriptor(shape)
+    if value is None or kinds is None:
+        return
+    got = _json_kind(value)
+    if got not in kinds:
+        problems.append(f"{path}: a {got} where the doc's shape says {shape!r}")
+    elif choices is not None and value not in choices:
+        problems.append(f"{path}: '{value}' is not one of {', '.join(choices)}")
+
+
+def _sample(io: dict, receive_id: Optional[str]) -> Optional[dict]:
+    """ControlDoc.IO.sample(for:): the sample for `receive_id`, else the first without a `for`."""
+    samples = io.get("samples") or []
+    return (next((s for s in samples if receive_id and s.get("for") == receive_id), None)
+            or next((s for s in samples if not s.get("for")), None))
+
+
+def _takes_series(receive: dict, io: dict) -> bool:
+    """A number receive that also takes a list of numbers (a trend, a sparkline's points)."""
+    sample = _sample(io, receive.get("receives"))
+    return isinstance(sample and sample.get("sample"), list) or "list" in (receive.get("says") or "")
+
+
+def _value_problems(value, receive: dict, io: dict, path: str, problems: list[str], warnings: list[str]) -> None:
+    vtype = receive.get("type")
+    if vtype == "number":
+        if _is_number(value):
+            return
+        if isinstance(value, list) and value and all(_is_number(x) for x in value) and _takes_series(receive, io):
+            return
+        problems.append(f"{path}: {json.dumps(value)[:60]} is not a number" +
+                        (" (nor a list of numbers it takes)" if _takes_series(receive, io) else ""))
+    elif vtype == "bool":
+        if not isinstance(value, bool):
+            problems.append(f"{path}: {json.dumps(value)[:60]} is not true or false")
+    elif vtype in ("string", "color"):
+        if _is_number(value) or isinstance(value, bool):
+            warnings.append(f"{path}: {json.dumps(value)} shows as text")
+        elif not isinstance(value, str):
+            problems.append(f"{path}: a {_json_kind(value)} where the control takes {vtype} text")
+    elif vtype == "date":
+        if not isinstance(value, str):
+            problems.append(f"{path}: a date is ISO 8601 text, not a {_json_kind(value)}")
+        else:
+            try:
+                datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError:
+                problems.append(f"{path}: '{value}' is not an ISO 8601 date")
+    elif vtype == "json":
+        if not isinstance(value, (dict, list)):
+            problems.append(f"{path}: a {_json_kind(value)} where the control takes JSON (an object or a list)")
+        elif "shape" in receive:
+            _shape_problems(value, receive["shape"], path, problems, warnings)
+
+
+def _status_problem(entry: dict) -> Optional[str]:
+    """CARTERRenderScript Feed.StatusEntry.resolved(), the same words and rules."""
+    kind = entry.get("is")
+    needs_sensor = kind in ("permissionRequired", "permissionDenied")
+    needs_text = kind in ("error", "unavailable")
+    if kind not in STATUS_WORDS:
+        return f'status "{kind}" is not one of {", ".join(STATUS_WORDS)}'
+    if "sensor" in entry and not needs_sensor:
+        return f"status {kind} takes no sensor"
+    if "text" in entry and not needs_text:
+        return f"status {kind} takes no text"
+    if needs_sensor and not entry.get("sensor"):
+        return f"status {kind} needs a sensor"
+    if needs_text and not entry.get("text"):
+        return f"status {kind} needs a text"
+    extra = [k for k in entry if k not in ("t", "is", "sensor", "text")]
+    return f"status {kind} has unknown {', '.join(extra)}" if extra else None
+
+
+def _connection_problem(entry: dict) -> Optional[str]:
+    """CARTERRenderScript ConnectionEntry.resolved(), the same words and rules."""
+    kind = entry.get("is")
+    if kind not in CONNECTION_WORDS:
+        return f'connection "{kind}" is not one of {", ".join(CONNECTION_WORDS)}'
+    allowed = _CONNECTION_FIELDS[kind]
+    extra = [k for k in entry if k not in ("t", "is") + allowed]
+    if extra:
+        return f"connection {kind} takes no {', '.join(extra)}"
+    missing = [k for k in allowed if not entry.get(k)]
+    return f"connection {kind} needs {' and '.join(missing)}" if missing else None
+
+
+def _times(entries, path: str, seconds: float, loop: bool, problems: list[str]) -> list[dict]:
+    if not isinstance(entries, list):
+        problems.append(f"{path}: needs a list")
+        return []
+    out = []
+    for i, e in enumerate(entries):
+        if not isinstance(e, dict) or not _is_number(e.get("t")):
+            problems.append(f"{path}[{i}]: needs a number t")
+            continue
+        t = e["t"]
+        if t < 0 or (t >= seconds if loop else t > seconds):
+            problems.append(f"{path}[{i}]: t {t} is outside 0..{seconds}" + (" (a loop's period)" if loop else ""))
+            continue
+        out.append(e)
+    times = [e["t"] for e in out]
+    if times != sorted(times):
+        problems.append(f"{path}: times go backwards")
+    return out
+
+
+def check(script, layout, docs_dir: Optional[str] = None) -> tuple[list[str], list[str]]:
+    """(problems, warnings) for `script` driving `layout`. A problem stops compile; a warning does not."""
+    problems: list[str] = []
+    warnings: list[str] = []
+    try:
+        s = load(script)
+    except (OSError, ValueError) as e:
+        return [f"script: {e}"], []
+    version = s.get("drive")
+    if version != FORMAT_VERSION:
+        problems.append(f"drive: {version!r} is not a format this carterkit reads ({FORMAT_VERSION})"
+                        if version is not None else f"drive: missing (the format version, {FORMAT_VERSION})")
+        return problems, warnings
+    seconds = s.get("seconds")
+    if not _is_number(seconds) or seconds <= 0:
+        return [f"seconds: needs a number above 0, has {seconds!r}"], warnings
+    seconds = float(seconds)
+    loop = s.get("loop", False)
+    if not isinstance(loop, bool):
+        problems.append("loop: true or false")
+    extra = [k for k in s if k not in ("drive", "seconds", "loop", "connection", "controls", "name", "about")]
+    if extra:
+        problems.append(f"script: unknown {', '.join(sorted(extra))}")
+
+    for i, e in enumerate(_times(s.get("connection", []), "connection", seconds, loop, problems)):
+        if (why := _connection_problem(e)):
+            problems.append(f"connection[{i}]: {why}")
+
+    lay = _layout_dict(layout)
+    controls = _controls(lay)
+    docs = _docs_by_type(docs_dir)
+    for cid, spec in (s.get("controls") or {}).items():
+        path = f"controls.{cid}"
+        if cid not in controls:
+            problems.append(f"{path}: no control with that id in the layout")
+            continue
+        if not isinstance(spec, dict):
+            problems.append(f"{path}: needs an object of pushes, status, acts")
+            continue
+        unknown = [k for k in spec if k not in _CONTROL_KEYS]
+        if unknown:
+            problems.append(f"{path}: unknown {', '.join(sorted(unknown))}")
+        control = controls[cid]
+        doc = docs.get(control["type"])
+        io = (doc or {}).get("io") or {}
+        if doc is None:
+            warnings.append(f"{path}: no ControlDocs for type {control['type']}; its values are not checked")
+
+        pushes = _times(spec.get("pushes", []), f"{path}.pushes", seconds, loop, problems)
+        receives = io.get("receives") or []
+        if pushes and doc is not None and not receives:
+            problems.append(f"{path}.pushes: a {control['type']} shows nothing pushed (its io receives none)")
+        elif receives:
+            for i, p in enumerate(pushes):
+                if "v" not in p:
+                    problems.append(f"{path}.pushes[{i}]: needs a v")
+                else:
+                    _value_problems(p["v"], receives[0], io, f"{path}.pushes[{i}].v", problems, warnings)
+
+        for i, e in enumerate(_times(spec.get("status", []), f"{path}.status", seconds, loop, problems)):
+            if (why := _status_problem(e)):
+                problems.append(f"{path}.status[{i}]: {why}")
+
+        whens = {e["when"] for e in io.get("emits", [])} | {
+            w for e in io.get("emits", []) for rule in e.get("whenBy", {}).values() for w in rule.values()}
+        for i, a in enumerate(_times(spec.get("acts", []), f"{path}.acts", seconds, loop, problems)):
+            if doc is not None and a.get("act") not in whens:
+                problems.append(f"{path}.acts[{i}]: '{a.get('act')}' is not an act a {control['type']} sends on"
+                                + (f" ({', '.join(sorted(whens))})" if whens else " (it sends nothing)"))
+
+        if "emptyFirst" in spec and not isinstance(spec["emptyFirst"], bool):
+            problems.append(f"{path}.emptyFirst: true or false")
+
+        if loop:
+            _loop_warnings(path, pushes, spec.get("status") or [], stale_after(control, lay), seconds, warnings)
+    return problems, _once(warnings)
+
+
+def _once(warnings: list[str]) -> list[str]:
+    """One warning per control and fact: the same gap in every push (and every row) is said once ([*])."""
+    import re
+    out: list[str] = []
+    for w in warnings:
+        w = re.sub(r"\[\d+\]", "[*]", w)
+        if w not in out:
+            out.append(w)
+    return out
+
+
+def _loop_warnings(path, pushes, status, threshold, seconds, warnings) -> None:
+    """What the loop's seam does that the first period does not."""
+    if threshold and pushes:
+        gap = seconds - pushes[-1]["t"] + pushes[0]["t"]
+        if gap >= threshold:
+            warnings.append(f"{path}: the loop's seam leaves {gap:g} s without a push, past its staleAfter "
+                            f"{threshold:g} s: it reads stale at every seam")
+    valid = [e for e in status if isinstance(e, dict) and _is_number(e.get("t"))]
+    if valid and valid[0]["t"] > 0 and valid[-1].get("is") != "ok":
+        warnings.append(f"{path}.status: the first period starts ok but every later one starts "
+                        f"{valid[-1].get('is')} (carried over the seam); add a status at t 0")
+
+
+# --- compile -----------------------------------------------------------------------------------------------------------
+
+def compile(script, layout, docs_dir: Optional[str] = None) -> list[dict]:
+    """The event stream every player replays, in time order (one period for a loop):
+    ``{"t", "control", "kind": "push" | "status" | "act" | "connection", ...}``. A push carries ``value`` and
+    ``frame``: the hub payload its sync binding listens for (carterkit's Hub.frame_for), or None with ``wire`` saying
+    why no frame drives it (a phone replays only frames). Raises DriveError when :func:`check` finds problems."""
+    problems, _ = check(script, layout, docs_dir)
+    if problems:
+        raise DriveError(problems)
+    from .hub import Hub, HubError
+    s = load(script)
+    lay = _layout_dict(layout)
+    hub = Hub(lay)
+    events: list[tuple] = []
+    for n, e in enumerate(s.get("connection") or []):
+        events.append((e["t"], 0, n, {"t": e["t"], "kind": "connection", **{k: v for k, v in e.items() if k != "t"}}))
+    for order, (cid, spec) in enumerate((s.get("controls") or {}).items()):
+        for e in spec.get("status") or []:
+            events.append((e["t"], 1, order, {"t": e["t"], "control": cid, "kind": "status",
+                                              **{k: v for k, v in e.items() if k != "t"}}))
+        for p in spec.get("pushes") or []:
+            ev = {"t": p["t"], "control": cid, "kind": "push", "value": p["v"]}
+            try:
+                ev["frame"] = hub.frame_for(cid, p["v"])
+            except HubError as err:
+                ev["frame"] = None
+                ev["wire"] = str(err)
+            events.append((p["t"], 2, order, ev))
+        for a in spec.get("acts") or []:
+            events.append((a["t"], 3, order, {"t": a["t"], "control": cid, "kind": "act", "act": a["act"]}))
+    return [e for *_, e in sorted(events, key=lambda x: x[:3])]
+
+
+# --- default motion --------------------------------------------------------------------------------------------------
+
+def default_script(layout, docs_dir: Optional[str] = None, seconds: float = DEFAULT_SECONDS) -> tuple[dict, list[str]]:
+    """A looping script for every control in `layout`, from its doc alone: empty, then the io sample, its next, the
+    sample again; a control that only sends gets its first act. Returns (script, warnings: what the docs lack)."""
+    docs = _docs_by_type(docs_dir)
+    controls: dict[str, dict] = {}
+    warnings: list[str] = []
+    for cid, control in _controls(_layout_dict(layout)).items():
+        io = (docs.get(control["type"]) or {}).get("io") or {}
+        receives, emits = io.get("receives") or [], io.get("emits") or []
+        if receives:
+            sample = _sample(io, receives[0].get("receives"))
+            if sample is None:
+                warnings.append(f"{cid} ({control['type']}): no io sample; it stays empty")
+            elif sample.get("into"):
+                warnings.append(f"{cid} ({control['type']}): its sample fills '{sample['into']}', not a pushed value")
+            else:
+                values = [sample["sample"]] + ([sample["next"], sample["sample"]] if "next" in sample else [])
+                controls[cid] = {"pushes": [{"t": t, "v": v} for t, v in zip(_DEFAULT_PUSH_TIMES, values)]}
+                if "next" not in sample:
+                    warnings.append(f"{cid} ({control['type']}): no io next; it shows the sample and holds")
+        elif emits:
+            when = "tap" if any(e["when"] == "tap" for e in emits) else emits[0]["when"]
+            controls[cid] = {"acts": [{"t": _DEFAULT_ACT_TIME, "act": when}]}
+    return {"drive": FORMAT_VERSION, "seconds": seconds, "loop": True, "controls": controls}, warnings
+
+
+# --- players -----------------------------------------------------------------------------------------------------------
+
+def to_scene(script, layout, seconds: Optional[float] = None, docs_dir: Optional[str] = None) -> dict:
+    """The render scene's inputs: ``{"data": {id: {pushes, status, emptyFirst}}, "connection": [...]}``, to merge into
+    a scene file. A loop is unrolled to cover `seconds` (default: one period). Acts are not scene inputs yet."""
+    problems, _ = check(script, layout, docs_dir)
+    if problems:
+        raise DriveError(problems)
+    s = load(script)
+    period = float(s["seconds"])
+    total = float(seconds) if seconds is not None else period
+    repeats = max(1, math.ceil(total / period - 1e-9)) if s.get("loop") else 1
+
+    def unroll(entries, keep):
+        out = []
+        for k in range(repeats):
+            for e in entries:
+                t = e["t"] + k * period
+                if t <= total + 1e-9:
+                    out.append({"t": round(t, 6), **{x: e[x] for x in keep(e)}})
+        return out
+
+    data: dict[str, dict] = {}
+    for cid, spec in (s.get("controls") or {}).items():
+        d: dict[str, Any] = {}
+        if spec.get("pushes"):
+            d["pushes"] = unroll(spec["pushes"], lambda _: ["v"])
+        if spec.get("status"):
+            d["status"] = unroll(spec["status"], lambda e: [k for k in e if k != "t"])
+        if "emptyFirst" in spec:
+            d["emptyFirst"] = spec["emptyFirst"]
+        if d:
+            data[cid] = d
+    out: dict[str, Any] = {"data": data}
+    if s.get("connection"):
+        out["connection"] = unroll(s["connection"], lambda e: [k for k in e if k != "t"])
+    return out

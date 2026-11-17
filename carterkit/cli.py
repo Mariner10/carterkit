@@ -447,6 +447,35 @@ def _cmd_add_hub(args) -> int:
     return 0
 
 
+def _cmd_drive(args) -> int:
+    """A control driver script (CAR-TER aif-2hguq.1): check it, compile its stream, make one, or write scene feeds."""
+    import json
+    from carterkit import drive
+    if args.action == "default":
+        script, warns = drive.default_script(args.layout, seconds=args.seconds or drive.DEFAULT_SECONDS)
+        for w in warns:
+            print(f"warning: {w}", file=sys.stderr)
+        print(json.dumps(script, indent=2))
+        return 0
+    if not args.script:
+        print(f"carterkit drive {args.action}: needs the script", file=sys.stderr)
+        return 2
+    problems, warns = drive.check(args.script, args.layout)
+    for w in warns:
+        print(f"warning: {w}", file=sys.stderr)
+    for p in problems:
+        print(f"problem: {p}", file=sys.stderr)
+    if problems:
+        return 1
+    if args.action == "check":
+        print(f"ok: {args.script} drives {args.layout}" + (f" ({len(warns)} warnings)" if warns else ""))
+    elif args.action == "compile":
+        print(json.dumps(drive.compile(args.script, args.layout), indent=1))
+    else:
+        print(json.dumps(drive.to_scene(args.script, args.layout, seconds=args.seconds), indent=1))
+    return 0
+
+
 def _cmd_version(args) -> int:
     import carterkit
     print(carterkit.__version__)
@@ -483,6 +512,13 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("control")
     c.add_argument("--name", help="print the JSON of the named example")
     c.set_defaults(fn=_cmd_examples)
+
+    c = sub.add_parser("drive", help="a control driver script: check, compile, default (from the docs), scene")
+    c.add_argument("action", choices=["check", "compile", "default", "scene"])
+    c.add_argument("script", nargs="?", help="the driver script JSON (not for default)")
+    c.add_argument("--layout", required=True, help="the layout JSON it drives")
+    c.add_argument("--seconds", type=float, help="scene: unroll a loop to this length; default: the script's length")
+    c.set_defaults(fn=_cmd_drive)
 
     c = sub.add_parser("validate", help="lint a layout JSON file (exit 1 on errors)")
     c.add_argument("file")

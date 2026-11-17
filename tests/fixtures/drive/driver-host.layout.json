@@ -1,0 +1,116 @@
+{
+ "name": "driver-host",
+ "version": 1,
+ "tabs": [
+  {
+   "title": "Driver",
+   "grid": {
+    "columns": 4,
+    "rows": 9
+   },
+   "children": [
+    {
+     "type": "gauge",
+     "id": "cpu",
+     "label": "CPU",
+     "min": 0,
+     "max": 100,
+     "position": [
+      0,
+      0
+     ],
+     "span": [
+      2,
+      2
+     ],
+     "sync": [
+      {
+       "method": "meshsocket",
+       "type": "listen",
+       "event": "broadcast",
+       "filter": {
+        "device": "server"
+       },
+       "valuePath": "cpu",
+       "staleAfter": 2
+      }
+     ]
+    },
+    {
+     "type": "gauge",
+     "id": "fan",
+     "label": "Fan",
+     "min": 0,
+     "max": 100,
+     "position": [
+      0,
+      2
+     ],
+     "span": [
+      2,
+      2
+     ],
+     "sync": [
+      {
+       "method": "meshsocket",
+       "type": "listen",
+       "event": "broadcast",
+       "filter": {
+        "device": "server"
+       },
+       "valuePath": "fan"
+      }
+     ]
+    },
+    {
+     "type": "list",
+     "id": "jobs",
+     "label": "Jobs",
+     "position": [
+      2,
+      0
+     ],
+     "span": [
+      4,
+      4
+     ],
+     "sync": [
+      {
+       "method": "meshsocket",
+       "type": "listen",
+       "event": "broadcast",
+       "filter": {
+        "device": "server"
+       },
+       "valuePath": "jobs"
+      }
+     ]
+    },
+    {
+     "type": "logConsole",
+     "id": "events",
+     "label": "Events",
+     "position": [
+      6,
+      0
+     ],
+     "span": [
+      3,
+      4
+     ],
+     "sync": [
+      {
+       "method": "meshsocket",
+       "type": "listen",
+       "event": "broadcast",
+       "filter": {
+        "device": "server"
+       },
+       "valuePath": "event"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
