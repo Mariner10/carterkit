@@ -146,14 +146,31 @@ def test_acts_must_be_what_the_control_sends_on():
 # --- liveness and loops ----------------------------------------------------------------------------------------------------
 
 def test_stale_after_follows_the_apps_resolution():
+    """LivenessMonitor.thresholds / resolve (CARTERServices), case by case (kit-models' review)."""
     lay = {"liveness": {"staleAfter": 30}}
-    assert drive.stale_after({"sync": [dict(HUB, staleAfter=2)]}, lay) == 2
-    assert drive.stale_after({"sync": [dict(HUB, staleAfter=0)]}, lay) is None           # 0 turns it off
-    assert drive.stale_after({"sync": [HUB]}, lay) == 30                                 # the layout's default
-    assert drive.stale_after({"sync": [{"method": "meshsocket"}]}, lay) is None          # no event: not tracked
-    assert drive.stale_after({"sync": [{"method": "http", "interval": 20}]}, lay) == 60  # 3 x the poll
-    assert drive.stale_after({"sync": [{"method": "local"}]}, lay) is None
-    assert drive.stale_after({"sync": [{"method": "mqtt"}]}, {}) is None
+    one = lambda *syncs, layout=lay: drive.stale_after({"sync": list(syncs)}, layout)
+    assert one(dict(HUB, staleAfter=2)) == 2
+    assert one(dict(HUB, staleAfter=0)) is None                        # 0 turns it off
+    assert one(HUB) == 30                                              # the layout's default
+    assert one({"method": "meshsocket"}) is None                       # no event: not tracked
+    assert one({"method": "local"}) is None
+    assert one({"method": "mqtt"}, layout={}) is None
+    # several bindings: any off makes the control untracked; otherwise the max
+    assert one({"method": "meshsocket"}, {"method": "mqtt", "staleAfter": 30}) is None
+    assert one(dict(HUB, staleAfter=30), dict(HUB, staleAfter=60)) == 60
+    assert one(dict(HUB, staleAfter=5), {"method": "meshsocket", "type": "send"}) == 5   # only listen bindings
+    # sanitising: negative or non-numbers are absent (the layout's default applies); a day at most
+    assert one(dict(HUB, staleAfter=-1)) == 30
+    assert one(dict(HUB, staleAfter=True)) == 30
+    assert one(HUB, layout={"liveness": {"staleAfter": 200_000}}) == 86_400
+    # http: 3 x the cadence it is actually polled at, never under the layout's default
+    assert one({"method": "http", "url": "https://x.io/a", "interval": 20}) == 60
+    assert one({"method": "http", "interval": 20}) == 30               # no url or path: never polled
+    src = {"api": {"type": "http", "baseURL": "http://10.0.0.5:8080", "interval": 4}}
+    assert one({"method": "http", "path": "/cpu"}, layout={"sources": src}) == 12          # the source's interval
+    assert one({"method": "http", "path": "/cpu", "interval": 0.1}, layout={"sources": src}) == 1.5   # 0.5 s floor
+    assert one({"method": "http", "path": "/cpu", "source": "nope"}, layout={"sources": src}) is None  # no URL
+    assert one({"method": "http", "url": "https://x.io"}, layout={"liveness": {"staleAfter": 0}}) is None
 
 
 def test_a_loop_warns_when_its_seam_goes_stale_or_carries_a_status():
@@ -359,3 +376,23 @@ def test_drive_play_refuses_a_script_with_problems(tmp_path):
     out = []
     assert asyncio.run(start.drive_play(str(scr), str(lay), out=out.append)) == 1
     assert out == ["problem: drive: 2 is not a format this carterkit reads (1)"]
+
+
+def test_a_push_fits_if_any_receive_takes_it():
+    layout = {"tabs": [{"children": [{"type": "chart", "id": "ch", "position": [0, 0]}]}]}
+    receives = drive._docs_by_type(None)["chart"]["io"]["receives"]
+    assert len(receives) >= 1
+    fake = {"receives": [{"receives": "value", "type": "number"}, {"receives": "rows", "type": "json"}], "samples": []}
+    p, w = [], []
+    drive._receive_problems([{"a": 1}], fake["receives"], fake, "v", p, w)
+    assert p == []                                                      # the second receive takes it
+    drive._receive_problems("x", fake["receives"], fake, "v", p, w)
+    assert p == ['v: "x" is not a number (no receive of this control takes it: value number, rows json)']
+    assert drive.check(script(ch={"pushes": []}), layout)[0] == []
+
+
+def test_status_sensors_are_the_apps_sensor_kinds_and_null_is_absent():
+    assert problems(script(load={"status": [{"t": 0, "is": "permissionDenied", "sensor": "camera"}]})) == [
+        "controls.load.status[0]: status permissionDenied: sensor 'camera' is not one of heading, motion, barometer, "
+        "device, audio, location"]
+    assert problems(script(load={"status": [{"t": 0, "is": "ok", "sensor": None, "text": None}]})) == []

@@ -50,6 +50,7 @@ from typing import Any, Optional, Union
 
 FORMAT_VERSION = 1
 STATUS_WORDS = ("ok", "loading", "permissionRequired", "permissionDenied", "error", "unavailable")
+SENSOR_KINDS = ("heading", "motion", "barometer", "device", "audio", "location")   # CARTERModels SensorKind
 CONNECTION_WORDS = ("idle", "connecting", "connected", "failed", "reconnecting")
 _CONNECTION_FIELDS = {"idle": (), "reconnecting": (), "connecting": ("host",), "connected": ("role", "channel"),
                       "failed": ("code",)}
@@ -106,31 +107,87 @@ def _layout_dict(layout) -> dict:
     return layout or {}
 
 
-# --- liveness (the app's LivenessMonitor.resolve; CARTERRender's ScriptedLiveness.threshold) ------------------------
+# --- liveness (the app's LivenessMonitor.thresholds and resolve, CARTERServices) --------------------------------------
+
+MAX_STALE_AFTER = 86_400.0            # SyncDefinition.maxStaleAfter
+MIN_POLL_INTERVAL = 0.5               # DataSourceManager.defaultMinimumPollInterval
+
+
+def _sanitized_stale_after(raw) -> Optional[float]:
+    """SyncDefinition.sanitizedStaleAfter: not a finite number >= 0 is absent; 0 is kept (off); capped at one day."""
+    if not _is_number(raw) or raw < 0:
+        return None
+    return float(min(raw, MAX_STALE_AFTER))
+
+
+def _poll_interval(sync: dict, sources: dict) -> Optional[float]:
+    """DataSourceManager.pollInterval(of:in:minimum:): the cadence an http binding is polled at, nil when no URL
+    resolves (an absolute http(s) `url`, or a `path` / no path against its one named or only http source)."""
+    from urllib.parse import urlparse
+    if sync.get("url") is None and sync.get("path") is None:
+        return None                                         # BindingCompiler.httpRegistration: no registration
+
+    def allowed(u: str) -> bool:
+        parsed = urlparse(u.replace("{{", "x").replace("}}", "x"))
+        return parsed.scheme.lower() in ("http", "https") and bool(parsed.hostname)
+
+    served = {k: v for k, v in (sources or {}).items() if isinstance(v, dict) and v.get("type") != "local"}
+    name = sync.get("source")
+    if name is not None:
+        name = name if (served.get(name) or {}).get("type") == "http" else None
+    else:
+        of_kind = [k for k, v in served.items() if v.get("type") == "http"]
+        name = of_kind[0] if len(of_kind) == 1 else None
+    url = sync.get("url")
+    if isinstance(url, str) and urlparse(url).scheme:
+        if not allowed(url):
+            return None
+    elif name is None or not isinstance(served[name].get("baseURL"), str) or not allowed(served[name]["baseURL"]):
+        return None
+    interval = sync.get("interval") if _is_number(sync.get("interval")) else None
+    source_interval = (served.get(name) or {}).get("interval") if name else None
+    base = interval if interval is not None else (source_interval if _is_number(source_interval) else 5)
+    return float(max(base, MIN_POLL_INTERVAL))
+
+
+def _resolve(sync: dict, layout_default: Optional[float], poll: Optional[float]) -> Optional[float]:
+    """LivenessMonitor.resolve: one listen binding's threshold, or None for off."""
+    method = sync.get("method")
+    if method == "meshsocket":
+        if sync.get("event") is None:
+            return None
+    elif method not in ("mqtt", "sensor", "http"):
+        return None
+    explicit = _sanitized_stale_after(sync.get("staleAfter"))
+    if explicit is not None:
+        return explicit if explicit > 0 else None
+    if method == "http" and poll is not None and layout_default != 0:
+        return float(max(layout_default or 0, 3 * poll))    # not clamped: a slow poll must not flap
+    if layout_default is not None:
+        return layout_default if layout_default > 0 else None
+    return None
+
 
 def stale_after(control: dict, layout: dict) -> Optional[float]:
-    """Seconds without a push before the control reads stale, or None when it is not tracked."""
-    layout_default = ((layout or {}).get("liveness") or {}).get("staleAfter")
+    """Seconds without a push before the control reads stale, or None when it is untracked: the app's rule over its
+    listen bindings (a sync's `type` defaults to listen). Any binding that resolves to off makes it untracked;
+    otherwise the max over its bindings, so it goes stale only when all of them are quiet."""
+    layout_default = _sanitized_stale_after(((layout or {}).get("liveness") or {}).get("staleAfter"))
+    sources = (layout or {}).get("sources") or {}
+    out: Optional[float] = None
+    seen = False
     for sync in control.get("sync") or []:
-        if not isinstance(sync, dict):
+        if not isinstance(sync, dict) or not isinstance(sync.get("method"), str):
+            continue                                        # the app fails to decode it; not a binding
+        if sync.get("type", "listen") != "listen":
             continue
-        method = sync.get("method", "meshsocket")
-        if method == "meshsocket":
-            if not sync.get("event"):          # the app tracks a meshsocket binding only when it names its event
-                continue
-        elif method not in ("mqtt", "sensor", "http"):
-            continue
-        explicit = sync.get("staleAfter")
-        if isinstance(explicit, (int, float)):
-            if explicit > 0:
-                return float(explicit)
-            continue
-        poll = sync.get("interval")
-        if method == "http" and isinstance(poll, (int, float)) and layout_default != 0:
-            return float(max(layout_default or 0, 3 * poll))
-        if isinstance(layout_default, (int, float)) and layout_default > 0:
-            return float(layout_default)
-    return None
+        poll = _poll_interval(sync, sources) if sync["method"] == "http" else None
+        resolved = _resolve(sync, layout_default, poll)
+        if resolved is None:
+            return None
+        out = resolved if not seen else max(out, resolved)   # type: ignore[arg-type]
+        seen = True
+    return out
 
 
 # --- checks ----------------------------------------------------------------------------------------------------------
@@ -263,6 +320,23 @@ def _value_problems(value, receive: dict, io: dict, path: str, problems: list[st
             _shape_problems(value, receive["shape"], path, problems, warnings)
 
 
+def _receive_problems(value, receives: list, io: dict, path: str, problems: list[str], warnings: list[str]) -> None:
+    """A problem only when no receive of the control takes the value (as CAR-TER's LayoutRuns judge it); the warnings
+    of the first receive that takes it."""
+    first: Optional[tuple[list, list]] = None
+    for receive in receives:
+        p, w = [], []
+        _value_problems(value, receive, io, path, p, w)
+        if not p:
+            warnings.extend(w)
+            return
+        first = first or (p, w)
+    if first:
+        problems.extend(first[0] if len(receives) == 1 else
+                        [f"{first[0][0]} (no receive of this control takes it: "
+                         f"{', '.join(r.get('receives', '?') + ' ' + r.get('type', '?') for r in receives)})"])
+
+
 def _status_problem(entry: dict) -> Optional[str]:
     """CARTERRenderScript Feed.StatusEntry.resolved(), the same words and rules."""
     kind = entry.get("is")
@@ -270,12 +344,14 @@ def _status_problem(entry: dict) -> Optional[str]:
     needs_text = kind in ("error", "unavailable")
     if kind not in STATUS_WORDS:
         return f'status "{kind}" is not one of {", ".join(STATUS_WORDS)}'
-    if "sensor" in entry and not needs_sensor:
+    if entry.get("sensor") is not None and not needs_sensor:     # null decodes as absent
         return f"status {kind} takes no sensor"
-    if "text" in entry and not needs_text:
+    if entry.get("text") is not None and not needs_text:
         return f"status {kind} takes no text"
     if needs_sensor and not entry.get("sensor"):
         return f"status {kind} needs a sensor"
+    if needs_sensor and entry["sensor"] not in SENSOR_KINDS:
+        return f"status {kind}: sensor '{entry['sensor']}' is not one of {', '.join(SENSOR_KINDS)}"
     if needs_text and not entry.get("text"):
         return f"status {kind} needs a text"
     extra = [k for k in entry if k not in ("t", "is", "sensor", "text")]
@@ -379,7 +455,7 @@ def check(script, layout, docs_dir: Optional[str] = None) -> tuple[list[str], li
                 if "v" not in p:
                     problems.append(f"{path}.pushes[{i}]: needs a v")
                 else:
-                    _value_problems(p["v"], receives[0], io, f"{path}.pushes[{i}].v", problems, warnings)
+                    _receive_problems(p["v"], receives, io, f"{path}.pushes[{i}].v", problems, warnings)
                     if len(json.dumps(p["v"]).encode()) > MAX_VALUE_BYTES:
                         warnings.append(f"{path}.pushes[{i}].v: over 256 KB in one push (an image belongs in a URL)")
 
@@ -492,7 +568,9 @@ def default_script(layout, docs_dir: Optional[str] = None, seconds: float = DEFA
 
 def to_scene(script, layout, seconds: Optional[float] = None, docs_dir: Optional[str] = None) -> dict:
     """The render scene's inputs: ``{"data": {id: {pushes, status, emptyFirst}}, "connection": [...]}``, to merge into
-    a scene file. A loop is unrolled to cover `seconds` (default: one period). Acts are not scene inputs yet."""
+    a scene file. A loop is unrolled to cover `seconds` (default: one period). Acts are not scene inputs yet.
+    For a film through CAR-TER's AUTO_REPLAY steps (scripts/scene-check.sh --steps FEED OUT --seconds P --loop), pass
+    one period (the default) and let the replay loop natively rather than unrolling here."""
     problems, _ = check(script, layout, docs_dir)
     if problems:
         raise DriveError(problems)
