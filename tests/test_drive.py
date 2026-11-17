@@ -334,6 +334,9 @@ def test_drive_play_pairs_sends_the_layout_then_the_pushes(monkeypatch, tmp_path
         def qr_json(self, role="controller"):
             return self.connection.qr_json(role=role)
 
+        def adopt_layout(self, layout):          # drive play adopts its layout (the real Hub reindexes its controls)
+            self.layout = layout
+
         async def start(self):
             self.calls.append("start")
 
@@ -365,6 +368,56 @@ def test_drive_play_pairs_sends_the_layout_then_the_pushes(monkeypatch, tmp_path
     assert "Sent 1 pushes." in out
     a = cli.build_parser().parse_args(["drive", "play", "demo.json", "--layout", "l.json", "--loops", "3"])
     assert a.fn is cli._cmd_drive and a.action == "play" and a.loops == 3
+
+
+def test_drive_play_pushes_through_a_real_hub_that_knows_the_layout(monkeypatch, tmp_path):
+    """The playground hub is built with the playground's own layout; drive play sends ITS layout, so the hub must adopt
+    it (reindexing its controls) or every push fails "no control with id 'cpu'" (the first sim proof, 2026-11-17: the
+    layout landed on the phone and the first push raised). A real Hub; only its network is stubbed."""
+    import asyncio
+    import socket
+    from carterkit import start
+    real_serve = start.serve_playground
+    frames, calls = [], []
+
+    async def nop(*a, **k):
+        return None
+
+    async def device(timeout=120.0):
+        calls.append("wait")
+        return {"name": "Thunk"}
+
+    async def landed(*, install=False):
+        calls.append("layout")
+        return {"ok": True, "linked": True}
+
+    async def broadcast(frame):
+        frames.append(frame)
+
+    def serve(**kw):
+        ui, hub, reused = real_serve(**kw)
+        hub.start, hub.close, hub.phone_app_version = nop, nop, nop
+        hub.wait_for_device, hub.push_layout = device, landed
+        hub.client.broadcast_frame = broadcast
+        return ui, hub, reused
+
+    monkeypatch.chdir(tmp_path)                                  # the session file lands here
+    monkeypatch.setattr(start, "serve_playground", serve)
+    monkeypatch.setattr(start, "quiet_logs", lambda: None)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    lay, scr = tmp_path / "layout.json", tmp_path / "demo.json"
+    lay.write_text(json.dumps(LAYOUT))
+    scr.write_text(json.dumps({"drive": 1, "seconds": 1, "loop": True,
+                               "controls": {"cpu": {"pushes": [{"t": 0, "v": 40}]}}}))
+    out = []
+    rc = asyncio.run(start.drive_play(str(scr), str(lay), loops=1, host="127.0.0.1", port=port, timeout=5,
+                                      out=out.append))
+    assert rc == 0, out
+    assert calls == ["wait", "layout"]
+    assert len(frames) == 1 and "Sent 1 pushes." in out
+    assert "40" in json.dumps(frames[0])
 
 
 def test_drive_play_refuses_a_script_with_problems(tmp_path):

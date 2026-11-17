@@ -364,7 +364,9 @@ async def drive_play(script_path: str, layout_path: str, *, loops: int | None = 
     timeout = default_timeout() if timeout is None else timeout
     quiet_logs()
     _, hub, reused = serve_playground(host=host, port=port, session_path=session_path, fresh=fresh)
-    hub.layout = layout
+    # adopt, not assign: the hub's control index (what push() resolves ids against) and the layout's connection back
+    # to this hub come with it; a bare assignment kept the playground's controls ("no control with id 'cpu'")
+    hub.adopt_layout(layout)
     if not await start_hub(hub, out, name="carterkit drive"):
         return 1
     try:
