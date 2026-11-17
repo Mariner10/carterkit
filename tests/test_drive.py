@@ -251,3 +251,111 @@ def test_the_render_hosts_driver_fixture_is_a_drive_script():
     assert scene["data"] == s["controls"] and scene["connection"] == s["connection"]
     pushes = [e for e in drive.compile(script, layout) if e["kind"] == "push"]
     assert len(pushes) == 5 and all(e["frame"] is not None for e in pushes)
+
+
+def test_made_for_and_size():
+    ok = {"drive": 1, "seconds": 5, "madeFor": {"layoutId": "home", "digest": "abc123"}}
+    assert drive.check(ok, LAYOUT) == ([], [])
+    assert problems({"drive": 1, "seconds": 5, "madeFor": {"layoutId": "home"}}) == [
+        'madeFor: needs {"layoutId": text, "digest": text} and nothing else']
+    big = "x" * (300 * 1024)
+    assert warnings(script(go={"pushes": [{"t": 0, "v": big}]})) == [
+        "controls.go.pushes[*].v: over 256 KB in one push (an image belongs in a URL)"]
+    many = script(go={"pushes": [{"t": i / 10, "v": big} for i in range(4)]})
+    assert "script: 1200 KB, over the 1 MB a .carter demo section holds" in warnings(many)
+
+
+def test_play_sends_each_framed_push_on_its_time_and_loops():
+    import asyncio
+    now = [100.0]
+    sent, said = [], []
+
+    async def sleep(d):
+        now[0] += d
+
+    async def send(cid, value):
+        sent.append((round(now[0] - 100, 6), cid, value))
+
+    s = {"drive": 1, "seconds": 4, "loop": True, "controls": {
+        "cpu": {"pushes": [{"t": 0.5, "v": 40}, {"t": 2, "v": 75}]},
+        "lamp": {"pushes": [{"t": 1, "v": True}]},                       # mqtt: no hub frame
+        "load": {"status": [{"t": 0, "is": "loading"}]}}}
+    n = asyncio.run(drive.play(s, LAYOUT, send, loops=2, sleep=sleep, clock=lambda: now[0], out=said.append))
+    assert n == 4
+    assert sent == [(0.5, "cpu", 40), (2, "cpu", 75), (4.5, "cpu", 40), (6, "cpu", 75)]
+    assert said == ["not sent: status (status and connection follow from what arrives; acts are the user's)",
+                    "not sent: pushes to lamp (no hub frame drives them)"]
+
+
+def test_play_once_without_a_loop():
+    import asyncio
+    now = [0.0]
+    sent = []
+
+    async def sleep(d):
+        now[0] += d
+
+    async def send(cid, value):
+        sent.append(cid)
+
+    n = asyncio.run(drive.play(script(cpu={"pushes": [{"t": 1, "v": 1}]}), LAYOUT, send, sleep=sleep,
+                               clock=lambda: now[0]))
+    assert n == 1 and sent == ["cpu"] and now[0] == 1
+
+
+def test_drive_play_pairs_sends_the_layout_then_the_pushes(monkeypatch, tmp_path):
+    import asyncio
+    from carterkit import cli, start
+    from carterkit.connection import Connection
+
+    class Phone:
+        def __init__(self):
+            self.calls = []
+            self.connection = Connection.parse(None)
+            self.connection.host = "127.0.0.1"
+
+        def qr_json(self, role="controller"):
+            return self.connection.qr_json(role=role)
+
+        async def start(self):
+            self.calls.append("start")
+
+        async def close(self):
+            self.calls.append("close")
+
+        async def wait_for_device(self, timeout=120.0):
+            self.calls.append("wait")
+            return {"name": "Thunk"}
+
+        async def push_layout(self, *, install=False):
+            self.calls.append(("layout", self.layout["tabs"][0]["title"]))
+            return {"ok": True, "linked": True}
+
+        async def push(self, target, value, *, force=False):
+            self.calls.append(("push", target, value, force))
+
+    phone = Phone()
+    monkeypatch.setattr(start, "serve_playground", lambda **kw: (object(), phone, False))
+    monkeypatch.setattr(start, "quiet_logs", lambda: None)     # it raises carterkit's log level for the whole process
+    lay, scr = tmp_path / "layout.json", tmp_path / "demo.json"
+    lay.write_text(json.dumps(LAYOUT))
+    scr.write_text(json.dumps({"drive": 1, "seconds": 2, "loop": True,
+                               "controls": {"cpu": {"pushes": [{"t": 0, "v": 40}]}}}))
+    out = []
+    rc = asyncio.run(start.drive_play(str(scr), str(lay), loops=1, timeout=5, out=out.append))
+    assert rc == 0
+    assert phone.calls == ["start", "wait", ("layout", "Home"), ("push", "cpu", 40, True), "close"]
+    assert "Sent 1 pushes." in out
+    a = cli.build_parser().parse_args(["drive", "play", "demo.json", "--layout", "l.json", "--loops", "3"])
+    assert a.fn is cli._cmd_drive and a.action == "play" and a.loops == 3
+
+
+def test_drive_play_refuses_a_script_with_problems(tmp_path):
+    import asyncio
+    from carterkit import start
+    lay, scr = tmp_path / "layout.json", tmp_path / "demo.json"
+    lay.write_text(json.dumps(LAYOUT))
+    scr.write_text(json.dumps({"drive": 2, "seconds": 2}))
+    out = []
+    assert asyncio.run(start.drive_play(str(scr), str(lay), out=out.append)) == 1
+    assert out == ["problem: drive: 2 is not a format this carterkit reads (1)"]

@@ -329,6 +329,62 @@ async def demo(control: str, *, example: str | None = None, host: str | None = N
         await hub.close()
 
 
+async def drive_play(script_path: str, layout_path: str, *, loops: int | None = None, host: str | None = None,
+                     port: int | None = None, session_path: str = SESSION, fresh: bool = False,
+                     timeout: float | None = None, out=None) -> int:
+    """Serve a LAN hub like ``demo``, wait for the phone, send the layout, then replay a driver script's pushes on
+    their times (CAR-TER aif-2hguq.1): the real wire through the app's real sync, screen-recordable."""
+    from . import drive
+    from .hub import HubError, describe_push_reply
+    out = out or (lambda s: print(s, flush=True))
+    try:
+        layout = json.loads(open(layout_path, encoding="utf-8").read())
+        problems, warnings = drive.check(script_path, layout)
+    except (OSError, ValueError) as e:
+        out(f"carterkit drive play: {e}")
+        return 1
+    for w in warnings:
+        out(f"warning: {w}")
+    if problems:
+        for p in problems:
+            out(f"problem: {p}")
+        return 1
+    timeout = default_timeout() if timeout is None else timeout
+    quiet_logs()
+    _, hub, reused = serve_playground(host=host, port=port, session_path=session_path, fresh=fresh)
+    hub.layout = layout
+    if not await start_hub(hub, out, name="carterkit drive"):
+        return 1
+    try:
+        for line in pairing_lines(hub, reused=reused):
+            out(line)
+        out(f"Waiting for the phone (up to {timeout:.0f} s; Ctrl-C stops)...")
+        try:
+            peer = await hub.wait_for_device(timeout=timeout)
+        except HubError:
+            out(f"No phone joined in {timeout:.0f} s.")
+            return 1
+        out(await paired_line(hub, peer, "Sending the layout..."))
+        try:
+            res = await hub.push_layout()
+        except Exception as e:  # noqa: BLE001
+            out(f"carterkit drive play: the layout did not land: {type(e).__name__}: {e}")
+            return 1
+        out(describe_push_reply(res, layout_path).capitalize())
+        out("Playing" + (f" {loops} time(s)" if loops else "; Ctrl-C stops") + ".")
+
+        async def send(cid, value):
+            await hub.push(cid, value, force=True)
+        try:
+            n = await drive.play(script_path, layout, send, loops=loops, out=out)
+            out(f"Sent {n} pushes.")
+        except (KeyboardInterrupt, asyncio.CancelledError):
+            pass
+        return 0
+    finally:
+        await hub.close()
+
+
 async def _demo_loop(hub, ui, seconds: float | None, out) -> int:
     """No prompt: echo the phone's actions and sweep the gauge until Ctrl-C."""
     import random

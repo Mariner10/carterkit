@@ -30,6 +30,11 @@ Format, version 1 (JSON; self-contained: nothing in it is render-only)::
 - ``connection``: idle, connecting (``host``), connected (``role``, ``channel``), failed (``code``), reconnecting.
 - ``acts``: a user act, one of the control's io emits ``when`` (tap, change, drop...).
 - ``emptyFirst``: the control shows empty before its first push even when the layout gives it a default.
+- ``madeFor`` (optional): ``{"layoutId": ..., "digest": ...}``, the layout version the script was written for (the
+  app's LayoutDigest.contentDigest), so a .carter package's preview can say "made for an older version" before the
+  check names missing ids. Readers compare it; this module only checks its shape.
+- Size: a script over 1 MB (the .carter demo section's cap) or one pushed value over 256 KB is warned about; an
+  image belongs in a URL, not a data: URL in a push.
 
 These are the render scene's own words (CARTERRenderScript's Feed: ``data.<id>.pushes / status / emptyFirst`` and the
 scene's ``connection``), so :func:`to_scene` is a copy with the loop unrolled.
@@ -49,6 +54,8 @@ CONNECTION_WORDS = ("idle", "connecting", "connected", "failed", "reconnecting")
 _CONNECTION_FIELDS = {"idle": (), "reconnecting": (), "connecting": ("host",), "connected": ("role", "channel"),
                       "failed": ("code",)}
 _CONTROL_KEYS = ("pushes", "status", "acts", "emptyFirst")
+MAX_SCRIPT_BYTES = 1_000_000
+MAX_VALUE_BYTES = 256 * 1024
 
 # Default motion (design note, section 2): empty, then the doc's sample, its next, the sample again; then it loops.
 DEFAULT_SECONDS = 6.0
@@ -328,9 +335,16 @@ def check(script, layout, docs_dir: Optional[str] = None) -> tuple[list[str], li
     loop = s.get("loop", False)
     if not isinstance(loop, bool):
         problems.append("loop: true or false")
-    extra = [k for k in s if k not in ("drive", "seconds", "loop", "connection", "controls", "name", "about")]
+    extra = [k for k in s if k not in ("drive", "seconds", "loop", "connection", "controls", "name", "about", "madeFor")]
     if extra:
         problems.append(f"script: unknown {', '.join(sorted(extra))}")
+    made_for = s.get("madeFor")
+    if made_for is not None and (not isinstance(made_for, dict) or set(made_for) - {"layoutId", "digest"}
+                                 or not all(isinstance(made_for.get(k), str) and made_for[k] for k in ("layoutId", "digest"))):
+        problems.append("madeFor: needs {\"layoutId\": text, \"digest\": text} and nothing else")
+    size = len(json.dumps(s, separators=(",", ":")).encode())
+    if size > MAX_SCRIPT_BYTES:
+        warnings.append(f"script: {size // 1024} KB, over the 1 MB a .carter demo section holds")
 
     for i, e in enumerate(_times(s.get("connection", []), "connection", seconds, loop, problems)):
         if (why := _connection_problem(e)):
@@ -366,6 +380,8 @@ def check(script, layout, docs_dir: Optional[str] = None) -> tuple[list[str], li
                     problems.append(f"{path}.pushes[{i}]: needs a v")
                 else:
                     _value_problems(p["v"], receives[0], io, f"{path}.pushes[{i}].v", problems, warnings)
+                    if len(json.dumps(p["v"]).encode()) > MAX_VALUE_BYTES:
+                        warnings.append(f"{path}.pushes[{i}].v: over 256 KB in one push (an image belongs in a URL)")
 
         for i, e in enumerate(_times(spec.get("status", []), f"{path}.status", seconds, loop, problems)):
             if (why := _status_problem(e)):
@@ -509,3 +525,39 @@ def to_scene(script, layout, seconds: Optional[float] = None, docs_dir: Optional
     if s.get("connection"):
         out["connection"] = unroll(s["connection"], lambda e: [k for k in e if k != "t"])
     return out
+
+
+async def play(script, layout, send, *, loops: Optional[int] = None, sleep=None, clock=None, out=None,
+               docs_dir: Optional[str] = None) -> int:
+    """Replay the script on a live phone: each push's value through ``await send(control_id, value)`` (Hub.push with
+    force, which sends the frame its sync binding listens for) at its time; a loop repeats every `seconds`, `loops`
+    times (None: until cancelled). Status and connection are not wire events (the app derives them from what does or
+    does not arrive) and acts are the user's, so those are skipped and named once, as are pushes no hub frame can
+    carry. Returns the number of pushes sent. `sleep` and `clock` are asyncio.sleep and time.monotonic unless given."""
+    import asyncio
+    import time
+    sleep = sleep or asyncio.sleep
+    clock = clock or time.monotonic
+    say = out or (lambda _: None)
+    stream = compile(script, layout, docs_dir)
+    s = load(script)
+    period = float(s["seconds"])
+    skipped = sorted({e["kind"] for e in stream if e["kind"] != "push"})
+    if skipped:
+        say(f"not sent: {', '.join(skipped)} (status and connection follow from what arrives; acts are the user's)")
+    unframed = sorted({e["control"] for e in stream if e["kind"] == "push" and e["frame"] is None})
+    if unframed:
+        say(f"not sent: pushes to {', '.join(unframed)} (no hub frame drives them)")
+    pushes = [e for e in stream if e["kind"] == "push" and e["frame"] is not None]
+    sent, n, start = 0, 0, clock()
+    while True:
+        base = start + n * period
+        for e in pushes:
+            delay = base + e["t"] - clock()
+            if delay > 0:
+                await sleep(delay)
+            await send(e["control"], e["value"])
+            sent += 1
+        n += 1
+        if not s.get("loop") or (loops is not None and n >= loops) or not pushes:
+            return sent

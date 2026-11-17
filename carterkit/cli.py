@@ -451,6 +451,17 @@ def _cmd_drive(args) -> int:
     """A control driver script (CAR-TER aif-2hguq.1): check it, compile its stream, make one, or write scene feeds."""
     import json
     from carterkit import drive
+    if args.action == "play":
+        import asyncio
+        from . import start
+        if not args.script:
+            print("carterkit drive play: needs the script", file=sys.stderr)
+            return 2
+        try:
+            return asyncio.run(start.drive_play(args.script, args.layout, loops=args.loops, host=args.host,
+                                                port=args.port, fresh=args.fresh, timeout=args.timeout))
+        except KeyboardInterrupt:
+            return 0
     if args.action == "default":
         script, warns = drive.default_script(args.layout, seconds=args.seconds or drive.DEFAULT_SECONDS)
         for w in warns:
@@ -513,11 +524,16 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--name", help="print the JSON of the named example")
     c.set_defaults(fn=_cmd_examples)
 
-    c = sub.add_parser("drive", help="a control driver script: check, compile, default (from the docs), scene")
-    c.add_argument("action", choices=["check", "compile", "default", "scene"])
+    c = sub.add_parser("drive", help="a control driver script: check, compile, default (from the docs), scene, play (on the phone)")
+    c.add_argument("action", choices=["check", "compile", "default", "scene", "play"])
     c.add_argument("script", nargs="?", help="the driver script JSON (not for default)")
     c.add_argument("--layout", required=True, help="the layout JSON it drives")
     c.add_argument("--seconds", type=float, help="scene: unroll a loop to this length; default: the script's length")
+    c.add_argument("--loops", type=int, help="play: how many times a loop plays (default: until Ctrl-C)")
+    c.add_argument("--host")
+    c.add_argument("--port", type=int)
+    c.add_argument("--fresh", action="store_true", help="play: pair anew")
+    c.add_argument("--timeout", type=float, help="play: seconds to wait for the phone")
     c.set_defaults(fn=_cmd_drive)
 
     c = sub.add_parser("validate", help="lint a layout JSON file (exit 1 on errors)")
