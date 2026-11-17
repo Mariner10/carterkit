@@ -128,6 +128,12 @@ fields:
     description: Config object for the matching control type; its keys are the sortboardConfig group fields in that control's doc
     summary: The extra settings for this control
     does: Holds this control type's own settings; it only affects a control of the matching type.
+  - name: model3dConfig
+    type: object
+    since: next
+    description: Config object for the matching control type; its keys are the model3dConfig group fields in that control's doc
+    summary: The extra settings for this control
+    does: Holds this control type's own settings; it only affects a control of the matching type.
   - name: compassConfig
     type: object
     description: Config object for the matching control type; its keys are the compassConfig group fields in that control's doc
@@ -379,6 +385,7 @@ would deliver:
 | list | an **array of row objects**, the rows shown until the first sync |
 | logConsole | an **array of lines** (strings or `{text, level}` objects) |
 | chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, graph, cardList, sortboard, pinboard, canvas, map | the control's dataset, as JSON (`{"series": […]}`) or as that JSON encoded in a string |
+| keyValue | the table: an object (`{"cpu": 41, "temp": 52.5}`) or an array of `{key, value}` pairs, as its sync delivers |
 
 A seed may be at most 4 KB once encoded (the string cap). Saving keeps it exactly as
 written: an array stays an array. A seed on any other control, or
@@ -479,6 +486,59 @@ colorSlots:
 A default is a role, a role or theme colour key at an opacity (`neutral@0.12`), a `$name` or a colour. Pick the default
 that draws exactly what the control drew before, so declaring slots changes nothing on screen. Each slot is a
 capability id, `<type>.colors.<slot>`, pinned like a field.
+
+## States (doc frontmatter)
+
+A control doc lists the states its control can be in besides showing its value as `states` (aif-2hguq.3). Each entry
+says what puts the control there (`by`), what it means (`says`) and, when the control draws a message, that text word
+for word (`shows`). A check finds every `shows` in the app's code, so a renamed message fails until the doc follows.
+
+```yaml
+states:
+  - state: denied
+    by: {"phase": "denied"}
+    says: The app may not use the camera, so the control says so and points to Settings.
+    shows: Camera access is off. Enable it in Settings to scan.
+  - state: noModel
+    by: {"set": {"model": ""}}
+    says: No model file is set, so the control shows a cube and says so.
+    shows: No model
+```
+
+`by` holds exactly one of these:
+
+| `by` | Puts it there | Example |
+|---|---|---|
+| `value` | a value the control receives | `{"value": ""}` |
+| `set` | the control's own settings | `{"set": {"model": ""}}` |
+| `liveness` | how fresh the value is: `never`, `fresh`, `stale` | `{"liveness": "stale"}` |
+| `status` | the value's status: `loading`, `permissionRequired`, `permissionDenied`, `error`, `unavailable`; `detail` names the sensor for a permission, else the message | `{"status": "unavailable", "detail": "This device has no compass."}` |
+| `phase` | something only the control itself reaches (the camera running, a video connecting) | `{"phase": "live"}` |
+
+Three states belong to every control and are never listed in a doc: **empty** (no value yet, the control draws its
+placeholder), **stale** (the last value is old, the control dims it and says when it came) and **blocked** (the control
+can't get values, it says why and offers Retry). They are written once, in `controldocs.schema.json`
+(`x-universalStates`).
+
+## Where a value comes from, and its shape (doc frontmatter: io)
+
+A `receives:` fact's `from` lists where the control can get that value: `hub`, `mqtt`, `http`, `sensor`, `store` (My
+Data), `derive` (computed from other controls), `player` (a reading of the layout's [[audio]] player, such as the song
+title) and `default` (the control's starting value). Each one is a sync method (`hub` is `meshsocket`, `store` is
+`local`); `controldocs.schema.json` lists them with the sync keys that pick one value (`$defs/ioSource`).
+
+A `shape` is the value written with words for its parts: `{"label": "text", "value": "number?"}`. The words are `text`,
+`number`, `hex` (a colour code), `color` (a colour code or a theme colour such as `accent`), `symbol`, `id`, `itemId`,
+`node` (a node's name or its place in the list), `true`, `date` and `any value`. Also:
+
+- `?` marks a part the value may leave out. It goes on the word (`"text?"`), or on the key when the part is a list or
+  an object (`"paths?": [...]`).
+- `a|b|c` is one of those words exactly; `date or number` is either; `number 0 to 1` is a number in that range;
+  `=chat_response` is exactly that text; `[lat, lng]` is a map coordinate and `[[lat, lng]]` a list of them.
+- A list that names one of the shape's own keys holds more of the same (`"children?": ["items"]`).
+- The key `any key` stands for keys the value chooses (`{"any key": "any value"}`).
+
+Each doc's `sample` and `example` hold every part their shape doesn't mark with `?`.
 
 ## Version pins (doc frontmatter)
 

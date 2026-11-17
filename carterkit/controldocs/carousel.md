@@ -11,7 +11,7 @@ friendlyName: Pages
 oneLiner: Swipe between pages
 aliases: [swipe, slider, slideshow, gallery, pager, pages]
 addRank: 3
-starterPreset: {"carouselMode":"paged","indicator":"dots","panels":[{"type":"group","id":"page-1","label":"Page 1","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"page-1-text","position":[0,0],"text":"Page 1"}]},{"type":"group","id":"page-2","label":"Page 2","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"page-2-text","position":[0,0],"text":"Page 2"}]}]}
+starterPreset: {"carouselMode":"paged","indicator":"dots","panels":[{"id":"page-1","label":"Page 1","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"page-1-text","position":[0,0],"text":"Page 1"}]},{"id":"page-2","label":"Page 2","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"page-2-text","position":[0,0],"text":"Page 2"}]}]}
 io:
   - emits: value
     when: change
@@ -28,6 +28,8 @@ io:
     reacts: the carousel pages to it with animation, riffling through any pages in between
     example: 1
     since: next
+  - sample: 0
+    next: 1
 card: {"draws": "each", "says": "Each page is a card of its own: the Background chip's padding, corners, border and shadow shape every page, and a page's own Background off drops its card.", "since": "next"}
 fields:
   - name: carouselMode
@@ -174,6 +176,10 @@ themeFields:
   - use: borderWidth
     summary: How thick the page outline is
     does: "Sets the outline width around each page card in points (0 hides it, 5 is heavy)."
+  - use: controlPadding
+    since: next
+    summary: The side room of the page count chip
+    does: "Sets the left and right room inside the numeric \"2 / 5\" page chip, 0 to 24 pt (default 8)."
   - name: cardPadding
     unit: pt
     title: Card spacing
@@ -309,9 +315,9 @@ Shows the default `paged` style, the dots indicator and `defaultValue`: it opens
   "indicator": "dots",
   "defaultValue": 1,
   "panels": [
-    { "type": "group", "id": "p1", "label": "One", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "p1", "label": "One", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "p1-l", "position": [0,0], "text": "First page" } ] },
-    { "type": "group", "id": "p2", "label": "Two", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "p2", "label": "Two", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "p2-l", "position": [0,0], "text": "Second page" } ] }
   ]
 }
@@ -333,9 +339,9 @@ Shows `coverflow` with `loop`, tuned side tilt, a `sync` that sets the page from
   "sync": [{ "method": "meshsocket", "type": "listen", "event": "broadcast", "filter": { "msg_type": "scene" }, "valuePath": "index" }],
   "action": { "method": "meshsocket", "mode": "send", "event": "route_msg_noreply", "payload": { "target_name": "hub", "type": "scene", "payload": { "index": "{{value}}" } } },
   "panels": [
-    { "type": "group", "id": "home", "label": "Home", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "home", "label": "Home", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "home-l", "position": [0,0], "text": "Home scene" } ] },
-    { "type": "group", "id": "away", "label": "Away", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "away", "label": "Away", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "away-l", "position": [0,0], "text": "Away scene" } ] }
   ]
 }

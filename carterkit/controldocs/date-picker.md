@@ -3,7 +3,7 @@ type: datePicker
 label: Date Picker
 icon: calendar
 category: controls
-defaultSpan: [1, 2]
+defaultSpan: [2, 2]
 addIntent: change
 pickerCategory: Inputs
 depth: complete
@@ -28,6 +28,8 @@ io:
     reacts: the picker jumps to that date and time without sending anything; your next change replaces it
     example: "2026-01-01T00:00:00Z"
     since: next
+  - sample: "2026-01-01T09:00:00Z"
+    next: "2026-06-01T18:30:00Z"
 fields:
   - name: datePickerStyle
     edit: look

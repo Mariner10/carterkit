@@ -142,6 +142,7 @@ fields:
     does: Feeds the control live readings from the chosen on-device sensor, such as heading.
   - name: key
     since: next
+    edit: data
     type: string
     description: "Player reading to bind when method is player, e.g. title, position, next.title (see [[audio]])"
     summary: Which player reading to show

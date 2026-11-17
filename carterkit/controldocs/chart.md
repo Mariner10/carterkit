@@ -15,9 +15,9 @@ io:
   - receives: series
     role: show
     type: json
-    shape: {"categories": ["text?"], "series": [{"name": "text?", "type": "line|bar|area|scatter|histogram|waterfall?", "color": "hex?", "values": ["number?"], "points": [{"x": "number", "y": "number"}]}]}
+    shape: {"categories?": ["text"], "series": [{"name": "text?", "type": "line|bar|area|scatter|histogram|waterfall?", "color": "hex?", "values?": ["number"], "points?": [["number", "number"]]}]}
     from: [hub, mqtt, http, store, default]
-    says: "series: a list of numbers (or x and y points) each, with optional category names"
+    says: "series: a list of numbers (or [x, y] pairs) each, with optional category names"
     reacts: the lines and bars redraw to the new numbers; a missing number leaves a gap
     example: {"categories": ["Item 1", "Item 2", "Item 3"], "series": [{"name": "Series 1", "values": [1, 3, 2]}]}
     since: next

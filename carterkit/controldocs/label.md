@@ -20,7 +20,7 @@ io:
   - receives: value
     role: show
     type: string
-    from: [hub, mqtt, http, sensor, store, derive, default]
+    from: [hub, mqtt, http, sensor, store, derive, player, default]
     says: the text to show (a number is shown with its unit and format)
     reacts: the text is replaced by the new value, through the value map, unit and format if set; before the first value the static text shows
     example: "Sample A"
@@ -165,6 +165,13 @@ fields:
     description: "Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). A numeric value converts to the device locale; text values show as sent. Unknown strings show literally."
     summary: The measurement the number is in
     does: Converts a numeric value to the phone's own units, so celsius shows as degrees Fahrenheit in the US; text is shown as sent.
+  - name: unitOne
+    title: Unit for 1
+    type: string
+    description: "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
+    summary: The unit when the number is 1
+    does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
+    since: next
   - name: scrollable
     category: text
     edit: part
@@ -282,6 +289,7 @@ Inherits all [[shared-fields]]. Key fields:
 | `align` | string | `"leading"` | `"leading"`, `"center"`, `"trailing"` |
 | `fontWeight` | string | `"regular"` | `ultraLight` … `black`, laid over the style |
 | `unit` | string | — | Measurement unit of a numeric value ([[values#Units]]); shown converted to the device locale (`"celsius"` → °F in the US). A `valueMap` hit or non-numeric text shows as sent. Unknown strings are a literal suffix |
+| `unitOne` | string | — | The unit's words when the number shows exactly 1: `"unit": "errors", "unitOne": "error"` reads 1 error, 0 errors, 2 errors. Only for a unit shown as written (a measurement unit converts and has no plural); nothing adds an s for you |
 | `forecast` | enum | — | `"countdown"` (the value is a time; count down to it) or `"reach"` (expected to arrive at `forecastTarget`). Shown on widgets and Live Activities, marked "about"; the next real value replaces it, and past its end the value reads stale |
 | `forecastTarget` | number | — | With `"reach"`: the value it is expected to arrive at |
 | `forecastTimeFrom` | string | — | With `"reach"`: id of the control whose value is the arrival time (epoch seconds or ISO-8601) |

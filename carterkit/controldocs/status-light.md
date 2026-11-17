@@ -3,7 +3,7 @@ type: statusLight
 label: Status Light
 icon: circle.fill
 category: controls
-defaultSpan: [1, 1]
+defaultSpan: [2, 1]
 addIntent: show
 pickerCategory: Readouts
 friendlyName: Status dot

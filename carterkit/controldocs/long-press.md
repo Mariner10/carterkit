@@ -40,7 +40,7 @@ Demonstrates `longPressGroup`: holding the button opens a frosted two-button pop
 {
   "type": "button", "id": "lights", "position": [0, 0], "label": "Lights",
   "longPressGroup": {
-    "id": "lights-menu", "label": "Lights",
+    "id": "lights-menu", "label": "Lights", "position": [0, 0],
     "grid": { "columns": 2, "rows": 1 },
     "children": [
       { "type": "button", "id": "all-on", "position": [0, 0], "label": "All on" },

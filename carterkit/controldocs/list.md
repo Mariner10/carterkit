@@ -440,10 +440,6 @@ themeFields:
     since: next
     summary: Size of the row text
     does: Sets the row text size from 8 to 24 pt.
-  - use: secondaryColor
-    since: next
-    summary: The softer text color
-    does: Colors the subtitles and column names.
   - name: cardPadding
     unit: pt
     title: Card padding
@@ -828,9 +824,7 @@ Shows one `role: search` text input driving a table. Intended effect: typing in 
 { "type": "list", "id": "devices", "position": [1, 0], "span": [4, 4], "search": "find", "searchFields": ["name", "room"],
   "listColumns": [ { "key": "name", "label": "Name" }, { "key": "room", "label": "Room" } ] }
 ```
-```json
-{ "type": "textInput", "id": "find", "position": [0, 0], "span": [1, 4], "role": "search" }
-```
+Pair it with a text input whose `id` is `find` and `role` is `search`.
 
 ### Device status list
 Shows a list fed live from a hub, with a number column. Intended effect: three columns of device name, status and ping that refresh whenever the hub broadcasts.

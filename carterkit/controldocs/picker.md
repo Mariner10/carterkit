@@ -3,7 +3,7 @@ type: picker
 label: Picker
 icon: list.bullet
 category: controls
-defaultSpan: [1, 2]
+defaultSpan: [2, 2]
 addIntent: change
 pickerCategory: Inputs
 depth: complete
@@ -30,6 +30,7 @@ io:
     example: "Item 1"
     since: next
   - sample: "Item 1"
+    next: "Item 2"
 fields:
   - name: animation
     title: Motion

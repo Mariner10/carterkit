@@ -17,11 +17,13 @@ io:
   - receives: value
     role: show
     type: string
-    from: [hub, mqtt, http, sensor, store, derive, default]
+    from: [hub, mqtt, http, sensor, store, derive, player, default]
     says: a picture address, or a code (a number, state word or true/false) that the icon, picture and color maps turn into a symbol
     reacts: the picture changes to the one that matches; a code with no match uses the default entry, then the control's own symbol; a bare code is never read as an address
     example: "1"
     since: next
+  - sample: "1"
+    next: "2"
 fields:
   - name: systemName
     edit: symbol

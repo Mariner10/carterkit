@@ -23,6 +23,22 @@ io:
     also: In auto mode a steady detection sends once, and the same value waits out the debounce before it can send again; in tap mode only the item you tap sends. The shutter, if on, sends the snapshot to its own action
     since: next
   - receives: none
+states:
+  - state: idle
+    by: {"phase": "idle"}
+    says: Waiting to start, the control asks for a tap and says what it scans.
+    shows: Tap to Start
+  - state: live
+    by: {"phase": "live"}
+    says: Scanning, the camera picture with a LIVE chip, the torch and stop buttons and the last thing it read.
+  - state: denied
+    by: {"phase": "denied"}
+    says: The app may not use the camera, so the control says so and points to Settings.
+    shows: Camera access is off. Enable it in Settings to scan.
+  - state: unavailable
+    by: {"phase": "unavailable"}
+    says: This device can't scan live (no camera, the Mac app, or the scanner stopped).
+    shows: Live scanning isn't available on this device.
 fields:
   - name: label
     edit: inline

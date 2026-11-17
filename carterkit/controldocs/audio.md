@@ -277,24 +277,24 @@ the hub's own queue broadcast (queue data is ordinary hub data, not a player rea
 
 ```json
 { "audio": { "hub": "music" },
-  "tabs": [{ "name": "Music", "grid": { "columns": 4, "controls": [
-    { "type": "image", "id": "art", "position": { "row": 0, "col": 0, "rowSpan": 2, "colSpan": 4 },
+  "tabs": [{ "title": "Music", "grid": { "columns": 4, "rows": 6 }, "children": [
+    { "type": "image", "id": "art", "position": [0, 0], "span": [2, 4],
       "sync": [{ "method": "player", "key": "artwork" }] },
-    { "type": "label", "id": "song", "position": { "row": 2, "col": 0, "colSpan": 4 },
+    { "type": "label", "id": "song", "position": [2, 0], "span": [1, 4],
       "sync": [{ "method": "player", "key": "title" }] },
-    { "type": "label", "id": "who", "position": { "row": 3, "col": 0, "colSpan": 4 },
+    { "type": "label", "id": "who", "position": [3, 0], "span": [1, 4],
       "sync": [{ "method": "player", "key": "artist" }] },
-    { "type": "slider", "id": "seek", "position": { "row": 4, "col": 0, "colSpan": 4 },
+    { "type": "slider", "id": "seek", "position": [4, 0], "span": [1, 4],
       "action": { "method": "player", "verb": "seek", "value": "{{value}}" },
       "sync": [{ "method": "player", "key": "position" }] },
-    { "type": "button", "id": "prev", "label": "Back", "position": { "row": 5, "col": 0 },
+    { "type": "button", "id": "prev", "label": "Back", "position": [5, 0],
       "action": { "method": "player", "verb": "previous" } },
-    { "type": "button", "id": "pp", "label": "Play", "position": { "row": 5, "col": 1 },
+    { "type": "button", "id": "pp", "label": "Play", "position": [5, 1],
       "action": { "method": "player", "verb": "toggle" } },
-    { "type": "button", "id": "next", "label": "Next", "position": { "row": 5, "col": 2 },
+    { "type": "button", "id": "next", "label": "Next", "position": [5, 2],
       "action": { "method": "player", "verb": "next" } },
-    { "type": "airplay", "id": "route", "position": { "row": 5, "col": 3 } }
-  ] } }] }
+    { "type": "airplay", "id": "route", "position": [5, 3] }
+  ] }] }
 ```
 
 ## Notes

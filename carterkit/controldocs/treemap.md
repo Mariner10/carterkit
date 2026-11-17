@@ -15,7 +15,7 @@ io:
   - receives: items
     role: show
     type: json
-    shape: {"items": [{"label": "text", "value": "number?", "color": "hex?", "children": ["items?"]}]}
+    shape: {"items": [{"label": "text", "value": "number?", "color": "hex?", "children?": ["items"]}]}
     from: [hub, mqtt, http, store, default]
     says: "items: a label and a size each, which can hold more items inside"
     reacts: the blocks resize to their new share of the whole; a new label adds a block

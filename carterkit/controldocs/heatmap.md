@@ -25,7 +25,7 @@ io:
   - receives: cells
     role: show
     type: json
-    shape: {"values": [["number"]], "rows": ["text?"], "cols": ["text?"]}
+    shape: {"values": [["number"]], "rows?": ["text"], "cols?": ["text"]}
     from: [hub, mqtt, http, store]
     says: a grid of numbers, with optional row and column labels (a bare list of lists works too)
     reacts: each cell recolors to its new number; your own edits show at once until the next push replaces them
@@ -180,7 +180,7 @@ fields:
     type: string[]
     description: "Continuous: 2+ gradient stops. Discrete: the palette (value = index)"
     summary: "The colors the cells use"
-    does: "Continuous mode blends across these gradient stops (2 or more); stepped mode picks the color at each value's index."
+    does: "Continuous mode blends across these gradient stops (2 or more); stepped mode picks the color at each value's index. These colors replace the theme's palette and stay the same in light and dark, so pick an off color that shows on both, such as a 20% grey (#8E8E9333)."
     group: heatmapConfig
   - name: discrete
     category: look
@@ -473,7 +473,7 @@ Demonstrates `editable` with `discrete` and `sendMode: matrix`: tapping or dragg
   "label": "Heating schedule",
   "heatmapConfig": {
     "discrete": true,
-    "colors": ["#FFFFFF14", "#667eea", "#FF9500"],
+    "colors": ["#8E8E9333", "#667eea", "#FF9500"],
     "editable": true,
     "sendMode": "matrix",
     "cellAction": { "method": "meshsocket", "mode": "broadcast", "event": "broadcast_request", "payload": { "msg_type": "schedule_set", "schedule": "{{value}}" } }
@@ -493,13 +493,13 @@ Demonstrates `cellShape: circle` with `cellAction` firing per cell: each tap cyc
   "label": "LED panel",
   "heatmapConfig": {
     "discrete": true,
-    "colors": ["#1A1A1A", "#FF3B30", "#34C759", "#007AFF", "#FFCC00"],
+    "colors": ["#8E8E9333", "#FF3B30", "#34C759", "#007AFF", "#FFCC00"],
     "cellShape": "circle",
     "cellGap": 3,
     "editable": true,
     "cellAction": { "method": "meshsocket", "mode": "broadcast", "event": "broadcast_request", "payload": { "msg_type": "led_set", "pixel": "{{value}}" } }
   },
-  "defaultValue": "[[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,0]]"
+  "defaultValue": "[[0,1,1,0,0,1,1,0],[1,1,1,1,1,1,1,1],[1,1,1,1,1,1,1,1],[0,1,1,1,1,1,1,0],[0,0,1,1,1,1,0,0],[0,0,0,1,1,0,0,0],[0,0,0,0,0,0,0,0],[2,2,0,3,3,0,4,4]]"
 }
 ```
 
@@ -547,7 +547,7 @@ Demonstrates `drag: false` and `sendMode: cell`: each tap toggles one square bet
     "sendMode": "cell",
     "vMin": 0,
     "vMax": 1,
-    "colors": ["#1B2845", "#34C759"],
+    "colors": ["#8E8E9333", "#34C759"],
     "showRowLabels": true,
     "showColLabels": true,
     "cellAction": { "method": "meshsocket", "mode": "broadcast", "event": "broadcast_request", "payload": { "msg_type": "habit_set", "cell": "{{value}}" } }

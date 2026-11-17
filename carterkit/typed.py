@@ -66,7 +66,7 @@ class ScopeControls:
             defaultValue (number): Initial open index (overrides expandedIndex; -1 = all collapsed). Does: Opens the section at this position on load (from 0) and wins over the open-on-load index; -1 starts all closed.
 
         Example:
-            ui.accordion('settings', position=[0, 0], span=[4, 2], accordionMode='single', expandedIndex=0, containerAnimation={'profile': 'smooth', 'chevronRotation': 90}, panels=[{'type': 'group', 'id': 'display', 'label': 'Display', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'slider', 'id': 'bright', 'position': [0, 0], 'label': 'Brightness', 'min': 0, 'max': 100}]}, {'type': 'group', 'id': 'network', 'label': 'Network', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'toggle', 'id': 'wifi', 'position': [0, 0], 'label': 'Wi-Fi'}]}])
+            ui.accordion('settings', position=[0, 0], span=[4, 2], accordionMode='single', expandedIndex=0, containerAnimation={'profile': 'smooth', 'chevronRotation': 90}, panels=[{'id': 'display', 'label': 'Display', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'slider', 'id': 'bright', 'position': [0, 0], 'label': 'Brightness', 'min': 0, 'max': 100}]}, {'id': 'network', 'label': 'Network', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'toggle', 'id': 'wifi', 'position': [0, 0], 'label': 'Wi-Fi'}]}])
         """
         return self._ctl("accordion", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, accordionMode=accordionMode, expandedIndex=expandedIndex, showChevron=showChevron, panels=panels, containerAnimation=containerAnimation, defaultValue=defaultValue), props)
 
@@ -419,7 +419,7 @@ class ScopeControls:
             defaultValue (number, default 0): Initial page index. Does: Opens on this page number when the layout appears, counting from 0 for the first page.
 
         Example:
-            ui.carousel('pages', position=[0, 0], span=[3, 3], carouselMode='paged', indicator='dots', defaultValue=1, panels=[{'type': 'group', 'id': 'p1', 'label': 'One', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'label', 'id': 'p1-l', 'position': [0, 0], 'text': 'First page'}]}, {'type': 'group', 'id': 'p2', 'label': 'Two', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'label', 'id': 'p2-l', 'position': [0, 0], 'text': 'Second page'}]}])
+            ui.carousel('pages', position=[0, 0], span=[3, 3], carouselMode='paged', indicator='dots', defaultValue=1, panels=[{'id': 'p1', 'label': 'One', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'label', 'id': 'p1-l', 'position': [0, 0], 'text': 'First page'}]}, {'id': 'p2', 'label': 'Two', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'label', 'id': 'p2-l', 'position': [0, 0], 'text': 'Second page'}]}])
         """
         return self._ctl("carousel", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, carouselMode=carouselMode, indicator=indicator, carouselPeek=carouselPeek, carouselStyle=carouselStyle, autoAdvance=autoAdvance, loop=loop, panels=panels, itemsFrom=itemsFrom, itemTemplate=itemTemplate, containerAnimation=containerAnimation, defaultValue=defaultValue), props)
 
@@ -560,8 +560,12 @@ class ScopeControls:
         allowReactions: _Bool | None = None,
         allowReplies: _Bool | None = None,
         historyCount: _Num | None = None,
+        markdown: _Bool | None = None,
+        quickReplies: _StrList | None = None,
         showReadReceipts: _Bool | None = None,
         showTypingIndicators: _Bool | None = None,
+        slashCommands: _ObjList | None = None,
+        style: Literal['messages', 'assistant'] | None = None,
         systemMessageEvents: _StrList | None = None,
         target: _Str | None = None,
         tint: _Str | None = None,
@@ -572,14 +576,18 @@ class ScopeControls:
 
         Fields:
             label (string): Header label. Does: Shows this text in the chat's header bar.
-            config (object): ChatConfig: target, showTypingIndicators, showReadReceipts, allowReactions, allowReplies, allowImages, historyCount, tint. Does: Holds the chat's options (target, typing dots, receipts, reactions, replies, images, history, color) in one object.
+            config (object): ChatConfig: target, style, showTypingIndicators, showReadReceipts, allowReactions, allowReplies, allowImages, historyCount, markdown, slashCommands, quickReplies, tint. Does: Holds the chat's options (target, look, typing dots, receipts, reactions, replies, images, history, formatting, commands, quick replies, color) in one object.
             allowClear (bool): Show the local \\"Clear Chat\\" affordance in the header (default true). Server-driven clears are always honored regardless. Does: Shows a Clear Chat menu in the header that empties this device's messages only; other people's windows are untouched.
             allowImages (bool): No effect yet: the app has no image attachments. Does: Does nothing yet; the chat has no image attachments whichever way this is set.
             allowReactions (bool): allowReactions. Does: Adds a React choice to the long-press menu and shows emoji reactions on messages when on.
             allowReplies (bool): allowReplies. Does: Adds a Reply choice to the long-press menu and shows replies in threads when on.
-            historyCount (number): historyCount. Does: Keeps only this many of the latest messages (1 to 50, default 50) in the window and in history sent to peers.
+            historyCount (number): historyCount. Does: Keeps only this many of the latest messages (1 to 500; default 50, or 200 in the assistant style) in the window and in history sent to peers.
+            markdown (bool, default true): Render markdown (bold, italic, code, links, lists, quotes, code blocks) in messages sent with format markdown (default true). Does: Draws bold, italic, inline code, links, lists and code blocks with a Copy button in messages that carry markdown; off shows the raw text.
+            quickReplies (string[]): One-tap replies shown as chips above the message box while it is empty. Does: Shows these replies as chips above the message box; a tap sends one. A hub's chat_state can replace them.
             showReadReceipts (bool): showReadReceipts. Does: Shows delivery and read marks under your messages when on.
             showTypingIndicators (bool): showTypingIndicators. Does: Shows animated typing dots while the other side is typing when on.
+            slashCommands (object[]): Commands the message box suggests when you type \\"/\\": [{command, hint}]. A hub's chat_state adds its own. Does: Suggests these commands as chips while the message starts with a slash; tap one to fill it in.
+            style (enum, default messages): messages (bubbles both ways, the default) or assistant (a transcript for talking to an agent: full-width replies, activity and approval cards, sessions, Stop). Does: Switches between message bubbles and an assistant transcript with streamed replies, step cards, Allow/Deny cards, sessions and a Stop button. Values: messages = bubbles both ways, like a messaging app, assistant = replies run full width with steps, approvals and sessions, for talking to Claude.
             systemMessageEvents (string[]): No effect yet: the app does not read it. Does: Does nothing yet; event names listed here are not shown as system notes.
             target (string): target. Does: Sends your messages to the named MeshSocket peer as a private companion chat; leave it empty to chat with the whole channel.
             tint (color): Color of your bubbles and highlights; unset they follow the theme accent. Does: Fills your message bubbles and colors names, reply marks and the send arrow; unset, the bubbles keep the theme's accent gradient.
@@ -587,7 +595,7 @@ class ScopeControls:
         Example:
             ui.chat('team-chat', position=[0, 0], span=[4, 4], label='Team Chat', config={'target': 'hub-server', 'showTypingIndicators': True, 'showReadReceipts': True, 'allowReactions': True, 'allowReplies': True, 'historyCount': 100})
         """
-        return self._ctl("chat", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, config=config, allowClear=allowClear, allowImages=allowImages, allowReactions=allowReactions, allowReplies=allowReplies, historyCount=historyCount, showReadReceipts=showReadReceipts, showTypingIndicators=showTypingIndicators, systemMessageEvents=systemMessageEvents, target=target, tint=tint), props)
+        return self._ctl("chat", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, config=config, allowClear=allowClear, allowImages=allowImages, allowReactions=allowReactions, allowReplies=allowReplies, historyCount=historyCount, markdown=markdown, quickReplies=quickReplies, showReadReceipts=showReadReceipts, showTypingIndicators=showTypingIndicators, slashCommands=slashCommands, style=style, systemMessageEvents=systemMessageEvents, target=target, tint=tint), props)
 
     def chord(
         self, id: str | None = None, *,
@@ -861,7 +869,7 @@ class ScopeControls:
             defaultValue (number, default 0): Initial face index. Does: Picks the face shown at start, counting from 0.
 
         Example:
-            ui.flip_card('status-card', position=[0, 0], span=[2, 2], flipAxis='horizontal', containerAnimation={'profile': 'snappy', 'flipPerspective': 0.7}, panels=[{'type': 'group', 'id': 'front', 'label': 'Status', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'gauge', 'id': 'f-cpu', 'position': [0, 0], 'label': 'CPU', 'min': 0, 'max': 100, 'defaultValue': 42}]}, {'type': 'group', 'id': 'back', 'label': 'Actions', 'position': [0, 0], 'grid': {'columns': 2, 'rows': 1}, 'children': [{'type': 'button', 'id': 'b-restart', 'position': [0, 0], 'label': 'Restart', 'icon': 'arrow.clockwise'}, {'type': 'button', 'id': 'b-stop', 'position': [0, 1], 'label': 'Stop', 'icon': 'stop.fill'}]}])
+            ui.flip_card('status-card', position=[0, 0], span=[2, 2], flipAxis='horizontal', containerAnimation={'profile': 'snappy', 'flipPerspective': 0.7}, panels=[{'id': 'front', 'label': 'Status', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'gauge', 'id': 'f-cpu', 'position': [0, 0], 'label': 'CPU', 'min': 0, 'max': 100, 'defaultValue': 42}]}, {'id': 'back', 'label': 'Actions', 'position': [0, 0], 'grid': {'columns': 2, 'rows': 1}, 'children': [{'type': 'button', 'id': 'b-restart', 'position': [0, 0], 'label': 'Restart', 'icon': 'arrow.clockwise'}, {'type': 'button', 'id': 'b-stop', 'position': [0, 1], 'label': 'Stop', 'icon': 'stop.fill'}]}])
         """
         return self._ctl("flipCard", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, flipTrigger=flipTrigger, flipAxis=flipAxis, panels=panels, containerAnimation=containerAnimation, defaultValue=defaultValue), props)
 
@@ -962,6 +970,7 @@ class ScopeControls:
         forecastTimeFrom: _Str | None = None,
         forecastRate: _Num | None = None,
         unit: _Str | None = None,
+        unitOne: _Str | None = None,
         **props: Any,
     ) -> "Control":
         """Dial: A number on a dial, from low to high
@@ -989,11 +998,12 @@ class ScopeControls:
             forecastTimeFrom (string): Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Takes the arrival time from another control's value (epoch seconds or ISO date) so the guess lands on time.
             forecastRate (number): Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Keeps moving the dial by this much per second, -1000 to 1000, from the last real reading.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). The readout converts to the device locale (°C → °F in the US); min, max and segments stay in this unit, so the arc is the same everywhere. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 70.7°F in the US.
+            unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
 
         Example:
             ui.gauge('cpu-temp', position=[0, 0], min=30, max=100, gaugeStyle='half', label='CPU Temp', icon='thermometer.medium', segments=[{'limit': 60, 'color': '#34C759'}, {'limit': 80, 'color': '#FF9500'}, {'limit': 100, 'color': '#FF3B30'}], sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'device': 'server'}, 'valuePath': 'cpu_temp'}])
         """
-        return self._ctl("gauge", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, gaugeStyle=gaugeStyle, glowRadius=glowRadius, lineCap=lineCap, segments=segments, colorBlend=colorBlend, tint=tint, label=label, icon=icon, step=step, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit), props)
+        return self._ctl("gauge", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, gaugeStyle=gaugeStyle, glowRadius=glowRadius, lineCap=lineCap, segments=segments, colorBlend=colorBlend, tint=tint, label=label, icon=icon, step=step, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne), props)
 
     def graph(
         self, id: str | None = None, *,
@@ -1152,7 +1162,7 @@ class ScopeControls:
             cellCorner (number, default 3): Older name of cellCornerRadius; cellCornerRadius wins when both are set. Does: Rounds square cells from 0 to 30 points; cellCornerRadius wins when both are set.
             cellGap (number, default 2): Gap between cells. Does: Sets the gap between neighbouring cells from 0 to 40 points.
             cellShape (enum, default square): square or circle (circle reads as dot-matrix/LED). Does: Draws each cell as a rounded square or as a circle for a dot-matrix look. Values: square = rounded squares that tile the grid, circle = round dots like an LED matrix.
-            colors (string[]): Continuous: 2+ gradient stops. Discrete: the palette (value = index). Does: Continuous mode blends across these gradient stops (2 or more); stepped mode picks the color at each value's index.
+            colors (string[]): Continuous: 2+ gradient stops. Discrete: the palette (value = index). Does: Continuous mode blends across these gradient stops (2 or more); stepped mode picks the color at each value's index. These colors replace the theme's palette and stay the same in light and dark, so pick an off color that shows on both, such as a 20% grey (#8E8E9333).
             discrete (bool, default false): Treat values as palette indices instead of a continuous range. Does: When on each value is a whole-number index into the colors list so cells show flat palette colors instead of a gradient.
             drag (bool, default true): Drag paints the first-touched cell's new value across cells. Does: When on a drag copies the first-touched cell's new value across every cell the finger crosses; off limits edits to single taps.
             editable (bool, default false): Tap cycles a cell (discrete: next palette index; continuous: 0 ↔ vMax toggle). Does: When on tapping a cell cycles it to the next palette color or toggles between 0 and the top value.
@@ -1352,6 +1362,7 @@ class ScopeControls:
         forecastTimeFrom: _Str | None = None,
         forecastRate: _Num | None = None,
         unit: _Str | None = None,
+        unitOne: _Str | None = None,
         scrollable: _Bool | None = None,
         formatValue: _Str | None = None,
         placeholder: _Str | None = None,
@@ -1379,6 +1390,7 @@ class ScopeControls:
             forecastTimeFrom (string): Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Uses that control's time value as the moment the guess reaches the target, so the guess lands on time.
             forecastRate (number): Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Moves the displayed number by this much every second after the last real reading, from -1000 to 1000.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). A numeric value converts to the device locale; text values show as sent. Unknown strings show literally. Does: Converts a numeric value to the phone's own units, so celsius shows as degrees Fahrenheit in the US; text is shown as sent.
+            unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
             scrollable (bool, default false): Fixed-height scrolling terminal/log view that keeps the latest line in view (pair with controlHeight). Does: Gives the label a fixed height that scrolls and stays on the newest line.
             formatValue (string): Value display format (see formatValue table; relative / relative:day show a date as time-since). Does: Shows the value as a rounded number, a percent, a duration, a size, a date or a time since, instead of the raw text.
             placeholder (string): Shown by a relative-date label with no date yet (default "Never"). Does: Shows this text (Never by default) on a time-since or date label that has no date yet.
@@ -1389,7 +1401,7 @@ class ScopeControls:
         Example:
             ui.label('fern-watered', label='Fern — last watered', icon='leaf.fill', formatValue='relative:day', placeholder='Not watered yet', sync=[{'method': 'meshsocket', 'event': 'broadcast', 'filter': {'msg_type': 'fern'}, 'valuePath': 'lastWatered'}])
         """
-        return self._ctl("label", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, text=text, label=label, subtitle=subtitle, lines=lines, icon=icon, style=style, glowRadius=glowRadius, tint=tint, align=align, fontWeight=fontWeight, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, scrollable=scrollable, formatValue=formatValue, placeholder=placeholder, valueMap=valueMap, iconMap=iconMap, colorMap=colorMap), props)
+        return self._ctl("label", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, text=text, label=label, subtitle=subtitle, lines=lines, icon=icon, style=style, glowRadius=glowRadius, tint=tint, align=align, fontWeight=fontWeight, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne, scrollable=scrollable, formatValue=formatValue, placeholder=placeholder, valueMap=valueMap, iconMap=iconMap, colorMap=colorMap), props)
 
     def list(
         self, id: str | None = None, *,
@@ -1903,6 +1915,7 @@ class ScopeControls:
         forecastTimeFrom: _Str | None = None,
         forecastRate: _Num | None = None,
         unit: _Str | None = None,
+        unitOne: _Str | None = None,
         **props: Any,
     ) -> "Control":
         """Ring: How far along something is
@@ -1927,11 +1940,12 @@ class ScopeControls:
             forecastTimeFrom (string): Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Takes the arrival time from another control's value (epoch seconds or ISO date) so the guess lands on time.
             forecastRate (number): Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Keeps moving the fill by this much per second, -1000 to 1000, from the last real reading.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). With a unit the readout shows the value itself (converted to the device locale) instead of the fill percentage; min and max stay in this unit. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 356°F in the US; min and max stay in that unit.
+            unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
 
         Example:
             ui.progress_ring('download-progress', position=[0, 0], min=0, max=100, progressStyle='ring', tint='#34C759', label='Download', icon='arrow.down.circle', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'task': 'firmware_update'}, 'valuePath': 'percent'}])
         """
-        return self._ctl("progressRing", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, progressStyle=progressStyle, glowRadius=glowRadius, lineCap=lineCap, tint=tint, colorByValue=colorByValue, label=label, icon=icon, arcThickness=arcThickness, barCornerRadius=barCornerRadius, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit), props)
+        return self._ctl("progressRing", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, progressStyle=progressStyle, glowRadius=glowRadius, lineCap=lineCap, tint=tint, colorByValue=colorByValue, label=label, icon=icon, arcThickness=arcThickness, barCornerRadius=barCornerRadius, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne), props)
 
     def qr_code(
         self, id: str | None = None, *,
@@ -2326,7 +2340,7 @@ class ScopeControls:
         label: _Str | None = None,
         history: _Obj | None = None,
         hub: _Str | None = None,
-        series: _Str | None = None,
+        series: _StrList | None = None,
         default: _Str | None = None,
         defaultValue: _Arr | None = None,
         **props: Any,
@@ -2346,7 +2360,7 @@ class ScopeControls:
             label (string): Header label (also shows latest value). Does: Shows this text at the top left, with the newest reading at the top right.
             history (object): A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. See [[chart#Hub history]]. Does: Fills the line with the hub's recorded readings over the chosen span when it appears, then keeps adding live ones.
             hub (string): The hub's target_name the query is routed to. Absent: the one hub on the layout's channel. Does: Sends the history request to the hub with this name instead of the only hub on the channel.
-            series (string): The hub series id (a hub.history / hub.record name). A list uses its first entry. Does: Draws the hub series with this name, e.g. temp.
+            series (string[]): The hub series id (a hub.history / hub.record name), as a list of one; extra entries are ignored. A bare string works too. Does: Draws the hub series with this name, e.g. temp.
             default (string, default 1d): How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d. Does: Loads this span of past readings, e.g. 1d for the last day.
             defaultValue (array): Seed series drawn before the first sync (an array of numbers), trimmed to sparklinePoints. Does: Draws these numbers as the line until real readings arrive.
 
@@ -2375,6 +2389,7 @@ class ScopeControls:
         label: _Str | None = None,
         hideLabel: _Bool | None = None,
         unit: _Str | None = None,
+        unitOne: _Str | None = None,
         valueSize: _Num | None = None,
         formatValue: _Str | None = None,
         step: _Num | None = None,
@@ -2403,6 +2418,7 @@ class ScopeControls:
             label (string): Title above the number. Does: Shows this text as the tile's title in the title text size.
             hideLabel (bool, default false): Hide the title. Does: Removes the title line when on, leaving the number alone.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. milliseconds, celsius). Shown small beside the number and converted to the device locale; thresholds, reference and delta stay in this unit. Unknown strings show literally. Does: Shows the unit small beside the number in the viewer's local unit, e.g. celsius reads \\u00b0F in the US.
+            unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
             valueSize (number, default 34): Point size of the big number. Does: Sets the big number's size from 14 to 80 points.
             formatValue (string): Number format for the big number (see the formatValue table, e.g. decimal:1). Does: Formats the big number, e.g. decimal:1 shows 72.5 and decimal:0 shows 73.
             step (number): Determines decimal formatting of the number when formatValue is unset. Does: Rounds the number when no format is set, e.g. 1 shows 72.5 and 0 shows 73.
@@ -2426,7 +2442,7 @@ class ScopeControls:
         Example:
             ui.stat_tile('downloads', position=[0, 0], span=[3, 2], label='Downloads', unit='today', formatValue='decimal:0', statTileConfig={'reference': 1142, 'thresholds': [{'limit': 500, 'color': '#FF9F0A'}, {'limit': 100000, 'color': '#34C759'}]}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'stats'}, 'valuePath': 'downloads'}])
         """
-        return self._ctl("statTile", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, hideLabel=hideLabel, unit=unit, valueSize=valueSize, formatValue=formatValue, step=step, sparklinePoints=sparklinePoints, lineWidth=lineWidth, tint=tint, glowRadius=glowRadius, lineCap=lineCap, hideBackground=hideBackground, animation=animation, reference=reference, referencePath=referencePath, deltaMode=deltaMode, invertDelta=invertDelta, thresholds=thresholds, criticalAbove=criticalAbove, criticalBelow=criticalBelow, showSparkline=showSparkline, statTileConfig=statTileConfig), props)
+        return self._ctl("statTile", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, hideLabel=hideLabel, unit=unit, unitOne=unitOne, valueSize=valueSize, formatValue=formatValue, step=step, sparklinePoints=sparklinePoints, lineWidth=lineWidth, tint=tint, glowRadius=glowRadius, lineCap=lineCap, hideBackground=hideBackground, animation=animation, reference=reference, referencePath=referencePath, deltaMode=deltaMode, invertDelta=invertDelta, thresholds=thresholds, criticalAbove=criticalAbove, criticalBelow=criticalBelow, showSparkline=showSparkline, statTileConfig=statTileConfig), props)
 
     def status_light(
         self, id: str | None = None, *,
@@ -2906,7 +2922,7 @@ class BuildControls:
             defaultValue (number): Initial open index (overrides expandedIndex; -1 = all collapsed). Does: Opens the section at this position on load (from 0) and wins over the open-on-load index; -1 starts all closed.
 
         Example:
-            ui.accordion('settings', position=[0, 0], span=[4, 2], accordionMode='single', expandedIndex=0, containerAnimation={'profile': 'smooth', 'chevronRotation': 90}, panels=[{'type': 'group', 'id': 'display', 'label': 'Display', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'slider', 'id': 'bright', 'position': [0, 0], 'label': 'Brightness', 'min': 0, 'max': 100}]}, {'type': 'group', 'id': 'network', 'label': 'Network', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'toggle', 'id': 'wifi', 'position': [0, 0], 'label': 'Wi-Fi'}]}])
+            ui.accordion('settings', position=[0, 0], span=[4, 2], accordionMode='single', expandedIndex=0, containerAnimation={'profile': 'smooth', 'chevronRotation': 90}, panels=[{'id': 'display', 'label': 'Display', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'slider', 'id': 'bright', 'position': [0, 0], 'label': 'Brightness', 'min': 0, 'max': 100}]}, {'id': 'network', 'label': 'Network', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'toggle', 'id': 'wifi', 'position': [0, 0], 'label': 'Wi-Fi'}]}])
         """
         return self._ctl("accordion", dict(id=id, position=position, span=span, accordionMode=accordionMode, expandedIndex=expandedIndex, showChevron=showChevron, panels=panels, containerAnimation=containerAnimation, defaultValue=defaultValue), props)
 
@@ -3175,7 +3191,7 @@ class BuildControls:
             defaultValue (number, default 0): Initial page index. Does: Opens on this page number when the layout appears, counting from 0 for the first page.
 
         Example:
-            ui.carousel('pages', position=[0, 0], span=[3, 3], carouselMode='paged', indicator='dots', defaultValue=1, panels=[{'type': 'group', 'id': 'p1', 'label': 'One', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'label', 'id': 'p1-l', 'position': [0, 0], 'text': 'First page'}]}, {'type': 'group', 'id': 'p2', 'label': 'Two', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'label', 'id': 'p2-l', 'position': [0, 0], 'text': 'Second page'}]}])
+            ui.carousel('pages', position=[0, 0], span=[3, 3], carouselMode='paged', indicator='dots', defaultValue=1, panels=[{'id': 'p1', 'label': 'One', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'label', 'id': 'p1-l', 'position': [0, 0], 'text': 'First page'}]}, {'id': 'p2', 'label': 'Two', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'label', 'id': 'p2-l', 'position': [0, 0], 'text': 'Second page'}]}])
         """
         return self._ctl("carousel", dict(id=id, position=position, span=span, carouselMode=carouselMode, indicator=indicator, carouselPeek=carouselPeek, carouselStyle=carouselStyle, autoAdvance=autoAdvance, loop=loop, panels=panels, itemsFrom=itemsFrom, itemTemplate=itemTemplate, containerAnimation=containerAnimation, defaultValue=defaultValue), props)
 
@@ -3292,8 +3308,12 @@ class BuildControls:
         allowReactions: _Bool | None = None,
         allowReplies: _Bool | None = None,
         historyCount: _Num | None = None,
+        markdown: _Bool | None = None,
+        quickReplies: _StrList | None = None,
         showReadReceipts: _Bool | None = None,
         showTypingIndicators: _Bool | None = None,
+        slashCommands: _ObjList | None = None,
+        style: Literal['messages', 'assistant'] | None = None,
         systemMessageEvents: _StrList | None = None,
         target: _Str | None = None,
         tint: _Str | None = None,
@@ -3304,14 +3324,18 @@ class BuildControls:
 
         Fields:
             label (string): Header label. Does: Shows this text in the chat's header bar.
-            config (object): ChatConfig: target, showTypingIndicators, showReadReceipts, allowReactions, allowReplies, allowImages, historyCount, tint. Does: Holds the chat's options (target, typing dots, receipts, reactions, replies, images, history, color) in one object.
+            config (object): ChatConfig: target, style, showTypingIndicators, showReadReceipts, allowReactions, allowReplies, allowImages, historyCount, markdown, slashCommands, quickReplies, tint. Does: Holds the chat's options (target, look, typing dots, receipts, reactions, replies, images, history, formatting, commands, quick replies, color) in one object.
             allowClear (bool): Show the local \\"Clear Chat\\" affordance in the header (default true). Server-driven clears are always honored regardless. Does: Shows a Clear Chat menu in the header that empties this device's messages only; other people's windows are untouched.
             allowImages (bool): No effect yet: the app has no image attachments. Does: Does nothing yet; the chat has no image attachments whichever way this is set.
             allowReactions (bool): allowReactions. Does: Adds a React choice to the long-press menu and shows emoji reactions on messages when on.
             allowReplies (bool): allowReplies. Does: Adds a Reply choice to the long-press menu and shows replies in threads when on.
-            historyCount (number): historyCount. Does: Keeps only this many of the latest messages (1 to 50, default 50) in the window and in history sent to peers.
+            historyCount (number): historyCount. Does: Keeps only this many of the latest messages (1 to 500; default 50, or 200 in the assistant style) in the window and in history sent to peers.
+            markdown (bool, default true): Render markdown (bold, italic, code, links, lists, quotes, code blocks) in messages sent with format markdown (default true). Does: Draws bold, italic, inline code, links, lists and code blocks with a Copy button in messages that carry markdown; off shows the raw text.
+            quickReplies (string[]): One-tap replies shown as chips above the message box while it is empty. Does: Shows these replies as chips above the message box; a tap sends one. A hub's chat_state can replace them.
             showReadReceipts (bool): showReadReceipts. Does: Shows delivery and read marks under your messages when on.
             showTypingIndicators (bool): showTypingIndicators. Does: Shows animated typing dots while the other side is typing when on.
+            slashCommands (object[]): Commands the message box suggests when you type \\"/\\": [{command, hint}]. A hub's chat_state adds its own. Does: Suggests these commands as chips while the message starts with a slash; tap one to fill it in.
+            style (enum, default messages): messages (bubbles both ways, the default) or assistant (a transcript for talking to an agent: full-width replies, activity and approval cards, sessions, Stop). Does: Switches between message bubbles and an assistant transcript with streamed replies, step cards, Allow/Deny cards, sessions and a Stop button. Values: messages = bubbles both ways, like a messaging app, assistant = replies run full width with steps, approvals and sessions, for talking to Claude.
             systemMessageEvents (string[]): No effect yet: the app does not read it. Does: Does nothing yet; event names listed here are not shown as system notes.
             target (string): target. Does: Sends your messages to the named MeshSocket peer as a private companion chat; leave it empty to chat with the whole channel.
             tint (color): Color of your bubbles and highlights; unset they follow the theme accent. Does: Fills your message bubbles and colors names, reply marks and the send arrow; unset, the bubbles keep the theme's accent gradient.
@@ -3319,7 +3343,7 @@ class BuildControls:
         Example:
             ui.chat('team-chat', position=[0, 0], span=[4, 4], label='Team Chat', config={'target': 'hub-server', 'showTypingIndicators': True, 'showReadReceipts': True, 'allowReactions': True, 'allowReplies': True, 'historyCount': 100})
         """
-        return self._ctl("chat", dict(id=id, position=position, span=span, label=label, config=config, allowClear=allowClear, allowImages=allowImages, allowReactions=allowReactions, allowReplies=allowReplies, historyCount=historyCount, showReadReceipts=showReadReceipts, showTypingIndicators=showTypingIndicators, systemMessageEvents=systemMessageEvents, target=target, tint=tint), props)
+        return self._ctl("chat", dict(id=id, position=position, span=span, label=label, config=config, allowClear=allowClear, allowImages=allowImages, allowReactions=allowReactions, allowReplies=allowReplies, historyCount=historyCount, markdown=markdown, quickReplies=quickReplies, showReadReceipts=showReadReceipts, showTypingIndicators=showTypingIndicators, slashCommands=slashCommands, style=style, systemMessageEvents=systemMessageEvents, target=target, tint=tint), props)
 
     def chord(
         self, *,
@@ -3521,7 +3545,7 @@ class BuildControls:
             defaultValue (number, default 0): Initial face index. Does: Picks the face shown at start, counting from 0.
 
         Example:
-            ui.flip_card('status-card', position=[0, 0], span=[2, 2], flipAxis='horizontal', containerAnimation={'profile': 'snappy', 'flipPerspective': 0.7}, panels=[{'type': 'group', 'id': 'front', 'label': 'Status', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'gauge', 'id': 'f-cpu', 'position': [0, 0], 'label': 'CPU', 'min': 0, 'max': 100, 'defaultValue': 42}]}, {'type': 'group', 'id': 'back', 'label': 'Actions', 'position': [0, 0], 'grid': {'columns': 2, 'rows': 1}, 'children': [{'type': 'button', 'id': 'b-restart', 'position': [0, 0], 'label': 'Restart', 'icon': 'arrow.clockwise'}, {'type': 'button', 'id': 'b-stop', 'position': [0, 1], 'label': 'Stop', 'icon': 'stop.fill'}]}])
+            ui.flip_card('status-card', position=[0, 0], span=[2, 2], flipAxis='horizontal', containerAnimation={'profile': 'snappy', 'flipPerspective': 0.7}, panels=[{'id': 'front', 'label': 'Status', 'position': [0, 0], 'grid': {'columns': 1, 'rows': 1}, 'children': [{'type': 'gauge', 'id': 'f-cpu', 'position': [0, 0], 'label': 'CPU', 'min': 0, 'max': 100, 'defaultValue': 42}]}, {'id': 'back', 'label': 'Actions', 'position': [0, 0], 'grid': {'columns': 2, 'rows': 1}, 'children': [{'type': 'button', 'id': 'b-restart', 'position': [0, 0], 'label': 'Restart', 'icon': 'arrow.clockwise'}, {'type': 'button', 'id': 'b-stop', 'position': [0, 1], 'label': 'Stop', 'icon': 'stop.fill'}]}])
         """
         return self._ctl("flipCard", dict(id=id, position=position, span=span, flipTrigger=flipTrigger, flipAxis=flipAxis, panels=panels, containerAnimation=containerAnimation, defaultValue=defaultValue), props)
 
@@ -3598,6 +3622,7 @@ class BuildControls:
         forecastTimeFrom: _Str | None = None,
         forecastRate: _Num | None = None,
         unit: _Str | None = None,
+        unitOne: _Str | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Dial: A number on a dial, from low to high
@@ -3625,11 +3650,12 @@ class BuildControls:
             forecastTimeFrom (string): Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Takes the arrival time from another control's value (epoch seconds or ISO date) so the guess lands on time.
             forecastRate (number): Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Keeps moving the dial by this much per second, -1000 to 1000, from the last real reading.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). The readout converts to the device locale (°C → °F in the US); min, max and segments stay in this unit, so the arc is the same everywhere. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 70.7°F in the US.
+            unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
 
         Example:
             ui.gauge('cpu-temp', position=[0, 0], min=30, max=100, gaugeStyle='half', label='CPU Temp', icon='thermometer.medium', segments=[{'limit': 60, 'color': '#34C759'}, {'limit': 80, 'color': '#FF9500'}, {'limit': 100, 'color': '#FF3B30'}], sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'device': 'server'}, 'valuePath': 'cpu_temp'}])
         """
-        return self._ctl("gauge", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, gaugeStyle=gaugeStyle, glowRadius=glowRadius, lineCap=lineCap, segments=segments, colorBlend=colorBlend, tint=tint, label=label, icon=icon, step=step, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit), props)
+        return self._ctl("gauge", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, gaugeStyle=gaugeStyle, glowRadius=glowRadius, lineCap=lineCap, segments=segments, colorBlend=colorBlend, tint=tint, label=label, icon=icon, step=step, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne), props)
 
     def graph(
         self, *,
@@ -3764,7 +3790,7 @@ class BuildControls:
             cellCorner (number, default 3): Older name of cellCornerRadius; cellCornerRadius wins when both are set. Does: Rounds square cells from 0 to 30 points; cellCornerRadius wins when both are set.
             cellGap (number, default 2): Gap between cells. Does: Sets the gap between neighbouring cells from 0 to 40 points.
             cellShape (enum, default square): square or circle (circle reads as dot-matrix/LED). Does: Draws each cell as a rounded square or as a circle for a dot-matrix look. Values: square = rounded squares that tile the grid, circle = round dots like an LED matrix.
-            colors (string[]): Continuous: 2+ gradient stops. Discrete: the palette (value = index). Does: Continuous mode blends across these gradient stops (2 or more); stepped mode picks the color at each value's index.
+            colors (string[]): Continuous: 2+ gradient stops. Discrete: the palette (value = index). Does: Continuous mode blends across these gradient stops (2 or more); stepped mode picks the color at each value's index. These colors replace the theme's palette and stay the same in light and dark, so pick an off color that shows on both, such as a 20% grey (#8E8E9333).
             discrete (bool, default false): Treat values as palette indices instead of a continuous range. Does: When on each value is a whole-number index into the colors list so cells show flat palette colors instead of a gradient.
             drag (bool, default true): Drag paints the first-touched cell's new value across cells. Does: When on a drag copies the first-touched cell's new value across every cell the finger crosses; off limits edits to single taps.
             editable (bool, default false): Tap cycles a cell (discrete: next palette index; continuous: 0 ↔ vMax toggle). Does: When on tapping a cell cycles it to the next palette color or toggles between 0 and the top value.
@@ -3916,6 +3942,7 @@ class BuildControls:
         forecastTimeFrom: _Str | None = None,
         forecastRate: _Num | None = None,
         unit: _Str | None = None,
+        unitOne: _Str | None = None,
         scrollable: _Bool | None = None,
         formatValue: _Str | None = None,
         placeholder: _Str | None = None,
@@ -3943,6 +3970,7 @@ class BuildControls:
             forecastTimeFrom (string): Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Uses that control's time value as the moment the guess reaches the target, so the guess lands on time.
             forecastRate (number): Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Moves the displayed number by this much every second after the last real reading, from -1000 to 1000.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). A numeric value converts to the device locale; text values show as sent. Unknown strings show literally. Does: Converts a numeric value to the phone's own units, so celsius shows as degrees Fahrenheit in the US; text is shown as sent.
+            unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
             scrollable (bool, default false): Fixed-height scrolling terminal/log view that keeps the latest line in view (pair with controlHeight). Does: Gives the label a fixed height that scrolls and stays on the newest line.
             formatValue (string): Value display format (see formatValue table; relative / relative:day show a date as time-since). Does: Shows the value as a rounded number, a percent, a duration, a size, a date or a time since, instead of the raw text.
             placeholder (string): Shown by a relative-date label with no date yet (default "Never"). Does: Shows this text (Never by default) on a time-since or date label that has no date yet.
@@ -3953,7 +3981,7 @@ class BuildControls:
         Example:
             ui.label('fern-watered', label='Fern — last watered', icon='leaf.fill', formatValue='relative:day', placeholder='Not watered yet', sync=[{'method': 'meshsocket', 'event': 'broadcast', 'filter': {'msg_type': 'fern'}, 'valuePath': 'lastWatered'}])
         """
-        return self._ctl("label", dict(id=id, position=position, span=span, text=text, label=label, subtitle=subtitle, lines=lines, icon=icon, style=style, glowRadius=glowRadius, tint=tint, align=align, fontWeight=fontWeight, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, scrollable=scrollable, formatValue=formatValue, placeholder=placeholder, valueMap=valueMap, iconMap=iconMap, colorMap=colorMap), props)
+        return self._ctl("label", dict(id=id, position=position, span=span, text=text, label=label, subtitle=subtitle, lines=lines, icon=icon, style=style, glowRadius=glowRadius, tint=tint, align=align, fontWeight=fontWeight, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne, scrollable=scrollable, formatValue=formatValue, placeholder=placeholder, valueMap=valueMap, iconMap=iconMap, colorMap=colorMap), props)
 
     def list(
         self, *,
@@ -4373,6 +4401,7 @@ class BuildControls:
         forecastTimeFrom: _Str | None = None,
         forecastRate: _Num | None = None,
         unit: _Str | None = None,
+        unitOne: _Str | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Ring: How far along something is
@@ -4397,11 +4426,12 @@ class BuildControls:
             forecastTimeFrom (string): Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Takes the arrival time from another control's value (epoch seconds or ISO date) so the guess lands on time.
             forecastRate (number): Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Keeps moving the fill by this much per second, -1000 to 1000, from the last real reading.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). With a unit the readout shows the value itself (converted to the device locale) instead of the fill percentage; min and max stay in this unit. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 356°F in the US; min and max stay in that unit.
+            unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
 
         Example:
             ui.progress_ring('download-progress', position=[0, 0], min=0, max=100, progressStyle='ring', tint='#34C759', label='Download', icon='arrow.down.circle', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'task': 'firmware_update'}, 'valuePath': 'percent'}])
         """
-        return self._ctl("progressRing", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, progressStyle=progressStyle, glowRadius=glowRadius, lineCap=lineCap, tint=tint, colorByValue=colorByValue, label=label, icon=icon, arcThickness=arcThickness, barCornerRadius=barCornerRadius, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit), props)
+        return self._ctl("progressRing", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, progressStyle=progressStyle, glowRadius=glowRadius, lineCap=lineCap, tint=tint, colorByValue=colorByValue, label=label, icon=icon, arcThickness=arcThickness, barCornerRadius=barCornerRadius, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne), props)
 
     def qr_code(
         self, *,
@@ -4700,7 +4730,7 @@ class BuildControls:
         label: _Str | None = None,
         history: _Obj | None = None,
         hub: _Str | None = None,
-        series: _Str | None = None,
+        series: _StrList | None = None,
         default: _Str | None = None,
         defaultValue: _Arr | None = None,
         **props: Any,
@@ -4720,7 +4750,7 @@ class BuildControls:
             label (string): Header label (also shows latest value). Does: Shows this text at the top left, with the newest reading at the top right.
             history (object): A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. See [[chart#Hub history]]. Does: Fills the line with the hub's recorded readings over the chosen span when it appears, then keeps adding live ones.
             hub (string): The hub's target_name the query is routed to. Absent: the one hub on the layout's channel. Does: Sends the history request to the hub with this name instead of the only hub on the channel.
-            series (string): The hub series id (a hub.history / hub.record name). A list uses its first entry. Does: Draws the hub series with this name, e.g. temp.
+            series (string[]): The hub series id (a hub.history / hub.record name), as a list of one; extra entries are ignored. A bare string works too. Does: Draws the hub series with this name, e.g. temp.
             default (string, default 1d): How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d. Does: Loads this span of past readings, e.g. 1d for the last day.
             defaultValue (array): Seed series drawn before the first sync (an array of numbers), trimmed to sparklinePoints. Does: Draws these numbers as the line until real readings arrive.
 
@@ -4737,6 +4767,7 @@ class BuildControls:
         label: _Str | None = None,
         hideLabel: _Bool | None = None,
         unit: _Str | None = None,
+        unitOne: _Str | None = None,
         valueSize: _Num | None = None,
         formatValue: _Str | None = None,
         step: _Num | None = None,
@@ -4765,6 +4796,7 @@ class BuildControls:
             label (string): Title above the number. Does: Shows this text as the tile's title in the title text size.
             hideLabel (bool, default false): Hide the title. Does: Removes the title line when on, leaving the number alone.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. milliseconds, celsius). Shown small beside the number and converted to the device locale; thresholds, reference and delta stay in this unit. Unknown strings show literally. Does: Shows the unit small beside the number in the viewer's local unit, e.g. celsius reads \\u00b0F in the US.
+            unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
             valueSize (number, default 34): Point size of the big number. Does: Sets the big number's size from 14 to 80 points.
             formatValue (string): Number format for the big number (see the formatValue table, e.g. decimal:1). Does: Formats the big number, e.g. decimal:1 shows 72.5 and decimal:0 shows 73.
             step (number): Determines decimal formatting of the number when formatValue is unset. Does: Rounds the number when no format is set, e.g. 1 shows 72.5 and 0 shows 73.
@@ -4788,7 +4820,7 @@ class BuildControls:
         Example:
             ui.stat_tile('downloads', position=[0, 0], span=[3, 2], label='Downloads', unit='today', formatValue='decimal:0', statTileConfig={'reference': 1142, 'thresholds': [{'limit': 500, 'color': '#FF9F0A'}, {'limit': 100000, 'color': '#34C759'}]}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'stats'}, 'valuePath': 'downloads'}])
         """
-        return self._ctl("statTile", dict(id=id, position=position, span=span, label=label, hideLabel=hideLabel, unit=unit, valueSize=valueSize, formatValue=formatValue, step=step, sparklinePoints=sparklinePoints, lineWidth=lineWidth, tint=tint, glowRadius=glowRadius, lineCap=lineCap, hideBackground=hideBackground, animation=animation, reference=reference, referencePath=referencePath, deltaMode=deltaMode, invertDelta=invertDelta, thresholds=thresholds, criticalAbove=criticalAbove, criticalBelow=criticalBelow, showSparkline=showSparkline, statTileConfig=statTileConfig), props)
+        return self._ctl("statTile", dict(id=id, position=position, span=span, label=label, hideLabel=hideLabel, unit=unit, unitOne=unitOne, valueSize=valueSize, formatValue=formatValue, step=step, sparklinePoints=sparklinePoints, lineWidth=lineWidth, tint=tint, glowRadius=glowRadius, lineCap=lineCap, hideBackground=hideBackground, animation=animation, reference=reference, referencePath=referencePath, deltaMode=deltaMode, invertDelta=invertDelta, thresholds=thresholds, criticalAbove=criticalAbove, criticalBelow=criticalBelow, showSparkline=showSparkline, statTileConfig=statTileConfig), props)
 
     def status_light(
         self, *,

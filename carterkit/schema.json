@@ -1178,6 +1178,10 @@
                 "x-carter-type": "number",
                 "description": "Border width"
               },
+              "controlPadding": {
+                "x-carter-type": "number",
+                "description": "Internal padding"
+              },
               "cardPadding": {
                 "x-carter-type": "number",
                 "description": "Padding inside each panel card"
@@ -1473,7 +1477,7 @@
               },
               "config": {
                 "x-carter-type": "object",
-                "description": "ChatConfig: target, showTypingIndicators, showReadReceipts, allowReactions, allowReplies, allowImages, historyCount, tint"
+                "description": "ChatConfig: target, style, showTypingIndicators, showReadReceipts, allowReactions, allowReplies, allowImages, historyCount, markdown, slashCommands, quickReplies, tint"
               },
               "allowClear": {
                 "x-carter-type": "bool",
@@ -1495,6 +1499,14 @@
                 "x-carter-type": "number",
                 "description": "historyCount"
               },
+              "markdown": {
+                "x-carter-type": "bool",
+                "description": "Render markdown (bold, italic, code, links, lists, quotes, code blocks) in messages sent with format markdown (default true)."
+              },
+              "quickReplies": {
+                "x-carter-type": "string[]",
+                "description": "One-tap replies shown as chips above the message box while it is empty."
+              },
               "showReadReceipts": {
                 "x-carter-type": "bool",
                 "description": "showReadReceipts"
@@ -1502,6 +1514,18 @@
               "showTypingIndicators": {
                 "x-carter-type": "bool",
                 "description": "showTypingIndicators"
+              },
+              "slashCommands": {
+                "x-carter-type": "object[]",
+                "description": "Commands the message box suggests when you type \\\"/\\\": [{command, hint}]. A hub's chat_state adds its own."
+              },
+              "style": {
+                "x-carter-type": "enum",
+                "description": "messages (bubbles both ways, the default) or assistant (a transcript for talking to an agent: full-width replies, activity and approval cards, sessions, Stop).",
+                "examples": [
+                  "messages",
+                  "assistant"
+                ]
               },
               "systemMessageEvents": {
                 "x-carter-type": "string[]",
@@ -2017,6 +2041,10 @@
               "sortboardConfig": {
                 "x-carter-type": "object",
                 "description": "Config object for the matching control type; its keys are the sortboardConfig group fields in that control's doc"
+              },
+              "model3dConfig": {
+                "x-carter-type": "object",
+                "description": "Config object for the matching control type; its keys are the model3dConfig group fields in that control's doc"
               },
               "compassConfig": {
                 "x-carter-type": "object",
@@ -2796,6 +2824,10 @@
               "unit": {
                 "x-carter-type": "string",
                 "description": "Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). The readout converts to the device locale (\u00b0C \u2192 \u00b0F in the US); min, max and segments stay in this unit, so the arc is the same everywhere. Unknown strings show literally."
+              },
+              "unitOne": {
+                "x-carter-type": "string",
+                "description": "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -4203,6 +4235,10 @@
                 "x-carter-type": "string",
                 "description": "Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). A numeric value converts to the device locale; text values show as sent. Unknown strings show literally."
               },
+              "unitOne": {
+                "x-carter-type": "string",
+                "description": "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
+              },
               "scrollable": {
                 "x-carter-type": "bool",
                 "description": "Fixed-height scrolling terminal/log view that keeps the latest line in view (pair with controlHeight)"
@@ -4628,10 +4664,6 @@
               "labelFontSize": {
                 "x-carter-type": "number",
                 "description": "Label text size"
-              },
-              "secondaryColor": {
-                "x-carter-type": "color",
-                "description": "Secondary text color"
               },
               "cardPadding": {
                 "x-carter-type": "number",
@@ -5679,6 +5711,10 @@
                 "x-carter-type": "string",
                 "description": "Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). With a unit the readout shows the value itself (converted to the device locale) instead of the fill percentage; min and max stay in this unit. Unknown strings show literally."
               },
+              "unitOne": {
+                "x-carter-type": "string",
+                "description": "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
+              },
               "cornerRadius": {
                 "x-carter-type": "number",
                 "description": "Control corner radius"
@@ -6705,8 +6741,8 @@
                 "description": "The hub's target_name the query is routed to. Absent: the one hub on the layout's channel."
               },
               "series": {
-                "x-carter-type": "string",
-                "description": "The hub series id (a hub.history / hub.record name). A list uses its first entry."
+                "x-carter-type": "string[]",
+                "description": "The hub series id (a hub.history / hub.record name), as a list of one; extra entries are ignored. A bare string works too."
               },
               "default": {
                 "x-carter-type": "string",
@@ -6775,6 +6811,10 @@
               "unit": {
                 "x-carter-type": "string",
                 "description": "Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. milliseconds, celsius). Shown small beside the number and converted to the device locale; thresholds, reference and delta stay in this unit. Unknown strings show literally."
+              },
+              "unitOne": {
+                "x-carter-type": "string",
+                "description": "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
               },
               "valueSize": {
                 "x-carter-type": "number",

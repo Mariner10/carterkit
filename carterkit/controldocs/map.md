@@ -16,7 +16,7 @@ io:
   - receives: pins
     role: show
     type: json
-    shape: {"markers": [{"coordinate": "[lat, lng]", "label": "text?", "color": "hex?", "ripple": "true?"}], "paths": [{"points": "[[lat, lng]]", "color": "hex?"}], "center": "[lat, lng]?"}
+    shape: {"markers": [{"coordinate": "[lat, lng]", "label": "text?", "color": "hex?", "ripple": "true?"}], "paths?": [{"points": "[[lat, lng]]", "color": "hex?"}], "center": "[lat, lng]?"}
     from: [hub, mqtt, http, store]
     says: pins, each a coordinate with an optional label and color, paths through several points, and an optional center
     reacts: the pins and paths are redrawn and the camera refits to show them, until you pan or zoom yourself; a pin marked ripple pulses to ask for attention

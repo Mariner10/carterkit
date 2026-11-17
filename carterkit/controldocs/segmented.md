@@ -4,7 +4,7 @@ depth: complete
 label: Segmented Control
 icon: rectangle.split.3x1
 category: controls
-defaultSpan: [1, 2]
+defaultSpan: [2, 2]
 addIntent: change
 pickerCategory: Inputs
 friendlyName: Choice
@@ -128,7 +128,7 @@ themeFields:
     does: Sets the segment label size, 8 to 24 points.
   - name: trackColor
     type: color
-    default: #39393D
+    default: #48484A
     description: Track background color
     summary: The colour behind the segments
     does: Fills the strip the segments sit on with this colour.
@@ -186,7 +186,7 @@ colorSlots:
     summary: The highlight color on pills and stars
     does: Tints the chosen pill and the filled stars; until set it follows the primary role.
   - slot: track
-    default: "#39393D"
+    default: "#48484A"
     alias: theme.trackColor
     since: next
     summary: The color behind the segments

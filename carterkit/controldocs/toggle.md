@@ -3,7 +3,7 @@ type: toggle
 label: Toggle
 icon: switch.2
 category: controls
-defaultSpan: [1, 1]
+defaultSpan: [2, 1]
 addIntent: change
 pickerCategory: Inputs
 friendlyName: Switch
@@ -206,7 +206,7 @@ themeFields:
     title: Track color
     styles: [switch]
     type: color
-    default: #39393D
+    default: #48484A
     description: Track background color
     summary: The switch color when off
     does: Fills the empty switch track with this color while off, default dark grey.
@@ -309,7 +309,7 @@ colorSlots:
     summary: The switch color when on
     does: Fills the switch track while on when no on color is set; until set it follows the primary role, or the toggle theme's on color when the layout chose one.
   - slot: track
-    default: "#39393D"
+    default: "#48484A"
     alias: theme.trackColor
     since: next
     summary: The switch color when off

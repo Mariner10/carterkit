@@ -25,7 +25,7 @@ io:
   - receives: arrangement
     role: follow
     type: json
-    shape: {"frames": {"id": {"x": "number", "y": "number", "w": "number", "h": "number"}}}
+    shape: {"frames": {"any key": {"x": "number", "y": "number", "w": "number", "h": "number"}}}
     from: [hub, mqtt, http, store]
     says: a frame (position and size, as fractions from 0 to 1) for each card id
     reacts: the cards move to their new frames; ids that are not on the canvas are ignored and cards left out stay where they were configured

@@ -3,7 +3,7 @@ type: slider
 label: Slider
 icon: slider.horizontal.3
 category: controls
-defaultSpan: [1, 2]
+defaultSpan: [2, 2]
 addIntent: change
 pickerCategory: Inputs
 depth: complete
@@ -25,7 +25,7 @@ io:
   - receives: value
     role: follow
     type: number
-    from: [hub, mqtt, http, store, default]
+    from: [hub, mqtt, http, store, player, default]
     says: a number to move the handle to
     reacts: the handle glides to it; your next slide replaces it
     example: 42
@@ -295,7 +295,7 @@ themeFields:
     under: tint
     title: Track color
     type: color
-    default: #39393D
+    default: #48484A
     description: Track background color
     summary: The color of the empty part of the bar
     does: "Colors the unfilled part of the track."
@@ -310,7 +310,7 @@ themeFields:
     max: 60
     step: 1
     type: number
-    default: 31
+    default: 4
     description: Track height
     summary: How thick the bar is
     does: "Sets how tall the bar is, from 4 to 60 points."
@@ -382,7 +382,7 @@ colorSlots:
     summary: The color of the filled part
     does: Fills the done part of the bar, the radial arc and the mini scrubber; until the layout picks a color it follows the primary role.
   - slot: track
-    default: "#39393D"
+    default: "#48484A"
     alias: theme.trackColor
     since: next
     summary: The color of the empty part

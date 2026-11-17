@@ -96,12 +96,14 @@ rules:
     why: A group sized below its content clips or crushes its children (ch05)
   - id: one-row-outgrow
     area: grid
-    check: A toggle, stepper, picker, statusLight or compact datePicker on the 56 pt grid spans 2 rows or more
+    check: A labelled toggle (switch look), stepper, picker, statusLight, compact datePicker, segmented control or flat slider on the 56 pt grid spans 2 rows or more, at any width
+    types: [toggle, stepper, picker, statusLight, datePicker, segmentedControl, slider]
+    except: [hideLabel=true, toggle.style=button, toggle.style=icon-toggle, slider.orientation=vertical, slider.style=radial, statusLight.style=badge, grid.rowHeight>=76]
     target: control.span[0] for those types
     op: min
     threshold: 2
     severity: warn
-    why: These draw a card taller than 56 pt; at rowSpan 1 it grows into the gutter and touches its neighbour (ch05, ch07)
+    why: These stack their label above the control, so the card is taller than 56 pt; at rowSpan 1 it grows into the gutter and runs into its neighbour, full width or not (ch05, ch07; aif-kh645.33). Their docs' defaultSpan is 2 rows to match
   - id: one-hero-per-tab
     area: composition
     check: One control per tab spans 3 to 5 rows; every other control is 3 rows or fewer

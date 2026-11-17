@@ -3,7 +3,7 @@ type: stepper
 label: Stepper
 icon: plus.forwardslash.minus
 category: controls
-defaultSpan: [1, 2]
+defaultSpan: [2, 2]
 addIntent: change
 pickerCategory: Inputs
 depth: complete

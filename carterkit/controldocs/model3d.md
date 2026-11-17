@@ -17,14 +17,30 @@ io:
   - receives: pose
     role: follow
     type: json
-    shape: {"q": [0, 0, 0, 1], "position": [0, 0, 0], "scale": 1, "vectors": [{"from": [0, 0, 0], "dir": [0, 0, 1], "color": "accent", "label": "F"}], "points": [0, 0, 0, 1, 0, 0]}
+    shape: {"q?": ["number"], "euler?": ["number"], "position?": ["number"], "scale": "number?", "vectors?": [{"from?": ["number"], "dir": ["number"], "color": "color?", "label": "text?", "frame": "model|world?"}], "samples?": [{"t": "number", "q?": ["number"], "euler?": ["number"]}], "points?": ["number"], "pointColors?": ["number"]}
     from: [hub, mqtt, http, sensor, default]
     says: how the model is turned (a quaternion or roll, pitch and yaw), where it sits, how big it is, which arrows to draw and any live points (a LiDAR sweep)
     reacts: the model eases to each new orientation every frame, the arrows redraw and new points replace the last frame's; keys a frame leaves out keep what is shown
     example: {"euler": [0, 20, 45]}
     since: next
-  - sample: {"euler": [20, -15, 30], "vectors": [{"from": [0, 0, 0], "dir": [0, 0, 0.6], "label": "Up"}]}
+  - sample: {"euler": [20, -15, 30], "vectors": [{"from": [0, 0, 0], "dir": [0, 0, 0.6], "label": "Item 1"}]}
     next: {"euler": [0, 30, 120]}
+states:
+  - state: loading
+    by: {"phase": "loading"}
+    says: Fetching and opening the model file, with a spinner until it is ready.
+  - state: noModel
+    by: {"set": {"model": ""}}
+    says: No model file is set, so the control shows a cube and says so (live points still draw).
+    shows: No model
+  - state: hubNotYet
+    by: {"set": {"model": "hub://item"}}
+    says: The model is a file on the hub, which this version can't fetch yet.
+    shows: Hub files aren’t available yet
+  - state: failed
+    by: {"phase": "failed"}
+    says: The model file could not be opened (too large, unreadable, or the server refused it).
+    shows: Couldn’t open the model
 fields:
   - name: label
     edit: inline

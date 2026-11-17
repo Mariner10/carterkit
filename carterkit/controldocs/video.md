@@ -15,6 +15,33 @@ starterPreset: {"label": "Camera"}
 io:
   - emits: none
   - receives: none
+states:
+  - state: connecting
+    by: {"phase": "connecting"}
+    says: Reaching the hub's camera, with a spinner until the picture arrives.
+    shows: Connecting…
+  - state: playing
+    by: {"phase": "playing"}
+    says: The hub's camera picture, live, with no text over it.
+  - state: unavailable
+    by: {"phase": "unavailable"}
+    says: The hub has no such camera, or offers no video link.
+    shows: Camera unavailable
+  - state: networkBlocked
+    by: {"phase": "blocked"}
+    says: This network blocks direct connections, so the picture can't come through; home Wi-Fi and most mobile networks work.
+    shows: Can't connect from this network
+  - state: hubOffline
+    by: {"phase": "hubOffline"}
+    says: The hub is offline, so the control names it and waits for it to come back.
+  - state: noHub
+    by: {"phase": "noHub"}
+    says: No hub is on the layout's channel yet, so there is no camera to play from; it says so instead of spinning.
+    shows: No hub yet
+  - state: severalHubs
+    by: {"phase": "severalHubs"}
+    says: More than one hub is on the channel and the layout names none, so it asks which; the layout names one with its audio hub.
+    shows: Which hub?
 fields:
   - name: label
     since: next
@@ -107,6 +134,8 @@ Inherits all [[shared-fields]]. Key fields:
 - **Can't connect from this network** with the line "This network blocks direct connections. It works on home Wi-Fi and most mobile networks. Support for networks like this is coming." when the network blocks direct connections.
 - **Camera unavailable** when the hub has no direct link, the camera is unknown, or its status is not ok, idle or starting.
 - The hub-offline notice when the hub is offline.
+- **No hub yet** with the line "Video plays from a hub's camera." when no hub is on the layout's channel.
+- **Which hub?** with the line "More than one hub is on this channel, so the layout has to name one (its audio hub)." when several hubs are on the channel and the layout names none: set its `audio.hub` (see [[audio]]).
 
 ## Examples
 

@@ -11,7 +11,7 @@ friendlyName: Flip card
 oneLiner: "Two sides: tap to flip"
 aliases: [flip, card, reveal, two-sided, front back, flashcard]
 addRank: 4
-starterPreset: {"flipTrigger":"tap","flipAxis":"horizontal","panels":[{"type":"group","id":"front","label":"Front","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"front-text","position":[0,0],"text":"Front"}]},{"type":"group","id":"back","label":"Back","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"back-text","position":[0,0],"text":"Back"}]}]}
+starterPreset: {"flipTrigger":"tap","flipAxis":"horizontal","panels":[{"id":"front","label":"Front","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"front-text","position":[0,0],"text":"Front"}]},{"id":"back","label":"Back","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"back-text","position":[0,0],"text":"Back"}]}]}
 io:
   - emits: value
     when: tap
@@ -185,9 +185,9 @@ A gauge on the front and two buttons on the back, flipping left to right with a 
   "flipAxis": "horizontal",
   "containerAnimation": { "profile": "snappy", "flipPerspective": 0.7 },
   "panels": [
-    { "type": "group", "id": "front", "label": "Status", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "front", "label": "Status", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "gauge", "id": "f-cpu", "position": [0,0], "label": "CPU", "min": 0, "max": 100, "defaultValue": 42 } ] },
-    { "type": "group", "id": "back", "label": "Actions", "position": [0,0], "grid": { "columns": 2, "rows": 1 },
+    { "id": "back", "label": "Actions", "position": [0,0], "grid": { "columns": 2, "rows": 1 },
       "children": [
         { "type": "button", "id": "b-restart", "position": [0,0], "label": "Restart", "icon": "arrow.clockwise" },
         { "type": "button", "id": "b-stop", "position": [0,1], "label": "Stop", "icon": "stop.fill" }
@@ -207,9 +207,9 @@ A two-face quiz card that starts on the question and only flips when you press a
   "flipTrigger": "longPress",
   "defaultValue": 0,
   "panels": [
-    { "type": "group", "id": "q", "label": "Question", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "q", "label": "Question", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "q-text", "position": [0,0], "text": "Capital of France?" } ] },
-    { "type": "group", "id": "a", "label": "Answer", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "a", "label": "Answer", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "a-text", "position": [0,0], "text": "Paris" } ] }
   ]
 }
@@ -226,9 +226,9 @@ A card that tips top to bottom, with a longer bouncy motion and deeper 3D perspe
   "flipAxis": "vertical",
   "containerAnimation": { "profile": "bouncy", "duration": 0.8, "bounce": 0.4, "flipPerspective": 0.8 },
   "panels": [
-    { "type": "group", "id": "top", "label": "Today", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "top", "label": "Today", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "t-text", "position": [0,0], "text": "Sunny" } ] },
-    { "type": "group", "id": "bottom", "label": "Tomorrow", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "bottom", "label": "Tomorrow", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "b-text", "position": [0,0], "text": "Rain" } ] }
   ]
 }

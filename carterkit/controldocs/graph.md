@@ -753,7 +753,6 @@ Demonstrates `nodeAction`: tapping any dot sends its id to the hub as a `select_
   "label": "Devices",
   "graphConfig": {
     "nodeAction": {
-      "type": "action",
       "method": "meshsocket",
       "mode": "broadcast",
       "event": "route_msg_noreply",

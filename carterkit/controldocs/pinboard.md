@@ -54,7 +54,7 @@ io:
   - receives: arrangement
     role: follow
     type: json
-    shape: {"points": {"itemId": {"x": "number 0 to 1", "y": "number 0 to 1"}}}
+    shape: {"points": {"any key": {"x": "number 0 to 1", "y": "number 0 to 1"}}}
     from: [hub, mqtt, http, store]
     says: where each pin sits on the surface, as a fraction across and down
     reacts: pins move to the positions it names; ids the board does not know are ignored
@@ -62,6 +62,9 @@ io:
     since: next
   - sample: {"items": [{"id": "item-1", "label": "Item 1", "x": 0.3, "y": 0.4}, {"id": "item-2", "label": "Item 2"}, {"id": "item-3", "label": "Item 3"}]}
     into: pinboardConfig
+  - sample: {"points": {"item-1": {"x": 0.3, "y": 0.4}, "item-2": {"x": 0.6, "y": 0.5}}}
+    for: arrangement
+    next: {"points": {"item-1": {"x": 0.6, "y": 0.4}, "item-2": {"x": 0.3, "y": 0.6}}}
 fields:
   - name: haptic
     title: Feel

@@ -13,16 +13,25 @@ aliases: [kpi, metric, stat, number, counter, big number]
 starterPreset: {"label": "Downloads","unit": "today","statTileConfig": {"reference": 1000}}
 io:
   - emits: none
+  - receives: series
+    role: show
+    type: json
+    shape: ["number"]
+    from: [hub, mqtt, http, store, default]
+    says: a list of numbers that becomes the trend, with its last point shown large
+    reacts: the list replaces the trend and the number shows its last point
+    example: [31, 34, 33, 36, 35, 38, 37, 40]
+    since: next
   - receives: value
     role: show
     type: number
     from: [hub, mqtt, http, sensor, store, derive, default]
-    says: a number to show large, or a list of numbers that becomes the trend and shows its last point
-    reacts: the number updates and joins the faint trend under it; a list replaces the trend
+    says: a number to show large
+    reacts: the number updates and joins the faint trend under it
     example: 40
     since: next
-  - sample: 40
-    next: 75
+  - sample: [31, 34, 33, 36, 35, 38, 37, 40]
+    next: [34, 33, 36, 35, 38, 37, 40, 45]
 fields:
   - name: label
     edit: inline
@@ -50,6 +59,13 @@ fields:
     description: "Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. milliseconds, celsius). Shown small beside the number and converted to the device locale; thresholds, reference and delta stay in this unit. Unknown strings show literally."
     summary: "What the number is measured in"
     does: "Shows the unit small beside the number in the viewer's local unit, e.g. celsius reads \u00b0F in the US."
+  - name: unitOne
+    title: Unit for 1
+    type: string
+    description: "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
+    summary: The unit when the number is 1
+    does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
+    since: next
   - name: valueSize
     edit: scrub
     depth: hold
@@ -279,6 +295,7 @@ Inherits all [[shared-properties]]. Key fields:
 |---|---|---|---|
 | `label` | string | — | Title above the number |
 | `unit` | string | — | Measurement unit of the value ([[values#Units]]). Drawn small beside the number and converted to the device locale — `"celsius"` reads °F in the US. Thresholds, reference and delta stay in this unit. Unknown strings are a literal suffix (`"today"`, `"users"`) |
+| `unitOne` | string | — | The unit's words when the number shows exactly 1: `"unit": "errors", "unitOne": "error"` reads 1 error, 0 errors, 2 errors. Only for a unit shown as written (a measurement unit converts and has no plural); nothing adds an s for you |
 | `formatValue` | string | — | Number format for the big number (`decimal:1`, `decimal:0`, …) |
 | `sparklinePoints` | number | `50` | How many recent values the faint history keeps |
 | `valueSize` | number | `34` | Point size of the big number, 14–80 |

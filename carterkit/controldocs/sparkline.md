@@ -15,16 +15,25 @@ starterPreset: {"label": "Trend","sparklinePoints": 60}
 lookPresets: [{"id": "line","name": "Line","symbol": "chart.xyaxis.line","set": {"sparklineFill": null}},{"id": "filled","name": "Filled","symbol": "chart.line.uptrend.xyaxis","set": {"sparklineFill": true}}]
 io:
   - emits: none
+  - receives: series
+    role: show
+    type: json
+    shape: ["number"]
+    from: [hub, mqtt, http, store, default]
+    says: a list of numbers that becomes the whole line, oldest first
+    reacts: the list replaces the line, skipping empty entries
+    example: [41, 40, 44, 43, 47, 45]
+    since: next
   - receives: value
     role: show
     type: number
     from: [hub, mqtt, http, sensor, store, derive, default]
-    says: a number to add to the line as its newest point, or a list of numbers that becomes the whole line
-    reacts: a single number joins the right end and the oldest point drops off once the line is full; a list replaces the line, skipping empty entries
+    says: a number to add to the line as its newest point
+    reacts: the number joins the right end and the oldest point drops off once the line is full
     example: 40
     since: next
   - sample: [41, 40, 44, 43, 47, 45]
-    next: 48
+    next: [40, 44, 43, 47, 45, 48]
 fields:
   - name: sparklinePoints
     edit: scrub
@@ -128,7 +137,6 @@ fields:
   - name: history
     title: Hub history
     tab: data
-    simple: hide
     type: object
     description: "A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. See [[chart#Hub history]]."
     summary: Start the line from the hub's past readings
@@ -138,7 +146,6 @@ fields:
     group: history
     title: Hub
     tab: data
-    simple: hide
     type: string
     description: "The hub's target_name the query is routed to. Absent: the one hub on the layout's channel."
     summary: Which hub keeps the history
@@ -148,9 +155,8 @@ fields:
     group: history
     title: Series
     tab: data
-    simple: hide
-    type: string
-    description: "The hub series id (a hub.history / hub.record name). A list uses its first entry."
+    type: string[]
+    description: "The hub series id (a hub.history / hub.record name), as a list of one; extra entries are ignored. A bare string works too."
     summary: Which of the hub's recorded series to draw
     does: "Draws the hub series with this name, e.g. temp."
     since: next
@@ -158,7 +164,6 @@ fields:
     group: history
     title: Span
     tab: data
-    simple: hide
     type: string
     default: 1d
     description: "How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d."

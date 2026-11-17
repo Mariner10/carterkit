@@ -45,7 +45,7 @@ io:
   - receives: arrangement
     role: follow
     type: json
-    shape: {"zones": {"columnId": ["itemId"]}}
+    shape: {"zones": {"any key": ["itemId"]}}
     from: [hub, mqtt, http, store]
     says: which cards sit in which column
     reacts: cards move to the columns it names; ids the board does not know are dropped and cards it leaves out go back to the options area
@@ -53,6 +53,9 @@ io:
     since: next
   - sample: {"items": [{"id": "item-1", "label": "Item 1"}, {"id": "item-2", "label": "Item 2"}, {"id": "item-3", "label": "Item 3"}], "zones": [{"id": "column-1", "label": "Column 1"}, {"id": "column-2", "label": "Column 2"}]}
     into: sortboardConfig
+  - sample: {"zones": {"column-1": ["item-1", "item-2"], "column-2": ["item-3"]}}
+    for: arrangement
+    next: {"zones": {"column-1": ["item-2"], "column-2": ["item-3", "item-1"]}}
 fields:
   - name: haptic
     title: Feel

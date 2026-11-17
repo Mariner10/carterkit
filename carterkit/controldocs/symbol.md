@@ -28,7 +28,8 @@ io:
     reacts: the symbol swaps, tints or fills to match it, and plays its effect when active
     example: "Sample A"
     since: next
-  - sample: true
+  - sample: "true"
+    next: "false"
 fields:
   - name: systemName
     chip: Symbol

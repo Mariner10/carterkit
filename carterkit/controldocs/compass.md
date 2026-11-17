@@ -41,6 +41,11 @@ io:
     since: next
   - sample: 40
     next: 130
+states:
+  - state: noCompass
+    by: {"status": "unavailable", "detail": "This device has no compass."}
+    says: The device has no compass, so a heading bound to the sensor never arrives and the control says why.
+    shows: This device has no compass.
 fields:
   - name: haptic
     edit: look

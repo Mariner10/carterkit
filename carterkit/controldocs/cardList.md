@@ -13,7 +13,14 @@ starterPreset: {}
 card: {"draws": "each", "padding": "10", "says": "There is no outer card: the search box and every row are cards, and the Background chip shapes each of them.", "since": "next"}
 depth: complete
 io:
-  - emits: none
+  - emits: row
+    when: tap
+    title: When you tap a card
+    type: id
+    says: the tapped card's id
+    example: "item-1"
+    also: It goes through the list's action; a card's own onTap goes first, and a list with no action opens the card's page instead (a Help guide, a demo doc page)
+    since: next
   - receives: nodes
     role: show
     type: json
@@ -33,6 +40,7 @@ io:
     example: [{"id": "item-1", "title": "Item 1"}]
     since: next
   - sample: {"nodes": [{"id": "item-1", "label": "Item 1", "group": "Row 1"}, {"id": "item-2", "label": "Item 2", "group": "Row 1"}, {"id": "item-3", "label": "Item 3", "group": "Row 2"}], "edges": []}
+    next: {"nodes": [{"id": "item-1", "label": "Item 1", "group": "Row 1"}, {"id": "item-2", "label": "Item 2", "group": "Row 2"}, {"id": "item-3", "label": "Item 3", "group": "Row 2"}, {"id": "item-4", "label": "Item 4", "group": "Row 2"}], "edges": []}
 fields:
   - name: itemTemplate
     chip: Cards

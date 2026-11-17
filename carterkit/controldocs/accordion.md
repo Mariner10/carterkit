@@ -11,7 +11,7 @@ friendlyName: Sections
 oneLiner: Headings that open and close
 aliases: [collapse, expand, section, fold, disclosure, faq]
 addRank: 5
-starterPreset: {"accordionMode":"single","expandedIndex":0,"panels":[{"type":"group","id":"section-1","label":"Section 1","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"section-1-text","position":[0,0],"text":"Section 1 content"}]},{"type":"group","id":"section-2","label":"Section 2","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"section-2-text","position":[0,0],"text":"Section 2 content"}]}]}
+starterPreset: {"accordionMode":"single","expandedIndex":0,"panels":[{"id":"section-1","label":"Section 1","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"section-1-text","position":[0,0],"text":"Section 1 content"}]},{"id":"section-2","label":"Section 2","position":[0,0],"grid":{"columns":1,"rows":1},"children":[{"type":"label","id":"section-2-text","position":[0,0],"text":"Section 2 content"}]}]}
 io:
   - emits: value
     when: tap
@@ -29,6 +29,8 @@ io:
     reacts: that section opens (in single mode, stepping through the sections in between); multi mode keeps its own open set
     example: 1
     since: next
+  - sample: 0
+    next: 1
 card: {"draws": "each", "says": "Each section is a card of its own: the Background chip's padding, corners, border and shadow shape every section, and a section's own Background off drops its card.", "since": "next"}
 fields:
   - name: accordionMode
@@ -198,9 +200,9 @@ Shows single mode with a spring animation: only one section stays open and the o
   "expandedIndex": 0,
   "containerAnimation": { "profile": "smooth", "chevronRotation": 90 },
   "panels": [
-    { "type": "group", "id": "display", "label": "Display", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "display", "label": "Display", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "slider", "id": "bright", "position": [0,0], "label": "Brightness", "min": 0, "max": 100 } ] },
-    { "type": "group", "id": "network", "label": "Network", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "network", "label": "Network", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "toggle", "id": "wifi", "position": [0,0], "label": "Wi-Fi" } ] }
   ]
 }
@@ -218,9 +220,9 @@ Shows multi mode, no chevron and all sections starting closed. Intended effect: 
   "expandedIndex": -1,
   "showChevron": false,
   "panels": [
-    { "type": "group", "id": "q1", "label": "How do I reset it?", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "q1", "label": "How do I reset it?", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "a1", "position": [0,0], "text": "Hold the button for five seconds." } ] },
-    { "type": "group", "id": "q2", "label": "Where is the log?", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "q2", "label": "Where is the log?", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "a2", "position": [0,0], "text": "Open the Logs page." } ] }
   ]
 }
@@ -240,9 +242,9 @@ Shows the action fired on every toggle and a sync that opens a section from the 
   "sync": [{ "method": "meshsocket", "type": "listen", "event": "broadcast", "filter": { "msg_type": "scene" }, "valuePath": "index" }],
   "action": { "method": "meshsocket", "mode": "send", "event": "route_msg_noreply", "payload": { "target_name": "hub", "type": "scene", "payload": { "index": "{{value}}" } } },
   "panels": [
-    { "type": "group", "id": "home", "label": "Home", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "home", "label": "Home", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "home-l", "position": [0,0], "text": "Home scene" } ] },
-    { "type": "group", "id": "away", "label": "Away", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "away", "label": "Away", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "away-l", "position": [0,0], "text": "Away scene" } ] }
   ]
 }
@@ -256,12 +258,9 @@ Shows the theme fields: frosted glass, a thick border and larger spacing. Intend
   "id": "themed",
   "position": [0, 0],
   "span": [4, 2],
-  "blurEnabled": true,
-  "borderWidth": 2,
-  "cardPadding": 20,
-  "cornerRadius": 24,
+  "theme": { "blurEnabled": true, "borderWidth": 2, "cardPadding": 20, "cornerRadius": 24 },
   "panels": [
-    { "type": "group", "id": "t1", "label": "Details", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+    { "id": "t1", "label": "Details", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
       "children": [ { "type": "label", "id": "t1l", "position": [0,0], "text": "More here" } ] }
   ]
 }

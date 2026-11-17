@@ -235,6 +235,13 @@ fields:
     description: "Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). The readout converts to the device locale (°C → °F in the US); min, max and segments stay in this unit, so the arc is the same everywhere. Unknown strings show literally."
     summary: What the number is measured in
     does: Shows the number in the viewer's local unit, e.g. celsius reads 70.7°F in the US.
+  - name: unitOne
+    title: Unit for 1
+    type: string
+    description: "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
+    summary: The unit when the number is 1
+    does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
+    since: next
 themeFields:
   - use: cornerRadius
   - use: controlPadding
@@ -295,6 +302,7 @@ Inherits all [[shared-properties]]. Key fields:
 | `arcThickness` | number | auto | Arc stroke width in points. Omit to auto-scale with the gauge's size; set for an absolute width |
 | `hideValue` | bool | `false` | Show just the arc — hide the center value (pairs with `hideBackground` for a compact glyph) |
 | `unit` | string | — | Measurement unit of the value ([[values#Units]]). The center readout converts to the device locale — `"celsius"` reads 70.7°F in the US, 21,5 °C in Germany. `min`, `max` and `segments` stay in this unit, so the arc never moves. Unknown strings are a literal suffix |
+| `unitOne` | string | — | The unit's words when the number shows exactly 1: `"unit": "errors", "unitOne": "error"` reads 1 error, 0 errors, 2 errors. Only for a unit shown as written (a measurement unit converts and has no plural); nothing adds an s for you |
 | `forecast` | enum | — | `"countdown"` (the value is a time; count down to it) or `"reach"` (expected to arrive at `forecastTarget`). Shown on widgets and Live Activities, marked "about"; the next real value replaces it, and past its end the value reads stale |
 | `forecastTarget` | number | — | With `"reach"`: the value it is expected to arrive at |
 | `forecastTimeFrom` | string | — | With `"reach"`: id of the control whose value is the arrival time (epoch seconds or ISO-8601) |

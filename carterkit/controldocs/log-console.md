@@ -22,8 +22,8 @@ io:
     reacts: each message adds a line at the bottom, colored by its level; the oldest lines drop off past the line limit, and the view follows the newest line unless auto-scroll is off
     example: {"text": "Sample A"}
     since: next
-  - sample: {"text": "Sample A"}
-    next: {"text": "Sample B"}
+  - sample: {"text": "Backup finished"}
+    next: {"text": "Door closed"}
 fields:
   - name: label
     edit: inline

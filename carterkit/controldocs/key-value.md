@@ -30,8 +30,8 @@ io:
     reacts: every push replaces the whole table, so send the full object each time
     example: {"Item 1": 1, "Item 2": 2}
     since: next
-  - sample: {"Item 1": 1, "Item 2": 2, "Item 3": 3}
-    next: {"Item 1": 3, "Item 2": 2, "Item 3": 1}
+  - sample: {"cpu": 41, "temp": 52.5, "uptime": 86400, "ip": "10.0.0.7", "online": true}
+    next: {"cpu": 38, "temp": 51.5, "uptime": 90000, "ip": "10.0.0.7", "online": false}
 fields:
   - name: label
     edit: inline
@@ -231,6 +231,14 @@ Two inbound shapes are accepted:
 | An **array of pairs** — `[{ "key": "cpu", "value": 41 }, …]` | A feed that wants to pin the order itself, or one with duplicate-ish names |
 
 Each push **replaces** the table (unlike [[sparkline]] or [[log-console]], which append). A server that wants a partial update should send the whole object back.
+
+`defaultValue` takes the same object (or array of pairs), so the table shows before the first push and a preview
+never draws it empty:
+
+```json
+{ "type": "keyValue", "id": "tyres", "label": "Tyres", "position": [0, 0], "span": [2, 4],
+  "defaultValue": { "Front left": "2.4 bar", "Front right": "2.3 bar" } }
+```
 
 Values print by type: strings verbatim, numbers through the [[label]] `formatValue` vocabulary, booleans as `✓ Yes` / `✗ No`, and nested objects or arrays as compact JSON in a mono face — so a table never silently hides part of its own document. `hideEmpty` (on by default) drops nulls and empty strings, which is what keeps a sparse feed from drawing a column of dashes.
 

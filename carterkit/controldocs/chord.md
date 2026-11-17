@@ -15,7 +15,7 @@ io:
   - receives: cells
     role: show
     type: json
-    shape: {"labels": ["text"], "matrix": [["number"]], "colors": ["hex?"]}
+    shape: {"labels": ["text"], "matrix": [["number"]], "colors?": ["hex"]}
     from: [hub, mqtt, http, store, default]
     says: a name per group and a square grid of numbers, where row one column two is the flow from group one to group two
     reacts: arcs and ribbons resize to the new flows; a new set of labels redraws the ring

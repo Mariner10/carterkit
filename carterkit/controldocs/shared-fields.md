@@ -182,7 +182,7 @@ categories:
     since: next
   - name: text
     title: Text
-    fields: [label, title, subtitle, placeholder, unit, emptyText, centerText, paletteLabel, hideLabel, hideValue, fontSize, fontWeight, weight, align, maxLines, minLines, lines, labelSize, valueSize, formatValue, format, valueMap, name, icon, onIcon, offIcon, minIcon, maxIcon]
+    fields: [label, title, subtitle, placeholder, unit, unitOne, emptyText, centerText, paletteLabel, hideLabel, hideValue, fontSize, fontWeight, weight, align, maxLines, minLines, lines, labelSize, valueSize, formatValue, format, valueMap, name, icon, onIcon, offIcon, minIcon, maxIcon]
     theme: [labelFontSize, valueFontSize]
     since: next
   - name: colour
@@ -238,7 +238,7 @@ categories:
     home: none
     fields: [type, id, theme, config, extensions, unsupportedType, field, role]
     since: next
-internal: [type, id, theme, extensions, config, grid, paging, "*Config"]
+internal: [type, id, theme, extensions, config, grid, paging, history, "*Config"]
 canvas: [span, position, landscape, regular, children]
 ---
 

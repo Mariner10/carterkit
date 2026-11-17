@@ -25,7 +25,7 @@ io:
   - receives: nodes
     role: show
     type: json
-    shape: {"nodes": [{"name": "text", "color": "hex?"}], "links": [{"source": "node name or index", "target": "node name or index", "value": "number"}]}
+    shape: {"nodes": [{"name": "text", "color": "hex?"}], "links": [{"source": "node", "target": "node", "value": "number"}]}
     from: [hub, mqtt, http, store]
     says: nodes, and links between them each with an amount
     reacts: nodes are re-stacked into columns and the ribbons resize to their new amounts

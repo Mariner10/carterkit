@@ -21,6 +21,8 @@ io:
     reacts: the page loads that address in place of the configured url; a value that is not a full address is ignored and the url stays
     example: "https://example.com"
     since: next
+  - sample: "https://example.com"
+    next: "https://example.org"
 fields:
   - name: url
     chip: Page

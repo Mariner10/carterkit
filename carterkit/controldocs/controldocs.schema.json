@@ -3,7 +3,39 @@
   "$id": "https://carter.app/controldocs/controldocs.schema.json",
   "title": "ControlDocs frontmatter (resolved)",
   "description": "The shape of one ControlDocs/*.md frontmatter after the lenient dialect is resolved: `- use:` entries expanded, `[..]` / `{..}` values decoded as flow (JSON or YAML-flow), every scalar a string. The app's ControlDocLoader.resolvedFrontmatter and carterkit's catalog.resolved_frontmatter produce it; ControlDocVersionTests and tests/test_controldocs_versions.py validate every doc against this file. Version pins: control-def.md, 'Version pins'.",
-  "$comment": "Keywords used here are the subset the Swift test validator implements: $ref, $defs, type, properties, required, additionalProperties, items, enum, const, pattern, oneOf, anyOf, minItems. Add a keyword only together with its Swift implementation.",
+  "$comment": "Keywords used here are the subset the Swift test validator implements: $ref, $defs, type, properties, required, additionalProperties, items, enum, const, pattern, oneOf, anyOf, minItems. Add a keyword only together with its Swift implementation. x- keys are annotations every validator ignores: data for the control driver (aif-2hguq.3).",
+  "x-universalStates": [
+    { "state": "empty", "by": { "liveness": "never" }, "says": "No value yet: the control draws its placeholder." },
+    { "state": "stale", "by": { "liveness": "stale" }, "says": "The last value is old: the control dims it and says when it came." },
+    { "state": "blocked", "by": { "status": "error", "detail": "Can't reach the hub" }, "says": "The control can't get values: it shows the reason and a Retry." }
+  ],
+  "x-shapeGrammar": {
+    "description": "The words an io `shape` is written in (aif-2hguq.3): the value's JSON with each value replaced by a word. A trailing ? marks an optional key: on the word (\"text?\") when the value is a word, on the key (\"paths?\": [...]) when it is a list or an object; a word in a list is never optional. LayoutChecks' ShapeGrammar reads this (DocumentModel fills shapes with the examples; kit-render's drive compiler reads the same), and ControlDocsChecks keeps every doc's shapes in it.",
+    "words": {
+      "text": { "means": "any text", "example": "a" },
+      "number": { "means": "any number", "example": 1 },
+      "hex": { "means": "a colour as #RRGGBB or #RRGGBBAA", "example": "#FF0000" },
+      "color": { "means": "a colour: #RRGGBB or a theme colour name such as accent", "example": "#FF0000" },
+      "symbol": { "means": "an SF Symbol name", "example": "star.fill" },
+      "id": { "means": "this row's or item's own id, unique in the value", "example": "a" },
+      "itemId": { "means": "the id of an item listed elsewhere in the value", "example": "a" },
+      "node": { "means": "a node: its name, or its index in the list of nodes", "example": "a" },
+      "true": { "means": "a flag: true when on, left out when off", "example": true },
+      "date": { "means": "an ISO 8601 date or date-time", "example": "2026-01-01T00:00:00Z" },
+      "any value": { "means": "any JSON value", "example": "a" }
+    },
+    "forms": {
+      "word?": { "means": "the key may be left out", "example": "text?" },
+      "a|b|c": { "means": "one of these literal strings; the first is the default", "example": "line|bar|area" },
+      "x or y": { "means": "either word", "example": "date or number" },
+      "number lo to hi": { "means": "a number in that range", "example": "number 0 to 1" },
+      "=literal": { "means": "exactly this string", "example": "=chat_response" },
+      "[lat, lng]": { "means": "a coordinate: latitude and longitude in degrees", "example": "[lat, lng]" },
+      "[[lat, lng]]": { "means": "a list of coordinates", "example": "[[lat, lng]]" },
+      "own key": { "means": "in a list, one of the shape's own keys: more of the same, nested", "example": "\"children?\": [\"items\"]" },
+      "any key": { "means": "as a key: a map whose keys are free; its value is each entry's shape", "example": "{\"any key\": \"any value\"}" }
+    }
+  },
   "oneOf": [
     { "$ref": "#/$defs/patternDoc" },
     { "$ref": "#/$defs/sharedFieldsDoc" },
@@ -145,6 +177,21 @@
       "additionalProperties": false,
       "properties": { "emits": { "const": "none" } }
     },
+    "ioSource": {
+      "description": "Where a received value can come from (io `from`, aif-2hguq.3). x-wire: the sync method that carries it and the sync fields that address one value (a driver builds the frame from those); default has no wire: the value is the control's defaultValue. x-actionOnly: methods that only send. ControlDocsChecks' DriverFormsTests checks both against SourceKind and SyncDefinition.",
+      "enum": ["hub", "mqtt", "http", "sensor", "store", "derive", "player", "default"],
+      "x-wire": {
+        "hub": { "method": "meshsocket", "address": ["event", "filter", "group", "valuePath"] },
+        "mqtt": { "method": "mqtt", "address": ["topic", "source", "valuePath"] },
+        "http": { "method": "http", "address": ["url", "path", "source", "valuePath"] },
+        "sensor": { "method": "sensor", "address": ["sensor", "valuePath"] },
+        "store": { "method": "local", "address": ["collection", "where", "groupBy", "aggregate", "orderBy", "limit", "having", "valuePath"] },
+        "derive": { "method": "derive", "address": ["from"] },
+        "player": { "method": "player", "address": ["key"] },
+        "default": { "method": null, "address": [] }
+      },
+      "x-actionOnly": ["open", "deviceServices"]
+    },
     "ioReceive": {
       "description": "A `receives:` fact: a data shape the control shows or follows, where it can come from, how it reacts (controls-explain spec, 'receives:').",
       "type": "object",
@@ -155,7 +202,7 @@
         "role": { "enum": ["show", "follow"] },
         "type": { "enum": ["bool", "number", "string", "color", "date", "json"] },
         "shape": {},
-        "from": { "type": "array", "minItems": 1, "items": { "enum": ["hub", "mqtt", "http", "sensor", "store", "derive", "default"] } },
+        "from": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ioSource" } },
         "says": { "type": "string", "pattern": "\\S" },
         "reacts": { "type": "string", "pattern": "\\S" },
         "example": {},
@@ -198,6 +245,27 @@
       "type": "array",
       "minItems": 1,
       "items": { "$ref": "#/$defs/ioFact" }
+    },
+    "controlState": {
+      "description": "One `states:` entry (aif-2hguq.3): a state the control can be in besides showing its value. `by` is the input that puts it there, in the app's own words, so a driver produces it: a pushed value; `set`, the control's own fields; liveness (LivenessState); status (ValueStatus; detail is the sensor for a permission, else the message); phase, a state only the control's runtime reaches (it needs a hook). `shows` is the text it draws there, word for word. The universal three are x-universalStates; a doc never repeats them.",
+      "type": "object",
+      "required": ["state", "by", "says"],
+      "additionalProperties": false,
+      "properties": {
+        "state": { "type": "string", "pattern": "^[a-z][A-Za-z]*$" },
+        "by": { "oneOf": [
+          { "type": "object", "required": ["value"], "additionalProperties": false, "properties": { "value": { "type": "string" } } },
+          { "type": "object", "required": ["set"], "additionalProperties": false, "properties": { "set": { "type": "object", "additionalProperties": { "type": "string" } } } },
+          { "type": "object", "required": ["liveness"], "additionalProperties": false, "properties": { "liveness": { "enum": ["never", "fresh", "stale"] } } },
+          { "type": "object", "required": ["status"], "additionalProperties": false, "properties": {
+            "status": { "enum": ["loading", "permissionRequired", "permissionDenied", "error", "unavailable"] },
+            "detail": { "type": "string", "pattern": "\\S" } } },
+          { "type": "object", "required": ["phase"], "additionalProperties": false, "properties": { "phase": { "type": "string", "pattern": "^[a-z][A-Za-z]*$" } } }
+        ] },
+        "says": { "type": "string", "pattern": "\\S" },
+        "shows": { "type": "string", "pattern": "\\S" },
+        "since": { "$ref": "#/$defs/version" }
+      }
     },
     "colorSlot": {
       "description": "One `colorSlots:` entry (aif-5g98i.1, theming.md \"Colour roles\"): a colour the control draws, its default (a role, a theme token, a `$name` or a colour; a list makes it a series slot) and `alias`, the existing key that also sets it.",
@@ -280,6 +348,7 @@
         "fields": { "$ref": "#/$defs/fieldList" },
         "themeFields": { "$ref": "#/$defs/fieldList" },
         "io": { "$ref": "#/$defs/io" },
+        "states": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/controlState" } },
         "colorSlots": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/colorSlot" } },
         "playerKeys": { "type": "array", "items": { "$ref": "#/$defs/idEntry", "required": ["key"] } },
         "commandSlots": { "type": "array", "items": { "$ref": "#/$defs/idEntry", "required": ["slot"] } },
