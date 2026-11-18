@@ -142,6 +142,16 @@ def test_a_bare_scalar_payload_stays_a_string():
     assert got["samples"][1]["for"] == "value"
 
 
+def test_a_scalar_receive_and_an_example_sample_read():
+    """CAR-TER aif-kh645.173 / .145: a receive may say `scalar` (a word or a number), and a sample may name the
+    example it is for (`in:`), as ControlDoc.IO reads them."""
+    got = io("io:\n  - receives: value\n    type: scalar\n    from: [hub]\n    says: a word or a number\n"
+             "    reacts: it shows it\n  - sample: Door locked\n  - sample: 60\n    in: Signal strength")
+    assert got["problems"] == []
+    assert got["receives"][0]["type"] == "scalar"
+    assert got["samples"][1] == {"sample": 60, "in": "Signal strength"}
+
+
 @pytest.mark.parametrize("fact", [
     '  - emits: value\n    receives: value\n    when: tap\n    type: string\n    says: x\n    example: "A"',
     "  - title: a fact with no kind",

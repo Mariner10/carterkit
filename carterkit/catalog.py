@@ -480,8 +480,18 @@ def resolved_frontmatter(content: str, shared: Optional[dict] = None) -> Optiona
 # The io vocabulary is the vendored controldocs.schema.json's (the app's; scripts/sync-controldocs.sh re-vendors it),
 # read rather than restated: a hand copy here lacked `player` (aif-kh645.178).
 _DOC_DEFS = json.loads((Path(__file__).with_name("controldocs") / "controldocs.schema.json").read_text())["$defs"]
+# Words the app's schema has that this vendored copy (pinned in controldocs/SOURCE) doesn't carry yet, accepted
+# until a re-vendor brings them. tests/test_app_parity_derived.py fails once the vendored schema has one, so each
+# entry leaves with the re-vendor that makes it redundant.
+_IO_TYPES_AHEAD = ("scalar",)   # a word or a number (CAR-TER aif-kh645.173; in the schema from batch 25)
+
+
+def _with_ahead(words, ahead) -> tuple:
+    return tuple(words) + tuple(w for w in ahead if w not in words)
+
+
 IO_WHEN = tuple(_DOC_DEFS["ioWhen"]["enum"])
-IO_TYPES = tuple(_DOC_DEFS["ioEmit"]["properties"]["type"]["enum"])
+IO_TYPES = _with_ahead(_DOC_DEFS["ioEmit"]["properties"]["type"]["enum"], _IO_TYPES_AHEAD)
 IO_SOURCES = tuple(_DOC_DEFS["ioSource"]["enum"])
 IO_ROLES = tuple(_DOC_DEFS["ioReceive"]["properties"]["role"]["enum"])
 _IO_KINDS = ("emits", "receives", "sample")
@@ -546,7 +556,7 @@ def parse_io(facts: list[dict]) -> dict:
             problems.append(f"io fact {n}: sample has no payload")
         else:
             sample = {"sample": value}
-            for key in ("next", "for", "into"):
+            for key in ("next", "for", "into", "in"):  # in: the example the sample is for (aif-kh645.145)
                 v = _io_payload(fact.get(key)) if key == "next" else _io_text(fact.get(key))
                 if v is not None:
                     sample[key] = v

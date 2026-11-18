@@ -18,9 +18,18 @@ DEFS = json.loads((VENDORED / "controldocs.schema.json").read_text())["$defs"]
 
 def test_the_io_vocabulary_is_the_vendored_schemas():
     assert catalog.IO_WHEN == tuple(DEFS["ioWhen"]["enum"])
-    assert catalog.IO_TYPES == tuple(DEFS["ioEmit"]["properties"]["type"]["enum"])
+    types = tuple(DEFS["ioEmit"]["properties"]["type"]["enum"])
+    assert catalog.IO_TYPES == types + tuple(w for w in catalog._IO_TYPES_AHEAD if w not in types)
     assert catalog.IO_SOURCES == tuple(DEFS["ioSource"]["enum"])
     assert catalog.IO_ROLES == tuple(DEFS["ioReceive"]["properties"]["role"]["enum"])
+
+
+def test_a_word_ahead_of_the_vendored_schema_is_accepted_until_the_schema_has_it():
+    # `scalar` (aif-kh645.173) is in the app's schema from batch 25; the vendored copy at 1bcf9ae8 lacks it, and the
+    # kit must not reject the app's docs meanwhile. When a re-vendor brings a word, this fails: drop it from the list.
+    types = DEFS["ioEmit"]["properties"]["type"]["enum"]
+    assert "scalar" in catalog.IO_TYPES
+    assert [w for w in catalog._IO_TYPES_AHEAD if w in types] == [], "the vendored schema has these now: remove them"
 
 
 def test_the_io_vocabulary_is_read_not_restated():
