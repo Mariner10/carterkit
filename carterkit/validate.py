@@ -994,10 +994,11 @@ def _hosted_too_deep(node, depth):
 
 
 #: Controls whose value is a JSON document: a `defaultValue` object/array is their dataset
-#: (the app stores it as the encoded string). Mirrors ControlType.jsonDocumentTypes.
+#: (the app stores it as the encoded string). Mirrors ControlType.jsonDocumentTypes (CAR-TER LayoutSanitizer.swift),
+#: which gained keyValue (aif-2hguq.6) and model3d; tests/test_default_value.py checks control-def.md's seed table.
 _JSON_DOCUMENT_TYPES = {"chart", "pieChart", "heatmap", "radar", "boxPlot", "gantt", "sankey",
                         "treemap", "chord", "sortboard", "pinboard", "canvas", "map", "graph",
-                        "cardList"}
+                        "cardList", "model3d", "keyValue"}
 
 
 def _validate_default_value(dv, ctype, spot, findings):

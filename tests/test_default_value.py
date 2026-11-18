@@ -32,6 +32,10 @@ def _kinds(control):
     {"type": "chart", "defaultValue": {"series": [{"values": [1, 2]}]}},
     {"type": "pieChart", "defaultValue": {"slices": [{"label": "A", "value": 1}]}},
     {"type": "gauge", "defaultValue": 42},
+    # aif-kh645.155: the app's ControlType.jsonDocumentTypes holds keyValue (aif-2hguq.6) and model3d
+    {"type": "keyValue", "defaultValue": {"cpu": 41, "temp": 52.5}},
+    {"type": "keyValue", "defaultValue": [{"key": "cpu", "value": 41}]},
+    {"type": "model3d", "defaultValue": {"euler": [20, -15, 30]}},
 ])
 def test_supported_seeds_are_clean(control):
     assert _kinds(control) == []
@@ -48,3 +52,20 @@ def test_supported_seeds_are_clean(control):
 def test_dropped_seeds_warn(control):
     found = _kinds(control)
     assert found and all(f["severity"] == "warn" for f in found)
+
+
+def test_every_control_the_docs_seed_with_a_dataset_takes_one():
+    """aif-kh645.155: control-def.md's "defaultValue per type" names the controls whose seed is a dataset (its
+    dataset row and keyValue's); each is in _JSON_DOCUMENT_TYPES, so the validator never warns on a seed the docs
+    allow. (The app's own list is ControlType.jsonDocumentTypes; CAR-TER's JSONDocumentTypesTests checks the docs
+    against it.)"""
+    import re
+    text = (DOCS / "control-def.md").read_text()
+    rest = text[text.index("### defaultValue per type") + len("### defaultValue per type"):]
+    section = rest[:rest.index("\n#")] if "\n#" in rest else rest
+    named = set()
+    for line in section.split("\n"):
+        if line.startswith("| ") and ("dataset" in line or "the table" in line):
+            named |= {w for w in re.split(r"[^A-Za-z0-9]+", line[2:].split("|")[0]) if w}
+    assert named, "no dataset rows read from control-def.md"
+    assert named <= validate._JSON_DOCUMENT_TYPES, sorted(named - validate._JSON_DOCUMENT_TYPES)
