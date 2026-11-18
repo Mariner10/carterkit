@@ -478,7 +478,7 @@ def resolved_frontmatter(content: str, shared: Optional[dict] = None) -> Optiona
 # ─── io: facts (app bead aif-8whty.20) ───────────────────────────────────────
 
 IO_WHEN = ("change", "release", "tap", "hold", "submit", "pick", "detect", "lift", "drop", "settle", "land")
-IO_TYPES = ("bool", "number", "string", "color", "date", "id", "json")
+IO_TYPES = ("bool", "number", "string", "color", "date", "id", "json", "scalar")  # scalar: a word or a number (aif-kh645.173)
 IO_SOURCES = ("hub", "mqtt", "http", "sensor", "store", "derive", "default")
 IO_ROLES = ("show", "follow")
 _IO_KINDS = ("emits", "receives", "sample")
@@ -543,7 +543,7 @@ def parse_io(facts: list[dict]) -> dict:
             problems.append(f"io fact {n}: sample has no payload")
         else:
             sample = {"sample": value}
-            for key in ("next", "for", "into"):
+            for key in ("next", "for", "into", "in"):  # in: the example the sample is for (aif-kh645.145)
                 v = _io_payload(fact.get(key)) if key == "next" else _io_text(fact.get(key))
                 if v is not None:
                     sample[key] = v
