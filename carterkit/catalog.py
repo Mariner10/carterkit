@@ -477,10 +477,13 @@ def resolved_frontmatter(content: str, shared: Optional[dict] = None) -> Optiona
 
 # ─── io: facts (app bead aif-8whty.20) ───────────────────────────────────────
 
-IO_WHEN = ("change", "release", "tap", "hold", "submit", "pick", "detect", "lift", "drop", "settle", "land")
-IO_TYPES = ("bool", "number", "string", "color", "date", "id", "json")
-IO_SOURCES = ("hub", "mqtt", "http", "sensor", "store", "derive", "default", "player")
-IO_ROLES = ("show", "follow")
+# The io vocabulary is the vendored controldocs.schema.json's (the app's; scripts/sync-controldocs.sh re-vendors it),
+# read rather than restated: a hand copy here lacked `player` (aif-kh645.178).
+_DOC_DEFS = json.loads((Path(__file__).with_name("controldocs") / "controldocs.schema.json").read_text())["$defs"]
+IO_WHEN = tuple(_DOC_DEFS["ioWhen"]["enum"])
+IO_TYPES = tuple(_DOC_DEFS["ioEmit"]["properties"]["type"]["enum"])
+IO_SOURCES = tuple(_DOC_DEFS["ioSource"]["enum"])
+IO_ROLES = tuple(_DOC_DEFS["ioReceive"]["properties"]["role"]["enum"])
 _IO_KINDS = ("emits", "receives", "sample")
 
 

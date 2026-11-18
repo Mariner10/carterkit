@@ -14,6 +14,7 @@ All notable changes to **carterkit** are documented here. This project follows
 
 ### Changed
 
+- The io vocabulary (`IO_WHEN`, `IO_TYPES`, `IO_SOURCES`, `IO_ROLES`) is read from the vendored `controldocs.schema.json` instead of kept by hand, so a re-vendor carries a new word with it (CAR-TER aif-kh645.178). New tests: every vendored doc parses with the kit's vocabulary, and where a CAR-TER checkout is at hand (`CARTER_APP_CONTROLDOCS`) the vendored docs are the app's at the commit `controldocs/SOURCE` names.
 - The link contract is re-vendored from CAR-TER 391f18eb: a glance link carries `big` and `press`.
 - ControlDocs re-pinned to CAR-TER d5e4af10, the 2.0.1 release candidate: the new `model3d` control (since: next, Pro), hub history on `chart` and `sparkline`, the Cards `rows` input example, list and carousel doc fixes and `video` doc updates; `typed.py` and `schema.json` regenerated.
 
