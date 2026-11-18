@@ -227,8 +227,11 @@ def _timer_floor(key: str, path: str) -> float:
     if key == "interval" and ".publishers[" in path:
         return MIN_PUBLISHER_INTERVAL
     return MIN_TIMER
-#: URL schemes a layout may point the phone at. `http` is allowed but warned.
-SAFE_URL_SCHEMES = {"https", "mqtt", "mqtts", "ws", "wss"}
+#: URL schemes a layout may point the phone at, by where the URL sits, as the app's LayoutSanitizer.checkURL judges
+#: them: a source's broker `url` takes mqtt/mqtts/ssl (brokerSchemes); every other URL key http/https (webSchemes;
+#: `http` allowed but warned here); the connection's ws/wss is _check_socket_url's (socketSchemes).
+_BROKER_SCHEMES = {"mqtt", "mqtts", "ssl"}
+SAFE_URL_SCHEMES = {"https"}
 _WARN_URL_SCHEMES = {"http"}
 _URL_KEYS = {"url", "baseURL", "imageURL", "avatarURL", "src", "href", "validator"}
 
@@ -720,8 +723,6 @@ def _check_object_bounds(node: dict, path: str, findings: list) -> None:
             v = node[k]
             if not (_is_num(v) and v == v):
                 continue
-            if k == "interval" and v == 0 and (node.get("method") == "http" or node.get("type") == "http"):
-                continue  # HTTP fetches once when opened; no repeating timer.
             if k in _OFF_TIMER_KEYS and v == 0:
                 continue  # documented 0 = off (carousel autoAdvance, web webRefreshInterval)
             floor = _timer_floor(k, path)
@@ -736,6 +737,18 @@ def _check_object_bounds(node: dict, path: str, findings: list) -> None:
                            f"is refused and a disk load swaps them"))
 
 
+def _bad_port(value: str, path: str, findings: list) -> bool:
+    """A port outside 1...65535 (LayoutSanitizer.portRange): the app refuses the URL whatever its scheme."""
+    try:
+        port = urlsplit(value).port
+    except ValueError:                           # out of 0...65535 or not a number
+        port = -1
+    if port is None or 1 <= port <= 65535:
+        return False
+    findings.append(_f("error", "bad_url", path, "URL port is outside 1...65535"))
+    return True
+
+
 def _check_socket_url(value: str, path: str, findings: list) -> None:
     """connection.url: the phone only dials ws:// or wss:// there."""
     if not value or "{{" in value:
@@ -744,6 +757,8 @@ def _check_socket_url(value: str, path: str, findings: list) -> None:
     if scheme and scheme not in ("ws", "wss"):
         findings.append(_f("error", "bad_url", path,
                            f"connection URL scheme {scheme!r} is not allowed; use ws or wss"))
+        return
+    _bad_port(value, path, findings)
 
 
 #: document-contract.md#Assets: reserved, never resolved today (carter-5q1y).
@@ -763,6 +778,14 @@ def _check_url(value: str, path: str, findings: list) -> None:
     if value.startswith("/") or "://" not in value and ":" not in value.split("/", 1)[0]:
         return                                  # a relative path against a source baseURL
     scheme = urlsplit(value).scheme.lower()
+    if _bad_port(value, path, findings):
+        return
+    if ".sources." in path and path.endswith(".url"):    # a source's broker URL (LayoutSanitizer: brokerSchemes)
+        if scheme not in _BROKER_SCHEMES:
+            findings.append(_f("error", "bad_url", path,
+                               f"broker URL scheme {scheme or '(none)'!r} is not allowed; use one of "
+                               f"{sorted(_BROKER_SCHEMES)}"))
+        return
     if scheme in SAFE_URL_SCHEMES:
         return
     if scheme == RESERVED_ASSET_SCHEME:
@@ -1495,7 +1518,8 @@ def _lint_mirror_placement(sdef, kind, where, findings):
                                    f"type:'local' source, not a {kind} source"))
 
 
-_ALERT_OPERATORS = {"eq", "neq", "gt", "lt", "gte", "lte"}
+#: AlertRule.validOperators: the relay's spellings, the raw Match ops and the aliases (`ne`, `is`, `isNot`)
+_ALERT_OPERATORS = {"eq", "neq", "gt", "lt", "gte", "lte", "ne", "is", "isNot"}
 _SENSOR_PIPELINES = {"heading", "motion", "barometer", "device", "audio", "location"}
 
 
@@ -1517,6 +1541,8 @@ TOP_LEVEL_KEYS = {
     "placements", "styles", "connectivity",
     # hub audio player and background registrations (layout-config.md)
     "audio", "background",
+    # hub surface permissions (hub-surfaces.md) and an author's sample values (layout-config.md)
+    "hubSurfaces", "sampleValues",
     # a wire frame's discriminator, when a pushed payload is linted as-is
     "msg_type",
 }

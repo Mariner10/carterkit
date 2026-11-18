@@ -479,7 +479,7 @@ def resolved_frontmatter(content: str, shared: Optional[dict] = None) -> Optiona
 
 IO_WHEN = ("change", "release", "tap", "hold", "submit", "pick", "detect", "lift", "drop", "settle", "land")
 IO_TYPES = ("bool", "number", "string", "color", "date", "id", "json")
-IO_SOURCES = ("hub", "mqtt", "http", "sensor", "store", "derive", "default")
+IO_SOURCES = ("hub", "mqtt", "http", "sensor", "store", "derive", "default", "player")
 IO_ROLES = ("show", "follow")
 _IO_KINDS = ("emits", "receives", "sample")
 

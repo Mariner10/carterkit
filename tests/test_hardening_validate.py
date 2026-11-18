@@ -116,9 +116,13 @@ def test_thirty_deep_canvas_is_too_deep():
     assert _nests_too_deep(_chain("canvas", 10000))
 
 
-def test_http_when_opened_is_zero_without_relaxing_other_timer_floors():
+def test_an_http_interval_takes_the_timer_floor_like_every_other():
+    # aif-kh645.178 (kit-lead: mirror the app): LayoutSanitizer has no "0 = fetch once" for an HTTP binding; 0 is
+    # under the 0.25 s timer floor (a push is refused, a disk load raises it) and DataSourceManager polls at >= 0.5 s
     http = {"type": "label", "id": "value", "position": [0, 0],
             "sync": [{"type": "value", "method": "http", "url": "https://example.com/data", "interval": 0}]}
+    assert "bad_timer" in _kinds(_layout([http]))
+    http["sync"][0]["interval"] = 0.25
     assert "bad_timer" not in _kinds(_layout([http]))
     http["sync"][0]["interval"] = -1
     assert "bad_timer" in _kinds(_layout([http]))

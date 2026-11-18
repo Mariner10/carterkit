@@ -19,6 +19,7 @@ All notable changes to **carterkit** are documented here. This project follows
 
 ### Fixed
 
+- The kit agrees with the app where it had restated it by hand and drifted (CAR-TER aif-kh645.178): io `from` takes `player` (image, label, slider docs parse clean); `tile("image")` is a tile; `hubSurfaces` and `sampleValues` are layout keys; alert operators take `ne`, `is`, `isNot`; a task result and a toast take the `soft`, `rigid` and `none` haptics (the haptic verb keeps its seven); a URL's scheme is judged by where it sits (a source's broker `url` mqtt/mqtts/ssl, the connection ws/wss, everything else http/https) and a port outside 1...65535 is refused; an HTTP `interval` of 0 is below the 0.25 s timer floor, as in the app (there is no "fetch once").
 - `carterkit drive play` pushes reach the layout it sent (CAR-TER aif-2hguq.1): the hub adopts the script's layout (its controls and its connection back to the hub) instead of keeping the playground's, where every push failed "no control with id ..." once the layout had landed.
 - A relay left on the LAN address no longer takes the phone's connection (CAR-TER aif-2hguq.1.1). `port_in_use(port, "0.0.0.0")` probes this machine's LAN address as well as loopback, so a `LocalRelay` bound for the LAN refuses to start beside a relay bound to that address alone (on macOS the new bind succeeded, and the phone reached the old relay, which refused the new key). `carterkit start` and `drive play` name the held port and address instead of starting. New `relay.held_on(port, host)` returns the address that answers.
 

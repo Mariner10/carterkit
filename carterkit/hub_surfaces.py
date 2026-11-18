@@ -27,6 +27,8 @@ STATES = ("running", "paused", "done", "failed", "cancelled")
 TERMINAL = ("done", "failed", "cancelled")
 STYLES = ("info", "success", "warning", "error")
 HAPTICS = ("selection", "light", "medium", "heavy", "success", "warning", "error")
+#: What a task result may play (the app's HubTask.haptics): the verb's profiles plus soft, rigid and none.
+TASK_HAPTICS = HAPTICS + ("soft", "rigid", "none")
 LEVELS = ("debug", "info", "notice", "warn", "error")
 
 #: Hub-side coalescing: at most one progress frame per this many seconds per task (4/s).
@@ -275,7 +277,7 @@ class Progress:
             if message:
                 result["message"] = _text(message, "message", 120)
             if haptic:
-                result["haptic"] = _enum(haptic, "haptic", HAPTICS + ("none",))
+                result["haptic"] = _enum(haptic, "haptic", TASK_HAPTICS)
             self.frame["result"] = result
         return await self.update(state=state)
 
@@ -642,7 +644,7 @@ class HubSurfaces:
         if duration_s is not None:
             p["durationS"] = _num(duration_s, "duration_s", lo=2, hi=10)
         if haptic:
-            p["haptic"] = _enum(haptic, "haptic", HAPTICS + ("none",))
+            p["haptic"] = _enum(haptic, "haptic", TASK_HAPTICS)
         if action is not None:
             label, what = action
             a: dict = {"label": _text(label, "action label", 16)}

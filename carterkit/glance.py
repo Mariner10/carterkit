@@ -51,7 +51,7 @@ __all__ = [
 #: by hand a misspelled kind is always a mistake.
 TILE_KINDS = ("value", "gauge", "ring", "bar", "light", "sparkline", "text",
               "icon", "spacer", "timer", "freshness", "toggle", "button",
-              "step", "open")
+              "step", "open", "image")
 
 #: WidgetKit families a `widgets[]` entry may declare, and the names a per-family
 #: scene override may use.
