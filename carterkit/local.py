@@ -33,14 +33,19 @@ SHARED_NAMESPACE = "shared"
 WEEK_STARTS = ("monday", "sunday")
 
 WHERE_OPS = ("eq", "ne", "gt", "gte", "lt", "lte", "in", "contains", "exists")
-AGGREGATE_OPS = ("count", "sum", "avg", "min", "max", "distinct", "first", "last")
+AGGREGATE_OPS = ("count", "sum", "avg", "min", "max", "distinct", "first", "last", "span")
 BUCKET_UNITS = ("day", "week", "month", "year")
 ACTION_OPS = ("insert", "update", "upsert", "delete", "select", "set", "increment", "decrement", "toggle")
 SINGLETON_OPS = ("set", "increment", "decrement", "toggle")
 SINGLETON_ROW_ID = "singleton"
 TOKENS = ("now", "today", "startOfWeek", "startOfMonth", "startOfYear", "selected")
-#: Tokens the app substitutes into a local action's `set` / `id` beside the store tokens.
-ACTION_TOKENS = ("value", "item", "from", "to", "index", "x", "y", "bearing", "label", "id")
+#: Flat tokens the app substitutes into a local action's `set` / `id` beside the store tokens: the control's value
+#: and a drag's (AppState+Drag). (`label` and `id` were listed here but no app path fills them: aif-kh645.178.)
+ACTION_TOKENS = ("value", "item", "from", "to", "index", "x", "y", "bearing")
+#: CARTERModels TokenContext.Namespace: a token's head; the keyed ones take `.key` / `:key` ({{form.title}},
+#: {{item.id}}, {{row.name}}, {{secret:apiKey}}); the others stand alone ({{form}}: a form's whole draft).
+TOKEN_NAMESPACES = ("value", "image", "now", "today", "selected", "row", "field", "secret", "param", "form", "item")
+KEYED_TOKEN_NAMESPACES = ("row", "field", "secret", "param", "selected", "form", "item")
 
 NAMESPACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$")
 COLLECTION_RE = re.compile(r"^[a-z][A-Za-z0-9_]{0,47}$")
@@ -507,7 +512,55 @@ def _lint_value(field, ftype, v, out, path):
                             f"'matches nothing'"))
 
 
-def _lint_group_by(g, fields, out):
+def _lint_fill(fill, out):
+    """LocalGroupBy.decodeFill: true, false, or {from?, to?} with string (token) ends."""
+    if fill is None or isinstance(fill, bool):
+        return
+    if not isinstance(fill, dict):
+        out.append(("error", "groupBy.fill must be true or {from, to}"))
+        return
+    for key, v in fill.items():
+        if key not in ("from", "to"):
+            out.append(("error", f"groupBy.fill: unknown key '{key}'"))
+        elif not isinstance(v, str):
+            out.append(("error", "groupBy.fill.from/to must be strings"))
+
+
+def _lint_group_by(g, fields, out, top=True):
+    if isinstance(g, list):   # two levels: [primary, "seriesField"], one series per value of that field
+        if not top or (g and isinstance(g[0], list)):
+            out.append(("error", "groupBy nests at most two levels"))
+            return
+        if len(g) != 2 or not isinstance(g[1], str):
+            out.append(("error", 'groupBy as an array must be [primary, "seriesField"]'))
+            return
+        _lint_group_by(g[0], fields, out, top=False)
+        if fields.get(g[1]) is None:
+            out.append(("error", f"groupBy: unknown series field '{g[1]}'"))
+        elif fields[g[1]] == "json":
+            out.append(("error", f"groupBy: cannot group by json field '{g[1]}'"))
+        return
+    if isinstance(g, dict) and "range" in g:   # every bucket a row spans, from one date field to another
+        if "field" in g or "width" in g:
+            out.append(("error", "groupBy: range replaces field (and takes no width)"))
+            return
+        rng, unit = g["range"], g.get("bucket")
+        if not (isinstance(rng, list) and len(rng) == 2 and all(isinstance(f, str) for f in rng)):
+            out.append(("error", "groupBy.range must be [fromField, toField]"))
+            return
+        if unit not in BUCKET_UNITS:
+            out.append(("error", "groupBy.range needs a bucket (day, week, month or year)"))
+            return
+        for f in rng:
+            if fields.get(f) is None:
+                out.append(("error", f"groupBy.range: unknown field '{f}'"))
+            elif fields[f] != "date":
+                out.append(("error", f"groupBy.range needs date fields ('{f}' is {fields[f]})"))
+        for key in g:
+            if key not in ("range", "bucket", "fill"):
+                out.append(("warn", f"groupBy: unknown key '{key}' is ignored"))
+        _lint_fill(g.get("fill"), out)
+        return
     if isinstance(g, str):
         field, unit, width = g, None, None
         if fields.get(g) == "json":
@@ -521,10 +574,15 @@ def _lint_group_by(g, fields, out):
             out.append(("error", "groupBy: bucket and width are exclusive"))
             return
         for key in g:
-            if key not in ("field", "bucket", "width"):
+            if key not in ("field", "bucket", "width", "fill"):
                 out.append(("warn", f"groupBy: unknown key '{key}' is ignored"))
+        if g.get("fill") is not None and unit is None:
+            out.append(("error", "groupBy.fill needs a date bucket"))
+            return
+        _lint_fill(g.get("fill"), out)
     else:
-        out.append(("error", "groupBy must be a field name or {field, bucket|width}"))
+        out.append(("error", 'groupBy must be a field name, {field, bucket|width}, {range, bucket} or '
+                             '[primary, "seriesField"]'))
         return
     ftype = fields.get(field)
     if ftype is None:
@@ -543,18 +601,26 @@ def _lint_group_by(g, fields, out):
 
 
 def _lint_aggregate(a, fields, out, grouped):
+    to = bucket = None
     if isinstance(a, str):
         op, field = a, None
     elif isinstance(a, dict):
-        op, field = a.get("op"), a.get("field")
+        op, field, to, bucket = a.get("op"), a.get("field"), a.get("to"), a.get("bucket")
         for key in a:
-            if key not in ("op", "field"):
+            if key not in ("op", "field", "to", "bucket"):
                 out.append(("warn", f"aggregate: unknown key '{key}' is ignored"))
     else:
         out.append(("error", "aggregate must be an op name or {op, field}"))
         return
     if op not in AGGREGATE_OPS:
         out.append(("error", f"aggregate: unknown op {op!r}; use one of {list(AGGREGATE_OPS)}"))
+        return
+    # LocalAggregate's decoder: `to` belongs to span, `bucket` to distinct
+    if to is not None and op != "span":
+        out.append(("error", "aggregate.to is only for span"))
+        return
+    if bucket is not None and op != "distinct":
+        out.append(("error", "aggregate.bucket is only for distinct"))
         return
     if op == "count":
         if field is not None:
@@ -567,6 +633,19 @@ def _lint_aggregate(a, fields, out, grouped):
     if ftype is None:
         out.append(("error", f"aggregate: unknown field '{field}'"))
         return
+    if op == "span":   # LocalSpan: first..last over one date field, or from one to another
+        if grouped:
+            out.append(("error", "aggregate: span is not a group aggregate"))
+        elif ftype != "date":
+            out.append(("error", f"aggregate: span needs a date field ('{field}' is {ftype})"))
+        if to is not None:
+            if not isinstance(to, str):
+                out.append(("error", "aggregate.to must be a field name"))
+            elif fields.get(to) is None:
+                out.append(("error", f"aggregate.to: unknown field '{to}'"))
+            elif fields[to] != "date":
+                out.append(("error", f"aggregate: span.to needs a date field ('{to}' is {fields[to]})"))
+        return
     if op in ("first", "last"):
         if grouped:
             out.append(("error", f"aggregate: {op} is not a group aggregate"))
@@ -578,6 +657,11 @@ def _lint_aggregate(a, fields, out, grouped):
         out.append(("error", f"aggregate: {op} needs a number, string or date field ('{field}' is {ftype})"))
     elif op == "distinct" and ftype == "json":
         out.append(("error", f"aggregate: distinct cannot count a json field ('{field}')"))
+    elif op == "distinct" and bucket is not None:   # distinct date buckets: "days with any entry"
+        if bucket not in BUCKET_UNITS:
+            out.append(("error", f"aggregate.bucket: unknown unit {bucket!r}; use one of {list(BUCKET_UNITS)}"))
+        elif ftype != "date":
+            out.append(("error", f"aggregate: a distinct bucket needs a date field ('{field}' is {ftype})"))
 
 
 def _lint_order_by(o, fields, out, grouped):
@@ -645,8 +729,15 @@ def lint_op(a: dict, schema: dict | None) -> list[tuple[str, str]]:
         _lint_id(ident, out)
     if op in ("insert", "update", "upsert"):
         s = a.get("set")
-        if not isinstance(s, dict) or not s:
-            out.append(("error", f"{op} needs a non-empty 'set' object of field → value"))
+        tok = token_name(s) if isinstance(s, str) else None
+        if tok is not None:
+            # one token for the whole object (a form's draft, "{{form}}"): the app substitutes it and refuses a
+            # result that is not an object (LocalSourceManager.resolve)
+            if not _known_action_token(tok):
+                out.append(("error", f"set: unknown token '{{{{{tok}}}}}'"))
+        elif not isinstance(s, dict) or not s:
+            out.append(("error", f"{op} needs a non-empty 'set' object of field → value, or one token "
+                                 f"that is one ('{{{{form}}}}')"))
         else:
             _lint_set(s, fields, out)
     elif "set" in a:
@@ -694,13 +785,22 @@ def _lint_singleton_op(a, op, coll, schema, fields, singletons, out):
         out.append(("error", f"{op}: by {by!r} has a fraction; '{field}' is integer"))
 
 
+def _known_action_token(tok: str) -> bool:
+    """A token the app resolves in a local action (TokenContext): a store or action token, a namespace on its own,
+    or a keyed namespace with its key. An unknown one is left as literal text by the app."""
+    keyed = re.match(r"^([A-Za-z]+)[.:](.+)$", tok)
+    if keyed:
+        return keyed.group(1) in KEYED_TOKEN_NAMESPACES
+    return tok in TOKENS or tok in ACTION_TOKENS or tok in TOKEN_NAMESPACES
+
+
 def _lint_id(ident, out):
     if not isinstance(ident, str):
         out.append(("error", "id must be a string"))
         return
     tok = token_name(ident)
     if tok is not None:
-        if tok not in TOKENS and tok not in ACTION_TOKENS:
+        if not _known_action_token(tok):
             out.append(("error", f"id: unknown token '{{{{{tok}}}}}'"))
     elif not ID_RE.match(ident):
         out.append(("error", "id must be 1–128 chars of [A-Za-z0-9_.:-]"))
@@ -719,7 +819,7 @@ def _lint_set(s, fields, out):
             continue
         tok = token_name(v)
         if tok is not None:
-            if tok not in TOKENS and tok not in ACTION_TOKENS:
+            if not _known_action_token(tok):
                 out.append(("error", f"set.{fname}: unknown token '{{{{{tok}}}}}'"))
             elif tok in ("now", "today", "startOfWeek", "startOfMonth", "startOfYear") and ftype != "date":
                 out.append(("warn", f"set.{fname}: {{{{{tok}}}}} writes a date into a {ftype} field — the write is rejected"))
