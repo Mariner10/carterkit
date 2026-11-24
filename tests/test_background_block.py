@@ -1,0 +1,138 @@
+"""The layout `background` block (app doc background.md): builder and validation."""
+
+from pathlib import Path
+
+import pytest
+
+from carterkit import Layout, catalog
+from carterkit.validate import validate_layout
+
+CAT = catalog.build_catalog(Path(__file__).resolve().parent.parent / "carterkit" / "controldocs", include_theme=True)
+
+
+def validate(layout):
+    return validate_layout(layout, CAT)
+
+
+def _layout(background):
+    return {"name": "T", "version": 1,
+            "tabs": [{"title": "A", "icon": "star", "grid": {"columns": 1, "rows": 1}, "children": []}],
+            "background": background}
+
+
+def _found(background):
+    return [f for f in validate(_layout(background)) if f["kind"] == "bad_background"]
+
+
+def _errors(background):
+    return [f for f in _found(background) if f["severity"] == "error"]
+
+
+def test_the_doc_examples_are_clean():
+    assert _found([
+        {"type": "location.visits", "send": {"hub": "tracker", "event": "visit"}},
+        {"type": "location.travel", "send": {"hub": "tracker", "event": "location"}, "store": "trips"},
+        {"type": "sensors.motion", "interval": 30, "send": {"hub": "tracker", "event": "motion"}},
+        {"type": "audio.playback", "keepAlive": True},
+    ]) == []
+    assert _found([{"type": "location.visits", "store": "visits"}]) == []
+
+
+def test_the_block_must_be_an_array_of_objects():
+    assert any(f["kind"] == "bad_top_level" for f in validate(_layout({"type": "location.visits"})))
+    assert _errors(["location.visits"])
+
+
+def test_an_unknown_type_is_an_error():
+    found = _errors([{"type": "location.everything", "store": "x"}])
+    assert found and "location.everything" in found[0]["detail"]
+    assert _errors([{"store": "x"}])
+
+
+def test_types_the_app_does_not_run_yet_are_flagged():
+    for kind in ("hub.push", "refresh"):
+        found = _found([{"type": kind}])
+        assert [f["severity"] for f in found] == ["warn"], kind
+        assert "not shipped" in found[0]["detail"]
+
+
+def test_send_needs_a_hub_and_an_event():
+    assert _errors([{"type": "location.visits", "send": {"hub": "tracker"}}])
+    assert _errors([{"type": "location.visits", "send": "tracker"}])
+    assert _errors([{"type": "location.visits", "store": 3}])
+
+
+def test_readings_that_go_nowhere_are_flagged():
+    found = _found([{"type": "sensors.motion"}])
+    assert [f["severity"] for f in found] == ["warn"]
+    assert _found([{"type": "audio.playback"}]) == []
+
+
+def test_interval_is_one_second_to_an_hour_and_for_sensors():
+    send = {"hub": "h", "event": "e"}
+    assert _errors([{"type": "sensors.motion", "interval": "30", "send": send}])
+    for bad in (0.1, 7200):
+        found = _found([{"type": "sensors.motion", "interval": bad, "send": send}])
+        assert [f["severity"] for f in found] == ["warn"], bad
+    assert [f["severity"] for f in _found([{"type": "location.visits", "interval": 30, "send": send}])] == ["info"]
+
+
+def test_keep_alive_is_a_bool_for_music_and_sensors():
+    send = {"hub": "h", "event": "e"}
+    assert _errors([{"type": "audio.playback", "keepAlive": "yes"}])
+    assert [f["severity"] for f in _found([{"type": "location.visits", "keepAlive": True, "send": send}])] == ["info"]
+    assert _found([{"type": "sensors.device", "keepAlive": True, "send": send}]) == []
+
+
+def _places(n, first=0):
+    return [{"name": f"p{i}", "latitude": float(i), "longitude": 0.0, "radius": 100} for i in range(first, first + n)]
+
+
+def test_places_belong_to_location_places_and_need_coordinates():
+    send = {"hub": "h", "event": "e"}
+    assert _found([{"type": "location.places", "places": _places(2), "send": send}]) == []
+    assert _found([{"type": "location.places", "send": send}])                      # no places
+    assert _errors([{"type": "location.places", "places": [{"name": "home"}], "send": send}])
+    assert _errors([{"type": "location.places", "places": [{"latitude": 95, "longitude": 0}], "send": send}])
+    assert _found([{"type": "location.visits", "places": _places(1), "send": send}])  # wrong type
+
+
+def test_more_than_twenty_places_is_an_error():
+    send = {"hub": "h", "event": "e"}
+    assert _errors([{"type": "location.places", "places": _places(20), "send": send}]) == []
+    found = _errors([{"type": "location.places", "places": _places(21), "send": send}])
+    assert found and "20" in found[0]["detail"]
+
+
+def test_a_type_listed_twice_is_flagged():
+    send = {"hub": "h", "event": "e"}
+    found = _found([{"type": "location.visits", "send": send}, {"type": "location.visits", "store": "v"}])
+    assert [f["severity"] for f in found] == ["warn"]
+
+
+def test_the_builder_writes_the_block():
+    with Layout("Tracker", id="tracker", cols=2, rows=2) as ui:
+        ui.background("location.visits", hub="tracker", event="visit")
+        ui.background("sensors.motion", hub="tracker", event="motion", interval=30, store="motion")
+        ui.background("audio.playback", keep_alive=True)
+        ui.background("location.places", hub="tracker", event="place",
+                      places=[{"name": "Home", "latitude": 45.5, "longitude": -73.6, "radius": 150}])
+    block = ui.layout["background"]
+    assert block[0] == {"type": "location.visits", "send": {"hub": "tracker", "event": "visit"}}
+    assert block[1] == {"type": "sensors.motion", "send": {"hub": "tracker", "event": "motion"},
+                        "store": "motion", "interval": 30}
+    assert block[2] == {"type": "audio.playback", "keepAlive": True}
+    assert block[3]["places"][0]["name"] == "Home"
+    assert [f for f in validate(ui.layout) if f["kind"] == "bad_background"] == []
+
+
+def test_the_builder_refuses_what_validate_would():
+    with Layout("T", id="t", cols=2, rows=2) as ui:
+        with pytest.raises(ValueError):
+            ui.background("location.everything", store="x")
+        with pytest.raises(ValueError):
+            ui.background("location.visits", hub="tracker")            # hub without event
+        with pytest.raises(ValueError):
+            ui.background("hub.push")                                  # not shipped in the app
+        with pytest.raises(ValueError):
+            ui.background("location.visits", store="v", places=[{"latitude": 1, "longitude": 2}])

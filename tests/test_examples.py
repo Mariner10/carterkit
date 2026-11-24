@@ -12,7 +12,7 @@ from carterkit import Hub
 from test_hub import _FakeSock
 
 EX = pathlib.Path(__file__).resolve().parent.parent / "examples"
-NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "pager", "touchpad_remote", "wheel_dial", "music_folder"]
+NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "pager", "touchpad_remote", "wheel_dial", "music_folder", "phone_sensors"]
 
 
 def _load(name):
@@ -111,6 +111,28 @@ def test_wheel_dial_keeps_values_and_snaps_tuning_to_a_station():
     assert mod.state == {"volume": 60.0, "tune": 99.3}
     tune = [c for c in hub.layout["tabs"][0]["children"] if c["id"] == "tune"][0]
     assert tune["style"] == "wheel" and tune["wheelFineStep"] == 0.1 and tune["continuous"] is False
+
+
+def test_phone_sensors_shows_what_the_phone_publishes():
+    mod = _load("phone_sensors")
+    hub = mod.ui.serve(name=mod.HUB)
+    _fake(hub)
+    mod.seen.update(heading=None, battery=None)
+    assert [p["sensor"] for p in hub.layout["publishers"]] == ["heading", "device"]
+    assert hub.layout["batchPublishers"] is True
+    assert hub.layout["background"] == [{"type": "sensors.device", "interval": 60,
+                                         "send": {"hub": hub.name, "event": "phone_vitals"}}]
+
+    async def go():
+        hub.push_layout = lambda: asyncio.sleep(0)
+        await mod.run(hub, forever=False)
+        # One batched tick from the phone: both sensors in a single frame.
+        await hub.client._dispatch_broadcast({"msg_type": "sensor_batch", "readings": [
+            {"msg_type": "sensor", "sensor": "heading", "device": "phone", "value": 271.4},
+            {"msg_type": "sensor", "sensor": "device", "device": "phone", "value": 80, "battery": 80}]})
+    asyncio.run(go())
+    assert mod.seen == {"heading": 271.4, "battery": 80}
+    assert _values(hub, "heading") == [271] and _values(hub, "battery") == [80]
 
 
 def test_music_folder_serves_the_folder_and_its_layout_is_clean(tmp_path, capsys):

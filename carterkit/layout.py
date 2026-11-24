@@ -649,6 +649,42 @@ class Layout(ScopeControls):
         self._buf.layout.setdefault("publishers", []).append(pub)
         return self
 
+    # ─── background (what the phone does while the app is closed or behind) ─────
+    def background(self, type: str, *, hub: str | None = None, event: str | None = None,
+                   store: str | None = None, interval: float | None = None,
+                   keep_alive: bool | None = None, places: list | None = None) -> "Layout":
+        """Ask the phone to keep doing one thing while the app is closed or behind: the
+        top-level `background` block (background.md). The person is asked once, in the app's
+        top bar, and can allow each entry separately.
+
+        `type`: location.visits / .travel / .places / .continuous, audio.playback, or
+        sensors.motion / .barometer / .heading / .device. `hub` + `event` send each reading to
+        that hub as a frame with that msg_type; `store` writes it to a local-store collection
+        (either or both). `interval`: seconds between readings for sensors.* (1-3600, default
+        30). `keep_alive`: keep audio.playback or a sensor going after the layout is closed
+        (Connect+). `places`: for location.places, [{name, latitude, longitude, radius}], at
+        most 20 across every layout on the phone."""
+        from . import background as _background
+        if type in _background.NOT_SHIPPED:
+            raise ValueError(f"background: '{type}' is not shipped in the app yet")
+        if (hub is None) != (event is None):
+            raise ValueError("background: give hub and event together (where readings go, and as what)")
+        entry: dict = {"type": type}
+        if hub is not None:
+            entry["send"] = {"hub": hub, "event": event}
+        for key, value in (("store", store), ("interval", interval), ("keepAlive", keep_alive),
+                           ("places", places)):
+            if value is not None:
+                entry[key] = value
+        block = self._buf.layout.get("background", []) + [entry]
+        mine = f"background[{len(block) - 1}]"
+        problems = [detail for severity, where, detail in _background.block_issues(block)
+                    if severity != "info" and (where == "background" or where == mine or where.startswith(mine + "."))]
+        if problems:
+            raise ValueError("background: " + "; ".join(problems))
+        self._buf.layout["background"] = block
+        return self
+
     def audio(self, hub: str, *, mode: str | None = None, quality: dict | None = None,
               commands=None, now_playing: dict | None = None,
               normalize: bool | None = None) -> "Layout":

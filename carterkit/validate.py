@@ -1830,6 +1830,7 @@ def _validate_top_level(layout, findings):
     with a clear model (alerts, publishers)."""
     for key, typ, label in (("alerts", list, "an array"),
                             ("publishers", list, "an array"),
+                            ("background", list, "an array"),
                             ("glance", dict, "an object"),
                             ("state", dict, "an object"),
                             ("appearance", dict, "an object"),
@@ -1867,6 +1868,12 @@ def _validate_top_level(layout, findings):
             if op is not None and op not in _ALERT_OPERATORS:
                 findings.append(_f("error", "bad_alert", where,
                                    f"operator '{op}' is not one of {sorted(_ALERT_OPERATORS)}"))
+
+    # background — what the phone does while the app is closed or behind (background.py).
+    if isinstance(layout.get("background"), list):
+        from . import background as _background
+        for severity, where, detail in _background.block_issues(layout["background"]):
+            findings.append(_f(severity, "bad_background", where, detail))
 
     # publishers — device sensor streams (SensorPublisherDefinition).
     publishers = layout.get("publishers")
