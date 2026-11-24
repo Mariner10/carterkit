@@ -20,7 +20,7 @@ io:
     says: a web address, with its scheme (https://...)
     reacts: the page loads that address in place of the configured url; a value that is not a full address is ignored and the url stays
     example: "https://example.com"
-    since: next
+    since: "2.0.1"
   - sample: "https://example.com"
     next: "https://example.org"
 fields:
@@ -76,7 +76,7 @@ fields:
     summary: How often the page reloads by itself
     does: Reloads the page every this many seconds (1 to 3600) while it is on screen; leave it unset for no automatic reload.
   - name: hideLabel
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: Hide title
@@ -117,7 +117,7 @@ themeFields:
 colorSlots:
   - slot: label
     default: secondaryColor
-    since: next
+    since: "2.0.1"
     summary: The color of the title
     does: Colors the label above the page; until set it keeps the theme's secondary text color.
 ---

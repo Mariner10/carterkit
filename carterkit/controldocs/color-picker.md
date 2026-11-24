@@ -19,7 +19,7 @@ io:
     says: the color you chose, as a hex code
     example: "#7F8CFF"
     also: The system color sheet sends as you drag through colors, so one visit can send several times; there is no transparency
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: color
@@ -27,7 +27,7 @@ io:
     says: a color to show on the swatch, as a hex code
     reacts: the swatch changes to it without sending anything; your next choice replaces it
     example: "#7F8CFF"
-    since: next
+    since: "2.0.1"
   - sample: "#7F8CFF"
     next: "#7FFF8C"
 fields:
@@ -47,7 +47,7 @@ fields:
     summary: The starting color
     does: Sets the color shown before anyone picks one, as a hex value like #F4B860.
   - name: icon
-    since: next
+    since: "2.0.1"
     edit: symbol
     depth: surface
     title: Symbol
@@ -56,7 +56,7 @@ fields:
     summary: A small picture beside the name
     does: Draws this SF Symbol beside the label; leave it empty for no icon.
   - name: tint
-    since: next
+    since: "2.0.1"
     edit: color
     depth: hold
     under: icon
@@ -66,7 +66,7 @@ fields:
     summary: The color of the small picture
     does: Colors the symbol beside the label, as any hex color.
   - name: hideLabel
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: Title shown
@@ -76,7 +76,7 @@ fields:
     summary: Hide the title
     does: Hides the label shown above the color swatch.
   - name: hideBackground
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: No background card
@@ -131,7 +131,7 @@ colorSlots:
   - slot: icon
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the icon
     does: Colors the icon beside the well; until set it follows the neutral role, the text color.
 ---

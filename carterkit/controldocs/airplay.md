@@ -3,7 +3,7 @@ type: airplay
 label: AirPlay
 icon: airplayaudio
 category: controls
-since: next
+since: "2.0.1"
 defaultSpan: [1, 1]
 addIntent: change
 pickerCategory: Media
@@ -17,7 +17,7 @@ io:
   - receives: none
 fields:
   - name: tint
-    since: next
+    since: "2.0.1"
     edit: color
     depth: surface
     title: Color
@@ -27,7 +27,7 @@ fields:
     summary: The icon color
     does: Colors the AirPlay icon while the sound plays on this phone; if unset it is the theme's text color.
   - name: activeTint
-    since: next
+    since: "2.0.1"
     edit: color
     depth: surface
     title: Active color
@@ -40,13 +40,13 @@ colorSlots:
   - slot: icon
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the AirPlay icon
     does: Colors the icon while the sound plays on this phone; until set it follows the neutral role, the text color.
   - slot: active
     default: primary
     alias: activeTint
-    since: next
+    since: "2.0.1"
     summary: The icon color while playing to AirPlay
     does: Colors the icon while the sound goes to an AirPlay device; until set it follows the primary role, the accent.
 ---

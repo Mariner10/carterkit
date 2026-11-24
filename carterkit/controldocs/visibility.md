@@ -21,7 +21,7 @@ fields:
     summary: How to compare
     does: Chooses the test, such as equals, greater than, in a list or exists; equals when left out.
   - name: value
-    type: any
+    type: json
     description: Value to compare against (required on every leaf)
     summary: What to compare against
     does: Sets the value the watched thing is tested against, e.g. true or 3.
@@ -41,7 +41,7 @@ fields:
     summary: Flip a condition
     does: Holds only while the listed condition does not hold.
   - name: stale
-    type: boolean
+    type: bool
     description: With `when` — true shows only while that control's feed is stale (went quiet past its staleAfter); false only while it is not. No `operator` or `value`
     summary: Only when the data went quiet
     does: With when, true holds only while that control's feed has gone stale and false only while it has not.

@@ -73,7 +73,7 @@ fields:
     does: "Adds these headers to this action's http request only."
   - name: op
     type: enum
-    values: [insert, update, upsert, delete, select, set, increment, decrement, toggle, { value: form, since: next }]
+    values: [insert, update, upsert, delete, select, set, increment, decrement, toggle, { value: form, since: "2.0.1" }]
     description: Local-store operation; set/increment/decrement/toggle write a singleton collection (local)
     summary: "What to do to the data"
     does: "Chooses the on-device store operation the action runs: write, change, remove or read rows, or adjust a single saved value."
@@ -107,14 +107,14 @@ fields:
     summary: "How much to add or take"
     does: "The step an increment or decrement applies, 1 when unset; a decrement subtracts it, and whole-number fields only take whole steps."
   - name: verb
-    since: next
+    since: "2.0.1"
     type: string
     description: "Player command when method is player: play, pause, toggle, stop, next, previous, seek, skip, like, dislike, shuffle, repeat (see [[audio]])"
     summary: "Which player command"
     does: "The command sent to the layout's audio player, such as toggle, next or seek."
   - name: value
-    since: next
-    type: string
+    since: "2.0.1"
+    type: json
     description: "The player command's amount: seconds for seek, plus or minus seconds for skip; a number or a token such as {{value}} (player)"
     summary: "How far to seek or skip"
     does: "Gives seek its position and skip its jump, in seconds; {{value}} takes a slider's value."

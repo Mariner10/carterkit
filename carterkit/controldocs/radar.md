@@ -19,18 +19,18 @@ io:
     from: [hub, mqtt, http, store, default]
     says: "axes (the spokes) and series: a list of numbers, one per axis, each"
     reacts: the shape grows or shrinks to the new numbers along each axis
-    example: {"axes": ["Item 1", "Item 2", "Item 3"], "series": [{"name": "Series 1", "values": [3, 2, 1]}]}
-    since: next
+    example: {"axes": ["Sleep", "Steps", "Water"], "series": [{"name": "This week", "values": [3, 2, 1]}]}
+    since: "2.0.1"
   - emits: value
     when: release
     title: When you let go of the shape
     type: json
     says: the axis names and the first series' numbers, as JSON
-    example: {"axes": ["Item 1", "Item 2", "Item 3"], "values": [3, 2, 1]}
+    example: {"axes": ["Sleep", "Steps", "Water"], "values": [3, 2, 1]}
     also: Only when editing is on; dragging a corner redraws the shape live and sends once on release
-    since: next
-  - sample: {"axes": ["Item 1", "Item 2", "Item 3", "Item 4", "Item 5"], "series": [{"name": "Series 1", "values": [3, 2, 4, 1, 3]}]}
-    next: {"axes": ["Item 1", "Item 2", "Item 3", "Item 4", "Item 5"], "series": [{"name": "Series 1", "values": [4, 1, 2, 3, 4]}]}
+    since: "2.0.1"
+  - sample: {"axes": ["Sleep", "Steps", "Water", "Mood", "Focus"], "series": [{"name": "This week", "values": [3, 2, 4, 1, 3]}]}
+    next: {"axes": ["Sleep", "Steps", "Water", "Mood", "Focus"], "series": [{"name": "This week", "values": [4, 1, 2, 3, 4]}]}
 fields:
   - name: haptic
     tab: action
@@ -63,11 +63,7 @@ fields:
     description: First-series color and palette seed
     summary: The main color of the chart
     does: Colors the first series and seeds the palette the other series cycle through.
-  - name: formatValue
-    tab: data
-    type: string
-    description: Formatter for vertex values
-    summary: How the numbers are written
+  - use: formatValue
     does: Formats the numeric value beside each vertex, e.g. as a whole number or a percent.
   - name: colors
     edit: list
@@ -212,6 +208,12 @@ fields:
     summary: Jump size when dragging
     does: Snaps dragged values to multiples of this step, e.g. 5 or 0.1.
     group: radarConfig
+  - use: animation
+    since: "2.0.1"
+    does: The web eases to its new shape; instant redraws it at once.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the web takes the whole card.
 themeFields:
   - use: cornerRadius
   - use: surfacePrimary
@@ -245,12 +247,12 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The radar's own primary color
     does: Colors the first series, and every primary entry of the series colors; until the layout picks a color it follows the primary role.
   - slot: series
     default: [primary, secondary, tertiary, "#FF6B6B", "#34C759", "#FF9500", "#4D96FF", "#BF5AF2"]
-    since: next
+    since: "2.0.1"
     summary: The colors the series take in turn
     does: Gives series one, two, three and so on these colors in order unless the radar colors list is set, and a color on a series itself wins; secondary and tertiary join once a palette sets them.
 ---

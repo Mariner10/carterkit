@@ -82,11 +82,12 @@ fields:
     summary: The web path to check
     does: Fetches this path on the source's base address on a timer and feeds the reply to the control.
   - name: interval
-    min: 1
-    max: 3600
-    step: 1
+    min: 0.5
+    max: 86400
+    step: 0.5
     type: number
-    description: Poll interval in seconds (http)
+    default: 5
+    description: "Poll interval in seconds (http): the binding's, else its source's, else 5; never under 0.5 (DataSourceManager)"
     summary: How often to check, in seconds
     does: Sets the seconds between each fetch of the web address.
   - name: collection
@@ -106,7 +107,7 @@ fields:
     summary: Bundle rows into groups
     does: Buckets rows by a field, by date or by number range, so a chart gets one bar or slice per group.
   - name: aggregate
-    type: object
+    type: json
     description: Collapse rows to one value — "count" or {op, field} with sum/avg/min/max/distinct/first/last (local)
     summary: Boil rows down to one number
     does: Collapses the rows into a single value such as a count, sum, average, minimum or maximum.
@@ -141,7 +142,7 @@ fields:
     summary: Which phone sensor to read
     does: Feeds the control live readings from the chosen on-device sensor, such as heading.
   - name: key
-    since: next
+    since: "2.0.1"
     edit: data
     type: string
     description: "Player reading to bind when method is player, e.g. title, position, next.title (see [[audio]])"
@@ -255,12 +256,14 @@ one live transport is enough.
 **What counts as an arrival.** A frame that matches the binding's `event` and
 `filter` and whose `valuePath` extracts, even if the value did not change. The
 same holds for MQTT messages, HTTP poll responses, sensor readings, and the
-authority's control-state snapshot (a mesh arrival).
+authority's control-state snapshot (a mesh arrival). A value set over the wire
+with the routed `set-control-state` verb (from Studio or a hub) is an arrival too:
+it comes from outside the phone, as a frame does.
 
 **Values with no source.** Some writes to a control come from the app itself,
 not from a source: a user gesture, an optimistic or held value released or
-reverted by a command ack (see [ack'd commands](#the-layout-state-block-join-snapshots-ackd-commands)),
-a `defaultValue`, a widget or Shortcuts press, a Studio write, a guide, or the
+reverted by a command ack (see [[#The layout state block (join, snapshots, ack'd commands)|ack'd commands]]),
+a `defaultValue`, a widget or Shortcuts press, a guide, or the
 demo. These carry no source kind (`sourceKind` is nil). They **neither refresh
 nor reset** the staleness clock: age always runs from the binding's last source
 arrival. So tapping a toggle on a dead hub does not make it look live, and a

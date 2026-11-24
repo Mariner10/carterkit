@@ -17,7 +17,7 @@ appearance: {"colorScheme":"light","statusBarStyle":"dark"}
 
 # Paper & Ink
 
-This pack is pinned light (`appearance.colorScheme: "light"`), so `--scheme` changes nothing in its pixels: the light render below was made with `--scheme light`, and a system-dark phone draws the same paper. For night use it has a separate, rendered dark sibling, [`paper-and-ink-night.theme.json`](paper-and-ink-night.theme.json), shown in [Night desk](#night-desk) below with its own sheet.
+This pack is pinned light (`appearance.colorScheme: "light"`), so `--scheme` changes nothing in its pixels: the light render below was made with `--scheme light`, and a system-dark phone draws the same paper. For night use it has a separate, rendered dark sibling, `paper-and-ink-night.theme.json`, in the layout library's playbook/themes folder; the library's page for this pack shows it, with its own sheet, under Night desk.
 
 **When to use:** Reading-first layouts: notes, journals, finance summaries; has a rendered night sibling.
 

@@ -18,10 +18,10 @@ io:
     type: string
     tokens: {"kind": "what was read: a symbology name such as qr, or text"}
     says: the decoded code or recognised text
-    example: "Sample A"
+    example: "Pantry shelf"
     whenBy: {"sendMode": {"tap": "tap"}}
     also: In auto mode a steady detection sends once, and the same value waits out the debounce before it can send again; in tap mode only the item you tap sends. The shutter, if on, sends the snapshot to its own action
-    since: next
+    since: "2.0.1"
   - receives: none
 states:
   - state: idle
@@ -54,7 +54,7 @@ fields:
     depth: surface
     title: Scans for
     type: array
-    values: [{ value: barcode, since: next }, { value: text, since: next }]
+    values: [{ value: barcode, since: "2.0.1" }, { value: text, since: "2.0.1" }]
     default: [barcode]
     valueTitles: {"barcode": "Barcodes", "text": "Text"}
     valueHelp: {"barcode": "QR codes and barcodes, of the barcode types picked below", "text": "printed text, read live (OCR)"}
@@ -68,7 +68,7 @@ fields:
     axis: barcode
     title: Barcode types
     type: array
-    values: [{ value: qr, since: next }, { value: microQR, since: next }, { value: ean13, since: next }, { value: ean8, since: next }, { value: upce, since: next }, { value: gs1DataBar, since: next }, { value: gs1DataBarExpanded, since: next }, { value: gs1DataBarLimited, since: next }, { value: aztec, since: next }, { value: dataMatrix, since: next }, { value: pdf417, since: next }, { value: microPDF417, since: next }, { value: code128, since: next }, { value: code39, since: next }, { value: code93, since: next }, { value: itf14, since: next }, { value: i2of5, since: next }, { value: codabar, since: next }]
+    values: [{ value: qr, since: "2.0.1" }, { value: microQR, since: "2.0.1" }, { value: ean13, since: "2.0.1" }, { value: ean8, since: "2.0.1" }, { value: upce, since: "2.0.1" }, { value: gs1DataBar, since: "2.0.1" }, { value: gs1DataBarExpanded, since: "2.0.1" }, { value: gs1DataBarLimited, since: "2.0.1" }, { value: aztec, since: "2.0.1" }, { value: dataMatrix, since: "2.0.1" }, { value: pdf417, since: "2.0.1" }, { value: microPDF417, since: "2.0.1" }, { value: code128, since: "2.0.1" }, { value: code39, since: "2.0.1" }, { value: code93, since: "2.0.1" }, { value: itf14, since: "2.0.1" }, { value: i2of5, since: "2.0.1" }, { value: codabar, since: "2.0.1" }]
     valueTitles: {"qr": "QR", "microQR": "Micro QR", "ean13": "EAN-13", "ean8": "EAN-8", "upce": "UPC-E", "gs1DataBar": "GS1 DataBar", "gs1DataBarExpanded": "DataBar Expanded", "gs1DataBarLimited": "DataBar Limited", "aztec": "Aztec", "dataMatrix": "Data Matrix", "pdf417": "PDF417", "microPDF417": "Micro PDF417", "code128": "Code 128", "code39": "Code 39", "code93": "Code 93", "itf14": "ITF-14", "i2of5": "Interleaved 2 of 5", "codabar": "Codabar"}
     valueGroups: {"QR": ["qr", "microQR"], "1D retail": ["ean13", "ean8", "upce", "gs1DataBar", "gs1DataBarExpanded", "gs1DataBarLimited"], "2D": ["aztec", "dataMatrix", "pdf417", "microPDF417"], "1D industrial": ["code128", "code39", "code93", "itf14", "i2of5", "codabar"]}
     valueHelp: {"qr": "the square codes on posters, menus and Wi-Fi cards", "microQR": "a small QR for tight labels", "ean13": "the retail barcode on most products", "ean8": "the short retail barcode on small packs", "upce": "the compact US retail barcode", "gs1DataBar": "the retail barcode on fresh food and coupons", "gs1DataBarExpanded": "DataBar with extra data such as weight or expiry", "gs1DataBarLimited": "the narrow DataBar on small items", "aztec": "the square code on boarding passes and tickets", "dataMatrix": "the tiny square code on parts and medicine", "pdf417": "the stacked code on ID cards and shipping labels", "microPDF417": "a narrower PDF417", "code128": "the shipping and warehouse barcode", "code39": "the industrial and ID-badge barcode", "code93": "a denser Code 39", "itf14": "the barcode on shipping cartons", "i2of5": "numbers-only warehouse labels", "codabar": "libraries, blood banks and parcels"}
@@ -117,7 +117,7 @@ fields:
     summary: Show a photo button
     does: Shows a shutter button that takes a photo while the camera is running.
   - name: snapshotAction
-    since: next
+    since: "2.0.1"
     edit: action
     depth: hold
     under: snapshot
@@ -127,21 +127,21 @@ fields:
     summary: What happens when you take a photo
     does: Runs this command with the photo each time the shutter is pressed.
   - name: haptic
-    since: next
+    since: "2.0.1"
     edit: look
     depth: hold
     under: sendMode
     title: Vibration on scan
     tab: action
     type: enum
-    values: [light, medium, heavy, rigid, soft, success, warning, error, selection]
+    values: [light, medium, heavy, rigid, soft, success, warning, error, selection, { value: none, since: "2.0.1" }]
     default: light
     description: Haptic played when a code or text is sent
     summary: The buzz you feel on a scan
     does: Plays this haptic on the phone each time a detection is sent.
-    valueHelp: {"light": "a faint tick", "medium": "a normal tap", "heavy": "a firm thump", "rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "success": "a short double-tap for done", "warning": "a sharper alert buzz", "error": "a harsh triple buzz", "selection": "a tiny click like scrolling a picker"}
+    valueHelp: {"light": "a faint tick", "medium": "a normal tap", "heavy": "a firm thump", "rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "success": "a short double-tap for done", "warning": "a sharper alert buzz", "error": "a harsh triple buzz", "selection": "a tiny click like scrolling a picker", "none": "no vibration"}
   - name: icon
-    since: next
+    since: "2.0.1"
     edit: symbol
     depth: hold
     under: label
@@ -218,17 +218,17 @@ themeFields:
 colorSlots:
   - slot: icon
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of the camera icon
     does: Colors the icon shown before scanning starts; until the layout picks a color it follows the primary role, the accent.
   - slot: text
     default: neutral
-    since: next
+    since: "2.0.1"
     summary: The color of the start prompt
     does: Colors the Tap to Start words; until set it follows the neutral role, the text color.
   - slot: label
     default: secondaryColor
-    since: next
+    since: "2.0.1"
     summary: The color of the label and hints
     does: Colors the label above the camera and the hint lines under the prompt; until set it keeps the theme's secondary text color. The buttons over the live picture stay white on dark so they read over any scene.
 ---

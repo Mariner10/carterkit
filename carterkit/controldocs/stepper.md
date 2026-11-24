@@ -20,15 +20,15 @@ io:
     says: the number it now shows
     example: 5
     also: Each step sends once; a step that changes nothing, such as plus at the highest value, sends nothing
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: number
     from: [hub, mqtt, http, store, default]
     says: a number to show; text that reads as a number works too
-    reacts: the number rolls to it, held between the lowest and highest value; your next step starts from there
+    reacts: the number rolls to it (with Reduce Motion it shows at once), held between the lowest and highest value; your next step starts from there
     example: 5
-    since: next
+    since: "2.0.1"
   - sample: 5
     next: 6
 fields:
@@ -126,8 +126,8 @@ fields:
   - name: formatValue
     title: Number format
     tab: data
-    type: enum
-    values: [{ value: decimal, since: next }, { value: percent, since: next }, { value: time, since: next }, { value: duration, since: next }, { value: bytes, since: next }, { value: bytesKB, since: next }, { value: bps, since: next }, { value: relative, since: next }, { value: none, since: next }]
+    type: string
+    values: [{ value: decimal, since: "2.0.1" }, { value: percent, since: "2.0.1" }, { value: time, since: "2.0.1" }, { value: duration, since: "2.0.1" }, { value: bytes, since: "2.0.1" }, { value: bytesKB, since: "2.0.1" }, { value: bps, since: "2.0.1" }, { value: relative, since: "2.0.1" }, { value: none, since: "2.0.1" }]
     default: decimal
     valueHelp: {"decimal": "a plain number like 72 or 3.5", "percent": "a whole percentage like 80%", "time": "minutes and seconds like 3:45, from a total in seconds", "duration": "a length of time like 1h 5m, from seconds", "bytes": "a size like 1.2 MB, from bytes", "bytesKB": "a size like 1.2 MB, from kilobytes", "bps": "a speed like 4 Mbps, from bits per second", "relative": "how long ago, like 5 min ago, from a date", "none": "no number shown"}
     valueTitles: {"decimal": "Decimal", "percent": "Percent", "time": "Time", "duration": "Duration", "bytes": "Bytes", "bytesKB": "Kilobytes", "bps": "Bits per second", "relative": "Relative", "none": "None"}
@@ -152,16 +152,19 @@ fields:
     title: Vibration on tap
     tab: action
     type: enum
-    values: [light, medium, heavy, success, warning, error, selection]
+    values: [light, medium, heavy, success, warning, error, selection, { value: soft, since: "2.0.1" }, { value: rigid, since: "2.0.1" }, { value: none, since: "2.0.1" }]
     default: light
     description: Default haptic on step
     summary: The buzz you feel on each tap
     does: "Plays this vibration on every step: light to heavy taps or a success warning error or selection pattern."
-    valueHelp: {"light": "a soft tap", "medium": "a firmer tap", "heavy": "a strong thump", "success": "a pleasant double tap", "warning": "a cautionary buzz", "error": "a sharp failure buzz", "selection": "a tiny tick like a picker"}
-    valueTitles: {"light": "Light", "medium": "Medium", "heavy": "Heavy", "success": "Success", "warning": "Warning", "error": "Error", "selection": "Selection"}
-    valueSymbols: {"light": "circle", "medium": "circle.fill", "heavy": "circle.inset.filled", "success": "checkmark.circle", "warning": "exclamationmark.triangle", "error": "xmark.octagon", "selection": "hand.tap"}
+    valueHelp: {"light": "a soft tap", "medium": "a firmer tap", "heavy": "a strong thump", "success": "a pleasant double tap", "warning": "a cautionary buzz", "error": "a sharp failure buzz", "selection": "a tiny tick like a picker", "soft": "a gentle cushioned tap", "rigid": "a firm sharp click", "none": "no vibration"}
+    valueTitles: {"light": "Light", "medium": "Medium", "heavy": "Heavy", "success": "Success", "warning": "Warning", "error": "Error", "selection": "Selection", "soft": "Soft", "rigid": "Rigid", "none": "None"}
+    valueSymbols: {"light": "circle", "medium": "circle.fill", "heavy": "circle.inset.filled", "success": "checkmark.circle", "warning": "exclamationmark.triangle", "error": "xmark.octagon", "selection": "hand.tap", "soft": "cloud.fill", "rigid": "square.fill", "none": "nosign"}
   - use: confirm
     does: "Shows a pill naming the change with an Undo button for 3 seconds after you step."
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so only the number and its buttons show.
 themeFields:
   - use: cornerRadius
     summary: How round the card corners are
@@ -243,19 +246,19 @@ colorSlots:
   - slot: button
     default: primary
     alias: theme.buttonColor
-    since: next
+    since: "2.0.1"
     summary: The color of the plus and minus buttons
     does: Fills the plus and minus buttons; until set they follow the primary role, or the stepper theme's button color when the layout chose one.
   - slot: symbol
     default: "#FFFFFF"
     alias: theme.iconColor
-    since: next
+    since: "2.0.1"
     summary: The color of the plus and minus signs
     does: Draws the plus and minus signs; until set they keep the stepper theme's symbol color, white.
   - slot: value
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the number
     does: Colors the number and the icon; until set they follow the primary role.
 ---
@@ -363,7 +366,7 @@ Sends the new number to a device on every step: the action substitutes `{{value}
   "type": "stepper",
   "id": "target-temp",
   "position": [2, 0],
-  "span": [1, 2],
+  "span": [2, 2],
   "min": 60,
   "max": 85,
   "step": 1,

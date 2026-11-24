@@ -47,6 +47,33 @@ fields:
     description: Incoming value → SF Symbol name ("default" catches the rest)
     does: Swaps the glyph to the symbol listed for the incoming value, with default catching any other value.
     summary: Show different symbols for different values
+  - name: animation
+    title: Motion
+    tab: style
+    type: enum
+    values: [smooth, snappy, bouncy, gentle, instant]
+    description: "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)"
+    summary: How the drawing moves when the data changes
+    does: Eases each change of the data with this motion; instant redraws at once with no travel.
+    valueHelp: {"smooth": "an even ease", "snappy": "a quick move that settles fast", "bouncy": "overshoots slightly then springs back", "gentle": "a slow and soft glide", "instant": "jumps straight to the new value with no travel"}
+    valueTitles: {"smooth": "Smooth", "snappy": "Snappy", "bouncy": "Bouncy", "gentle": "Gentle", "instant": "Instant"}
+    valueSymbols: {"smooth": "water.waves", "snappy": "bolt.fill", "bouncy": "arrow.up.and.down.circle", "gentle": "wind", "instant": "forward.end.fill"}
+  - name: formatValue
+    title: Number format
+    tab: data
+    type: string
+    description: "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
+    summary: How the numbers are written
+    does: Writes the control's numbers in this format, for example decimal:1 or suffix:°C.
+  - name: hideLabel
+    edit: part
+    depth: hold
+    title: Hide the title
+    type: bool
+    default: false
+    description: Hide the title
+    summary: Takes the name off the top
+    does: Removes the title line so the control takes the whole card.
 themeFields:
   - name: accentColor
     summary: "The theme's highlight color"
@@ -146,7 +173,7 @@ chips:
     tap: [style, "*Style", "*Mode", variant, indicator, cellShape, whiskers, renderingMode]
     petals: [own, "animation|containerAnimation|effect", "glowRadius|glow", haptic]
     petalTitles: {"animation": "Motion", "glowRadius": "Glow", "haptic": "Feel"}
-    since: next
+    since: "2.0.1"
   - name: colour
     title: Colour
     icon: paintpalette
@@ -154,7 +181,7 @@ chips:
     categories: [colour]
     tap: [tint, accentColor, color]
     petals: [own]
-    since: next
+    since: "2.0.1"
   - name: text
     title: Text
     icon: textformat
@@ -163,7 +190,7 @@ chips:
     tap: [label, title, text, name]
     petals: ["labelFontSize|labelSize", "valueFontSize|valueSize|fontSize", "fontWeight|weight", align, "maxLines|lines|minLines"]
     petalTitles: {"labelFontSize": "Title size", "valueFontSize": "Value size", "fontWeight": "Weight", "align": "Alignment", "maxLines": "Lines"}
-    since: next
+    since: "2.0.1"
   - name: card
     title: Background
     icon: rectangle.on.rectangle
@@ -173,71 +200,71 @@ chips:
     petals: [backgroundPadding, backgroundCornerRadius, backgroundBorderWidth, backgroundShadow, backgroundShadowOpacity]
     aliases: {"theme.cornerRadius": "backgroundCornerRadius", "theme.borderWidth": "backgroundBorderWidth", "theme.borderColor": "backgroundBorderColor", "theme.controlPadding": "backgroundPadding", "theme.cardPadding": "backgroundPadding", "theme.surfacePrimary": "backgroundColor"}
     always: true
-    since: next
+    since: "2.0.1"
 categories:
   - name: card
     title: Background
     fields: [hideBackground, background]
     theme: [borderColor, borderWidth, cornerRadius, surfacePrimary, surfaceSecondary, controlPadding, cardPadding, blurEnabled]
-    since: next
+    since: "2.0.1"
   - name: text
     title: Text
     fields: [label, title, subtitle, placeholder, unit, unitOne, emptyText, centerText, paletteLabel, hideLabel, hideValue, fontSize, fontWeight, weight, align, maxLines, minLines, lines, labelSize, valueSize, formatValue, format, valueMap, name, icon, onIcon, offIcon, minIcon, maxIcon]
     theme: [labelFontSize, valueFontSize]
-    since: next
+    since: "2.0.1"
   - name: colour
     title: Colour
     fields: [tint, color, colors, colorMap, colorByValue, segments, palette, groupColors, logColors, statusColors, thresholds, colorBlend, glowColor]
     theme: [accentColor, foregroundColor, secondaryColor, tertiaryColor, trackColor, thumbColor, knobColor, selectedColor, selectedTextColor, textColor, buttonColor, iconColor, trackActiveColor]
     types: [color]
     suffixes: [Color, Tint]
-    since: next
+    since: "2.0.1"
   - name: look
     title: Look
     fields: [style, lineCap, barCornerRadius, cellCornerRadius, sliceCornerRadius, sliceGap, cellGap, lineWidth, lineThickness, arcThickness, arcAngle, arcRotation, donutRatio, startAngle, pointSize, nodeSize, nodeWidth, nodeBorderWidth, edgeWidth, edgeOpacity, edgeCurved, curved, smooth, fillOpacity, ribbonOpacity, linkOpacity, cellShape, cellCorner, boxWidth, whiskers, variant, size, indicator, renderingMode, correctionLevel, sparklineFill, imageCornerRadius, imageShadow, rings, scale, trackCurvature, trackLength, cardinalSize, labelOffset, pad, sparklinePoints, bins, stacked, horizontal, percent, iconMap, flipAxis, explodeSelected, maxPoints, window]
     theme: [trackHeight, trackRadius, trackWidth, thumbRadius, thumbSize, knobRadius, buttonRadius, buttonSize, selectedRadius, knobShadow, selectedShadow, thumbShadow]
     prefixes: [show, hide]
     suffixes: [Style, Mode]
-    since: next
+    since: "2.0.1"
   - name: motion
     title: Motion
     fields: [animation, containerAnimation, transition, glowRadius, glow, glowEnabled, pulse, tapEffect, spinDuration, spinTicks, effect, effectOptions, speed, loopCount, loopDelay, showParticles, particleSpeed, particleIntensity, particleAngle, damping, attractionForce, repulsionForce, centerForce, velocityDecay]
-    since: next
+    since: "2.0.1"
   - name: feedback
     title: Feel
     fields: [haptic, sound]
-    since: next
+    since: "2.0.1"
   - name: confirm
     title: Ask first
     home: binding
     fields: [confirm, ask]
-    since: next
+    since: "2.0.1"
   - name: data
     title: Binding
     home: binding
     fields: [action, longPressAction, longPressGroup, snapshotAction, events, sync, valuePath, pageSize, forecast, forecastRate, forecastTarget, forecastTimeFrom, request, queryFrom, referencePath, replyPath, replyType, contentEvent, systemMessageEvents, sendMode, sendRate, debounce, historyCount, snapshot, snapshotMaxDimension, snapshotQuality, triggers, activeWhen, dynamic, visible, enabled, form, webRefreshInterval, defaultValue, continuous, repeatOnHold, clearOnSubmit, target]
     suffixes: [Action]
     groups: [data.series, paging]
-    since: next
+    since: "2.0.1"
   - name: layout
     title: Layout
     fields: [span, position, landscape, regular, columns, rows, spacing, itemSpacing, controlHeight, aspect, aspectRatio, surfaceAspect, rowHeight, nodeSpacing, children]
-    since: next
+    since: "2.0.1"
   - name: content
     title: Content
     home: control
     fields: [options, optionLabels, optionIcons, items, panels, listColumns, url, text, systemName, pucks, zones, scan, symbologies, itemTemplate, expand, trigger, mapConfig]
-    since: next
+    since: "2.0.1"
   - name: behaviour
     title: Behaviour
     home: control
     fields: [min, max, step, editable, drag, draggable, drillDown, scrub, interactive, mapInteractive, webInteractive, webScrollEnabled, scrollable, searchable, sortKeys, sticky, wraps, discrete, autocorrect, autocorrectToggle, keyboard, sendButton, allowImages, allowReactions, allowReplies, allowClear, calendar, weekStartsOn, dateMin, dateMax, yMin, yMax, vMin, vMax, maxValue, criticalAbove, criticalBelow, reference, invertDelta, deltaMode, deadzone, tolerance, dwell, snap, maxZoom, zoomRange, mapZoom, torch, autoScroll, expandedIndex, flipTrigger, autoAdvance, loop, maxRows, variableMin, variableMax, weeks]
-    since: next
+    since: "2.0.1"
   - name: internal
     title: Internal
     home: none
     fields: [type, id, theme, config, extensions, unsupportedType, field, role]
-    since: next
+    since: "2.0.1"
 internal: [type, id, theme, extensions, config, grid, paging, history, "*Config"]
 canvas: [span, position, landscape, regular, children]
 ---

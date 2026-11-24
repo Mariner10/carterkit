@@ -19,8 +19,8 @@ io:
     from: [hub, mqtt, http, store, default]
     says: "items: a label and a size each, which can hold more items inside"
     reacts: the blocks resize to their new share of the whole; a new label adds a block
-    example: {"items": [{"label": "Item 1", "value": 3}, {"label": "Item 2", "value": 2}]}
-    since: next
+    example: {"items": [{"label": "Rent", "value": 3}, {"label": "Groceries", "value": 2}]}
+    since: "2.0.1"
   - emits: item
     when: tap
     title: When you tap a block
@@ -28,11 +28,11 @@ io:
     fallback: action
     type: json
     says: the tapped block, as JSON with its label, size and path
-    example: {"label": "Item 1", "value": 3, "path": [0]}
+    example: {"label": "Rent", "value": 3, "path": [0]}
     also: A block with items inside opens instead when drill down is on, and sends nothing
-    since: next
-  - sample: {"items": [{"label": "Item 1", "value": 4}, {"label": "Item 2", "value": 3}, {"label": "Item 3", "value": 2}, {"label": "Item 4", "value": 1}]}
-    next: {"items": [{"label": "Item 1", "value": 2}, {"label": "Item 2", "value": 3}, {"label": "Item 3", "value": 4}, {"label": "Item 4", "value": 1}]}
+    since: "2.0.1"
+  - sample: {"items": [{"label": "Rent", "value": 4}, {"label": "Groceries", "value": 3}, {"label": "Transport", "value": 2}, {"label": "Savings", "value": 1}]}
+    next: {"items": [{"label": "Rent", "value": 2}, {"label": "Groceries", "value": 3}, {"label": "Transport", "value": 4}, {"label": "Savings", "value": 1}]}
 fields:
   - name: haptic
     tab: action
@@ -65,10 +65,7 @@ fields:
     description: First-item color and palette seed
     summary: The main block color
     does: Colors the first block and seeds the colors of the rest.
-  - name: formatValue
-    tab: data
-    type: string
-    description: Formatter for item values
+  - use: formatValue
     summary: How numbers are written
     does: Formats the values shown on blocks, for example with a unit after the number.
   - name: cellCornerRadius
@@ -165,6 +162,12 @@ fields:
     summary: Numbers on the blocks
     does: Draws each block's value under its name on blocks tall enough to fit.
     group: treemapConfig
+  - use: animation
+    since: "2.0.1"
+    does: The blocks ease to their new sizes; instant redraws them at once.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the blocks take the whole card.
 themeFields:
   - use: cornerRadius
     summary: How round the corners are
@@ -194,12 +197,12 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The treemap's own primary color
     does: Colors the first tile and the back link while drilled in, and every primary entry of the series colors; until the layout picks a color it follows the primary role.
   - slot: series
     default: [primary, secondary, tertiary, "#34C759", "#FF9500", "#FF6B6B", "#4D96FF", "#BF5AF2", "#FFD93D"]
-    since: next
+    since: "2.0.1"
     summary: The colors the tiles take in turn
     does: Gives tiles one, two, three and so on these colors in order unless the treemap colors list is set, and a color on a tile itself wins; secondary and tertiary join once a palette sets them.
 ---

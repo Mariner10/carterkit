@@ -19,8 +19,8 @@ io:
     from: [hub, mqtt, http, store, default]
     says: "slices: a label and a number each (a missing number counts as 1)"
     reacts: bigger numbers get bigger slices; new data re-slices the chart, and a wheel keeps its place
-    example: {"slices": [{"label": "Sample A", "value": 3}]}
-    since: next
+    example: {"slices": [{"label": "Heating", "value": 3}]}
+    since: "2.0.1"
   - emits: slice
     when: tap
     title: When you tap a slice
@@ -28,12 +28,12 @@ io:
     fallback: action
     type: string
     says: the tapped slice's label
-    example: "Sample A"
+    example: "Heating"
     whenBy: {"pieStyle": {"wheel": "land"}}
     also: On a wheel it sends when the spin stops, with the label the pointer lands on; tapping or flicking a wheel only spins it
-    since: next
-  - sample: {"slices": [{"label": "Sample A", "value": 3}, {"label": "Sample B", "value": 2}, {"label": "Sample C", "value": 1}]}
-    next: {"slices": [{"label": "Sample A", "value": 2}, {"label": "Sample B", "value": 3}, {"label": "Sample C", "value": 1}, {"label": "Sample D", "value": 1}]}
+    since: "2.0.1"
+  - sample: {"slices": [{"label": "Heating", "value": 3}, {"label": "Lights", "value": 2}, {"label": "Kitchen", "value": 1}]}
+    next: {"slices": [{"label": "Heating", "value": 2}, {"label": "Lights", "value": 3}, {"label": "Kitchen", "value": 1}, {"label": "Laundry", "value": 1}]}
 fields:
   - name: haptic
     tab: action
@@ -93,10 +93,7 @@ fields:
     description: First-slice color and palette seed
     summary: "The main slice color"
     does: "Colors the first slice and seeds the palette used for the other slices when no colors are listed."
-  - name: formatValue
-    tab: data
-    type: string
-    description: Formatter for slice/center values
+  - use: formatValue
     summary: "How numbers are written"
     does: "Reformats the numbers shown on slices and in the center, for example as a currency or a rounded figure."
   - name: centerText
@@ -259,6 +256,12 @@ fields:
     description: Suppress the donut/hub center readout
     summary: "Hides the center number"
     does: "On, removes the readout from the donut center or hub; the slices still draw."
+  - use: animation
+    since: "2.0.1"
+    does: The slices ease to their new sizes; instant redraws them at once.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the pie takes the whole card.
 themeFields:
   - use: cornerRadius
     summary: "How round the card corners are"
@@ -292,12 +295,12 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The pie's own primary color
     does: Colors the first slice, and every primary entry of the series colors; until the layout picks a color it follows the primary role.
   - slot: series
     default: [primary, secondary, tertiary, "#FF6B6B", "#34C759", "#FF9500", "#4D96FF", "#BF5AF2", "#FFD93D", "#6BCB77"]
-    since: next
+    since: "2.0.1"
     summary: The colors the slices take in turn
     does: Gives slices one, two, three and so on these colors in order unless the pie colors list is set, and a color on a slice itself wins; secondary and tertiary join once a palette sets them.
 ---

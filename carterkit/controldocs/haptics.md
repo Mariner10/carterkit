@@ -33,6 +33,8 @@ Tactile feedback on control interactions.
 "haptic": "heavy"
 ```
 
+The [[touchpad|touch pad]] has its own, finer set (a click on a small thud per step, a swell that lands for a long press, a key click for a zone), chosen with its `haptics` setting rather than this field.
+
 Defaults: [[button]] = medium, [[toggle]] = light, [[stepper]] = light, [[segmented]] = selection
 
 ## Examples

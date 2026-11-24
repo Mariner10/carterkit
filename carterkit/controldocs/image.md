@@ -21,7 +21,7 @@ io:
     says: a picture address, or a code (a number, state word or true/false) that the icon, picture and color maps turn into a symbol
     reacts: the picture changes to the one that matches; a code with no match uses the default entry, then the control's own symbol; a bare code is never read as an address
     example: "1"
-    since: next
+    since: "2.0.1"
   - sample: "1"
     next: "2"
 fields:
@@ -142,7 +142,7 @@ colorSlots:
   - slot: symbol
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the symbol
     does: Colors the fallback or mapped symbol when no color map matches; until set it follows the neutral role, the text color. Photos are not tinted.
 ---

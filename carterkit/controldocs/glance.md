@@ -73,7 +73,7 @@ fields:
     does: When true, the layout opens showing its last glance snapshot (under 24 hours old) marked stale until live data arrives; false opens on defaults.
   - name: endSummary
     type: bool
-    since: next
+    since: "2.0.1"
     description: Keep an ended card. After the session ends the Live Activity lingers for a few minutes showing the last values and when it ended, then dismisses. false ends it at once (default true)
     summary: Keep the ended card
     does: When true, the Live Activity stays on the Lock Screen after the session ends, showing the last values and the end time; false dismisses it immediately.
@@ -200,6 +200,7 @@ Widgets, the island and the lock-screen banner are all **scenes**: rows of tiles
 | `button` | interactive press, sends the control's action (or inline `event`/`payload`) | button control |
 | `step` | `−`/`+` buttons (`delta`) or `presets` | slider / stepper |
 | `open` | deep-links into the layout (`tab` optional) | — |
+| `image` | a picture from an https address: the tile's `url`, else the bound control's text value (a camera's snapshot) | `url`, or a control whose value is an image address |
 
 Tiles are drawn in the app's Glass look on every surface: the reading dims when its
 data is stale, and a value that never arrived shows a dashed track and no number.
@@ -211,8 +212,15 @@ Lock-screen accessory widgets draw the same tiles in the system's monochrome.
 | `label`, `icon`, `tint`, `format` | string | Overrides of the control's label / symbol / hex tint / `formatValue` |
 | `span` | number | Columns spanned (default 1) |
 | `delta`, `presets`, `value`, `event`, `payload`, `tab` | — | Per-tile action parameters (see the tile table) |
+| `url` | string | `image` tiles: the picture's https address; without one the tile shows the bound control's text value as the address |
 | `effect` | string | Symbol effect played **once per value change**: `bounce` (default for icons) · `pulse` · `wiggle` · `rotate` · `breathe` · `variableColor` |
 | `transition` | string | When the tile appears or disappears: `opacity` (default) · `slide` · `push` · `move` |
+
+A tile reads its control's own keys, on any control type: its `label`, `tint`, `unit` and `unitOne`,
+`formatValue`, `valueMap`, `statusColors`, `placeholder` and `step` (the decimals it shows), and its
+`min`/`max` as the tile's range (GlanceResolver's slot). A control with `min` or `max` reads
+as a number here even when its own type shows text, so a `label` with a range can feed a
+`gauge` tile, and the Control Center step buttons derived from a control size their step from it.
 
 ## Widgets (`widgets[]`)
 

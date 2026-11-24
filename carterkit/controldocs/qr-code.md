@@ -19,10 +19,10 @@ io:
     from: [hub, mqtt, http, store, derive]
     says: the text to turn into a code
     reacts: the code is redrawn to encode the new text, replacing the configured text
-    example: "Sample A"
-    since: next
-  - sample: "Sample A"
-    next: "Sample B"
+    example: "https://example.com/wifi"
+    since: "2.0.1"
+  - sample: "https://example.com/wifi"
+    next: "https://example.com/menu"
 fields:
   - name: label
     edit: inline
@@ -73,7 +73,7 @@ fields:
     does: "Changes how dense the code looks: higher levels add more squares so a scratched or covered code still scans."
     valueHelp: {"L": "lowest correction, simplest code, for clean screens", "M": "medium correction, a good everyday balance", "Q": "higher correction, survives some smudging", "H": "highest correction, densest code, survives scratches or a logo over it"}
   - name: hideLabel
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: Hide title
@@ -119,13 +119,13 @@ colorSlots:
   - slot: code
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the code
     does: Colors the code's squares; until set it follows the neutral role, the text color.
   - slot: background
     default: "#00000000"
     alias: qrBackground
-    since: next
+    since: "2.0.1"
     summary: The color behind the code
     does: Fills a rounded card behind the code; clear until set.
 ---

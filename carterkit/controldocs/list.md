@@ -20,7 +20,7 @@ io:
     says: the tapped row's id
     example: "row-1"
     also: Only rows with a text id can be tapped; with no action set, a list bound to a My Data collection opens that row's entry sheet instead
-    since: next
+    since: "2.0.1"
   - receives: rows
     role: show
     type: json
@@ -28,16 +28,32 @@ io:
     from: [hub, mqtt, http, store]
     says: a list of rows, each with the values for its columns and an optional id
     reacts: rows are replaced by the new list, and the columns come from the rows' own keys unless you set them
-    example: [{"id": "row-1", "name": "Item 1"}]
-    since: next
-  - sample: [{"id": "row-1", "name": "Item 1", "detail": "Example 1"}, {"id": "row-2", "name": "Item 2", "detail": "Example 2"}, {"id": "row-3", "name": "Item 3", "detail": "Example 3"}]
-    next: [{"id": "row-1", "name": "Item 1", "detail": "Example 1"}, {"id": "row-2", "name": "Item 2", "detail": "Example 2"}, {"id": "row-3", "name": "Item 3", "detail": "Example 3"}, {"id": "row-4", "name": "Item 4", "detail": "Example 4"}]
+    example: [{"id": "row-1", "name": "Basil"}]
+    since: "2.0.1"
+  - sample: [{"id": "row-1", "name": "Basil", "detail": "Water today"}, {"id": "row-2", "name": "Fern", "detail": "Every 3 days"}, {"id": "row-3", "name": "Mint", "detail": "Weekly"}]
+    next: [{"id": "row-1", "name": "Basil", "detail": "Water today"}, {"id": "row-2", "name": "Fern", "detail": "Every 3 days"}, {"id": "row-3", "name": "Mint", "detail": "Weekly"}, {"id": "row-4", "name": "Aloe", "detail": "Monthly"}]
+  - sample: [{"name": "Hub", "status": "online", "latency": 12}, {"name": "Lamp", "status": "online", "latency": 40}, {"name": "Garage door", "status": "offline", "latency": 0}]
+    next: [{"name": "Hub", "status": "online", "latency": 9}, {"name": "Lamp", "status": "online", "latency": 35}, {"name": "Garage door", "status": "online", "latency": 60}]
+    in: Device status list
+  - sample: [{"id": "item-1", "name": "Weather", "version": "2.1", "notes": "Daily forecast card"}, {"id": "item-2", "name": "Lights", "version": "1.4", "notes": "Lamp scenes"}, {"id": "item-3", "name": "Backup", "version": "3.0", "notes": "Nightly backup"}]
+    in: Package cards that expand
+  - sample: [{"name": "Lamp", "room": "Kitchen", "state": "on", "level": 60}, {"name": "Heating", "room": "Office", "state": "off", "level": 0}, {"name": "Lights", "room": "Porch", "state": "on", "level": 40}]
+    in: Settings-style rows
+  - sample: [{"name": "Lamp", "room": "Kitchen"}, {"name": "Switch", "room": "Hall"}, {"name": "Sensor", "room": "Garage"}]
+    in: Two lists, one search box
+  - sample: [{"name": "Basil", "plant": "Basil", "when": "2025-12-30"}, {"name": "Fern", "plant": "Fern", "when": "2025-12-28"}, {"name": "Mint", "plant": "Mint", "when": "2025-12-31"}]
+    in: Last-time look with starting rows
+  - sample: [{"id": "item-1", "name": "Weather", "detail": "Daily forecast card", "version": "2.1"}, {"id": "item-2", "name": "Lights", "detail": "Lamp scenes", "version": "1.4"}, {"id": "item-3", "name": "Backup", "detail": "Nightly backup", "version": "3.0"}]
+    in: Paged catalogue with a row design
+  - sample: [{"id": "item-1", "name": "Bass", "value": 0.4}, {"id": "item-2", "name": "Mid", "value": 0.6}, {"id": "item-3", "name": "Treble", "value": 0.3}]
+    in: EQ side strip fed by a hub
 fields:
   - name: formatValue
     title: Date format
     simple: hide
     tab: data
     type: string
+    values: [{ value: relative:day, since: "2.0.1" }, { value: relative, since: "2.0.1" }, { value: date, since: "2.0.1" }, { value: date:time, since: "2.0.1" }]
     description: "Default date format for columns with no `format` of their own: relative:day (4 days ago), relative, date, date:time. Applies to date text and epoch numbers; other text shows as is."
     summary: How dates in the rows are written
     does: "Dates in columns without their own format show as e.g. 4 days ago (relative:day) or a calendar date; other text is unchanged."
@@ -185,7 +201,7 @@ fields:
     description: "Where the rows' search text comes from: builtin (the list draws its own small box above the rows), none (no box, no filtering), or the id of a text input with role: search. One box can drive several lists. Static and store rows are filtered on the phone (case and diacritic blind, 150 ms after typing stops); paged rows send the text as {{query}} and the hub matches. Absent: paging.queryFrom if set, else none. See [[#Search]]."
     summary: The search box this list follows
     does: "Filters the rows as you type in the named search box, or draws its own box when set to builtin."
-    since: next
+    since: "2.0.1"
   - name: searchFields
     tab: advanced
     simple: hide
@@ -194,7 +210,7 @@ fields:
     description: "The row fields the phone-side search reads (default: every text and number field of the row). Ignored by paged lists, where the hub matches."
     summary: Which row fields the search looks in
     does: "Limits the search to these row fields, e.g. [\"name\", \"room\"]."
-    since: next
+    since: "2.0.1"
   - name: itemTemplate
     chip: Rows
     edit: template
@@ -206,7 +222,7 @@ fields:
     summary: Draw each row from controls instead of columns
     does: "Lays out each row as its own small grid of controls, e.g. a name, a version and a button, filled in from that row's data."
   - name: axis
-    since: next
+    since: "2.0.1"
     edit: look
     depth: hold
     under: itemTemplate
@@ -222,7 +238,7 @@ fields:
     valueTitles: {"vertical": "Down", "horizontal": "Sideways"}
     valueSymbols: {"vertical": "list.bullet", "horizontal": "rectangle.split.3x1"}
   - name: snap
-    since: next
+    since: "2.0.1"
     edit: look
     depth: hold
     under: axis
@@ -238,7 +254,7 @@ fields:
     valueTitles: {"none": "Free", "item": "Item"}
     valueSymbols: {"none": "arrow.left.and.right", "item": "arrow.left.to.line"}
   - name: edge
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     under: axis
@@ -254,7 +270,7 @@ fields:
     valueTitles: {"soft": "Soft", "none": "Hard"}
     valueSymbols: {"soft": "circle.lefthalf.filled", "none": "square"}
   - name: itemColumns
-    since: next
+    since: "2.0.1"
     edit: scrub
     depth: hold
     under: axis
@@ -270,7 +286,7 @@ fields:
     summary: How wide each strip item is
     does: "Sets how many of the list's columns one item takes; at least a finger wide."
   - name: valueFrom
-    since: next
+    since: "2.0.1"
     simple: hide
     tab: data
     type: string
@@ -290,7 +306,7 @@ fields:
     step: 1
     type: number
     default: 2
-    description: "Points between rows (0-64, default 2), and between the cards of a card grid (itemLayout: grid)."
+    description: "Points between rows (0-64). Plain rows touch, a hairline between them, until you set it; rows drawn from an itemTemplate and the cards of a card grid (itemLayout: grid) default to 2."
     summary: How far apart the rows sit
     does: "Opens up space between rows, so card-style rows stand apart from each other."
   - name: itemStyle
@@ -312,7 +328,7 @@ fields:
     edit: look
     depth: hold
     under: itemTemplate
-    since: next
+    since: "2.0.1"
     title: Row layout
     tab: style
     values: [rows, grid]
@@ -325,7 +341,7 @@ fields:
     valueTitles: {"rows": "Rows", "grid": "Grid"}
     valueSymbols: {"rows": "list.bullet", "grid": "square.grid.2x2.fill"}
   - name: rowStyle
-    since: next
+    since: "2.0.1"
     title: Table look
     tab: style
     simple: hide
@@ -341,7 +357,7 @@ fields:
     summary: The look of the rows
     does: "Draws the rows as inset cards, a plain edge-to-edge list or a dense data table."
   - name: leadingIcon
-    since: next
+    since: "2.0.1"
     title: Row icon
     tab: style
     simple: hide
@@ -350,7 +366,7 @@ fields:
     summary: Which field is the row icon
     does: "Shows the SF Symbol named in that field at the start of every row."
   - name: leadingImage
-    since: next
+    since: "2.0.1"
     title: Row image
     tab: style
     simple: hide
@@ -359,7 +375,7 @@ fields:
     summary: Which field is the row picture
     does: "Shows the picture at that URL at the start of every row."
   - name: titleField
-    since: next
+    since: "2.0.1"
     title: Row title
     tab: style
     simple: hide
@@ -368,7 +384,7 @@ fields:
     summary: Which field is the row title
     does: "Prints that field as each row's title line."
   - name: subtitleField
-    since: next
+    since: "2.0.1"
     title: Row subtitle
     tab: style
     simple: hide
@@ -377,7 +393,7 @@ fields:
     summary: Which field is the row subtitle
     does: "Prints that field under each row's title in a smaller, quieter style."
   - name: trailingField
-    since: next
+    since: "2.0.1"
     title: Row value
     tab: style
     simple: hide
@@ -386,16 +402,16 @@ fields:
     summary: Which field sits at the row's end
     does: "Prints that field at the end of each row, numbers lined up."
   - name: sectionField
-    since: next
+    since: "2.0.1"
     title: Group by
     tab: style
     simple: hide
     type: string
-    description: "Row field whose values group the rows under sticky section headers, in order of first appearance. Not used with paging or an itemTemplate."
+    description: "Row field whose values group the rows under sticky section headers, in order of first appearance. A header keeps the value's words, raising only a lowercase first letter (due today reads Due today; CPU load stays CPU load). Not used with paging or an itemTemplate."
     summary: Which field groups the rows
     does: "Splits the rows into sections headed by that field's value."
   - name: accessory
-    since: next
+    since: "2.0.1"
     title: Row mark
     tab: style
     simple: hide
@@ -410,7 +426,7 @@ fields:
     valueTitles: {"none": "None", "chevron": "Chevron", "checkmark": "Check", "detail": "Info"}
     valueSymbols: {"none": "minus", "chevron": "chevron.right", "checkmark": "checkmark", "detail": "info.circle"}
   - name: showSubtitle
-    since: next
+    since: "2.0.1"
     edit: switch
     depth: hold
     under: rowStyle
@@ -423,7 +439,7 @@ fields:
     summary: Put the second column under the title
     does: "Moves the second column to a quieter line under the first, instead of the end of the row."
   - name: header
-    since: next
+    since: "2.0.1"
     edit: switch
     depth: hold
     under: rowStyle
@@ -435,9 +451,29 @@ fields:
     description: "Column tables (listColumns set): the sticky header row of column names. Default on."
     summary: Show the column names above the rows
     does: "Shows or hides the row of column names above a column table."
+  - name: cardColumns
+    edit: scrub
+    depth: hold
+    since: "2.0.1"
+    title: Columns
+    type: number
+    min: 1
+    max: 3
+    step: 1
+    description: Cards side by side in a card grid (itemLayout grid), 1-3 (default as many as the width fits)
+    summary: How many cards sit side by side
+    does: Sets one to three columns of cards in the card grid.
+  - name: categoryField
+    depth: hold
+    since: "2.0.1"
+    title: Group by
+    type: string
+    description: The row field the rows are grouped under, with a header per value (not with paging)
+    summary: The field that makes group headers
+    does: Puts a header above each run of rows that share this field.
 themeFields:
   - use: labelFontSize
-    since: next
+    since: "2.0.1"
     summary: Size of the row text
     does: Sets the row text size from 8 to 24 pt.
   - name: cardPadding
@@ -479,12 +515,12 @@ colorSlots:
   - slot: title
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the heading
     does: Colors the list's heading, softened to 70%; until set it follows the neutral role, the text color.
   - slot: text
     default: neutral
-    since: next
+    since: "2.0.1"
     summary: The color of the row text
     does: Colors the cells, and the column names above them at 75%; until set it follows the neutral role, the text color.
 ---
@@ -505,7 +541,7 @@ Inherits all [[shared-properties]]. Key fields:
 | `listColumns` | array | — | Column definitions: `[{key, label, format}]`. Absent or empty: worked out from the data — see [[#Columns when none are given]] |
 | `listColumns[].key` | string | required | Field to read from each row. A **dot path** reaches into nested rows — see [[#Column keys]] |
 | `listColumns[].label` | string | required | Column header text |
-| `listColumns[].format` | string | — | Number format for numeric cells, or a date format (`relative`, `relative:day`, `date`, `date:time`) for date strings / epoch numbers (same formats as [[label]]) |
+| `listColumns[].format` | string | — | How a cell is written, with the same names as `formatValue` ([[control-def#Value Formatters]]): for numbers e.g. `decimal:1`, `percent`, `suffix: ms`; for date strings / epoch numbers `relative`, `relative:day`, `date`, `date:time`. A name the app doesn't know prints two decimals; with none, a whole number prints as itself |
 | `action` | [[actions\|ActionDefinition]] | — | Fired on a row tap with `{{value}}` = the row's `id` — see [[#Row taps]] |
 | `confirm` | bool | `false` | "Show confirmation": after each local write, a 3-second pill naming the change, with Undo. See [[actions#Confirmation and Undo]] |
 | `tint` | color | `"#FFFFFF"` | Header text color |
@@ -838,7 +874,7 @@ Shows a list fed live from a hub, with a number column. Intended effect: three c
   "listColumns": [
     { "key": "name", "label": "Name" },
     { "key": "status", "label": "Status" },
-    { "key": "latency", "label": "Ping", "format": "number" }
+    { "key": "latency", "label": "Ping", "format": "suffix: ms" }
   ],
   "sync": [{ "method": "meshsocket", "type": "listen", "event": "broadcast", "filter": { "msg_type": "device_list" }, "valuePath": "devices" }]
 }
@@ -856,9 +892,9 @@ Shows dot-path column keys reading nested feed data. Intended effect: the last h
   "span": [3, 4],
   "label": "Recent quakes",
   "listColumns": [
-    { "key": "properties.mag", "label": "M", "format": "number" },
+    { "key": "properties.mag", "label": "M", "format": "decimal:1" },
     { "key": "properties.place", "label": "Place" },
-    { "key": "geometry.coordinates.2", "label": "Depth", "format": "number" }
+    { "key": "geometry.coordinates.2", "label": "Depth", "format": "suffix: km" }
   ],
   "sync": [{ "method": "http", "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson", "interval": 300, "valuePath": "features" }]
 }
@@ -867,7 +903,7 @@ Shows dot-path column keys reading nested feed data. Intended effect: the last h
 `valuePath` picks the row array out of the document; each column key then reaches
 into that row.
 ### Last-time look with starting rows
-Shows the Last time look (`formatValue: "relative:day"`) together with seed rows, a custom empty message and a hidden title. Intended effect: rows appear at once with dates like "4 days ago", and show "Nothing watered yet" if the data is cleared.
+Shows the Last time look (`formatValue: "relative:day"`) together with seed rows, a custom empty message and a hidden title. Intended effect: rows appear at once with dates like "4 days ago", and show "Nothing watered yet" if the data is cleared. The days count back from today, so on a phone these fixed dates read further back as time passes.
 ```json
 {
   "type": "list",
@@ -883,8 +919,8 @@ Shows the Last time look (`formatValue: "relative:day"`) together with seed rows
     { "key": "when", "label": "Last watered" }
   ],
   "defaultValue": [
-    { "plant": "Fern", "when": "2026-10-30" },
-    { "plant": "Basil", "when": "2026-11-02" }
+    { "plant": "Fern", "when": "2025-12-28" },
+    { "plant": "Basil", "when": "2025-12-30" }
   ]
 }
 ```

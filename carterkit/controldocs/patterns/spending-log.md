@@ -72,7 +72,7 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
             2
           ],
           "label": "Spent vs budget",
-          "formatValue": "currency",
+          "formatValue": "prefix:$",
           "chartConfig": {
             "showLegend": true,
             "barCornerRadius": 5,
@@ -160,7 +160,7 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
           ],
           "grid": {
             "columns": 2,
-            "rows": 4
+            "rows": 5
           },
           "children": [
             {
@@ -277,7 +277,7 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Date",

@@ -161,7 +161,7 @@ op tree. A control shows one with a [[sync]] entry of `method: "derive"`.
 ```
 
 ```json
-{ "type": "gauge", "id": "wattsGauge", "min": 0, "max": 1800, "formatValue": "integer",
+{ "type": "gauge", "id": "wattsGauge", "min": 0, "max": 1800, "formatValue": "decimal:0",
   "sync": [ { "method": "derive", "from": "watts" } ] }
 ```
 

@@ -23,7 +23,7 @@ io:
     says: a list of numbers that becomes the whole line, oldest first
     reacts: the list replaces the line, skipping empty entries
     example: [41, 40, 44, 43, 47, 45]
-    since: next
+    since: "2.0.1"
   - receives: value
     role: show
     type: number
@@ -31,7 +31,7 @@ io:
     says: a number to add to the line as its newest point
     reacts: the number joins the right end and the oldest point drops off once the line is full
     example: 40
-    since: next
+    since: "2.0.1"
   - sample: [41, 40, 44, 43, 47, 45]
     next: [40, 44, 43, 47, 45, 48]
 fields:
@@ -141,7 +141,7 @@ fields:
     description: "A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. See [[chart#Hub history]]."
     summary: Start the line from the hub's past readings
     does: "Fills the line with the hub's recorded readings over the chosen span when it appears, then keeps adding live ones."
-    since: next
+    since: "2.0.1"
   - name: hub
     group: history
     title: Hub
@@ -150,7 +150,7 @@ fields:
     description: "The hub's target_name the query is routed to. Absent: the one hub on the layout's channel."
     summary: Which hub keeps the history
     does: "Sends the history request to the hub with this name instead of the only hub on the channel."
-    since: next
+    since: "2.0.1"
   - name: series
     group: history
     title: Series
@@ -159,7 +159,7 @@ fields:
     description: "The hub series id (a hub.history / hub.record name), as a list of one; extra entries are ignored. A bare string works too."
     summary: Which of the hub's recorded series to draw
     does: "Draws the hub series with this name, e.g. temp."
-    since: next
+    since: "2.0.1"
   - name: default
     group: history
     title: Span
@@ -169,12 +169,18 @@ fields:
     description: "How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d."
     summary: How far back the line starts
     does: "Loads this span of past readings, e.g. 1d for the last day."
-    since: next
+    since: "2.0.1"
   - name: defaultValue
-    type: array
-    description: Seed series drawn before the first sync (an array of numbers), trimmed to sparklinePoints
-    does: Draws these numbers as the line until real readings arrive.
+    type: json
+    description: "Seed series drawn before the first sync: an array of numbers, trimmed to sparklinePoints, or one number, drawn as a flat line at that value"
+    does: Draws these numbers as the line, or one number as a flat line, until real readings arrive.
     summary: Starting readings shown until new ones arrive
+  - use: animation
+    since: "2.0.1"
+    does: The line eases as new points arrive; instant redraws it at once.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the line and its number take the whole card.
 themeFields:
   - use: cornerRadius
   - use: controlPadding
@@ -199,7 +205,7 @@ colorSlots:
   - slot: line
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the line
     does: Draws the line and the fill under it when no color zones apply; until the layout picks a color it follows the primary role.
 ---
@@ -226,7 +232,7 @@ Inherits all [[shared-properties]]. Key fields:
 | `lineCap` | enum | `round` | End shape of the line: `round`, `butt` or `square` (the same attribute on every control that has it) |
 | `label` | string | — | Header label (also shows latest value) |
 | `history` | object | — | `{hub, series, default}`: the line starts from the hub's recorded readings over that span |
-| `defaultValue` | number or number[] | — | Seed series drawn before the first sync (`[41, 40, 39]`); trimmed to `sparklinePoints`. See [[control-def#defaultValue per type]] |
+| `defaultValue` | number or number[] | — | Seed series drawn before the first sync (`[41, 40, 39]`), trimmed to `sparklinePoints`; a single number draws a flat line at that value until data arrives. See [[control-def#defaultValue per type]] |
 
 ## Data Flow
 

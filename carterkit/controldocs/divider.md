@@ -15,7 +15,7 @@ starterPreset: {"label": "Section"}
 io:
   - emits: none
   - receives: none
-card: {"draws": "when-set", "says": "A bare line until you set a Background field; then the line sits on the standard card.", "since": "next"}
+card: {"draws": "when-set", "says": "A bare line until you set a Background field; then the line sits on the standard card.", "since": "2.0.1"}
 fields:
   - name: label
     edit: inline
@@ -63,15 +63,15 @@ fields:
     does: Sets the line's height from 0.5 to 8 pt (default 1).
 themeFields:
   - use: controlPadding
-    since: next
+    since: "2.0.1"
   - use: cornerRadius
-    since: next
+    since: "2.0.1"
   - use: surfacePrimary
-    since: next
+    since: "2.0.1"
   - use: borderColor
-    since: next
+    since: "2.0.1"
   - use: borderWidth
-    since: next
+    since: "2.0.1"
   - use: labelFontSize
     summary: How big the label is
     does: Sets the section label's text size from 8 to 24 pt (default 12).
@@ -81,7 +81,7 @@ colorSlots:
   - slot: line
     default: neutral@0.2
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the line
     does: Colors the line; until set it is the neutral role at 20%.
 ---

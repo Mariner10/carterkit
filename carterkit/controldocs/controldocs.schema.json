@@ -157,7 +157,7 @@
         "title": { "$ref": "#/$defs/text" },
         "field": { "$ref": "#/$defs/name" },
         "fallback": { "$ref": "#/$defs/name" },
-        "type": { "enum": ["bool", "number", "string", "color", "date", "id", "json"] },
+        "type": { "enum": ["bool", "number", "string", "color", "date", "id", "json", "scalar"] },
         "tokens": { "type": "object", "additionalProperties": { "type": "string" } },
         "says": { "type": "string", "pattern": "\\S" },
         "example": {},
@@ -200,7 +200,7 @@
       "properties": {
         "receives": { "$ref": "#/$defs/ioId" },
         "role": { "enum": ["show", "follow"] },
-        "type": { "enum": ["bool", "number", "string", "color", "date", "json"] },
+        "type": { "enum": ["bool", "number", "string", "color", "date", "json", "scalar"] },
         "shape": {},
         "from": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ioSource" } },
         "says": { "type": "string", "pattern": "\\S" },
@@ -220,7 +220,7 @@
       "properties": { "receives": { "const": "none" } }
     },
     "ioSample": {
-      "description": "A `sample:` fact: placeholder preview data the editor draws while the control has no live value; `next` is the Try a change payload.",
+      "description": "A `sample:` fact: placeholder preview data the editor draws while the control has no live value; `next` is the Try a change payload; `in` names the `###` example the sample is for (aif-kh645.145), else it is the doc's default.",
       "type": "object",
       "required": ["sample"],
       "additionalProperties": false,
@@ -228,7 +228,8 @@
         "sample": {},
         "next": {},
         "for": { "$ref": "#/$defs/ioId" },
-        "into": { "$ref": "#/$defs/name" }
+        "into": { "$ref": "#/$defs/name" },
+        "in": { "type": "string" }
       }
     },
     "ioFact": {

@@ -33,12 +33,49 @@ TOKEN_TYPES: dict[str, dict] = {
     "x":       {"type": "number", "description": "normalized x (0–1)"},
     "y":       {"type": "number", "description": "normalized y (0–1)"},
     "bearing": {"type": "number", "description": "degrees, 0 = north, clockwise"},
-    "total":   {"type": "number", "description": "sum of all pie segments"},
+    "total":   {"type": "number", "description": "sum of all pie segments; on a touch pad, ring or scrub steps so far in this touch"},
     "kind":    {"type": "string", "description": "camera detection kind (qr/barcode/text)"},
     "image":   {"type": "string", "description": "base64 JPEG snapshot (camera)"},
     "width":   {"type": "number", "description": "snapshot pixel width"},
     "height":  {"type": "number", "description": "snapshot pixel height"},
+    # The touch pad's event fields (ControlDocs/touchpad.md, "What the hub receives"): each is also a token in a
+    # `touchpadConfig.events` action and in the control's own action. A token the gesture does not carry is empty.
+    "gesture":  {"type": "string", "description": "touch pad gesture name (tap, swipe, scroll, ...)"},
+    "dir":      {"type": "string", "description": "swipe or flick direction: up, down, left, right"},
+    "edge":     {"type": "string", "description": "edge tapped: up, down, left, right"},
+    "zone":     {"type": "string", "description": "name of the zone tapped"},
+    "step":     {"type": "number", "description": "swipe step within one touch; ring step, 1 clockwise, -1 back"},
+    "repeat":   {"type": "number", "description": "count of repeats while a swipe or edge tap is held"},
+    "dx":       {"type": "number", "description": "horizontal travel since the last event, points x sensitivity"},
+    "dy":       {"type": "number", "description": "vertical travel since the last event, points x sensitivity"},
+    "vx":       {"type": "number", "description": "horizontal velocity at lift, points per second"},
+    "vy":       {"type": "number", "description": "vertical velocity at lift, points per second"},
+    "speed":    {"type": "number", "description": "speed of the gesture, points per second"},
+    "scale":    {"type": "number", "description": "pinch scale, above 1 apart, below 1 together"},
+    "degrees":  {"type": "number", "description": "twist angle, clockwise positive"},
+    "delta":    {"type": "number", "description": "signed scrub steps since the last event"},
+    "fine":     {"type": "number", "description": "scrub fineness, 1 on the line, toward 0 as the finger slides away"},
+    "duration": {"type": "number", "description": "seconds a long press was held"},
+    "phase":    {"type": "string", "description": "began, changed or ended (scroll, pinch, twist, drag)"},
 }
+
+#: The keys a touch pad event may carry besides `gesture`, in wire order (the app's TouchpadEvent.fields).
+TOUCHPAD_EVENT_KEYS = ("dir", "edge", "zone", "step", "repeat", "delta", "total", "x", "y", "dx", "dy", "vx", "vy",
+                       "speed", "scale", "degrees", "fine", "duration", "phase")
+#: Every gesture name an event's `gesture` can be (the app's TouchpadGesture).
+TOUCHPAD_GESTURES = ("tap", "doubleTap", "longPress", "longPressEnd", "swipe", "flick", "edgeTap", "zoneTap",
+                     "twoFingerTap", "threeFingerTap", "scroll", "ring", "pinch", "twist", "move", "moveEnd",
+                     "drag", "scrub", "scrubEnd")
+
+
+def _touchpad_event(ctrl: dict) -> dict:
+    """A touch pad's `{{value}}`: one compact JSON object per gesture, sent as a string like the joystick's."""
+    shape = {"gesture": "string"}
+    shape.update({k: TOKEN_TYPES[k]["type"] + "?" for k in TOUCHPAD_EVENT_KEYS})
+    return {"type": "object", "format": "json-string", "shape": shape,
+            "gestures": list(TOUCHPAD_GESTURES),
+            "note": "one event per gesture, as a JSON string: parse it, read $value.gesture; the other keys "
+                    "depend on the gesture (touchpad ControlDoc)"}
 
 
 # ── native value of {{value}}, per emitting control type ─────────────────────
@@ -87,6 +124,7 @@ VALUE_SPECS: dict[str, Callable[[dict], dict]] = {
     "joystick":         lambda c: {"type": "object", "shape": {"x": "number", "y": "number"},
                                    "note": "axes via $value.x / $value.y"},
     "chat":             lambda c: {"type": "string", "note": "chat_message protocol frame"},
+    "touchpad":         _touchpad_event,
     "canvas":           lambda c: {"type": "string", "note": "the moved item's id ({{item}}/{{x}}/{{y}} carry placement)"},
     "pinboard":         lambda c: {"type": "string", "note": "the placed marker's id ({{x}}/{{y}} carry position)"},
     "sortboard":        lambda c: {"type": "string", "note": "the dragged item's id ({{from}}/{{to}}/{{index}} carry the move)"},
@@ -139,6 +177,10 @@ EXPECTS_SPECS: dict[str, Callable[[dict], dict]] = {
     "sortboard":    lambda c: {"type": "object", "note": "zone/item placement state"},
     "compass":      lambda c: {"type": "object", "note": "puck bearings"},
     "chat":         lambda c: {"type": "object", "note": "chat_message frames"},
+    "touchpad":     lambda c: {"type": "object",
+                               "shape": {"title": "string?", "symbol": "string?", "hint": "string?",
+                                         "x": "number?", "y": "number?", "progress": "number?"},
+                               "note": "a small status the pad shows; every key optional (x, y, progress 0-1)"},
 }
 
 _GENERIC = lambda c: {"type": "json"}  # noqa: E731 — table default, not a def

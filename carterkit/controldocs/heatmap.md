@@ -21,7 +21,7 @@ io:
     says: the edited cell as row, column and new value
     example: {"row": 0, "col": 1, "value": 1}
     also: Only when editable is on; each tapped or painted cell sends once. With sendMode matrix nothing is sent per cell; the whole grid goes out once, about 0.4 seconds after the edits stop
-    since: next
+    since: "2.0.1"
   - receives: cells
     role: show
     type: json
@@ -29,10 +29,10 @@ io:
     from: [hub, mqtt, http, store]
     says: a grid of numbers, with optional row and column labels (a bare list of lists works too)
     reacts: each cell recolors to its new number; your own edits show at once until the next push replaces them
-    example: {"values": [[1, 2], [3, 4]], "rows": ["Row 1", "Row 2"], "cols": ["Column 1", "Column 2"]}
-    since: next
-  - sample: {"values": [[1, 2, 3], [3, 2, 1], [2, 3, 1]], "rows": ["Row 1", "Row 2", "Row 3"], "cols": ["Column 1", "Column 2", "Column 3"]}
-    next: {"values": [[3, 2, 1], [1, 2, 3], [2, 1, 3]], "rows": ["Row 1", "Row 2", "Row 3"], "cols": ["Column 1", "Column 2", "Column 3"]}
+    example: {"values": [[1, 2], [3, 4]], "rows": ["Kitchen", "Office"], "cols": ["Morning", "Noon"]}
+    since: "2.0.1"
+  - sample: {"values": [[1, 2, 3], [3, 2, 1], [2, 3, 1]], "rows": ["Kitchen", "Office", "Bedroom"], "cols": ["Morning", "Noon", "Evening"]}
+    next: {"values": [[3, 2, 1], [1, 2, 3], [2, 1, 3]], "rows": ["Kitchen", "Office", "Bedroom"], "cols": ["Morning", "Noon", "Evening"]}
 fields:
   - name: haptic
     tab: action
@@ -65,10 +65,7 @@ fields:
     description: Ramp/palette seed color
     summary: "The main color of the grid"
     does: "Colors the top of the default ramp or the palette accent when no scale colors are set."
-  - name: formatValue
-    tab: data
-    type: string
-    description: Formatter for scale/cell values
+  - use: formatValue
     summary: "How numbers are written"
     does: "Formats the scale legend and in-cell numbers, e.g. suffix:°C turns 24 into 24°C."
   - name: calendar
@@ -219,7 +216,7 @@ fields:
     title: Send as
     tab: action
     type: enum
-    values: [{ value: cell, since: next }, { value: matrix, since: next }]
+    values: [{ value: cell, since: "2.0.1" }, { value: matrix, since: "2.0.1" }]
     default: cell
     valueHelp: {"cell": "every edited cell is sent on its own", "matrix": "the whole grid is sent once the edits pause"}
     valueTitles: {"cell": "Each cell", "matrix": "Whole grid"}
@@ -283,6 +280,12 @@ fields:
     summary: "The value at the coolest color"
     does: "Sets the number that maps to the first scale color; smaller values stay at that color."
     group: heatmapConfig
+  - use: animation
+    since: "2.0.1"
+    does: The cells ease to their new colours; instant repaints them at once.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the grid of cells takes the whole card.
 themeFields:
   - use: cornerRadius
     summary: "How rounded the card corners are"
@@ -317,7 +320,7 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The heatmap's own primary color
     does: Sets the color the ramp climbs to, the first discrete step and the calendar shades, unless the colors list is set; until the layout picks a color it follows the primary role.
 ---
@@ -524,7 +527,7 @@ Demonstrates `weeks`, `showValues` and `formatValue`: the calendar keeps only th
   "type": "heatmap",
   "id": "recent-steps",
   "position": [0, 0],
-  "span": [3, 4],
+  "span": [4, 4],
   "label": "Recent activity",
   "formatValue": "suffix: km",
   "heatmapConfig": { "calendar": true, "weeks": 8, "showValues": true, "cellCornerRadius": 6, "cellGap": 3 },

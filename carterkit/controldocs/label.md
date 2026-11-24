@@ -12,21 +12,39 @@ oneLiner: A line of text, or a value with a caption
 aliases: [text, title, heading, caption, readout, words]
 addRank: 1
 starterPreset: {"label": "Text","text": "Hello"}
-card: {"draws": "when-set", "says": "Flat text until you set a Background field; then the text sits on the standard card.", "since": "next"}
+card: {"draws": "when-set", "says": "Flat text until you set a Background field; then the text sits on the standard card.", "since": "2.0.1"}
 lookFormats: [{"id": "plain","name": "Plain","symbol": "textformat","set": {"formatValue": null}},{"id": "number","name": "Number","symbol": "number","set": {"formatValue": "decimal"}},{"id": "lastTime","name": "Last time","symbol": "clock.arrow.circlepath","set": {"formatValue": "relative:day"}},{"id": "date","name": "Date","symbol": "calendar","set": {"formatValue": "date"}}]
 lookPresets: [{"id": "plain","name": "Plain","symbol": "text.alignleft","set": {"style": null,"align": null}},{"id": "headline","name": "Headline","symbol": "textformat.size.larger","set": {"style": "headline","align": null}},{"id": "bigNumber","name": "Big number","symbol": "textformat.123","set": {"style": "large-mono","align": "center"}},{"id": "quiet","name": "Quiet","symbol": "textformat.size.smaller","set": {"style": "caption","align": null}}]
 io:
   - emits: none
   - receives: value
     role: show
-    type: string
+    type: scalar
     from: [hub, mqtt, http, sensor, store, derive, player, default]
     says: the text to show (a number is shown with its unit and format)
     reacts: the text is replaced by the new value, through the value map, unit and format if set; before the first value the static text shows
-    example: "Sample A"
-    since: next
-  - sample: Sample A
-    next: Sample B
+    example: "Door locked"
+    since: "2.0.1"
+  - sample: Door locked
+    next: Door open
+  - sample: "21.5"
+    next: "23"
+    in: Number with a unit
+  - sample: "2025-12-29"
+    next: "2025-12-31"
+    in: Time since (plant watering)
+  - sample: "86"
+    next: "72"
+    in: Fixed decimals and percent
+  - sample: "2026-11-18T09:30:00Z"
+    next: "2026-11-18T21:00:00Z"
+    in: Date and time
+  - sample: "42"
+    next: "43"
+    in: Big centered number (look presets)
+  - sample: "64"
+    next: "70"
+    in: Expected to reach a number
 fields:
   - name: text
     category: text
@@ -171,7 +189,7 @@ fields:
     description: "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
     summary: The unit when the number is 1
     does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
-    since: next
+    since: "2.0.1"
   - name: scrollable
     category: text
     edit: part
@@ -217,6 +235,19 @@ fields:
     description: Incoming value → hex tint
     summary: Show different colors for different values
     does: Recolors the text to match the incoming value, for example green for running.
+  - name: fontSize
+    since: "2.0.1"
+    edit: scrub
+    depth: hold
+    title: Text size
+    tab: style
+    min: 6
+    max: 200
+    step: 1
+    type: number
+    description: The largest text size of a terminal label (style terminal, or mono / large-mono that scrolls); default 14, large-mono 20
+    summary: How big the terminal text is
+    does: Sets the terminal's largest text size; long lines still shrink to fit.
 themeFields:
   - name: secondaryColor
     title: Subtitle color
@@ -261,7 +292,7 @@ colorSlots:
   - slot: text
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the text
     does: Colors the text when no color map matches; until set it follows the neutral role, the text color. A terminal label keeps its light text on its dark screen until the layout picks a color.
 ---
@@ -283,7 +314,7 @@ Inherits all [[shared-fields]]. Key fields:
 | `subtitle` | string | — | A quieter second line under the text (caption size, theme secondary color); in a list `itemTemplate` it takes `{{item.<field>}}`. Empty = no second line |
 | `lines` | number | `1` | Most lines the text may take: `1` truncates, `N` wraps up to N, `0` wraps freely. Also limits the subtitle. Unset keeps the style's own limit (headline/title 2, mono unlimited) |
 | `icon` | string | — | SF Symbol before text |
-| `style` | string | `"default"` | See [[style-properties#Label Styles]] |
+| `style` | string | `"default"` | See [[#Styles]] |
 | `tint` | string | white | Text and icon color (terminal: default text colour over the dark backdrop) |
 | `glowRadius` | number | `0` | Soft glow behind the text in its own colour, 0–30 pt (the same attribute on every control that has it) |
 | `align` | string | `"leading"` | `"leading"`, `"center"`, `"trailing"` |
@@ -390,7 +421,7 @@ becomes "5 days ago" tomorrow with no server, poll or data event.
 | `"caption"` | `.caption` |
 | `"mono"` | `.subheadline` monospaced |
 | `"large-mono"` | `.title3` monospaced medium |
-| `"terminal"` | Monospaced **ANSI terminal** — see [Terminal style](#terminal-style) |
+| `"terminal"` | Monospaced **ANSI terminal** — see [[#Terminal style\|Terminal style]] |
 
 ## Terminal style
 
@@ -449,16 +480,17 @@ Shows a live value behind a small gray symbol; the dash stays until the first va
   "span": [1, 2],
   "text": "—",
   "icon": "person.fill",
-  "tint": "#AAAAAA",
+  "colors": { "text": "secondaryColor" },
   "sync": [{ "method": "meshsocket", "type": "listen", "event": "broadcast", "filter": { "msg_type": "player_state" }, "valuePath": "artist" }]
 }
 ```
 
 ### Name with a subtitle
-Shows a name with a smaller gray line under it, two compact lines in one label; in a list row the second line comes from the item.
+Shows a name with a smaller gray line under it, two compact lines in one label. In a list row's template both lines
+come from the item: `"text": "{{item.name}}"`, `"subtitle": "{{item.version}} · {{item.author}}"`.
 
 ```json
-{ "type": "label", "id": "pkg", "position": [0, 1], "span": [1, 2], "text": "{{item.name}}", "subtitle": "{{item.version}} · {{item.author}}" }
+{ "type": "label", "id": "pkg", "position": [0, 1], "span": [1, 2], "text": "Basil", "subtitle": "Kitchen window · watered today" }
 ```
 
 ### Wrapping text
@@ -572,7 +604,7 @@ Shows a number in the large monospaced style, centered and heavy, the way the Bi
 Shows small, light text for a footnote that should not compete with the readings around it.
 
 ```json
-{ "type": "label", "id": "footnote", "position": [2, 0], "span": [1, 4], "text": "Updated every 15 minutes", "style": "caption", "fontWeight": "light", "tint": "#8E8E93", "align": "trailing" }
+{ "type": "label", "id": "footnote", "position": [2, 0], "span": [1, 4], "text": "Updated every 15 minutes", "style": "caption", "fontWeight": "light", "colors": { "text": "secondaryColor" }, "align": "trailing" }
 ```
 
 ### Glowing readout
@@ -624,5 +656,5 @@ Shows a device state code as plain words, with the default catching anything une
 ## Related
 - [[shared-fields]] — Base fields
 - [[image]] — the same value maps, mapping to symbols and image URLs
-- [[style-properties#Label Styles]] — Style variants
+- [[#Styles]] — Style variants
 - [[sync]] — Live value updates

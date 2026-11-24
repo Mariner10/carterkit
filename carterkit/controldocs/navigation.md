@@ -3,13 +3,13 @@ type: navigation
 label: Navigation
 icon: arrow.turn.down.right
 category: system
-since: next
+since: "2.0.1"
 fields:
   - name: navigate
     tab: action
     type: string
     description: "Where a button tap goes after its action fires: tab:<id|title|#index>"
-    since: next
+    since: "2.0.1"
 ---
 
 A button can switch the layout to another tab with `navigate`. The phone does the

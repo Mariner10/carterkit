@@ -25,8 +25,8 @@ def test_the_io_vocabulary_is_the_vendored_schemas():
 
 
 def test_a_word_ahead_of_the_vendored_schema_is_accepted_until_the_schema_has_it():
-    # `scalar` (aif-kh645.173) is in the app's schema from batch 25; the vendored copy at 1bcf9ae8 lacks it, and the
-    # kit must not reject the app's docs meanwhile. When a re-vendor brings a word, this fails: drop it from the list.
+    # `scalar` (aif-kh645.173) came with the re-vendor at 13bd6df92, so the ahead list is empty again. A word the
+    # app's schema gains before the next re-vendor goes on it; when a re-vendor brings it, this fails: drop it.
     types = DEFS["ioEmit"]["properties"]["type"]["enum"]
     assert "scalar" in catalog.IO_TYPES
     assert [w for w in catalog._IO_TYPES_AHEAD if w in types] == [], "the vendored schema has these now: remove them"

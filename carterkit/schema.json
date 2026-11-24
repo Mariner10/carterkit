@@ -135,6 +135,7 @@
             "textInput",
             "theming",
             "toggle",
+            "touchpad",
             "treemap",
             "values",
             "video",
@@ -199,7 +200,7 @@
                 "description": "Show the disclosure chevron"
               },
               "panels": {
-                "x-carter-type": "object",
+                "x-carter-type": "object[]",
                 "description": "The panel groups this container pages through (group defs with children)"
               },
               "containerAnimation": {
@@ -343,7 +344,7 @@
                 "description": "Player command when method is player: play, pause, toggle, stop, next, previous, seek, skip, like, dislike, shuffle, repeat (see [[audio]])"
               },
               "value": {
-                "x-carter-type": "string",
+                "x-carter-type": "json",
                 "description": "The player command's amount: seconds for seek, plus or minus seconds for skip; a number or a token such as {{value}} (player)"
               },
               "confirm": {
@@ -473,11 +474,11 @@
               },
               "backgroundImage": {
                 "x-carter-type": "object",
-                "description": "Page background image: {asset, blur, opacity}"
+                "description": "Page background image: {url, asset, contentMode, blur, opacity, overlay}"
               },
               "backgroundAnimation": {
                 "x-carter-type": "object",
-                "description": "Animated page background: {style, colors, speed, intensity}"
+                "description": "Animated page background: {style, colors, light, dark, speed, intensity, angle}"
               },
               "edge": {
                 "x-carter-type": "enum",
@@ -629,7 +630,7 @@
               },
               "formatValue": {
                 "x-carter-type": "string",
-                "description": "Formatter for axis/readout numbers"
+                "description": "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
               },
               "boxAction": {
                 "x-carter-type": "object",
@@ -686,6 +687,21 @@
               "yMin": {
                 "x-carter-type": "number",
                 "description": "Pin the value axis"
+              },
+              "animation": {
+                "x-carter-type": "enum",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
+                "examples": [
+                  "smooth",
+                  "snappy",
+                  "bouncy",
+                  "gentle",
+                  "instant"
+                ]
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -792,7 +808,8 @@
                   "success",
                   "warning",
                   "error",
-                  "selection"
+                  "selection",
+                  "none"
                 ]
               },
               "repeatOnHold": {
@@ -903,7 +920,8 @@
                   "success",
                   "warning",
                   "error",
-                  "selection"
+                  "selection",
+                  "none"
                 ]
               },
               "icon": {
@@ -1059,12 +1077,17 @@
                 "description": "Cards side by side, 1-3 (default: 1 for the docs browser, else as many as the width fits)."
               },
               "cardStyle": {
-                "x-carter-type": "string",
-                "description": "The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols; the template controls and bindings stay."
+                "x-carter-type": "enum",
+                "description": "The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols (an image that names its own colour, its tint, keeps it); the template controls and bindings stay.",
+                "examples": [
+                  "tile",
+                  "glass",
+                  "hero"
+                ]
               },
               "categoryField": {
                 "x-carter-type": "string",
-                "description": "The row field cards are grouped under, with a header per value (docs browser: group)."
+                "description": "The row field cards are grouped under, with a header per value (docs browser: group). A header keeps the value's words, raising only a lowercase first letter (due today reads Due today)."
               },
               "itemSpacing": {
                 "x-carter-type": "number",
@@ -1135,7 +1158,7 @@
                 "description": "Wrap past the first/last page"
               },
               "panels": {
-                "x-carter-type": "object",
+                "x-carter-type": "object[]",
                 "description": "The panel groups this container pages through (group defs with children)"
               },
               "itemsFrom": {
@@ -1240,7 +1263,7 @@
               },
               "formatValue": {
                 "x-carter-type": "string",
-                "description": "Formatter for axis/readout numbers (see control-def)"
+                "description": "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
               },
               "barCornerRadius": {
                 "x-carter-type": "number",
@@ -1396,7 +1419,7 @@
                 "description": "Series colour (hex); wins over chartConfig.colors"
               },
               "values": {
-                "x-carter-type": "number[]",
+                "x-carter-type": "array",
                 "description": "Y values at implicit x = 0, 1, 2 (aligned with categories); null is a gap. Histogram - raw samples to bin; waterfall - signed deltas"
               },
               "points": {
@@ -1404,12 +1427,27 @@
                 "description": "Explicit [x, y] pairs for scatter or unevenly sampled series"
               },
               "sizes": {
-                "x-carter-type": "number[]",
+                "x-carter-type": "array",
                 "description": "Per-point size multipliers (bubble scatter)"
               },
               "totals": {
-                "x-carter-type": "number[]",
+                "x-carter-type": "array",
                 "description": "Waterfall only: indices drawn as running totals from zero"
+              },
+              "animation": {
+                "x-carter-type": "enum",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
+                "examples": [
+                  "smooth",
+                  "snappy",
+                  "bouncy",
+                  "gentle",
+                  "instant"
+                ]
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "data.series": {
                 "x-carter-type": "object",
@@ -1625,7 +1663,7 @@
               },
               "formatValue": {
                 "x-carter-type": "string",
-                "description": "Formatter for group totals"
+                "description": "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
               },
               "arcAction": {
                 "x-carter-type": "object",
@@ -1650,6 +1688,21 @@
               "showLabels": {
                 "x-carter-type": "bool",
                 "description": "Group names around the rim"
+              },
+              "animation": {
+                "x-carter-type": "enum",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
+                "examples": [
+                  "smooth",
+                  "snappy",
+                  "bouncy",
+                  "gentle",
+                  "instant"
+                ]
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -1947,7 +2000,8 @@
                   "keyValue",
                   "airplay",
                   "video",
-                  "model3d"
+                  "model3d",
+                  "touchpad"
                 ]
               },
               "id": {
@@ -2045,6 +2099,10 @@
               "model3dConfig": {
                 "x-carter-type": "object",
                 "description": "Config object for the matching control type; its keys are the model3dConfig group fields in that control's doc"
+              },
+              "touchpadConfig": {
+                "x-carter-type": "object",
+                "description": "Config object for the matching control type; its keys are the touchpadConfig group fields in that control's doc"
               },
               "compassConfig": {
                 "x-carter-type": "object",
@@ -2176,7 +2234,8 @@
                   "success",
                   "warning",
                   "error",
-                  "selection"
+                  "selection",
+                  "none"
                 ]
               },
               "hideLabel": {
@@ -2494,7 +2553,7 @@
                 ]
               },
               "panels": {
-                "x-carter-type": "object",
+                "x-carter-type": "object[]",
                 "description": "The panel groups this container pages through (group defs with children)"
               },
               "containerAnimation": {
@@ -2665,6 +2724,21 @@
                 "x-carter-type": "object",
                 "description": "taskAction"
               },
+              "animation": {
+                "x-carter-type": "enum",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
+                "examples": [
+                  "smooth",
+                  "snappy",
+                  "bouncy",
+                  "gentle",
+                  "instant"
+                ]
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
+              },
               "cornerRadius": {
                 "x-carter-type": "number",
                 "description": "Control corner radius"
@@ -2723,7 +2797,7 @@
             "properties": {
               "animation": {
                 "x-carter-type": "enum",
-                "description": "Motion profile for value changes",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
                 "examples": [
                   "smooth",
                   "snappy",
@@ -2828,6 +2902,14 @@
               "unitOne": {
                 "x-carter-type": "string",
                 "description": "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
+              },
+              "formatValue": {
+                "x-carter-type": "string",
+                "description": "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -3365,6 +3447,10 @@
                 "x-carter-type": "object",
                 "description": "Pinch zoom limits"
               },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
+              },
               "cornerRadius": {
                 "x-carter-type": "number",
                 "description": "Control corner radius"
@@ -3422,8 +3508,12 @@
                 "description": "Number of rows the grid is divided into (required)"
               },
               "mode": {
-                "x-carter-type": "string",
-                "description": "'grid' (2-D, default) or 'flow' (legacy row-banded)"
+                "x-carter-type": "enum",
+                "description": "'grid' (2-D, default) or 'flow' (legacy row-banded)",
+                "examples": [
+                  "grid",
+                  "flow"
+                ]
               },
               "rowHeight": {
                 "x-carter-type": "number",
@@ -3438,24 +3528,41 @@
                 "description": "Size the grid's controls draw at: a number from 0.3 to 1.5 or \\\"auto\\\" (from the group's shape: the smaller of span rows / grid rows and span columns / grid columns, at most 1; rowHeight / 56 when a rowHeight is set); default 1. See group-def Scale"
               },
               "reflow": {
-                "x-carter-type": "string",
-                "description": "Landscape policy for a tab's grid: 'auto' (default; columns double and children re-pack) or 'stretch' (keep the portrait cells, wider)"
+                "x-carter-type": "enum",
+                "description": "Landscape policy for a tab's grid: 'auto' (default; columns double and children re-pack) or 'stretch' (keep the portrait cells, wider)",
+                "examples": [
+                  "auto",
+                  "stretch"
+                ]
               },
               "scroll": {
-                "x-carter-type": "string",
-                "description": "'horizontal' lets the group hold more children than its columns and scroll them sideways; each child keeps its own span. 'vertical' is reserved"
+                "x-carter-type": "enum",
+                "description": "'horizontal' lets the group hold more children than its columns and scroll them sideways; each child keeps its own span. 'vertical' is reserved",
+                "examples": [
+                  "none",
+                  "horizontal"
+                ]
               },
               "snap": {
-                "x-carter-type": "string",
-                "description": "With scroll: 'none' (default), 'item' (rest on an item's start) or 'page' (advance one viewport)"
+                "x-carter-type": "enum",
+                "description": "With scroll: 'none' (default), 'item' (rest on an item's start) or 'page' (advance one viewport)",
+                "examples": [
+                  "none",
+                  "item",
+                  "page"
+                ]
               },
               "peek": {
                 "x-carter-type": "number",
                 "description": "With scroll: the fraction of the viewport (0 to 0.3) the neighbouring item shows; default 0"
               },
               "edge": {
-                "x-carter-type": "string",
-                "description": "'soft' fades items as they leave the group's own bounds, 'none' cuts them off. Default soft when scroll is set, none otherwise"
+                "x-carter-type": "enum",
+                "description": "'soft' fades items as they leave the group's own bounds, 'none' cuts them off. Default soft when scroll is set, none otherwise",
+                "examples": [
+                  "soft",
+                  "none"
+                ]
               },
               "edgeSize": {
                 "x-carter-type": "number",
@@ -3581,8 +3688,12 @@
                 "description": "What opens the expanded group (expand.trigger): tap, hold, both, none, a control id, or an array like [\\\"hold\\\", \\\"more-button\\\"]"
               },
               "style": {
-                "x-carter-type": "string",
-                "description": "Where the expanded group lands (expand.style): the whole screen, or a large sheet over a dimmed page"
+                "x-carter-type": "enum",
+                "description": "Where the expanded group lands (expand.style): the whole screen, or a large sheet over a dimmed page",
+                "examples": [
+                  "fullScreen",
+                  "sheet"
+                ]
               },
               "title": {
                 "x-carter-type": "string",
@@ -3662,7 +3773,7 @@
               },
               "formatValue": {
                 "x-carter-type": "string",
-                "description": "Formatter for scale/cell values"
+                "description": "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
               },
               "calendar": {
                 "x-carter-type": "bool",
@@ -3751,6 +3862,21 @@
               "vMin": {
                 "x-carter-type": "number",
                 "description": "Continuous color-scale bounds"
+              },
+              "animation": {
+                "x-carter-type": "enum",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
+                "examples": [
+                  "smooth",
+                  "snappy",
+                  "bouncy",
+                  "gentle",
+                  "instant"
+                ]
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -3938,7 +4064,7 @@
           "then": {
             "properties": {
               "overview": {
-                "x-carter-type": "section",
+                "x-carter-type": "string",
                 "description": "What CAR-TER is and how it works"
               }
             }
@@ -4102,6 +4228,26 @@
                 "x-carter-type": "bool",
                 "description": "Draw without the card surface"
               },
+              "defaultValue": {
+                "x-carter-type": "object",
+                "description": "Rows shown before the first data arrives, written as the data itself (an object of label to value, or a list of rows)"
+              },
+              "haptic": {
+                "x-carter-type": "enum",
+                "description": "Haptic played when a row is tapped",
+                "examples": [
+                  "light",
+                  "medium",
+                  "heavy",
+                  "rigid",
+                  "soft",
+                  "success",
+                  "warning",
+                  "error",
+                  "selection",
+                  "none"
+                ]
+              },
               "cornerRadius": {
                 "x-carter-type": "number",
                 "description": "Control corner radius"
@@ -4262,6 +4408,10 @@
               "colorMap": {
                 "x-carter-type": "object",
                 "description": "Incoming value \u2192 hex tint"
+              },
+              "fontSize": {
+                "x-carter-type": "number",
+                "description": "The largest text size of a terminal label (style terminal, or mono / large-mono that scrolls); default 14, large-mono 20"
               },
               "secondaryColor": {
                 "x-carter-type": "color",
@@ -4592,7 +4742,7 @@
               },
               "itemSpacing": {
                 "x-carter-type": "number",
-                "description": "Points between rows (0-64, default 2), and between the cards of a card grid (itemLayout: grid)."
+                "description": "Points between rows (0-64). Plain rows touch, a hairline between them, until you set it; rows drawn from an itemTemplate and the cards of a card grid (itemLayout: grid) default to 2."
               },
               "itemStyle": {
                 "x-carter-type": "enum",
@@ -4641,7 +4791,7 @@
               },
               "sectionField": {
                 "x-carter-type": "string",
-                "description": "Row field whose values group the rows under sticky section headers, in order of first appearance. Not used with paging or an itemTemplate."
+                "description": "Row field whose values group the rows under sticky section headers, in order of first appearance. A header keeps the value's words, raising only a lowercase first letter (due today reads Due today; CPU load stays CPU load). Not used with paging or an itemTemplate."
               },
               "accessory": {
                 "x-carter-type": "enum",
@@ -4660,6 +4810,14 @@
               "header": {
                 "x-carter-type": "bool",
                 "description": "Column tables (listColumns set): the sticky header row of column names. Default on."
+              },
+              "cardColumns": {
+                "x-carter-type": "number",
+                "description": "Cards side by side in a card grid (itemLayout grid), 1-3 (default as many as the width fits)"
+              },
+              "categoryField": {
+                "x-carter-type": "string",
+                "description": "The row field the rows are grouped under, with a header per value (not with paging)"
               },
               "labelFontSize": {
                 "x-carter-type": "number",
@@ -4840,6 +4998,10 @@
                 "x-carter-type": "array",
                 "description": "Seed lines shown before the first sync (strings, or objects with text and level)"
               },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
+              },
               "cornerRadius": {
                 "x-carter-type": "number",
                 "description": "Control corner radius"
@@ -4859,6 +5021,10 @@
               "secondaryColor": {
                 "x-carter-type": "color",
                 "description": "Secondary text color"
+              },
+              "tertiaryColor": {
+                "x-carter-type": "color",
+                "description": "Tertiary text and ink color"
               },
               "borderColor": {
                 "x-carter-type": "color",
@@ -4897,7 +5063,7 @@
           "then": {
             "properties": {
               "longPressAction": {
-                "x-carter-type": "action",
+                "x-carter-type": "object",
                 "description": "Action fired on long press (no popup)"
               },
               "longPressGroup": {
@@ -4974,11 +5140,11 @@
                 "description": "Numeric feed property that drives pin size (mapConfig.markerSizeProperty), scaled from markerSizeDomain into markerSizeRange"
               },
               "markerSizeDomain": {
-                "x-carter-type": "number[]",
+                "x-carter-type": "array",
                 "description": "Input range [low, high] of markerSizeProperty (mapConfig.markerSizeDomain)"
               },
               "markerSizeRange": {
-                "x-carter-type": "number[]",
+                "x-carter-type": "array",
                 "description": "Output pin diameter range [smallest, largest] in points (mapConfig.markerSizeRange)"
               },
               "markerColorProperty": {
@@ -5006,7 +5172,7 @@
                 "description": "Cap on drawn pins; a public feed can be unbounded (mapConfig.maxMarkers)"
               },
               "center": {
-                "x-carter-type": "number[]",
+                "x-carter-type": "array",
                 "description": "Fixed camera centre [lat, lng] instead of fitting the data; combines with recenter (mapConfig.center)"
               },
               "markersPath": {
@@ -5186,6 +5352,10 @@
                   "z"
                 ]
               },
+              "defaultValue": {
+                "x-carter-type": "object",
+                "description": "The pose drawn before the first data arrives, written as the data itself (euler angles, vectors)"
+              },
               "model3dConfig": {
                 "x-carter-type": "object",
                 "description": "grouped config object (see grouped fields)"
@@ -5322,7 +5492,8 @@
                   "success",
                   "warning",
                   "error",
-                  "selection"
+                  "selection",
+                  "none"
                 ]
               },
               "hideLabel": {
@@ -5429,7 +5600,7 @@
               },
               "formatValue": {
                 "x-carter-type": "string",
-                "description": "Formatter for slice/center values"
+                "description": "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
               },
               "centerText": {
                 "x-carter-type": "string",
@@ -5494,6 +5665,21 @@
               "hideValue": {
                 "x-carter-type": "bool",
                 "description": "Suppress the donut/hub center readout"
+              },
+              "animation": {
+                "x-carter-type": "enum",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
+                "examples": [
+                  "smooth",
+                  "snappy",
+                  "bouncy",
+                  "gentle",
+                  "instant"
+                ]
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -5621,7 +5807,7 @@
             "properties": {
               "animation": {
                 "x-carter-type": "enum",
-                "description": "Motion profile for value changes",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
                 "examples": [
                   "smooth",
                   "snappy",
@@ -5685,7 +5871,7 @@
               },
               "hideValue": {
                 "x-carter-type": "bool",
-                "description": "Show just the arc \u2014 hide the center value"
+                "description": "Hide the number: the ring's centre readout, or the bar's readout beside its label"
               },
               "forecast": {
                 "x-carter-type": "enum",
@@ -5714,6 +5900,14 @@
               "unitOne": {
                 "x-carter-type": "string",
                 "description": "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
+              },
+              "formatValue": {
+                "x-carter-type": "string",
+                "description": "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -5750,6 +5944,18 @@
               "labelFontSize": {
                 "x-carter-type": "number",
                 "description": "Label text size"
+              },
+              "trackColor": {
+                "x-carter-type": "color",
+                "description": "Color of the empty part of the ring or bar"
+              },
+              "trackHeight": {
+                "x-carter-type": "number",
+                "description": "Thickness of the bar look in points"
+              },
+              "trackRadius": {
+                "x-carter-type": "number",
+                "description": "Corner radius of the bar look in points"
               }
             }
           }
@@ -5809,7 +6015,7 @@
               },
               "spread": {
                 "x-carter-type": "number",
-                "description": "Ring travel as a fraction of the group's size (0.1 = 10%)"
+                "description": "How far the ring travels: spread x 220 points, the same on every edge (0.1 is about 22 points)"
               },
               "duration": {
                 "x-carter-type": "number",
@@ -5958,7 +6164,7 @@
               },
               "formatValue": {
                 "x-carter-type": "string",
-                "description": "Formatter for vertex values"
+                "description": "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
               },
               "colors": {
                 "x-carter-type": "string[]",
@@ -6016,6 +6222,21 @@
               "step": {
                 "x-carter-type": "number",
                 "description": "Snap dragged values to this step (e.g. 1, 5, 0.1)"
+              },
+              "animation": {
+                "x-carter-type": "enum",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
+                "examples": [
+                  "smooth",
+                  "snappy",
+                  "bouncy",
+                  "gentle",
+                  "instant"
+                ]
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -6099,7 +6320,7 @@
               },
               "formatValue": {
                 "x-carter-type": "string",
-                "description": "Formatter for node throughput values"
+                "description": "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
               },
               "colors": {
                 "x-carter-type": "string[]",
@@ -6136,6 +6357,21 @@
               "showValues": {
                 "x-carter-type": "bool",
                 "description": "Throughput value alongside each label"
+              },
+              "animation": {
+                "x-carter-type": "enum",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
+                "examples": [
+                  "smooth",
+                  "snappy",
+                  "bouncy",
+                  "gentle",
+                  "instant"
+                ]
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -6249,12 +6485,21 @@
                   "success",
                   "warning",
                   "error",
-                  "selection"
+                  "selection",
+                  "none"
                 ]
               },
               "confirm": {
                 "x-carter-type": "bool",
                 "description": "After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off)"
+              },
+              "label": {
+                "x-carter-type": "string",
+                "description": "Header label"
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -6401,18 +6646,13 @@
                 "examples": [
                   "default",
                   "scrubber",
-                  "radial"
+                  "radial",
+                  "wheel"
                 ]
               },
               "formatValue": {
-                "x-carter-type": "enum",
-                "description": "Value display format",
-                "examples": [
-                  "decimal",
-                  "time",
-                  "percent",
-                  "none"
-                ]
+                "x-carter-type": "string",
+                "description": "Value display format: one of the values below, or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
               },
               "minIcon": {
                 "x-carter-type": "string",
@@ -6466,6 +6706,88 @@
                   "below",
                   "none"
                 ]
+              },
+              "wheelClick": {
+                "x-carter-type": "enum",
+                "description": "The tick felt at each step of a wheel; none also silences the bump at its ends",
+                "examples": [
+                  "none",
+                  "soft",
+                  "firm"
+                ]
+              },
+              "wheelMagnet": {
+                "x-carter-type": "number",
+                "description": "How strongly a stepped wheel pulls into the nearest step, from 0 to 1"
+              },
+              "wheelWeight": {
+                "x-carter-type": "number",
+                "description": "How long a flicked wheel keeps turning, from 0 (stops dead) to 1 (a long spin)"
+              },
+              "wheelEnds": {
+                "x-carter-type": "enum",
+                "description": "What a wheel does at its lowest and highest value",
+                "examples": [
+                  "stop",
+                  "soft",
+                  "wrap"
+                ]
+              },
+              "wheelFace": {
+                "x-carter-type": "enum",
+                "description": "What is on the wheel's surface",
+                "examples": [
+                  "ridges",
+                  "numbers",
+                  "both"
+                ]
+              },
+              "wheelTravel": {
+                "x-carter-type": "number",
+                "description": "Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel)"
+              },
+              "wheelNumberStyle": {
+                "x-carter-type": "enum",
+                "description": "How the numbers on a wheel are made",
+                "examples": [
+                  "printed",
+                  "engraved",
+                  "lit"
+                ]
+              },
+              "wheelFinish": {
+                "x-carter-type": "enum",
+                "description": "The surface of a wheel",
+                "examples": [
+                  "ribbed",
+                  "knurled",
+                  "glass"
+                ]
+              },
+              "wheelIndex": {
+                "x-carter-type": "enum",
+                "description": "The mark a wheel's value is read at",
+                "examples": [
+                  "notch",
+                  "line",
+                  "window"
+                ]
+              },
+              "wheelWidth": {
+                "x-carter-type": "number",
+                "description": "How wide the wheel is across its travel, from 24 to 120 points; left out, it takes what the cell allows, up to 72"
+              },
+              "wheelSpacing": {
+                "x-carter-type": "number",
+                "description": "Points between adjacent steps of a wheel at its middle, from 4 to 80; times the number of steps, this is how far you drag to cross the range"
+              },
+              "wheelFine": {
+                "x-carter-type": "bool",
+                "description": "Sliding the finger sideways off a wheel while dragging zooms in for fine dialing"
+              },
+              "wheelFineStep": {
+                "x-carter-type": "number",
+                "description": "A smaller step that appears between the wheel's steps while fine dialing; it must divide step a whole number of times (2 to 100)"
               },
               "confirm": {
                 "x-carter-type": "bool",
@@ -6749,8 +7071,23 @@
                 "description": "How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d."
               },
               "defaultValue": {
-                "x-carter-type": "array",
-                "description": "Seed series drawn before the first sync (an array of numbers), trimmed to sparklinePoints"
+                "x-carter-type": "json",
+                "description": "Seed series drawn before the first sync: an array of numbers, trimmed to sparklinePoints, or one number, drawn as a flat line at that value"
+              },
+              "animation": {
+                "x-carter-type": "enum",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
+                "examples": [
+                  "smooth",
+                  "snappy",
+                  "bouncy",
+                  "gentle",
+                  "instant"
+                ]
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -6826,7 +7163,7 @@
               },
               "step": {
                 "x-carter-type": "number",
-                "description": "Determines decimal formatting of the number when formatValue is unset"
+                "description": "The number's precision when it is written automatically (no formatValue, or a suffix: or prefix: one): as many decimals as the step has, so 0.1 shows one and 0.01 two; 1 or unset shows a whole number plain and any other with one decimal"
               },
               "sparklinePoints": {
                 "x-carter-type": "number",
@@ -6991,7 +7328,7 @@
               },
               "glow": {
                 "x-carter-type": "number",
-                "description": "Halo strength behind the light, 0 (none) to 1 (full). The badge style tints its pill by the same amount."
+                "description": "Halo strength behind the light, 0 (none) to 1 (full). The badge style tints its pill at half that strength."
               },
               "pulse": {
                 "x-carter-type": "bool",
@@ -7000,6 +7337,10 @@
               "defaultValue": {
                 "x-carter-type": "string",
                 "description": "Initial state key"
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -7093,19 +7434,8 @@
                 "description": "SF Symbol before value"
               },
               "formatValue": {
-                "x-carter-type": "enum",
-                "description": "Value format: decimal, percent, time, duration, bytes, bytesKB, bps, relative or none; decimal:N, prefix:X and suffix:X also work in JSON",
-                "examples": [
-                  "decimal",
-                  "percent",
-                  "time",
-                  "duration",
-                  "bytes",
-                  "bytesKB",
-                  "bps",
-                  "relative",
-                  "none"
-                ]
+                "x-carter-type": "string",
+                "description": "Value format: decimal, percent, time, duration, bytes, bytesKB, bps, relative or none; decimal:N, prefix:X and suffix:X also work in JSON"
               },
               "defaultValue": {
                 "x-carter-type": "number",
@@ -7121,12 +7451,19 @@
                   "success",
                   "warning",
                   "error",
-                  "selection"
+                  "selection",
+                  "soft",
+                  "rigid",
+                  "none"
                 ]
               },
               "confirm": {
                 "x-carter-type": "bool",
                 "description": "After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off)"
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -7497,7 +7834,7 @@
               },
               "interval": {
                 "x-carter-type": "number",
-                "description": "Poll interval in seconds (http)"
+                "description": "Poll interval in seconds (http): the binding's, else its source's, else 5; never under 0.5 (DataSourceManager)"
               },
               "collection": {
                 "x-carter-type": "string",
@@ -7512,7 +7849,7 @@
                 "description": "Bucket rows \u2014 a field name, {field, bucket} for dates or {field, width} for numbers (local)"
               },
               "aggregate": {
-                "x-carter-type": "object",
+                "x-carter-type": "json",
                 "description": "Collapse rows to one value \u2014 \"count\" or {op, field} with sum/avg/min/max/distinct/first/last (local)"
               },
               "orderBy": {
@@ -8127,7 +8464,9 @@
                   "success",
                   "warning",
                   "error",
-                  "selection"
+                  "selection",
+                  "soft",
+                  "none"
                 ]
               },
               "trackLength": {
@@ -8149,6 +8488,10 @@
               "confirm": {
                 "x-carter-type": "bool",
                 "description": "After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off)"
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -8217,6 +8560,164 @@
           "if": {
             "properties": {
               "type": {
+                "const": "touchpad"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "label": {
+                "x-carter-type": "string",
+                "description": "A name at the top of the pad, until the hub sends a title"
+              },
+              "mode": {
+                "x-carter-type": "enum",
+                "description": "What one finger's drag means: remote (swipe steps), pointer (a move stream) or scrub (left-right steps)",
+                "examples": [
+                  "remote",
+                  "pointer",
+                  "scrub"
+                ]
+              },
+              "gestures": {
+                "x-carter-type": "array",
+                "description": "Which gestures the pad recognises; one that is off costs no delay"
+              },
+              "sensitivity": {
+                "x-carter-type": "number",
+                "description": "Multiplies finger travel before it is counted (0.25-4)"
+              },
+              "stepDistance": {
+                "x-carter-type": "number",
+                "description": "Points of travel per swipe step in remote mode (16-200); a scrub step is a quarter of it"
+              },
+              "repeatDelay": {
+                "x-carter-type": "number",
+                "description": "Seconds a finger rests after a swipe step (or on an edge with pressRepeat) before repeats start"
+              },
+              "repeatRate": {
+                "x-carter-type": "number",
+                "description": "The shortest gap between repeats in seconds; each repeat comes a little sooner than the last until this"
+              },
+              "longPressTime": {
+                "x-carter-type": "number",
+                "description": "Seconds a still finger takes to become a long press (0.2-3)"
+              },
+              "doubleTapTime": {
+                "x-carter-type": "number",
+                "description": "Seconds a tap waits for a second one while double tap is on (0.15-0.6)"
+              },
+              "edgeSize": {
+                "x-carter-type": "number",
+                "description": "Width of the edge band as a fraction of the pad's shorter side (0.05-0.4)"
+              },
+              "invertScroll": {
+                "x-carter-type": "bool",
+                "description": "Flip the sign of two-finger scroll and ring steps"
+              },
+              "sendRate": {
+                "x-carter-type": "number",
+                "description": "Minimum seconds between events of a continuous gesture (move, scroll, scrub, pinch, twist)"
+              },
+              "zones": {
+                "x-carter-type": "array",
+                "description": "Named rectangles on the pad, in fractions of its width and height; a tap inside one sends zoneTap with its name (up to 24)"
+              },
+              "events": {
+                "x-carter-type": "object",
+                "description": "Gesture name to its own action, sent as well as the control's action. Keys: a gesture (doubleTap, swipe) or, written in JSON, a gesture with its direction, edge or zone (swipe.left, edgeTap.up, zoneTap.menu, ring.cw, ring.ccw)"
+              },
+              "showTrail": {
+                "x-carter-type": "bool",
+                "description": "Draw a short fading trail behind the finger"
+              },
+              "showHints": {
+                "x-carter-type": "bool",
+                "description": "Draw faint chevrons at the edges while edge taps are on"
+              },
+              "glowColor": {
+                "x-carter-type": "color",
+                "description": "Color of the light under the finger, the trail and the gesture glyph; unset, the pad's own color"
+              },
+              "glowStrength": {
+                "x-carter-type": "number",
+                "description": "How strong the glow is, 0 (none) to 1 (0.5 by default)"
+              },
+              "haptics": {
+                "x-carter-type": "enum",
+                "description": "How much the pad says through touch: off, light (taps, long press, edges) or full (step ticks, repeats and detents too)",
+                "examples": [
+                  "off",
+                  "light",
+                  "full"
+                ]
+              },
+              "tint": {
+                "x-carter-type": "color",
+                "description": "Color of the hub's cursor and progress bar and a tapped zone, and of the glow until a glow color is set"
+              },
+              "controlHeight": {
+                "x-carter-type": "number",
+                "description": "Pad height in points; unset, the pad is a little wider than tall"
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the label at the top of the pad"
+              },
+              "hideBackground": {
+                "x-carter-type": "bool",
+                "description": "Remove the card behind the pad"
+              },
+              "defaultValue": {
+                "x-carter-type": "object",
+                "description": "The status shown before the hub sends one, written as the status itself (title, symbol, hint)"
+              },
+              "touchpadConfig": {
+                "x-carter-type": "object",
+                "description": "grouped config object (see grouped fields)"
+              },
+              "cornerRadius": {
+                "x-carter-type": "number",
+                "description": "Control corner radius"
+              },
+              "controlPadding": {
+                "x-carter-type": "number",
+                "description": "Internal padding"
+              },
+              "surfacePrimary": {
+                "x-carter-type": "color",
+                "description": "Background fill"
+              },
+              "accentColor": {
+                "x-carter-type": "color",
+                "description": "Accent/tint color"
+              },
+              "secondaryColor": {
+                "x-carter-type": "color",
+                "description": "Secondary text color"
+              },
+              "borderColor": {
+                "x-carter-type": "color",
+                "description": "Border color"
+              },
+              "borderWidth": {
+                "x-carter-type": "number",
+                "description": "Border width"
+              },
+              "labelFontSize": {
+                "x-carter-type": "number",
+                "description": "Label text size"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
                 "const": "treemap"
               }
             },
@@ -8256,7 +8757,7 @@
               },
               "formatValue": {
                 "x-carter-type": "string",
-                "description": "Formatter for item values"
+                "description": "How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
               },
               "cellCornerRadius": {
                 "x-carter-type": "number",
@@ -8289,6 +8790,21 @@
               "showValues": {
                 "x-carter-type": "bool",
                 "description": "Value under the label (taller cells only)"
+              },
+              "animation": {
+                "x-carter-type": "enum",
+                "description": "Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations)",
+                "examples": [
+                  "smooth",
+                  "snappy",
+                  "bouncy",
+                  "gentle",
+                  "instant"
+                ]
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the title"
               },
               "cornerRadius": {
                 "x-carter-type": "number",
@@ -8387,8 +8903,12 @@
                 "description": "The hub's camera id to show (its direct_hello video id)"
               },
               "fit": {
-                "x-carter-type": "string",
-                "description": "How the picture fills its cell: fill or fit"
+                "x-carter-type": "enum",
+                "description": "How the picture fills its cell: fill or fit",
+                "examples": [
+                  "fill",
+                  "fit"
+                ]
               },
               "hideLabel": {
                 "x-carter-type": "bool",
@@ -8451,7 +8971,7 @@
                 "description": "Comparison operator (eq, ne, gt, gte, lt, lte, in, exists; aliases neq, is, isNot). Omitted = eq"
               },
               "value": {
-                "x-carter-type": "any",
+                "x-carter-type": "json",
                 "description": "Value to compare against (required on every leaf)"
               },
               "all": {
@@ -8467,7 +8987,7 @@
                 "description": "The listed condition must NOT hold"
               },
               "stale": {
-                "x-carter-type": "boolean",
+                "x-carter-type": "bool",
                 "description": "With `when` \u2014 true shows only while that control's feed is stale (went quiet past its staleAfter); false only while it is not. No `operator` or `value`"
               }
             }

@@ -19,9 +19,9 @@ io:
     fallback: action
     type: json
     says: the tapped node's name with its total flow in and out
-    example: {"name": "Item 1", "in": 3, "out": 2}
+    example: {"name": "Solar", "in": 3, "out": 2}
     also: Sends only when the tap selects a node, not when it clears the selection
-    since: next
+    since: "2.0.1"
   - receives: nodes
     role: show
     type: json
@@ -29,10 +29,10 @@ io:
     from: [hub, mqtt, http, store]
     says: nodes, and links between them each with an amount
     reacts: nodes are re-stacked into columns and the ribbons resize to their new amounts
-    example: {"nodes": [{"name": "Item 1"}, {"name": "Item 2"}], "links": [{"source": "Item 1", "target": "Item 2", "value": 3}]}
-    since: next
-  - sample: {"nodes": [{"name": "Item 1"}, {"name": "Item 2"}, {"name": "Item 3"}, {"name": "Item 4"}], "links": [{"source": "Item 1", "target": "Item 3", "value": 3}, {"source": "Item 1", "target": "Item 4", "value": 1}, {"source": "Item 2", "target": "Item 4", "value": 2}]}
-    next: {"nodes": [{"name": "Item 1"}, {"name": "Item 2"}, {"name": "Item 3"}, {"name": "Item 4"}], "links": [{"source": "Item 1", "target": "Item 3", "value": 1}, {"source": "Item 1", "target": "Item 4", "value": 3}, {"source": "Item 2", "target": "Item 4", "value": 2}]}
+    example: {"nodes": [{"name": "Solar"}, {"name": "Grid"}], "links": [{"source": "Solar", "target": "Grid", "value": 3}]}
+    since: "2.0.1"
+  - sample: {"nodes": [{"name": "Solar"}, {"name": "Grid"}, {"name": "House"}, {"name": "Battery"}], "links": [{"source": "Solar", "target": "House", "value": 3}, {"source": "Solar", "target": "Battery", "value": 1}, {"source": "Grid", "target": "Battery", "value": 2}]}
+    next: {"nodes": [{"name": "Solar"}, {"name": "Grid"}, {"name": "House"}, {"name": "Battery"}], "links": [{"source": "Solar", "target": "House", "value": 1}, {"source": "Solar", "target": "Battery", "value": 3}, {"source": "Grid", "target": "Battery", "value": 2}]}
 fields:
   - name: haptic
     tab: action
@@ -65,10 +65,7 @@ fields:
     description: First-node color and palette seed
     summary: The main colour
     does: Colours the first node and seeds the colours of the others.
-  - name: formatValue
-    tab: data
-    type: string
-    description: Formatter for node throughput values
+  - use: formatValue
     summary: How numbers are written
     does: Formats the throughput numbers shown next to node labels and the selection readout.
   - name: colors
@@ -184,6 +181,12 @@ fields:
     summary: Show the numbers
     does: Shows or hides each node's throughput value next to its name.
     group: sankeyConfig
+  - use: animation
+    since: "2.0.1"
+    does: The flows ease to their new widths; instant redraws them at once.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the flows take the whole card.
 themeFields:
   - use: cornerRadius
   - use: surfacePrimary
@@ -220,12 +223,12 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The sankey's own primary color
     does: Colors the first node, and every primary entry of the series colors; until the layout picks a color it follows the primary role.
   - slot: series
     default: [primary, secondary, tertiary, "#34C759", "#FF9500", "#FF6B6B", "#4D96FF", "#BF5AF2", "#FFD93D"]
-    since: next
+    since: "2.0.1"
     summary: The colors the nodes take in turn
     does: Gives nodes one, two, three and so on these colors in order unless the sankey colors list is set, and a color on a node itself wins; secondary and tertiary join once a palette sets them.
 ---

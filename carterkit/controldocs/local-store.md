@@ -154,7 +154,7 @@ A local store is one more entry in the layout's top-level [[sources]] block:
 | `namespace` | no | Scope for every non-shared collection. Defaults to the layout `id`, else its `name`. An explicit value must match `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$`; the literal `shared` is reserved. A layout with a second `local` source must give it an explicit `namespace`. |
 | `weekStartsOn` | no | `"monday"` (default, ISO weeks) or `"sunday"`. Feeds the `week` bucket and the `{{startOfWeek}}` token. |
 | `collections` | yes | Map of collection name → declaration. Names match `^[a-z][A-Za-z0-9_]{0,47}$`; at most 32 per source. |
-| `collections.*.fields` | yes | Map of field name → type (closed set below), or → an object `{type, …options}` (see [Field options](#field-options)). Names match `^[a-z][A-Za-z0-9_]{0,63}$`; `id`, `createdAt`, `updatedAt` and `_hlc` are reserved; at most 64 fields. |
+| `collections.*.fields` | yes | Map of field name → type (closed set below), or → an object `{type, …options}` (see [[#Field options\|Field options]]). Names match `^[a-z][A-Za-z0-9_]{0,63}$`; `id`, `createdAt`, `updatedAt` and `_hlc` are reserved; at most 64 fields. |
 | `collections.*.order` | no | The fields in display order (the order the type builder shows them and an entry form asks them). Each name must be declared, once. Absent = by name. |
 | `collections.*.shared` | no | `true` puts the collection in the device-wide `shared` namespace so other layouts can bind the same rows. |
 | `collections.*.mirror` | no | Reserved for the studio change-notice; stored, not read by the store. |
@@ -174,7 +174,11 @@ Every record carries three reserved, store-managed fields — `id` (a string,
 1–128 chars of `[A-Za-z0-9_.:-]`, minted by the store unless the action supplies
 one), `createdAt` and `updatedAt` (ISO-8601 UTC instants) — plus the declared
 fields. Every declared field is nullable; a field missing from a write is `null`
-(unless its [options](#field-options) give it a `default` or make it `required`).
+(unless its [[#Field options|options]] give it a `default` or make it `required`).
+
+A collection starts empty on a new phone: there are no seed rows (a singleton's
+`defaults` aside). Until its first row is recorded, a control it feeds shows the
+layout's `sampleValues` entry for it, display only (layout-config.md, Sample values).
 
 | Type | Accepted on write | Delivered as |
 |---|---|---|
@@ -226,7 +230,7 @@ write.
 | `labels` | `bool` | Two words to show for true / false (`["Done", "Not yet"]`). |
 | `symbol` | `display: rating` | SF Symbol name the rating draws (`star`, `heart`, `circle`). |
 | `display` | see below | How the field shows and is entered. |
-| `compute` | `number`, `integer` | A formula over the entry's own fields, worked out on every save (see [Computed fields](#computed-fields)). |
+| `compute` | `number`, `integer` | A formula over the entry's own fields, worked out on every save (see [[#Computed fields\|Computed fields]]). |
 
 `display` values and the types they fit: `number`, `duration` (seconds) on
 `number`/`integer`; `text`, `longText`, `photo` on `string`; `toggle` on `bool`;
@@ -291,7 +295,7 @@ Both forms compare and sort correctly with `gt`/`gte`/`lt`/`lte` because they
 share the `YYYY-MM-DD` prefix. The `{{today}}` and `{{startOf…}}` tokens name
 the start of a period in the device's zone; `{{now}}` is an instant. "Since the
 start of today" is `{"gte": "{{today}}"}` and includes everything written today,
-including an instant stored at 23:30 local time (see [Tokens](#tokens)).
+including an instant stored at 23:30 local time (see [[#Tokens|Tokens]]).
 
 ## Views
 
@@ -325,7 +329,7 @@ There is no row until the first write, which creates it from the collection's
   rejected. Singleton ops on a collection without `singleton: true` fail.
 - **Read** with an ordinary rows binding: `valuePath: "first.waterings"` (or just
   `"waterings"`; a field named `count` is read with `"count"` too, see
-  [Delivery shapes](#delivery-shapes)). Before the first write an unfiltered binding (no `where`) still
+  [[#Delivery shapes|Delivery shapes]]). Before the first write an unfiltered binding (no `where`) still
   receives the `defaults` as `first`, with `count: 0`, so a label shows its
   starting value on first launch.
 - Every singleton op is one write transaction and the arithmetic runs inside the

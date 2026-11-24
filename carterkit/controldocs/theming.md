@@ -14,7 +14,7 @@ fields:
     type: color
     description: Header bar background
     summary: The colour of the top bar
-    does: Fills the header bar with this colour in place of the default glass.
+    does: Tints the glass header with this colour when the layout's own appearance.header gives none for the mode.
   - name: tabBarBackground
     type: color
     description: Tab bar background
@@ -53,7 +53,7 @@ fields:
     description: Named colours written once, referenced as $name in any colour field
     summary: Name your colours once
     does: Defines named colours that any colour field can reuse as a dollar-name reference.
-    changes: [{in: next, note: "primary, secondary, tertiary and neutral are colour roles: a colour or a {light, dark} pair that controls' colour slots draw with"}]
+    changes: [{in: "2.0.1", note: "primary, secondary, tertiary and neutral are colour roles: a colour or a {light, dark} pair that controls' colour slots draw with"}]
   - name: foregroundColor
     type: color
     description: Primary text
@@ -113,7 +113,7 @@ fields:
     type: string[]
     description: Header background gradient (2+ colours)
     summary: A blend of colours in the top bar
-    does: Fills the header bar with a gradient through the listed colours.
+    does: Tints the glass header with a gradient through the listed colours when the layout's own appearance.header gives none; it comes before headerBackground.
   - name: accentGradient
     type: string[]
     description: Accent gradient (2+ colours)
@@ -342,28 +342,28 @@ fields:
   - name: primary
     group: palette
     type: color
-    since: next
+    since: "2.0.1"
     description: Primary role colour, or a {light, dark} pair
     summary: Your main colour role
     does: Colours gauge arcs, button fills, chart lines and other highlights, and is the accent the app tints with. An older accentColor still reads as this colour.
   - name: secondary
     group: palette
     type: color
-    since: next
+    since: "2.0.1"
     description: Secondary role colour, or a {light, dark} pair
     summary: A second colour for two-tone controls
     does: "Colours a chart's second series and anything set to secondary; until you pick one, it is the primary."
   - name: tertiary
     group: palette
     type: color
-    since: next
+    since: "2.0.1"
     description: Tertiary role colour, or a {light, dark} pair
     summary: A third colour for series and accents
     does: "Colours a chart's third series and anything set to tertiary; until you pick one, it is the secondary."
   - name: neutral
     group: palette
     type: color
-    since: next
+    since: "2.0.1"
     description: Neutral role colour, or a {light, dark} pair
     summary: The quiet colour for tracks and ticks
     does: Colours labels, list text, tracks and grid lines; until you pick one, it is the text colour.
@@ -378,7 +378,7 @@ fields:
     type: color
     description: Header bar background (scheme override)
     summary: The colour of the top bar in this mode
-    does: When the app is in this block's mode, fills the header bar with this colour in place of the default glass.
+    does: When the app is in this block's mode, tints the glass header with this colour unless the layout's appearance.header gives one.
   - name: tabBarBackground
     group: schemeOverride
     type: color
@@ -486,7 +486,7 @@ fields:
     type: string[]
     description: Header background gradient (2+ colours) (scheme override)
     summary: A blend of colours in the top bar in this mode
-    does: When the app is in this block's mode, fills the header bar with a gradient through the listed colours.
+    does: When the app is in this block's mode, tints the glass header with a gradient through the listed colours unless the layout's appearance.header gives one.
   - name: accentGradient
     group: schemeOverride
     type: string[]
@@ -751,7 +751,7 @@ fields:
   - name: trackHeight
     group: progressBar
     min: 2
-    max: 30
+    max: 60
     step: 1
     type: number
     description: Track height
@@ -856,7 +856,7 @@ A `light` / `dark` block accepts: `pageBackground`, `pageBackgroundGradient`, `h
 | `tabBarBackground` | color | Tab bar fill |
 | `tabBarTint` | color | Tab bar icon tint |
 
-Header chrome lives in [[appearance]] (`appearance.header`), not the theme.
+The header's look lives in [[appearance]] (`appearance.header`); the theme's `headerBackground` and `headerBackgroundGradient` only tint the glass header when the layout gives no header colour of its own.
 
 ## Per-Type Sub-Themes
 

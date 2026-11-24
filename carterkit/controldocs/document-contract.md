@@ -70,7 +70,7 @@ the file still says what it says. Today there are two grammars:
 | `schemaVersion` | Grammar |
 |-----------------|---------|
 | `1` (or absent) | The inline form: every control carries its own position, span, theme and sync |
-| `2` | The sectioned form (see [Sectioned document](#sectioned-document)) |
+| `2` | The sectioned form (see [[#Sectioned document\|Sectioned document]]) |
 
 An app that meets a `schemaVersion` above the newest one it knows opens the file
 **read-only** (it renders what it can and never writes the file back), so an
@@ -111,7 +111,7 @@ at the top level of the layout and on any control or group:
   validator reports it as an error.
 - `extensions.editor` is reserved for the app's own editor state (the one key that
   is not reverse-DNS); it is left out of the document digest (see
-  [Provenance](#provenance-and-reserved-keys)).
+  [[#Provenance and reserved keys|Provenance]]).
 
 A key the app doesn't model and that is **not** inside `extensions` is a
 *core-key guess*: the app still tolerates it, but carterkit and the MCP warn

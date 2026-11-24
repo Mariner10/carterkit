@@ -18,9 +18,9 @@ io:
     field: compassConfig.pucks
     type: id
     says: the id of the puck you are aiming at
-    example: "Item 1"
+    example: "door"
     also: It sends after the needle stays within Tolerance of the puck for the Hold time; with a hold of 0 it sends at once. Each puck carries its own action
-    since: next
+    since: "2.0.1"
   - emits: place
     when: drop
     title: When you drop a puck
@@ -28,9 +28,9 @@ io:
     type: json
     tokens: {"item": "the puck's id", "x": "its place across the ring", "y": "its place down the ring", "bearing": "its bearing in degrees"}
     says: the puck you dropped and its new bearing
-    example: {"item": "Item 1", "x": 0, "y": 0, "bearing": 90}
+    example: {"item": "door", "x": 0, "y": 0, "bearing": 90}
     also: Only when Editable is on; a layout event with every puck follows
-    since: next
+    since: "2.0.1"
   - receives: value
     role: show
     type: number
@@ -38,7 +38,7 @@ io:
     says: a heading in degrees, 0 for north, turning clockwise
     reacts: the needle turns to it, and a puck fires when it is aimed at long enough
     example: 90
-    since: next
+    since: "2.0.1"
   - sample: 40
     next: 130
 states:
@@ -111,7 +111,7 @@ fields:
   - name: tint
     edit: color
     depth: surface
-    since: next
+    since: "2.0.1"
     title: Color
     tab: style
     type: color
@@ -183,39 +183,39 @@ fields:
     group: compassConfig
 themeFields:
   - use: accentColor
-    since: next
+    since: "2.0.1"
     does: Colors the needle when no Color is set, default a soft indigo.
   - use: tertiaryColor
-    since: next
+    since: "2.0.1"
     does: Colors the N, E, S and W letters when no letter color is set, default a dim white.
   - use: surfacePrimary
-    since: next
+    since: "2.0.1"
   - use: cornerRadius
-    since: next
+    since: "2.0.1"
   - use: borderColor
-    since: next
+    since: "2.0.1"
   - use: borderWidth
-    since: next
+    since: "2.0.1"
   - use: controlPadding
-    since: next
+    since: "2.0.1"
   - use: foregroundColor
-    since: next
+    since: "2.0.1"
 colorSlots:
   - slot: needle
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the needle
     does: Fills the needle; until the layout picks a color it follows the primary role.
   - slot: cardinal
     default: tertiaryColor
     alias: compassConfig.cardinalColor
-    since: next
+    since: "2.0.1"
     summary: The color of N, E, S and W
     does: Colors the four cardinal letters; until set it keeps the theme's tertiary text color.
   - slot: puck
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of the pucks
     does: Colors each puck that has no tint of its own; until set it follows the primary role.
 ---
@@ -229,7 +229,7 @@ thing to trigger it — no tapping. Pucks can be **dragged** around the ring to
 re-bearing them (firing pickup/place/layout), so the same control authors and runs.
 
 The first spatial (Pattern-3) drag control: puck placements ride a bearing coordinate
-([[CARSpatialPlacementState]]) and the whole ring speaks the [[actions]] convention.
+(see [[#Events]]) and the whole ring speaks the [[actions]] convention.
 
 ## Type
 `"compass"`
@@ -272,7 +272,7 @@ give it a real `span`. See [[grid-dimensions]].
 ## Events
 
 Puck **drag** fires `place` `{ item, x, y, bearing }` and `layout`
-`{ points: { id: {x,y,bearing} }, changed }` (see [[DragEventActions]]). Puck
+`{ points: { id: {x,y,bearing} }, changed }`. Puck
 **activation** fires that puck's own `action`.
 
 ## Examples

@@ -3,7 +3,7 @@ type: model3d
 label: 3D Model
 icon: cube
 category: display
-since: next
+since: "2.0.1"
 defaultSpan: [4, 4]
 addIntent: show
 pickerCategory: Media
@@ -22,8 +22,8 @@ io:
     says: how the model is turned (a quaternion or roll, pitch and yaw), where it sits, how big it is, which arrows to draw and any live points (a LiDAR sweep)
     reacts: the model eases to each new orientation every frame, the arrows redraw and new points replace the last frame's; keys a frame leaves out keep what is shown
     example: {"euler": [0, 20, 45]}
-    since: next
-  - sample: {"euler": [20, -15, 30], "vectors": [{"from": [0, 0, 0], "dir": [0, 0, 0.6], "label": "Item 1"}]}
+    since: "2.0.1"
+  - sample: {"euler": [20, -15, 30], "vectors": [{"from": [0, 0, 0], "dir": [0, 0, 0.6], "label": "Wind"}]}
     next: {"euler": [0, 30, 120]}
 states:
   - state: loading
@@ -192,6 +192,13 @@ fields:
     valueHelp: {"auto": "STL, LAS and XYZ are Z-up; USDZ and PLY (phone scans) are Y-up, as their tools write them", "y": "the file's Y axis points up", "z": "the file's Z axis points up"}
     valueTitles: {"auto": "Auto", "y": "Y up", "z": "Z up"}
     valueSymbols: {"auto": "wand.and.stars", "y": "arrow.up", "z": "arrow.up.square"}
+  - name: defaultValue
+    since: "2.0.1"
+    tab: data
+    type: object
+    description: The pose drawn before the first data arrives, written as the data itself (euler angles, vectors)
+    summary: The pose shown before data arrives
+    does: Draws the model in this pose until the first real data replaces it.
 themeFields:
   - use: cornerRadius
     does: "Rounds the card's corners from square (0) to 30 points."
@@ -216,12 +223,12 @@ colorSlots:
   - slot: model
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the model
     does: Paints the model (and points set to solid); until set it follows the neutral role when the palette sets one, else clay grey. A USDZ model and a coloured PLY keep their own colours.
   - slot: arrow
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of arrows with no color of their own
     does: Draws every arrow whose vector names no color; until set it follows the primary role, the accent.
 ---

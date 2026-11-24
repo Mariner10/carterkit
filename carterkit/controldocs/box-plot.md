@@ -19,8 +19,8 @@ io:
     from: [hub, mqtt, http, store, default]
     says: "a column of raw numbers per category (or ready-made quartile stats, which win when both are sent)"
     reacts: the boxes redraw from the new numbers; violins need the raw numbers
-    example: {"categories": ["Sample A", "Sample B"], "samples": [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6]]}
-    since: next
+    example: {"categories": ["Bedroom", "Office"], "samples": [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6]]}
+    since: "2.0.1"
   - emits: box
     when: tap
     title: When you tap a box
@@ -30,9 +30,9 @@ io:
     says: the tapped category's five-number summary (index, min, q1, median, q3, max) as JSON
     example: {"index": 0, "min": 1, "q1": 2, "median": 3, "q3": 4, "max": 5}
     also: Dragging with scrub on only moves the highlight; nothing sends until you tap
-    since: next
-  - sample: {"categories": ["Sample A", "Sample B", "Sample C"], "samples": [[1, 2, 3, 4, 5, 9], [2, 3, 4, 5, 6], [3, 4, 5, 6, 7, 8]]}
-    next: {"categories": ["Sample A", "Sample B", "Sample C"], "samples": [[2, 3, 4, 5, 6], [3, 4, 5, 6, 7], [1, 3, 5, 7, 9]]}
+    since: "2.0.1"
+  - sample: {"categories": ["Bedroom", "Office", "Kitchen"], "samples": [[1, 2, 3, 4, 5, 9], [2, 3, 4, 5, 6], [3, 4, 5, 6, 7, 8]]}
+    next: {"categories": ["Bedroom", "Office", "Kitchen"], "samples": [[2, 3, 4, 5, 6], [3, 4, 5, 6, 7], [1, 3, 5, 7, 9]]}
 fields:
   - name: haptic
     tab: action
@@ -77,10 +77,7 @@ fields:
     description: First-category color and palette seed
     summary: Main color
     does: Colors the first box and seeds the color of the others.
-  - name: formatValue
-    tab: data
-    type: string
-    description: Formatter for axis/readout numbers
+  - use: formatValue
     summary: How numbers are written
     does: Formats the axis labels and the median readout, e.g. as a unit or with fixed decimals.
   - name: boxAction
@@ -116,14 +113,14 @@ fields:
     under: boxStyle
     title: Box width
     tab: style
-    min: 0
+    min: 0.1
     max: 1
     step: 0.05
     type: number
     default: 0.55
     description: Box width as a fraction of the category slot
     summary: How wide the boxes are
-    does: Sets each box's width as a fraction (0 to 1) of its category slot; in violin mode it does nothing.
+    does: Sets each box's width as a fraction (0.1 to 1) of its category slot; in violin mode it does nothing.
     group: boxPlotConfig
   - name: colors
     edit: list
@@ -224,6 +221,12 @@ fields:
     summary: Bottom of the scale
     does: Pins the bottom of the value axis instead of fitting it to the data.
     group: boxPlotConfig
+  - use: animation
+    since: "2.0.1"
+    does: The boxes and whiskers ease to new data; instant redraws them at once.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the boxes take the whole card.
 themeFields:
   - use: cornerRadius
   - use: surfacePrimary
@@ -260,12 +263,12 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The box plot's own primary color
     does: Colors the first box, and every primary entry of the series colors; until the layout picks a color it follows the primary role.
   - slot: series
     default: [primary, secondary, tertiary, "#34C759", "#FF9500", "#FF6B6B", "#4D96FF", "#BF5AF2", "#FFD93D"]
-    since: next
+    since: "2.0.1"
     summary: The colors the boxes take in turn
     does: Gives boxes one, two, three and so on these colors in order unless the box plot colors list is set, and a color on a box in the data itself wins; secondary and tertiary join once a palette sets them.
 ---

@@ -18,9 +18,9 @@ io:
     field: config.target
     type: string
     says: the message text
-    example: "Sample A"
+    example: "Lights off"
     also: It goes to the MeshSocket peer named in Target, or to the whole channel when Target is empty
-    since: next
+    since: "2.0.1"
   - receives: lines
     role: show
     type: json
@@ -28,8 +28,8 @@ io:
     from: [hub]
     says: a reply broadcast with its text and an optional sender name
     reacts: the reply is added to the bottom of the conversation, shown under the sender name or the Target name
-    example: {"event": "chat_response", "text": "Sample A"}
-    since: next
+    example: {"event": "chat_response", "text": "Lights off"}
+    since: "2.0.1"
   - emits: action
     when: tap
     title: When you answer Claude or stop it
@@ -37,7 +37,7 @@ io:
     says: "a chat_action: approve (requestId, decision allow|deny|allow_session), stop, session_new, session_switch, session_rename, set_mode or history"
     example: {"msg_type": "chat_action", "chatId": "claude", "action": "approve", "requestId": "r1", "decision": "allow"}
     also: Assistant style only; it rides the channel broadcast like every chat frame
-    since: next
+    since: "2.0.1"
   - receives: transcript
     role: show
     type: json
@@ -45,11 +45,11 @@ io:
     from: [hub]
     says: "a hub's streamed reply text, step and approval updates (chat_update), session state (chat_state) and session list (chat_sessions)"
     reacts: the reply grows in place, cards change state, and the header, status strip and Stop button follow the session
-    example: {"msg_type": "chat_update", "chatId": "claude", "id": "a1", "append": "Sample A"}
-    since: next
+    example: {"msg_type": "chat_update", "chatId": "claude", "id": "a1", "append": "Lights off"}
+    since: "2.0.1"
   - sample: {"event": "chat_response", "name": "Hub", "text": "Door closed"}
     next: {"event": "chat_response", "name": "Hub", "text": "Build passed"}
-card: {"draws": "card", "padding": "0", "says": "The messages run to the card's edge: the header and the composer carry their own padding, so the card adds none until you set one.", "since": "next"}
+card: {"draws": "card", "padding": "0", "says": "The messages run to the card's edge: the header and the composer carry their own padding, so the card adds none until you set one.", "since": "2.0.1"}
 fields:
   - name: label
     edit: inline
@@ -105,7 +105,7 @@ fields:
     max: 500
     step: 1
     type: number
-    changes: [{in: next, note: "Up to 500; the assistant style keeps 200 by default"}]
+    changes: [{in: "2.0.1", note: "Up to 500; the assistant style keeps 200 by default"}]
     description: historyCount
     group: config
     summary: How many messages are kept
@@ -113,14 +113,14 @@ fields:
   - name: markdown
     type: bool
     default: true
-    since: next
+    since: "2.0.1"
     description: "Render markdown (bold, italic, code, links, lists, quotes, code blocks) in messages sent with format markdown (default true)."
     group: config
     summary: Shows formatting in replies
     does: Draws bold, italic, inline code, links, lists and code blocks with a Copy button in messages that carry markdown; off shows the raw text.
   - name: quickReplies
     type: string[]
-    since: next
+    since: "2.0.1"
     description: "One-tap replies shown as chips above the message box while it is empty."
     group: config
     summary: Ready-made replies to tap
@@ -145,7 +145,7 @@ fields:
     does: Shows animated typing dots while the other side is typing when on.
   - name: slashCommands
     type: object[]
-    since: next
+    since: "2.0.1"
     description: "Commands the message box suggests when you type \"/\": [{command, hint}]. A hub's chat_state adds its own."
     group: config
     summary: Commands offered when you type /
@@ -154,7 +154,7 @@ fields:
     type: enum
     values: [messages, assistant]
     default: messages
-    since: next
+    since: "2.0.1"
     description: "messages (bubbles both ways, the default) or assistant (a transcript for talking to an agent: full-width replies, activity and approval cards, sessions, Stop)."
     group: config
     summary: Chat bubbles or an assistant transcript
@@ -177,14 +177,14 @@ fields:
     does: Sends your messages to the named MeshSocket peer as a private companion chat; leave it empty to chat with the whole channel.
   - name: tint
     type: color
-    changes: [{in: next, note: "Fills your bubbles and colors the highlights (the bubble color slot)"}]
+    changes: [{in: "2.0.1", note: "Fills your bubbles and colors the highlights (the bubble color slot)"}]
     description: "Color of your bubbles and highlights; unset they follow the theme accent."
     group: config
     summary: The color of your messages
     does: Fills your message bubbles and colors names, reply marks and the send arrow; unset, the bubbles keep the theme's accent gradient.
 themeFields:
   - use: controlPadding
-    since: next
+    since: "2.0.1"
     does: Pads the chat inside its card (default 0, so messages run to the card edge).
   - use: cornerRadius
     summary: How round the card corners are
@@ -212,12 +212,12 @@ colorSlots:
   - slot: bubble
     default: primary
     alias: config.tint
-    since: next
+    since: "2.0.1"
     summary: The color of your messages
     does: Fills your message bubbles and colors names, reply marks, read ticks and the send arrow; until the layout picks a color the bubbles keep the theme's accent gradient and the marks follow the primary role.
   - slot: text
     default: neutral
-    since: next
+    since: "2.0.1"
     summary: The color of the message text
     does: Colors the words of incoming messages and the message box, the typing dots and the faint bar washes; until set it follows the neutral role, the text color.
 ---

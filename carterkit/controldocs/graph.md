@@ -18,9 +18,9 @@ io:
     field: graphConfig.nodeAction
     type: id
     says: the id of the node you tapped
-    example: "Item 1"
+    example: "Hub"
     also: A node's own tap behavior wins over this action
-    since: next
+    since: "2.0.1"
   - receives: nodes
     role: show
     type: json
@@ -28,10 +28,10 @@ io:
     from: [hub, mqtt, http, store, default]
     says: nodes, each with an id and an optional label, group, color and size, and edges joining two node ids
     reacts: the layout settles with the new nodes and lines; nodes that are gone fade out
-    example: {"nodes": [{"id": "Item 1"}, {"id": "Item 2"}], "edges": [{"from": "Item 1", "to": "Item 2"}]}
-    since: next
-  - sample: {"nodes": [{"id": "Item 1"}, {"id": "Item 2"}, {"id": "Item 3"}], "edges": [{"from": "Item 1", "to": "Item 2"}, {"from": "Item 1", "to": "Item 3"}]}
-    next: {"nodes": [{"id": "Item 1"}, {"id": "Item 2"}, {"id": "Item 3"}, {"id": "Item 4"}], "edges": [{"from": "Item 1", "to": "Item 2"}, {"from": "Item 1", "to": "Item 3"}, {"from": "Item 3", "to": "Item 4"}]}
+    example: {"nodes": [{"id": "Hub"}, {"id": "Lamp"}], "edges": [{"from": "Hub", "to": "Lamp"}]}
+    since: "2.0.1"
+  - sample: {"nodes": [{"id": "Hub"}, {"id": "Lamp"}, {"id": "Sensor"}], "edges": [{"from": "Hub", "to": "Lamp"}, {"from": "Hub", "to": "Sensor"}]}
+    next: {"nodes": [{"id": "Hub"}, {"id": "Lamp"}, {"id": "Sensor"}, {"id": "Switch"}], "edges": [{"from": "Hub", "to": "Lamp"}, {"from": "Hub", "to": "Sensor"}, {"from": "Sensor", "to": "Switch"}]}
 fields:
   - name: label
     edit: inline
@@ -176,7 +176,7 @@ fields:
     default: true
     description: Node glow effect
     summary: A soft halo behind each dot
-    does: "On draws a blurred glow behind every node; off leaves flat dots."
+    does: "On draws a blurred glow behind every node once the layout has settled; off leaves flat dots."
     group: graphConfig
   - name: glowRadius
     edit: scrub
@@ -363,6 +363,9 @@ fields:
     summary: How far you can zoom out and in
     does: "Sets the smallest and largest pinch zoom as [min, max], default [0.3, 3.0]."
     group: graphConfig
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the network takes the whole card.
 themeFields:
   - use: cornerRadius
     summary: How round the corners are
@@ -391,55 +394,55 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The graph's own primary color
     does: Colors the nodes until the node color is set; until a palette sets primary it keeps the graph's own blue (667EEA).
   - slot: node
     default: primary
     alias: graphConfig.nodeColor
-    since: next
+    since: "2.0.1"
     summary: The color of the dots
     does: Fills every node without a color or group color of its own; until set the nodes take the main color.
   - slot: highlight
     default: primary
     alias: graphConfig.nodeHighlightColor
-    since: next
+    since: "2.0.1"
     summary: The color of the dot you touch
     does: Fills the node you are dragging; until set it keeps its own color.
   - slot: border
     default: "#FFFFFF"
     alias: graphConfig.nodeBorderColor
-    since: next
+    since: "2.0.1"
     summary: The color of the node rings
     does: Colors the ring the node border width draws; white until set.
   - slot: edge
     default: neutral
     alias: graphConfig.edgeColor
-    since: next
+    since: "2.0.1"
     summary: The color of the lines
     does: Colors every edge without a color of its own; until set it follows the neutral role, the text color.
   - slot: particles
     default: neutral
     alias: graphConfig.particleColor
-    since: next
+    since: "2.0.1"
     summary: The color of the moving dots
     does: Colors the particles that run along the edges; until set they take the edge color.
   - slot: label
     default: secondaryColor
     alias: graphConfig.labelColor
-    since: next
+    since: "2.0.1"
     summary: The color of the node names
     does: Colors the labels beside the nodes; until set it keeps the theme's secondary text color.
   - slot: background
     default: neutral@0.06
     alias: graphConfig.backgroundColor
-    since: next
+    since: "2.0.1"
     summary: The color behind the graph
     does: Fills the plot area; until set it is a faint wash of the neutral role that follows the card's opacity.
   - slot: glow
     default: primary
     alias: graphConfig.glowColor
-    since: next
+    since: "2.0.1"
     summary: The color of the glow
     does: Colors the soft bloom behind the nodes; until a palette sets primary it keeps the graph's own blue (667EEA).
 ---

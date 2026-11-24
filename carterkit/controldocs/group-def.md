@@ -22,7 +22,7 @@ io:
     says: only what the action itself carries; the group adds no value
     example: "true"
     also: Fires only for a tap no child claims, and not when the group expands on tap
-    since: next
+    since: "2.0.1"
   - receives: none
 fields:
   - name: type
@@ -167,7 +167,7 @@ fields:
     does: Replaces the children whenever a broadcast with this event name arrives.
   - name: customize
     title: Phone edits
-    since: next
+    since: "2.0.1"
     tab: advanced
     type: object
     description: "On a dynamic group: none, look or arrange (or {mode, save}) for the deck it receives. The pushed layout's connection.customize is the ceiling; this can only narrow it. The phone's edits are an overlay re-applied on every deck, keyed <group id>/<child id> and <group id>#item."
@@ -240,8 +240,9 @@ fields:
     depth: hold
     under: trigger
     values: [fullScreen, sheet]
+    valueHelp: {"fullScreen": "the expanded group takes the whole display", "sheet": "a large card rises over the dimmed page"}
     default: fullScreen
-    type: string
+    type: enum
     description: "Where the expanded group lands (expand.style): the whole screen, or a large sheet over a dimmed page"
     summary: Full screen or a sheet
     does: "Full screen takes the whole display; a sheet rises as a large card over the dimmed page. Both close with the corner X or a drag down."
@@ -286,7 +287,7 @@ A visual container that clusters controls into a glass card with its own interna
 | `regular` | `{position, span}` or `{hidden: true}` | no | This group's cell on an iPad-width page |
 | `grid` | [[grid-dimensions]] | yes | Internal grid dimensions for this group's children; its `scale` draws them as miniatures (see [[#Scale]]); its `scroll: "horizontal"` makes a side strip (see [[#Side strip]]) |
 | `children` | [[child-definition]][] | yes | Controls and nested groups |
-| `dynamic` | string | no | Event name for [[dynamic-content\|runtime-injected children]] |
+| `dynamic` | string | no | Event name for [[#Dynamic Groups\|runtime-injected children]] |
 | `visible` | [[visibility\|VisibilityCondition]] | no | Show/hide based on another control's value |
 | `enabled` | [[visibility\|VisibilityCondition]] | no | Enable/disable every child; false dims the group and ignores touches |
 | `form` | [[form]] object | no | Make the group a form: its inputs write a draft, validated, written once by `submit` |
@@ -492,7 +493,7 @@ How the app puts a deck back together:
 - Use 1-based numbering. Before 1.2.6, the app reassembled `1`...`parts` only:
   1.2.5 drops part `0`, so a 0-based deck never completes on it. Send 0-based
   parts only to 1.2.6 and later.
-- Chunking applies to dynamic **groups** only. A [[dynamic-content|dynamic tab]]
+- Chunking applies to dynamic **groups** only. A [[layout-config|dynamic tab]]
   always arrives as one frame.
 
 A carterkit helper builds these frames for you once a release ships it:
@@ -503,10 +504,11 @@ relying on it; otherwise split the deck by hand.
 
 ## Pulse
 
-Set `pulse` to make the group flash a ring whenever a server event arrives —
+Set `pulse` to make the group flash a ring **(Pro)** whenever a server event arrives —
 a lightweight way to visualise live data landing in a group without wiring a
 control. The ring expands `outward` (e.g. data collected/leaving) or contracts
-`inward` (e.g. data arriving/stored), then fades. An optional `filter` narrows
+`inward` (e.g. data arriving/stored), then fades. With Reduce Motion on it
+flashes on the border and fades without moving. An optional `filter` narrows
 which payloads trigger it, matching keys the same way a [[sync]] filter does.
 
 | Field | Type | Description |
@@ -514,6 +516,9 @@ which payloads trigger it, matching keys the same way a [[sync]] filter does.
 | `event` | string | Server event that fires the pulse |
 | `color` | hex string | Ring colour (default: green `34C759`) |
 | `direction` | `"outward"` \| `"inward"` | Pulse direction (default: `outward`) |
+| `spread` | number, 0–1 | How far the ring travels: spread × 220 points on every edge (default `0.1`, about 22 points) |
+| `duration` | number, seconds | Length of one pulse (default `0.9`) |
+| `curve` | `snappy` / `smooth` / `bouncy` / `gentle` / `instant` | Easing of the ring (default `gentle`); see [[animations]] |
 | `filter` | object | Optional payload match, e.g. `{ "device": "thunk-app" }` |
 
 ```json
@@ -523,7 +528,7 @@ which payloads trigger it, matching keys the same way a [[sync]] filter does.
   "label": "Live GPS",
   "position": [0, 0],
   "grid": { "columns": 2, "rows": 2 },
-  "children": [],
+  "children": [{ "type": "label", "id": "gps-fix", "position": [0, 0], "span": [2, 2], "text": "Last fix 2 min ago" }],
   "pulse": { "event": "broadcast", "filter": { "msg_type": "iCloudListen" }, "direction": "outward", "color": "34C759" }
 }
 ```
@@ -623,5 +628,5 @@ repository.
 - [[grid-dimensions]] — Grid sizing
 - [[visibility]] — The `visible` and `enabled` fields
 - [[form]] — Draft, validate, submit
-- [[dynamic-content]] — Runtime injection
+- [[#Dynamic Groups]] — Runtime injection
 - [[theming]] — Theme & appearance system

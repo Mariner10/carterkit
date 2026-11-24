@@ -24,7 +24,10 @@ fields:
     summary: How many rows
     does: Divides the grid into this many rows, 1 to 50.
   - name: mode
-    type: string
+    type: enum
+    values: [{ value: grid, since: "2.0.1" }, { value: flow, since: "2.0.1" }]
+    default: grid
+    valueHelp: {"grid": "the true 2-D grid: each child takes a block of rows and columns", "flow": "the older layout that stacks children in row bands at their natural height"}
     description: "'grid' (2-D, default) or 'flow' (legacy row-banded)"
     summary: Grid or flow layout
     does: Chooses a true 2-D grid (the default) or the older flow layout that stacks children in row bands.
@@ -58,19 +61,28 @@ fields:
     summary: Shrink or grow the controls
     does: "Draws this grid's controls proportionally smaller or larger, 0.3 to 1.5; auto follows the group's shape, so a 1 by 5 group holding a 3 by 15 grid draws them at a third."
   - name: reflow
-    type: string
+    type: enum
+    values: [{ value: auto, since: "2.0.1" }, { value: stretch, since: "2.0.1" }]
+    default: auto
+    valueHelp: {"auto": "landscape doubles the columns and re-packs the children", "stretch": "landscape keeps the portrait cells and makes them wider"}
     description: "Landscape policy for a tab's grid: 'auto' (default; columns double and children re-pack) or 'stretch' (keep the portrait cells, wider)"
     summary: How landscape re-packs the tab
     does: Auto doubles the columns and re-packs the children in landscape; stretch keeps the portrait cells and makes them wider.
   - name: scroll
-    type: string
-    since: next
+    type: enum
+    values: [none, horizontal]
+    default: none
+    valueHelp: {"none": "the children fit inside the columns", "horizontal": "the children run past the right edge and the group scrolls sideways"}
+    since: "2.0.1"
     description: "'horizontal' lets the group hold more children than its columns and scroll them sideways; each child keeps its own span. 'vertical' is reserved"
     summary: Scroll the group sideways
     does: Lays the children out left to right past the right edge and scrolls the group sideways, instead of squeezing them into the columns.
   - name: snap
-    type: string
-    since: next
+    type: enum
+    values: [none, item, page]
+    default: none
+    valueHelp: {"none": "a scroll rests anywhere", "item": "a scroll rests on an item's start", "page": "a scroll advances one viewport at a time"}
+    since: "2.0.1"
     description: "With scroll: 'none' (default), 'item' (rest on an item's start) or 'page' (advance one viewport)"
     summary: Where scrolling comes to rest
     does: Makes a scrolling group settle on an item start or advance a whole viewport at a time; none lets it rest anywhere.
@@ -79,13 +91,15 @@ fields:
     max: 0.3
     step: 0.05
     type: number
-    since: next
+    since: "2.0.1"
     description: "With scroll: the fraction of the viewport (0 to 0.3) the neighbouring item shows; default 0"
     summary: How much of the next item shows
     does: Insets a scrolling group so a sliver of the neighbouring item peeks in, 0 to 0.3 of its width.
   - name: edge
-    type: string
-    since: next
+    type: enum
+    values: [soft, none]
+    valueHelp: {"soft": "items fade as they leave the group's bounds (the default when the group scrolls)", "none": "items are cut off at the bounds (the default otherwise)"}
+    since: "2.0.1"
     description: "'soft' fades items as they leave the group's own bounds, 'none' cuts them off. Default soft when scroll is set, none otherwise"
     summary: Soft edges
     does: Softens items at the group's own edge instead of cutting them off; Reduce Motion fades only.
@@ -95,7 +109,7 @@ fields:
     step: 1
     unit: pt
     type: number
-    since: next
+    since: "2.0.1"
     description: "With edge soft: the fade distance from the bound inward in points (default 28)"
     summary: How wide the soft edge is
     does: Sets how far in from the bound items start to fade, 0 to 80 points.

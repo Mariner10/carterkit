@@ -28,22 +28,22 @@ fields:
     type: object
     description: "Header bar style, e.g. {style: transparent}"
     summary: How the top bar looks
-    does: Styles the header bar as see-through, frosted or filled with a colour that extends into the status bar.
+    does: Tints the glass header with a colour or gradient for light and dark mode; without one it takes the theme's header colour, or stays clear glass.
   - name: backgroundImage
     type: object
-    description: "Page background image: {asset, blur, opacity}"
+    description: "Page background image: {url, asset, contentMode, blur, opacity, overlay}"
     summary: A picture behind everything
     does: Draws an image behind all controls on every tab, with optional blur, opacity and overlay.
   - name: backgroundAnimation
     type: object
-    description: "Animated page background: {style, colors, speed, intensity}"
+    description: "Animated page background: {style, colors, light, dark, speed, intensity, angle}"
     summary: A moving colour backdrop
     does: Animates the page background behind all controls with a hue shift, drifting gradient, aurora or pulse; an unknown style shows the plain page background.
-    since: next
+    since: "2.0.1"
   - name: edge
     type: enum
     values: [none, soft]
-    since: next
+    since: "2.0.1"
     description: "'soft' fades page-scroll content as it meets the screen edge; 'none' (default) leaves the page as it was"
     summary: Soft edges on page scroll
     does: Fades content at the top and bottom of a scrolling page instead of cutting it off; Reduce Motion fades only.
@@ -54,7 +54,7 @@ fields:
     step: 1
     unit: pt
     type: number
-    since: next
+    since: "2.0.1"
     description: "With edge soft: the fade distance from the screen edge inward in points (default 28)"
     summary: How wide the soft edge is
     does: Sets how far in from the screen edge content starts to fade, 0 to 80 points.
@@ -82,12 +82,12 @@ The `appearance` block on a [[layout-config|layout]] controls the app shell — 
 | `header` | object | transparent | Header bar style (see below) |
 | `backgroundImage` | object | — | Page background image (see below) |
 | `backgroundAnimation` | object | — | Animated page background (see below) |
-| `edge` | `none` / `soft` | `none` | `soft` fades page-scroll content at the screen edge (since: next) |
-| `edgeSize` | number | `28` | With `edge: soft`, fade distance in points (0-80) (since: next) |
+| `edge` | `none` / `soft` | `none` | `soft` fades page-scroll content at the screen edge (since: 2.0.1) |
+| `edgeSize` | number | `28` | With `edge: soft`, fade distance in points (0-80) (since: 2.0.1) |
 
 ## Header
 
-Omit `header` for a **transparent** bar — the page background shows through the bar and the status bar. Provide a color/gradient for a filled bar that **extends up into the status bar**.
+Omit `header` for the **clear glass** header: the page shows through it and behind the status bar. Give a color or gradient to **tint the glass**: the colour lies over the glass at about half strength, stays inside the header's capsule (it never reaches the status bar) and fades away as the header opens into its pane. A layout that gives no header colour for the current mode takes its theme's `headerBackgroundGradient`, then `headerBackground` ([[theming]]); `transparent` and `material` keep the glass clear even then.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -103,9 +103,11 @@ Omit `header` for a **transparent** bar — the page background shows through th
 }
 ```
 
-- **transparent** — no fill; seamless with the page. No divider.
-- **material** — frosted glass bar (stays within the safe area).
-- **color** — solid or gradient fill that bleeds into the status bar. If the active mode's fill is missing, it falls back to transparent.
+- **transparent** — clear glass, no tint; the page shows through. No divider.
+- **material** — on the glass header, the same as transparent: the capsule is glass already.
+- **color** — a solid or gradient tint over the glass capsule. If the active mode's fill is missing, the theme's header colour tints it instead, or the glass stays clear.
+
+Development builds also have the Header Lab's Classic and Three-Dot bars: there `material` is a frosted bar within the safe area, and `color` fills the whole bar up into the status bar.
 
 ## Background Image
 
@@ -131,7 +133,7 @@ An animated page background drawn behind all controls on every tab. An unknown o
 | `light` | color[] (2–6) | `colors` | Colours used in light mode |
 | `dark` | color[] (2–6) | `colors` | Colours used in dark mode |
 | `speed` | number, 0.1–4 | `1` | Speed multiplier; out-of-range values are clamped |
-| `intensity` | number, 0–1 | `0.6` | How strong the colour movement is; clamped |
+| `intensity` | number, 0–1 | `0.6` | How strongly the moving colours show over the page: from a quarter at `0` to full at `1` (the layer's opacity, not how far the colours move); clamped |
 | `angle` | number, degrees | `0` | Direction of the drift (`gradientDrift` only) |
 
 - **hueShift** — the colours slowly cycle in hue.
@@ -154,7 +156,7 @@ Always dark with a see-through header and light status bar text.
 ```
 
 ### Filled gradient header
-A colored header that follows light and dark mode and extends into the status bar.
+A tinted glass header that follows light and dark mode: a deep navy gradient in dark mode, a pale blue in light mode.
 ```json
 {
 "appearance": {

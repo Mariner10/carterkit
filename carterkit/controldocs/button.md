@@ -12,7 +12,7 @@ oneLiner: Tap it to make something happen
 aliases: [tap, press, click, trigger, action, send]
 addRank: 1
 starterPreset: {"label": "Button"}
-card: {"draws": "face", "says": "The button's face is its card: the Background chip's padding, corners, border and shadow shape the face, while its fill stays the style's and its padding the size's until you set one.", "since": "next"}
+card: {"draws": "face", "says": "The button's face is its card: the Background chip's padding, corners, border and shadow shape the face, while its fill stays the style's and its padding the size's until you set one.", "since": "2.0.1"}
 lookPresets: [{"id": "filled","name": "Filled","symbol": "capsule.fill","set": {"style": "filled"}},{"id": "outlined","name": "Outlined","symbol": "capsule","set": {"style": "outlined"}},{"id": "tinted","name": "Tinted","symbol": "capsule.lefthalf.filled","set": {"style": "tinted"}},{"id": "iconOnly","name": "Icon only","symbol": "circle.fill","set": {"style": "icon-only"}}]
 io:
   - emits: press
@@ -22,7 +22,7 @@ io:
     says: the button's current value if it follows one, else false
     example: "true"
     also: Holding it with Repeat while held on sends again on each repeat
-    since: next
+    since: "2.0.1"
   - receives: value
     role: show
     type: string
@@ -30,7 +30,7 @@ io:
     says: a state to show, matched against the button's value, icon and color maps
     reacts: the text, symbol and color switch to the matching entry, or to the default entry when none match; a new value never presses the button
     example: "true"
-    since: next
+    since: "2.0.1"
   - sample: "true"
     next: "false"
 fields:
@@ -102,13 +102,13 @@ fields:
   - name: haptic
     summary: "How the tap feels"
     does: "Plays the chosen buzz on the phone each time the button is pressed."
-    valueHelp: {"rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "light": "a faint tick", "medium": "a normal tap", "heavy": "a firm thump", "success": "a short double-tap for done", "warning": "a sharper alert buzz", "error": "a harsh triple buzz for failure", "selection": "a tiny click like scrolling a picker"}
-    valueTitles: {"rigid": "Rigid", "soft": "Soft", "light": "Light", "medium": "Medium", "heavy": "Heavy", "success": "Success", "warning": "Warning", "error": "Error", "selection": "Selection"}
-    valueSymbols: {"rigid": "square.fill", "soft": "cloud.fill", "light": "circle", "medium": "circle.fill", "heavy": "circle.inset.filled", "success": "checkmark.circle", "warning": "exclamationmark.triangle", "error": "xmark.octagon", "selection": "hand.tap"}
+    valueHelp: {"rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "light": "a faint tick", "medium": "a normal tap", "heavy": "a firm thump", "success": "a short double-tap for done", "warning": "a sharper alert buzz", "error": "a harsh triple buzz for failure", "selection": "a tiny click like scrolling a picker", "none": "no vibration"}
+    valueTitles: {"rigid": "Rigid", "soft": "Soft", "light": "Light", "medium": "Medium", "heavy": "Heavy", "success": "Success", "warning": "Warning", "error": "Error", "selection": "Selection", "none": "None"}
+    valueSymbols: {"rigid": "square.fill", "soft": "cloud.fill", "light": "circle", "medium": "circle.fill", "heavy": "circle.inset.filled", "success": "checkmark.circle", "warning": "exclamationmark.triangle", "error": "xmark.octagon", "selection": "hand.tap", "none": "nosign"}
     title: Vibration on tap
     tab: action
     type: enum
-    values: [light, medium, heavy, { value: rigid, since: next }, { value: soft, since: next }, success, warning, error, selection]
+    values: [light, medium, heavy, { value: rigid, since: "2.0.1" }, { value: soft, since: "2.0.1" }, success, warning, error, selection, { value: none, since: "2.0.1" }]
     default: medium
     description: Haptic feedback on press
   - name: repeatOnHold
@@ -188,7 +188,7 @@ colorSlots:
   - slot: fill
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the key
     does: Fills a filled or tinted key, and draws the label and outline of an outline or ghost key; a color map entry for the current value wins.
 ---
@@ -521,7 +521,7 @@ Tapping sends the normal action; holding runs a different one, here a full reset
 
 ## Related
 - [[shared-fields]] — Base fields
-- [[style-properties#Button Styles]] — Style variants
+- [[#Filled look (the default)|Looks]] — filled, outlined, ghost, tinted and icon-only
 - [[actions]] — Action definition
 - [[long-press]] — Long-press behavior
 - [[haptics]] — Haptic feedback

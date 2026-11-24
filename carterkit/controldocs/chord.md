@@ -19,8 +19,8 @@ io:
     from: [hub, mqtt, http, store, default]
     says: a name per group and a square grid of numbers, where row one column two is the flow from group one to group two
     reacts: arcs and ribbons resize to the new flows; a new set of labels redraws the ring
-    example: {"labels": ["Sample A", "Sample B"], "matrix": [[0, 3], [2, 0]]}
-    since: next
+    example: {"labels": ["Kitchen", "Hall"], "matrix": [[0, 3], [2, 0]]}
+    since: "2.0.1"
   - emits: arc
     when: tap
     title: When you tap an arc
@@ -28,11 +28,11 @@ io:
     fallback: action
     type: json
     says: the tapped group's label and total flow, as JSON
-    example: {"label": "Sample A", "total": 3}
+    example: {"label": "Kitchen", "total": 3}
     also: Dragging with scrub on only moves the spotlight; nothing sends until you tap
-    since: next
-  - sample: {"labels": ["Sample A", "Sample B", "Sample C"], "matrix": [[0, 5, 3], [5, 0, 1], [3, 1, 0]]}
-    next: {"labels": ["Sample A", "Sample B", "Sample C"], "matrix": [[0, 2, 4], [2, 0, 3], [4, 3, 0]]}
+    since: "2.0.1"
+  - sample: {"labels": ["Kitchen", "Hall", "Garage"], "matrix": [[0, 5, 3], [5, 0, 1], [3, 1, 0]]}
+    next: {"labels": ["Kitchen", "Hall", "Garage"], "matrix": [[0, 2, 4], [2, 0, 3], [4, 3, 0]]}
 fields:
   - name: haptic
     tab: action
@@ -65,10 +65,7 @@ fields:
     description: First-group color and palette seed
     summary: The main color
     does: Colors the first group and seeds the palette for the rest when no colors list is given.
-  - name: formatValue
-    tab: data
-    type: string
-    description: Formatter for group totals
+  - use: formatValue
     summary: How totals are written
     does: Formats the group total shown in the selection readout, for example as a number or percent.
   - name: arcAction
@@ -142,6 +139,12 @@ fields:
     summary: Show group names
     does: Writes each group's name around the outside of the ring; turn off to hide them.
     group: chordConfig
+  - use: animation
+    since: "2.0.1"
+    does: The arcs and ribbons ease to new data; instant redraws them at once.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the ring takes the whole card.
 themeFields:
   - use: cornerRadius
     summary: How round the corners are
@@ -180,12 +183,12 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The chord diagram's own primary color
     does: Colors the first group, and every primary entry of the series colors; until the layout picks a color it follows the primary role.
   - slot: series
     default: [primary, secondary, tertiary, "#34C759", "#FF9500", "#FF6B6B", "#4D96FF", "#BF5AF2", "#FFD93D"]
-    since: next
+    since: "2.0.1"
     summary: The colors the groups take in turn
     does: Gives groups one, two, three and so on these colors in order unless the chord colors list is set, and a color on a group in the data itself wins; secondary and tertiary join once a palette sets them.
 ---

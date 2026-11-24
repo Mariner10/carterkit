@@ -413,7 +413,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
       "icon": "calendar.badge.clock",
       "grid": {
         "columns": 4,
-        "rows": 7
+        "rows": 9
       },
       "children": [
         {
@@ -425,12 +425,12 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
             0
           ],
           "span": [
-            4,
+            5,
             4
           ],
           "grid": {
             "columns": 4,
-            "rows": 3
+            "rows": 4
           },
           "children": [
             {
@@ -441,7 +441,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "First Cycle",
@@ -468,7 +468,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
                 2
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Last Cycle",
@@ -491,7 +491,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               "type": "slider",
               "id": "gh-mist-duration",
               "position": [
-                1,
+                2,
                 0
               ],
               "span": [
@@ -522,7 +522,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               "type": "picker",
               "id": "gh-mist-zone",
               "position": [
-                2,
+                3,
                 0
               ],
               "span": [
@@ -564,7 +564,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
           "type": "slider",
           "id": "gh-vent-threshold",
           "position": [
-            4,
+            5,
             0
           ],
           "span": [
@@ -593,11 +593,11 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
           "type": "datePicker",
           "id": "gh-lights-off",
           "position": [
-            5,
+            6,
             0
           ],
           "span": [
-            1,
+            2,
             4
           ],
           "label": "Grow Lights Off",
@@ -619,7 +619,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
           "type": "colorPicker",
           "id": "gh-light-color",
           "position": [
-            6,
+            8,
             0
           ],
           "span": [

@@ -49,7 +49,7 @@ class ScopeControls:
         accordionMode: Literal['single', 'multi'] | None = None,
         expandedIndex: _Num | None = None,
         showChevron: _Bool | None = None,
-        panels: _Obj | None = None,
+        panels: _ObjList | None = None,
         containerAnimation: _Obj | None = None,
         defaultValue: _Num | None = None,
         **props: Any,
@@ -61,7 +61,7 @@ class ScopeControls:
             accordionMode (enum, default single): Whether one or many sections can be open. Does: Single keeps one section open at a time; multi lets any number stay open together. Values: single = opening a section closes the one that was open, multi = every section opens and closes on its own.
             expandedIndex (number, default 0): Section open on load (-1 = all collapsed). Does: Opens the section at this position on load, counting from 0; -1 starts with every section closed.
             showChevron (bool, default true): Show the disclosure chevron. Does: Shows or hides the arrow at the end of each heading; hidden leaves just the heading text.
-            panels (object): The panel groups this container pages through (group defs with children). Does: Each entry becomes one heading row that expands to show its own controls.
+            panels (object[]): The panel groups this container pages through (group defs with children). Does: Each entry becomes one heading row that expands to show its own controls.
             containerAnimation (object): Transition tuning, e.g. { profile, duration }. Does: Tunes the spring and speed of expanding and collapsing, e.g. profile smooth or duration 0.3 seconds.
             defaultValue (number): Initial open index (overrides expandedIndex; -1 = all collapsed). Does: Opens the section at this position on load (from 0) and wins over the open-on-load index; -1 starts all closed.
 
@@ -139,6 +139,8 @@ class ScopeControls:
         whiskers: Literal['tukey', 'minmax'] | None = None,
         yMax: _Num | None = None,
         yMin: _Num | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Spread: How a set of numbers spreads out
@@ -150,10 +152,10 @@ class ScopeControls:
             boxStyle (enum, default box): 'box' (box-and-whisker) or 'violin' (kernel density body). Does: Draws each category as a box-and-whisker or as a smooth violin-shaped density body. Values: box = a box with whiskers marking the quartiles and median, violin = a smooth shape showing where the samples cluster (needs raw samples).
             boxPlotConfig (object): Full configuration object (see BoxPlotConfig section). Does: Groups the options for axes, whiskers, colors, scrubbing and the tap action.
             tint (color, default #667eea): First-category color and palette seed. Does: Colors the first box and seeds the color of the others.
-            formatValue (string): Formatter for axis/readout numbers. Does: Formats the axis labels and the median readout, e.g. as a unit or with fixed decimals.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the axis labels and the median readout, e.g. as a unit or with fixed decimals.
             boxAction (object): boxAction. Does: Fires this action when you tap a box, passing its five-number summary as {{value}}.
             barCornerRadius (number, default 3): Box corner rounding. Does: Rounds the box corners from square (0) to 30 points; box mode only (violins ignore it).
-            boxWidth (number, default 0.55): Box width as a fraction of the category slot. Does: Sets each box's width as a fraction (0 to 1) of its category slot; in violin mode it does nothing.
+            boxWidth (number, default 0.55): Box width as a fraction of the category slot. Does: Sets each box's width as a fraction (0.1 to 1) of its category slot; in violin mode it does nothing.
             colors (string[]): Per-category color cycle. Does: Cycles through this list of colors, one per category, instead of the built-in palette.
             scrub (bool, default false): Drag sweeps the selection across categories with haptic ticks (readout only — the action still fires on tap). Does: Lets a drag sweep the selection across categories with a tick for each change; the action still fires only on tap.
             showGrid (bool, default true): Horizontal grid lines. Does: Shows or hides the horizontal grid lines behind the boxes.
@@ -164,11 +166,13 @@ class ScopeControls:
             whiskers (enum, default tukey): 'tukey' (1.5 × IQR fences + outlier dots) or 'minmax' (full range). Does: Sets whether the whiskers stop at the Tukey fences with outliers as dots, or stretch to the full range. Values: tukey = whiskers stop at 1.5 times the spread and farther values show as dots, minmax = whiskers reach the smallest and largest values with no outlier dots.
             yMax (number): Pin the value axis. Does: Pins the top of the value axis instead of fitting it to the data.
             yMin (number): Pin the value axis. Does: Pins the bottom of the value axis instead of fitting it to the data.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The boxes and whiskers ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the boxes take the whole card.
 
         Example:
             ui.box_plot('latency', position=[0, 0], span=[3, 4], label='Latency (ms)', boxPlotConfig={'boxAction': {'method': 'meshsocket', 'mode': 'broadcast', 'event': 'broadcast_request', 'payload': {'msg_type': 'inspect_region', 'stats': '{{value}}'}}}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'latency_samples'}, 'valuePath': 'regions'}])
         """
-        return self._ctl("boxPlot", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, boxStyle=boxStyle, boxPlotConfig=boxPlotConfig, tint=tint, formatValue=formatValue, boxAction=boxAction, barCornerRadius=barCornerRadius, boxWidth=boxWidth, colors=colors, scrub=scrub, showGrid=showGrid, showMean=showMean, showOutliers=showOutliers, showXAxis=showXAxis, showYAxis=showYAxis, whiskers=whiskers, yMax=yMax, yMin=yMin), props)
+        return self._ctl("boxPlot", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, boxStyle=boxStyle, boxPlotConfig=boxPlotConfig, tint=tint, formatValue=formatValue, boxAction=boxAction, barCornerRadius=barCornerRadius, boxWidth=boxWidth, colors=colors, scrub=scrub, showGrid=showGrid, showMean=showMean, showOutliers=showOutliers, showXAxis=showXAxis, showYAxis=showYAxis, whiskers=whiskers, yMax=yMax, yMin=yMin, animation=animation, hideLabel=hideLabel), props)
 
     def button(
         self, id: str | None = None, *,
@@ -193,7 +197,7 @@ class ScopeControls:
         size: Literal['compact', 'default', 'large'] | None = None,
         tint: _Str | None = None,
         hideLabel: _Bool | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         repeatOnHold: _Bool | None = None,
         valueMap: _Obj | None = None,
         iconMap: _Obj | None = None,
@@ -211,7 +215,7 @@ class ScopeControls:
             size (enum, default default): Size variant. Does: Scales the button's height and text between compact, normal and large. Values: compact = small and tight, for crowded grids, default = the normal size, large = tall and roomy, easy to hit.
             tint (color, default #667eea): Accent color. Does: Recolors the fill, border or text (per Look) to the chosen color.
             hideLabel (bool, default false): Show icon only. Does: When on, the label text disappears and only the symbol remains.
-            haptic (enum, default medium): Haptic feedback on press. Does: Plays the chosen buzz on the phone each time the button is pressed. Values: light = a faint tick, medium = a normal tap, heavy = a firm thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz for failure, selection = a tiny click like scrolling a picker.
+            haptic (enum, default medium): Haptic feedback on press. Does: Plays the chosen buzz on the phone each time the button is pressed. Values: light = a faint tick, medium = a normal tap, heavy = a firm thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz for failure, selection = a tiny click like scrolling a picker, none = no vibration.
             repeatOnHold (bool, default false): Keep firing the action while held, using the system repeat behavior (ignored when longPressAction/longPressGroup is set). Does: Holding the button refires its action repeatedly, speeding up the longer you hold.
             valueMap (object): Synced value → button text ("default" catches the rest). Does: Replaces the label with the text matching the synced value, e.g. true shows Pause.
             iconMap (object): Synced value → SF Symbol name (swaps with the native replace effect). Does: Swaps the symbol to the one matching the synced value, with a replace animation.
@@ -248,7 +252,7 @@ class ScopeControls:
         torch: _Bool | None = None,
         snapshot: _Bool | None = None,
         snapshotAction: _Obj | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         icon: _Str | None = None,
         snapshotQuality: _Num | None = None,
         snapshotMaxDimension: _Num | None = None,
@@ -267,7 +271,7 @@ class ScopeControls:
             torch (bool, default true): Show a torch toggle while scanning. Does: Shows a torch toggle in the viewfinder while scanning.
             snapshot (bool, default false): Show a shutter button (implied when snapshotAction is set). Does: Shows a shutter button that takes a photo while the camera is running.
             snapshotAction (object): Action fired on the shutter with {{image}}, {{width}}, {{height}}; falls back to action when omitted. Does: Runs this command with the photo each time the shutter is pressed.
-            haptic (enum, default light): Haptic played when a code or text is sent. Does: Plays this haptic on the phone each time a detection is sent. Values: light = a faint tick, medium = a normal tap, heavy = a firm thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz, selection = a tiny click like scrolling a picker.
+            haptic (enum, default light): Haptic played when a code or text is sent. Does: Plays this haptic on the phone each time a detection is sent. Values: light = a faint tick, medium = a normal tap, heavy = a firm thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz, selection = a tiny click like scrolling a picker, none = no vibration.
             icon (string): SF Symbol on the Tap to Start card. Does: Draws this SF Symbol on the Tap to Start card instead of the camera glyph.
             snapshotQuality (number, default 0.6): JPEG quality 0–1 (auto-lowered to fit the mesh frame budget). Does: Sets the photo's JPEG quality from 0 to 1; it is lowered automatically if the photo is too big to send.
             snapshotMaxDimension (number, default 1280): Longest snapshot edge in pixels. Does: Caps the photo's longest side, 240 to 4096 pixels.
@@ -348,7 +352,7 @@ class ScopeControls:
         fallback: Any = None,
         itemTemplate: _Obj | None = None,
         cardColumns: _Num | None = None,
-        cardStyle: _Str | None = None,
+        cardStyle: Literal['tile', 'glass', 'hero'] | None = None,
         categoryField: _Str | None = None,
         itemSpacing: _Num | None = None,
         search: _Str | None = None,
@@ -361,8 +365,8 @@ class ScopeControls:
         Fields:
             itemTemplate (object): A group definition ({grid, children}) drawn once per card; {{item.<field>}} in its children is replaced from that row. With grid.scale auto a card whose group is 1x5 holding a 3x15 inner grid draws its children at 1/3. Absent: the docs-browser card. Does: Lays out each card as its own small grid of controls filled in from that row; the inner grid shrinks to fit the card.
             cardColumns (number): Cards side by side, 1-3 (default: 1 for the docs browser, else as many as the width fits). Does: Sets one to three columns of cards.
-            cardStyle (string, default tile): The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols; the template controls and bindings stay. Does: Switches every card between the tile, glass and hero looks. Values: tile, glass, hero.
-            categoryField (string): The row field cards are grouped under, with a header per value (docs browser: group). Does: Puts a header above each run of cards that share this field.
+            cardStyle (enum, default tile): The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols (an image that names its own colour, its tint, keeps it); the template controls and bindings stay. Does: Switches every card between the tile, glass and hero looks. Values: tile = a solid tinted card, a small symbol top left and the name bottom left, glass = a translucent card with a light rim, the symbol centred and the name under it, hero = a tall card, a large symbol on a gradient and the name over a scrim.
+            categoryField (string): The row field cards are grouped under, with a header per value (docs browser: group). A header keeps the value's words, raising only a lowercase first letter (due today reads Due today). Does: Puts a header above each run of cards that share this field.
             itemSpacing (number, default 8): Points between cards (0-64). Does: Widens or tightens the space between cards.
             search (string, default builtin): builtin: the list's own search box (default for old layouts); none: no filtering; or the id of a search box control that filters this list. Does: Points the cards at their own box, at none, or at a separate search box control. Values: builtin, none.
             placeholder (string, default Search): Placeholder text shown in the search field while it is empty (default: Search). Does: Replaces the grey word shown in the search box until you type, e.g. Search models.
@@ -395,7 +399,7 @@ class ScopeControls:
         carouselStyle: Literal['glass', 'translucent', 'liquidGlass'] | None = None,
         autoAdvance: _Num | None = None,
         loop: _Bool | None = None,
-        panels: _Obj | None = None,
+        panels: _ObjList | None = None,
         itemsFrom: _Str | None = None,
         itemTemplate: _Obj | None = None,
         containerAnimation: _Obj | None = None,
@@ -412,7 +416,7 @@ class ScopeControls:
             carouselStyle (enum, default glass): Panel chrome style. Does: Chooses the page card material: standard glass, a see-through tint, or liquid glass. Values: glass = the standard frosted glass card, translucent = a lighter see-through card, liquidGlass = the liquid glass material.
             autoAdvance (number, default 0): Seconds between auto-advances (0 = off). Does: Moves to the next page every this many seconds (0 to 60); 0 keeps it manual.
             loop (bool, default false): Wrap past the first/last page. Does: On, swiping past the last page returns to the first and the reverse; off, the ends resist with a rubber-band.
-            panels (object): The panel groups this container pages through (group defs with children). Does: Supplies the list of pages; each group definition becomes one swipeable page holding its own controls.
+            panels (object[]): The panel groups this container pages through (group defs with children). Does: Supplies the list of pages; each group definition becomes one swipeable page holding its own controls.
             itemsFrom (string): Id of the list control the hub fills with the items to page through. Does: Draws one page per row the named list control holds, each from the carousel's itemTemplate with its {{item.field}} filled in; with no items yet the static pages stay.
             itemTemplate (object): The page drawn for every hub item (a group whose controls use {{item.field}}). Does: Sets the page layout repeated for each item named by itemsFrom; its controls read {{item.field}} from that item.
             containerAnimation (object): Transition tuning, e.g. { profile, duration }. Does: Tunes the page transition: motion profile, duration, bounce and the side or stack shape in coverflow and deck.
@@ -478,10 +482,12 @@ class ScopeControls:
         name: _Str | None = None,
         type: Literal['bar', 'line', 'area', 'scatter', 'histogram', 'waterfall'] | None = None,
         color: _Str | None = None,
-        values: Any | None = None,
+        values: _Arr | None = None,
         points: _Arr | None = None,
-        sizes: Any | None = None,
-        totals: Any | None = None,
+        sizes: _Arr | None = None,
+        totals: _Arr | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Chart: Lines or bars over time
@@ -492,7 +498,7 @@ class ScopeControls:
             label (string): Header label above the chart. Does: Shows this text at the top left of the chart; the selected reading appears beside it.
             chartConfig (object): Full configuration object (see ChartConfig section). Does: Groups the axis, series, streaming and tap options below; any entry left out uses its default.
             tint (color, default #667eea): First-series color and palette seed. Does: Colors the first series and seeds the colors of the rest, as any hex color.
-            formatValue (string): Formatter for axis/readout numbers (see control-def). Does: Formats the axis labels and the selection readout, for example with units or fixed decimals.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the axis labels and the selection readout, for example with units or fixed decimals.
             barCornerRadius (number, default 3): Bar corner rounding. Does: Rounds the corners of every bar from square (0) to 30 points.
             defaultType (enum, default bar): Drawing type for every series that sets no type of its own. Does: Draws each series that has no type of its own as this kind; a series with its own type keeps it. Values: bar = vertical bars, line = a line joining the points, area = a line with the space beneath it filled, scatter = loose dots at x and y positions, histogram = raw samples grouped into frequency bars, waterfall = bars that step up and down from a running level.
             bins (number): Bin count for histogram series. Does: Splits the histogram samples into 1 to 50 bars; left unset it uses about the square root of the sample count.
@@ -526,15 +532,17 @@ class ScopeControls:
             name (string): Legend name and append routing key. Does: Labels the series in the legend and is the key a streamed append uses to find it.
             type (enum, default bar): Series drawing type, matched by a switch in CARChart (anything else draws as bar); mix bar, line, area and scatter freely. Does: Draws that series as bars, a line, a filled area, dots, binned bars or a waterfall; series of different kinds share one chart. Values: bar = vertical bars, line = a line joining the points, area = a line with the space beneath it filled, scatter = loose dots at x and y positions, histogram = raw samples grouped into frequency bars, waterfall = bars that step up and down from a running level.
             color (color): Series colour (hex); wins over chartConfig.colors. Does: Paints that series in this hex color, overriding the color list.
-            values (number[]): Y values at implicit x = 0, 1, 2 (aligned with categories); null is a gap. Histogram - raw samples to bin; waterfall - signed deltas. Does: Gives the height at each position in order lined up with the categories; null leaves a gap.
+            values (array): Y values at implicit x = 0, 1, 2 (aligned with categories); null is a gap. Histogram - raw samples to bin; waterfall - signed deltas. Does: Gives the height at each position in order lined up with the categories; null leaves a gap.
             points (array): Explicit [x, y] pairs for scatter or unevenly sampled series. Does: Places each mark at its own x and y pair, for scatter or unevenly spaced data.
-            sizes (number[]): Per-point size multipliers (bubble scatter). Does: Scales each scatter dot by the matching multiplier, so 2 draws twice the normal size.
-            totals (number[]): Waterfall only: indices drawn as running totals from zero. Does: Draws the bars at these positions as running totals from zero instead of changes.
+            sizes (array): Per-point size multipliers (bubble scatter). Does: Scales each scatter dot by the matching multiplier, so 2 draws twice the normal size.
+            totals (array): Waterfall only: indices drawn as running totals from zero. Does: Draws the bars at these positions as running totals from zero instead of changes.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: Lines, bars and points ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the chart takes the whole card.
 
         Example:
             ui.chart('cpu-chart', position=[0, 0], span=[3, 4], label='CPU / GPU', chartConfig={'showLegend': True, 'smooth': True, 'maxPoints': 60}, defaultValue='{"series":[{"name":"CPU","type":"area","values":[42,51,38,64,55]},{"name":"GPU","type":"line","values":[20,34,28,41,36]}]}', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'telemetry'}, 'valuePath': 'chart'}])
         """
-        return self._ctl("chart", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, chartConfig=chartConfig, tint=tint, formatValue=formatValue, barCornerRadius=barCornerRadius, defaultType=defaultType, bins=bins, colors=colors, datumAction=datumAction, horizontal=horizontal, lineWidth=lineWidth, glowRadius=glowRadius, lineCap=lineCap, maxPoints=maxPoints, history=history, hub=hub, series=series, ranges=ranges, default=default, limit=limit, negativeColor=negativeColor, pointSize=pointSize, positiveColor=positiveColor, scrub=scrub, showGrid=showGrid, showLegend=showLegend, showValues=showValues, showXAxis=showXAxis, showYAxis=showYAxis, smooth=smooth, stacked=stacked, totalColor=totalColor, yMax=yMax, yMin=yMin, name=name, type=type, color=color, values=values, points=points, sizes=sizes, totals=totals), props)
+        return self._ctl("chart", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, chartConfig=chartConfig, tint=tint, formatValue=formatValue, barCornerRadius=barCornerRadius, defaultType=defaultType, bins=bins, colors=colors, datumAction=datumAction, horizontal=horizontal, lineWidth=lineWidth, glowRadius=glowRadius, lineCap=lineCap, maxPoints=maxPoints, history=history, hub=hub, series=series, ranges=ranges, default=default, limit=limit, negativeColor=negativeColor, pointSize=pointSize, positiveColor=positiveColor, scrub=scrub, showGrid=showGrid, showLegend=showLegend, showValues=showValues, showXAxis=showXAxis, showYAxis=showYAxis, smooth=smooth, stacked=stacked, totalColor=totalColor, yMax=yMax, yMin=yMin, name=name, type=type, color=color, values=values, points=points, sizes=sizes, totals=totals, animation=animation, hideLabel=hideLabel), props)
 
     def chat(
         self, id: str | None = None, *,
@@ -625,6 +633,8 @@ class ScopeControls:
         ribbonOpacity: _Num | None = None,
         scrub: _Bool | None = None,
         showLabels: _Bool | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Connections: How things connect to each other
@@ -635,18 +645,20 @@ class ScopeControls:
             label (string): Header label above the diagram. Does: Shows this text as the header above the diagram, with the selected group's readout beside it.
             chordConfig (object): Full configuration object (see ChordConfig section). Does: Groups the arc, ribbon, color and action settings for the diagram; every part is optional.
             tint (color, default #667eea): First-group color and palette seed. Does: Colors the first group and seeds the palette for the rest when no colors list is given.
-            formatValue (string): Formatter for group totals. Does: Formats the group total shown in the selection readout, for example as a number or percent.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the group total shown in the selection readout, for example as a number or percent.
             arcAction (object): arcAction. Does: Runs this action when you tap an arc; the value sent is the group's label and total.
             colors (string[]): Group color cycle (payload colors wins). Does: Colors the arcs in order and repeats the list if there are more groups; colors in the data take priority.
             pad (number, default 2.5): Degrees of breathing room between arcs. Does: Leaves this many degrees of empty space between neighbouring arcs, from 0 to 20 (default 2.5).
             ribbonOpacity (number, default 0.4): Ribbon opacity (selection brightens involved ribbons). Does: Sets how opaque the ribbons are from 0 to 1 (default 0.4); ribbons of the selected group brighten.
             scrub (bool, default false): Drag around the ring sweeps the spotlight arc-to-arc like a dial, with haptic ticks (the action still fires on tap). Does: When on, dragging around the ring moves the spotlight from group to group with a tick at each one; tapping still runs the action.
             showLabels (bool, default true): Group names around the rim. Does: Writes each group's name around the outside of the ring; turn off to hide them.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The arcs and ribbons ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the ring takes the whole card.
 
         Example:
             ui.chord('mesh-traffic', position=[0, 0], span=[3, 3], label='Calls/min', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'mesh_matrix'}, 'valuePath': 'chord'}])
         """
-        return self._ctl("chord", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, chordConfig=chordConfig, tint=tint, formatValue=formatValue, arcAction=arcAction, colors=colors, pad=pad, ribbonOpacity=ribbonOpacity, scrub=scrub, showLabels=showLabels), props)
+        return self._ctl("chord", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, chordConfig=chordConfig, tint=tint, formatValue=formatValue, arcAction=arcAction, colors=colors, pad=pad, ribbonOpacity=ribbonOpacity, scrub=scrub, showLabels=showLabels, animation=animation, hideLabel=hideLabel), props)
 
     def color_picker(
         self, id: str | None = None, *,
@@ -770,7 +782,7 @@ class ScopeControls:
         label: _Str | None = None,
         tint: _Str | None = None,
         defaultValue: _Str | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         hideLabel: _Bool | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         confirm: _Bool | None = None,
@@ -787,13 +799,13 @@ class ScopeControls:
             label (string): Display label. Does: Writes this text next to the date or time field.
             tint (color, default #667eea): Accent color. Does: Colors the selected day and highlights in the picker with this color.
             defaultValue (string): Initial ISO 8601 date string. Does: Starts the picker on this ISO 8601 moment when the layout first appears.
-            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a new date or time is chosen. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thud, rigid = a firm sharp click, soft = a gentle cushioned tap, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error, selection = the faint tick of picking an item.
+            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a new date or time is chosen. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thud, rigid = a firm sharp click, soft = a gentle cushioned tap, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error, selection = the faint tick of picking an item, none = no vibration.
             hideLabel (bool, default false): Hide the label. Does: Hides the label text above the control.
             animation (enum): Motion profile for value changes. Does: Sets how the control transitions when the value changes, from instant swap to a soft glide. Values: smooth = an even natural transition, snappy = a quick firm change, bouncy = overshoots slightly then settles, gentle = a slow soft change, instant = swaps with no transition.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after each local write.
 
         Example:
-            ui.date_picker('alarm-time', position=[0, 0], span=[1, 2], datePickerMode='time', datePickerStyle='compact', label='Wake Up', action={'method': 'meshsocket', 'mode': 'broadcast', 'event': 'broadcast_request', 'payload': {'msg_type': 'set_alarm', 'time': '{{value}}'}})
+            ui.date_picker('alarm-time', position=[0, 0], span=[2, 2], datePickerMode='time', datePickerStyle='compact', label='Wake Up', action={'method': 'meshsocket', 'mode': 'broadcast', 'event': 'broadcast_request', 'payload': {'msg_type': 'set_alarm', 'time': '{{value}}'}})
         """
         return self._ctl("datePicker", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, datePickerStyle=datePickerStyle, datePickerMode=datePickerMode, dateMin=dateMin, dateMax=dateMax, label=label, tint=tint, defaultValue=defaultValue, haptic=haptic, hideLabel=hideLabel, animation=animation, confirm=confirm), props)
 
@@ -853,7 +865,7 @@ class ScopeControls:
         fallback: Any = None,
         flipTrigger: Literal['tap', 'longPress'] | None = None,
         flipAxis: Literal['horizontal', 'vertical'] | None = None,
-        panels: _Obj | None = None,
+        panels: _ObjList | None = None,
         containerAnimation: _Obj | None = None,
         defaultValue: _Num | None = None,
         **props: Any,
@@ -864,7 +876,7 @@ class ScopeControls:
         Fields:
             flipTrigger (enum, default tap): Gesture that advances to the next face. Does: Chooses whether a tap or a long press turns the card to its next face. Values: tap = a quick tap flips the card, longPress = press and hold to flip, so taps reach controls on the face.
             flipAxis (enum, default horizontal): Axis the card rotates around. Does: Turns the card left-to-right around a vertical axis or top-to-bottom around a horizontal one. Values: horizontal = spins left to right like a page of a book, vertical = tips top to bottom like a notepad.
-            panels (object): The panel groups this container pages through (group defs with children). Does: Lists the faces the card flips through, each a group with its own controls.
+            panels (object[]): The panel groups this container pages through (group defs with children). Does: Lists the faces the card flips through, each a group with its own controls.
             containerAnimation (object): Transition tuning, e.g. { profile, duration }. Does: Tunes the flip motion, such as speed, bounce and 3D depth.
             defaultValue (number, default 0): Initial face index. Does: Picks the face shown at start, counting from 0.
 
@@ -905,6 +917,8 @@ class ScopeControls:
         showToday: _Bool | None = None,
         step: _Num | None = None,
         taskAction: _Obj | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Timeline: Tasks laid out over time
@@ -926,11 +940,13 @@ class ScopeControls:
             showToday (bool, default true): Dashed 'now' line (date timelines only). Does: Draws a dashed line at the current time on date-based timelines; number timelines never show it.
             step (number, default 0.05): Progress snap while dragging. Does: Rounds dragged progress to multiples of this size (0.05 is 5 percent steps), with a tick at each notch.
             taskAction (object): taskAction. Does: The action fired when a task is tapped or a progress drag ends; {{value}} carries the task as JSON.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The task bars ease to new dates and progress; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the timeline takes the whole card.
 
         Example:
             ui.gantt('sprint', position=[0, 0], span=[3, 4], label='Sprint 12', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'sprint_plan'}, 'valuePath': 'gantt'}])
         """
-        return self._ctl("gantt", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, ganttConfig=ganttConfig, tint=tint, barCornerRadius=barCornerRadius, colors=colors, editable=editable, rowHeight=rowHeight, scrub=scrub, showAxis=showAxis, showGrid=showGrid, showProgress=showProgress, showToday=showToday, step=step, taskAction=taskAction), props)
+        return self._ctl("gantt", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, ganttConfig=ganttConfig, tint=tint, barCornerRadius=barCornerRadius, colors=colors, editable=editable, rowHeight=rowHeight, scrub=scrub, showAxis=showAxis, showGrid=showGrid, showProgress=showProgress, showToday=showToday, step=step, taskAction=taskAction, animation=animation, hideLabel=hideLabel), props)
 
     def gauge(
         self, id: str | None = None, *,
@@ -971,13 +987,15 @@ class ScopeControls:
         forecastRate: _Num | None = None,
         unit: _Str | None = None,
         unitOne: _Str | None = None,
+        formatValue: _Str | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Dial: A number on a dial, from low to high
         (catalog type `gauge`)
 
         Fields:
-            animation (enum): Motion profile for value changes. Does: The needle or arc eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The needle or arc eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
             min (number, default 0): Minimum value. Does: The value shown at the empty end of the arc, in the gauge's unit (e.g. 0).
             max (number, default 100): Maximum value. Does: The value shown at the full end of the arc; readings at or above it fill the arc completely.
             gaugeStyle (enum, default half): Shorthand: half = 180° arc, full = 360° circle. Does: Switches between a wide 180° half dial and a 360° square ring. Values: half = a half-circle dial that is wide and short, full = a closed ring that is square.
@@ -999,11 +1017,13 @@ class ScopeControls:
             forecastRate (number): Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Keeps moving the dial by this much per second, -1000 to 1000, from the last real reading.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). The readout converts to the device locale (°C → °F in the US); min, max and segments stay in this unit, so the arc is the same everywhere. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 70.7°F in the US.
             unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Writes the dial's number in this format, for example decimal:1 or suffix:°C.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the dial takes the whole card.
 
         Example:
             ui.gauge('cpu-temp', position=[0, 0], min=30, max=100, gaugeStyle='half', label='CPU Temp', icon='thermometer.medium', segments=[{'limit': 60, 'color': '#34C759'}, {'limit': 80, 'color': '#FF9500'}, {'limit': 100, 'color': '#FF3B30'}], sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'device': 'server'}, 'valuePath': 'cpu_temp'}])
         """
-        return self._ctl("gauge", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, gaugeStyle=gaugeStyle, glowRadius=glowRadius, lineCap=lineCap, segments=segments, colorBlend=colorBlend, tint=tint, label=label, icon=icon, step=step, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne), props)
+        return self._ctl("gauge", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, gaugeStyle=gaugeStyle, glowRadius=glowRadius, lineCap=lineCap, segments=segments, colorBlend=colorBlend, tint=tint, label=label, icon=icon, step=step, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne, formatValue=formatValue, hideLabel=hideLabel), props)
 
     def graph(
         self, id: str | None = None, *,
@@ -1056,6 +1076,7 @@ class ScopeControls:
         showParticles: _Bool | None = None,
         velocityDecay: _Num | None = None,
         zoomRange: _Obj | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Network: Dots joined by lines
@@ -1076,7 +1097,7 @@ class ScopeControls:
             edgeOpacity (number, default 0.4): Edge line opacity (0-1). Does: Sets line opacity from 0 (invisible) to 1 (solid); the default 0.4 keeps lines soft.
             edgeWidth (number, default 1.0): Edge line width. Does: Sets the line thickness in points, 0.5 to 12; an edge can override it.
             glowColor (color): Glow color. Does: Tints the glow behind nodes with this hex color; it only shows while glow is on.
-            glowEnabled (bool, default true): Node glow effect. Does: On draws a blurred glow behind every node; off leaves flat dots.
+            glowEnabled (bool, default true): Node glow effect. Does: On draws a blurred glow behind every node once the layout has settled; off leaves flat dots.
             glowRadius (number, default 6.0): Glow blur radius. Does: Sets the glow blur in points, 0 to 30; larger values spread a softer, wider halo.
             groupColors (object): groupColors. Does: Maps group names to hex colors so nodes whose group matches are filled with that color.
             interactive (bool, default true): Allow pan and zoom. Does: On lets a drag move the canvas and a pinch zoom it; off freezes the view.
@@ -1096,11 +1117,12 @@ class ScopeControls:
             showParticles (bool, default false): Animated particles travelling along edges. Does: On animates small particles running along the edges; off leaves the lines still.
             velocityDecay (number, default 0.6): Velocity decay rate (0-1, lower = faster settling). Does: Sets how quickly dot speed fades, 0 to 1; lower values let the layout come to rest sooner.
             zoomRange (object): Pinch zoom limits. Does: Sets the smallest and largest pinch zoom as [min, max], default [0.3, 3.0].
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the network takes the whole card.
 
         Example:
             ui.graph('network-topology', position=[0, 0], span=[4, 4], label='Network Topology', graphConfig={'nodeColor': '#667eea', 'nodeSize': 10, 'nodeBorderWidth': 1.5, 'nodeBorderColor': '#FFFFFF', 'edgeColor': '#FFFFFF', 'edgeWidth': 1.0, 'edgeOpacity': 0.3, 'edgeCurved': True, 'showLabels': True, 'labelColor': '#AAAAAA', 'labelSize': 9, 'repulsionForce': 120, 'attractionForce': 0.015, 'centerForce': 0.03, 'damping': 0.85, 'velocityDecay': 0.5, 'interactive': True, 'draggable': True, 'zoomRange': [0.5, 2.5], 'backgroundColor': '#0A0A1A', 'glowEnabled': True, 'glowRadius': 8, 'glowColor': '#667eea', 'groupColors': {'hub': '#FF6B6B', 'bridge': '#FFD93D', 'device': '#6BCB77', 'mobile': '#4D96FF'}}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'network_graph'}, 'valuePath': 'graph_data'}])
         """
-        return self._ctl("graph", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, graphConfig=graphConfig, tint=tint, attractionForce=attractionForce, backgroundColor=backgroundColor, centerForce=centerForce, contentEvent=contentEvent, damping=damping, draggable=draggable, edgeColor=edgeColor, edgeCurved=edgeCurved, edgeOpacity=edgeOpacity, edgeWidth=edgeWidth, glowColor=glowColor, glowEnabled=glowEnabled, glowRadius=glowRadius, groupColors=groupColors, interactive=interactive, labelColor=labelColor, labelOffset=labelOffset, labelSize=labelSize, nodeAction=nodeAction, nodeBorderColor=nodeBorderColor, nodeBorderWidth=nodeBorderWidth, nodeColor=nodeColor, nodeHighlightColor=nodeHighlightColor, nodeSize=nodeSize, particleColor=particleColor, particleSpeed=particleSpeed, repulsionForce=repulsionForce, showLabels=showLabels, showParticles=showParticles, velocityDecay=velocityDecay, zoomRange=zoomRange), props)
+        return self._ctl("graph", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, graphConfig=graphConfig, tint=tint, attractionForce=attractionForce, backgroundColor=backgroundColor, centerForce=centerForce, contentEvent=contentEvent, damping=damping, draggable=draggable, edgeColor=edgeColor, edgeCurved=edgeCurved, edgeOpacity=edgeOpacity, edgeWidth=edgeWidth, glowColor=glowColor, glowEnabled=glowEnabled, glowRadius=glowRadius, groupColors=groupColors, interactive=interactive, labelColor=labelColor, labelOffset=labelOffset, labelSize=labelSize, nodeAction=nodeAction, nodeBorderColor=nodeBorderColor, nodeBorderWidth=nodeBorderWidth, nodeColor=nodeColor, nodeHighlightColor=nodeHighlightColor, nodeSize=nodeSize, particleColor=particleColor, particleSpeed=particleSpeed, repulsionForce=repulsionForce, showLabels=showLabels, showParticles=showParticles, velocityDecay=velocityDecay, zoomRange=zoomRange, hideLabel=hideLabel), props)
 
     def heatmap(
         self, id: str | None = None, *,
@@ -1143,6 +1165,8 @@ class ScopeControls:
         showValues: _Bool | None = None,
         vMax: _Num | None = None,
         vMin: _Num | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Heat grid: Colored squares that show how much
@@ -1153,7 +1177,7 @@ class ScopeControls:
             label (string): Header label above the grid. Does: Shows this text as the header above the grid in the title text size.
             heatmapConfig (object): Full configuration object (see HeatmapConfig section). Does: Holds the cell look, labels, editing and calendar options below; leave it out for a plain read-only grid.
             tint (color, default #667eea): Ramp/palette seed color. Does: Colors the top of the default ramp or the palette accent when no scale colors are set.
-            formatValue (string): Formatter for scale/cell values. Does: Formats the scale legend and in-cell numbers, e.g. suffix:°C turns 24 into 24°C.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the scale legend and in-cell numbers, e.g. suffix:°C turns 24 into 24°C.
             calendar (bool, default false): Activity calendar: lay a day-keyed payload out as 7 weekday rows x week columns, zero-filled, month labels; tap a day to read it. Does: Lays day-keyed data out as 7 weekday rows by week columns with month labels; tapping a day shows its date and value.
             weekStartsOn (enum): Calendar week start (default: the bound local source's weekStartsOn, else monday). Does: Sets the top row of each calendar column to Monday or Sunday. Values: monday = weeks run Monday to Sunday, sunday = weeks run Sunday to Saturday.
             weeks (number): Calendar shows only the most recent N weeks (default the whole span, up to 106). Does: Keeps only the most recent N weeks (1 to 106) and drops older ones.
@@ -1173,11 +1197,13 @@ class ScopeControls:
             showValues (bool, default false): Numeric value inside each cell (when cells are large enough). Does: Prints each cell's number on it when the cells are big enough to read.
             vMax (number): Continuous color-scale bounds. Does: Sets the number that maps to the last scale color; larger values stay at that color.
             vMin (number): Continuous color-scale bounds. Does: Sets the number that maps to the first scale color; smaller values stay at that color.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The cells ease to their new colours; instant repaints them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the grid of cells takes the whole card.
 
         Example:
             ui.heatmap('rack-temps', defaultValue='{"rows":["Mon","Tue","Wed"],"cols":["00","06","12","18"],"values":[[24,31,62,45],[28,55,81,49],[22,38,74,68]]}', position=[0, 0], span=[3, 4], label='Rack temperatures', formatValue='suffix:°C', heatmapConfig={'colors': ['#1B2845', '#667eea', '#FF9500', '#FF6B6B'], 'showScale': True, 'vMin': 20, 'vMax': 90}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'rack_temps'}, 'valuePath': 'grid'}])
         """
-        return self._ctl("heatmap", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, heatmapConfig=heatmapConfig, tint=tint, formatValue=formatValue, calendar=calendar, weekStartsOn=weekStartsOn, weeks=weeks, cellAction=cellAction, cellCornerRadius=cellCornerRadius, cellCorner=cellCorner, cellGap=cellGap, cellShape=cellShape, colors=colors, discrete=discrete, drag=drag, editable=editable, sendMode=sendMode, showColLabels=showColLabels, showRowLabels=showRowLabels, showScale=showScale, showValues=showValues, vMax=vMax, vMin=vMin), props)
+        return self._ctl("heatmap", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, heatmapConfig=heatmapConfig, tint=tint, formatValue=formatValue, calendar=calendar, weekStartsOn=weekStartsOn, weeks=weeks, cellAction=cellAction, cellCornerRadius=cellCornerRadius, cellCorner=cellCorner, cellGap=cellGap, cellShape=cellShape, colors=colors, discrete=discrete, drag=drag, editable=editable, sendMode=sendMode, showColLabels=showColLabels, showRowLabels=showRowLabels, showScale=showScale, showValues=showValues, vMax=vMax, vMin=vMin, animation=animation, hideLabel=hideLabel), props)
 
     def image(
         self, id: str | None = None, *,
@@ -1264,7 +1290,7 @@ class ScopeControls:
             style (enum, default analog): analog (free) or dpad (4/8-direction snapping). Does: Chooses whether the stick moves freely or snaps to one of 8 directions, with a diagonal counting as full strength. Values: analog = the stick moves freely and sends smooth x and y values, dpad = snaps to one of 8 directions, sending x and y of -1, 0 or 1 (diagonals scaled to unit length).
             deadzone (number, default 0.1): Center deadzone radius (0-1). Does: Draws a faint center disc and sends nothing until the stick is pushed past this fraction of its full travel (0-1, default 0.1).
             sticky (bool, default false): Stick stays where released instead of snapping to center. Does: When on, the stick stays where you released it and sends that position once; when off, it springs back to center and sends x 0, y 0.
-            sendRate (number, default 0.1): Throttle interval in seconds for action firing. Does: Sets the minimum seconds between sends while you hold the stick outside the dead zone (0.1-10, default 0.1).
+            sendRate (number, default 0.1): Throttle interval in seconds for action firing. Does: Sets the minimum seconds between sends while you hold the stick outside the dead zone (0.02-10, default 0.1).
             hideLabel (bool, default false): Hide label and coordinate readout. Does: When on, hides the label and the x/y readout under the stick.
             hideBackground (bool, default false): Remove glass background. Does: Removes the frosted card behind the stick so it sits on the page.
 
@@ -1304,6 +1330,8 @@ class ScopeControls:
         valueTint: _Str | None = None,
         hideLabel: _Bool | None = None,
         hideBackground: _Bool | None = None,
+        defaultValue: _Obj | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         **props: Any,
     ) -> "Control":
         """Details: Labeled readings from one object
@@ -1324,11 +1352,13 @@ class ScopeControls:
             valueTint (color): Color of the values when no colorMap entry matches (default: tint). Does: Colors the values that have no status color; unset follows the accent color.
             hideLabel (bool, default false): Hide the header label. Does: When on the header line is removed and the table moves up to fill the space.
             hideBackground (bool, default false): Draw without the card surface. Does: When on the fill and border are removed so the readings sit straight on the page.
+            defaultValue (object): Rows shown before the first data arrives, written as the data itself (an object of label to value, or a list of rows). Does: Fills the table with these rows until the first real data replaces them.
+            haptic (enum, default selection): Haptic played when a row is tapped. Does: Plays this haptic on the phone each time a row is tapped (default selection). Values: light = a faint tap, medium = a firm tap, heavy = a strong thud, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a happy double tap, warning = a cautionary buzz, error = a sharp triple buzz, selection = a tiny tick like scrolling a wheel, none = no vibration.
 
         Example:
             ui.key_value('health', position=[0, 0], span=[3, 4], label='Pi Health', rows=[{'key': 'cpu', 'label': 'CPU', 'format': 'percent', 'icon': 'cpu'}, {'key': 'temp', 'label': 'Temp', 'format': 'suffix:°C', 'icon': 'thermometer.medium'}, {'key': 'uptime', 'label': 'Uptime', 'format': 'duration', 'icon': 'clock'}, {'key': 'ip', 'label': 'IP', 'icon': 'network'}, {'key': 'online', 'label': 'Link', 'icon': 'antenna.radiowaves.left.and.right'}], colorMap={'true': '#34C759', 'false': '#FF3B30'}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'health'}, 'valuePath': 'stats'}])
         """
-        return self._ctl("keyValue", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, rows=rows, keyValueStyle=keyValueStyle, columns=columns, sortKeys=sortKeys, hideEmpty=hideEmpty, maxRows=maxRows, format=format, colorMap=colorMap, tint=tint, keyTint=keyTint, valueTint=valueTint, hideLabel=hideLabel, hideBackground=hideBackground), props)
+        return self._ctl("keyValue", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, rows=rows, keyValueStyle=keyValueStyle, columns=columns, sortKeys=sortKeys, hideEmpty=hideEmpty, maxRows=maxRows, format=format, colorMap=colorMap, tint=tint, keyTint=keyTint, valueTint=valueTint, hideLabel=hideLabel, hideBackground=hideBackground, defaultValue=defaultValue, haptic=haptic), props)
 
     def label(
         self, id: str | None = None, *,
@@ -1369,6 +1399,7 @@ class ScopeControls:
         valueMap: _Obj | None = None,
         iconMap: _Obj | None = None,
         colorMap: _Obj | None = None,
+        fontSize: _Num | None = None,
         **props: Any,
     ) -> "Control":
         """Text: A line of text, or a value with a caption
@@ -1397,11 +1428,12 @@ class ScopeControls:
             valueMap (object): Incoming value → display text ("default" catches the rest). Does: Replaces a raw incoming value such as 61 with the words you pick, with default catching the rest.
             iconMap (object): Incoming value → SF Symbol name. Does: Swaps the symbol in front of the text to match the incoming value.
             colorMap (object): Incoming value → hex tint. Does: Recolors the text to match the incoming value, for example green for running.
+            fontSize (number): The largest text size of a terminal label (style terminal, or mono / large-mono that scrolls); default 14, large-mono 20. Does: Sets the terminal's largest text size; long lines still shrink to fit.
 
         Example:
             ui.label('fern-watered', label='Fern — last watered', icon='leaf.fill', formatValue='relative:day', placeholder='Not watered yet', sync=[{'method': 'meshsocket', 'event': 'broadcast', 'filter': {'msg_type': 'fern'}, 'valuePath': 'lastWatered'}])
         """
-        return self._ctl("label", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, text=text, label=label, subtitle=subtitle, lines=lines, icon=icon, style=style, glowRadius=glowRadius, tint=tint, align=align, fontWeight=fontWeight, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne, scrollable=scrollable, formatValue=formatValue, placeholder=placeholder, valueMap=valueMap, iconMap=iconMap, colorMap=colorMap), props)
+        return self._ctl("label", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, text=text, label=label, subtitle=subtitle, lines=lines, icon=icon, style=style, glowRadius=glowRadius, tint=tint, align=align, fontWeight=fontWeight, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne, scrollable=scrollable, formatValue=formatValue, placeholder=placeholder, valueMap=valueMap, iconMap=iconMap, colorMap=colorMap, fontSize=fontSize), props)
 
     def list(
         self, id: str | None = None, *,
@@ -1456,13 +1488,15 @@ class ScopeControls:
         accessory: Literal['none', 'chevron', 'checkmark', 'detail'] | None = None,
         showSubtitle: _Bool | None = None,
         header: _Bool | None = None,
+        cardColumns: _Num | None = None,
+        categoryField: _Str | None = None,
         **props: Any,
     ) -> "Control":
         """Table: Rows of information
         (catalog type `list`)
 
         Fields:
-            formatValue (string): Default date format for columns with no `format` of their own: relative:day (4 days ago), relative, date, date:time. Applies to date text and epoch numbers; other text shows as is. Does: Dates in columns without their own format show as e.g. 4 days ago (relative:day) or a calendar date; other text is unchanged.
+            formatValue (string): Default date format for columns with no `format` of their own: relative:day (4 days ago), relative, date, date:time. Applies to date text and epoch numbers; other text shows as is. Does: Dates in columns without their own format show as e.g. 4 days ago (relative:day) or a calendar date; other text is unchanged. Values: relative:day, relative, date, date:time.
             label (string): Header label. Does: Shows this text as the header line above the rows in the header text size.
             listColumns (array): Column definitions: [{key, label, format, align}] (align: leading, trailing or numeric). Absent or empty: a store-bound list shows its collection's first fields, any other list its rows' own keys. Does: Sets the columns across each row: their order, header text and number or date format; with none, up to 3 columns are picked from the data.
             emptyText (string): Line shown when the list has no rows. Default: \\"No <label> yet\\". Does: Replaces the line shown when there are no rows, e.g. No books yet.
@@ -1485,7 +1519,7 @@ class ScopeControls:
             edge (enum, default soft): Strip: items soften toward the strip's ends (the scroller engine's helper). none: a hard edge. Does: Softens the items that run off either end of the strip, or leaves them cut square. Values: soft = items soften at the ends, none = items are cut at the ends.
             itemColumns (number, default 1): Strip: an item's width in grid columns of the list's own width (default 1). Does: Sets how many of the list's columns one item takes; at least a finger wide.
             valueFrom (string): On a control inside a strip's itemTemplate: the item's value it starts at and follows when the hub patches that item, usually \\"{{item.value}}\\". A drag by the user wins for 600 ms. Does: Keeps this control (a slider) at its item's value, so the hub moving one item moves only that item's control.
-            itemSpacing (number, default 2): Points between rows (0-64, default 2), and between the cards of a card grid (itemLayout: grid). Does: Opens up space between rows, so card-style rows stand apart from each other.
+            itemSpacing (number, default 2): Points between rows (0-64). Plain rows touch, a hairline between them, until you set it; rows drawn from an itemTemplate and the cards of a card grid (itemLayout: grid) default to 2. Does: Opens up space between rows, so card-style rows stand apart from each other.
             itemStyle (enum, default plain): plain: rows sit inside the list's card. card: each itemTemplate row draws its template group's own card (fill, corners, theme), so rows read as separate cards; pair it with hideBackground: true and an itemSpacing. See [[#Card rows]]. Does: Gives every templated row a card of its own, styled by the template's theme, instead of lines inside one list card. Values: plain = rows sit inside the list's own card, as before, card = each templated row is its own card, styled by the template group.
             itemLayout (enum, default rows): rows: one templated row per line. grid: the itemTemplate rows as cards side by side, as many columns as keep each card 150 pt wide or more, at most 3 (2 on a phone-wide list, 3 on an iPad or in landscape, 1 on a list too narrow for two), itemSpacing apart; paging, search, row taps and itemStyle work as in rows. Needs an itemTemplate: column rows stay one per line. Any other value is rows. See [[#Card grid]]. Does: Lays the templated rows out as a grid of cards, 2 or 3 to a line by the list's width, scrolling and loading as the rows do. Values: rows = one templated row per line, as before, grid = templated rows as cards side by side, 2 or 3 columns by the list's width.
             rowStyle (enum, default plain): inset: rounded section cards on the page like Settings. plain: an edge-to-edge list, hairlines inset 16 pt. dense: a data table with 36 pt rows. Default: dense for a column table (listColumns set), else plain. See [[#Table rows]]. Does: Draws the rows as inset cards, a plain edge-to-edge list or a dense data table. Values: inset = rounded section cards with hairlines inside, like Settings, plain = an edge-to-edge list with inset hairlines, dense = a data table: 36 pt rows, smaller type, full-width hairlines.
@@ -1494,15 +1528,17 @@ class ScopeControls:
             titleField (string): Row field for the first line of each row. Default: the first column. Does: Prints that field as each row's title line.
             subtitleField (string): Row field for the second, secondary line of each row. Does: Prints that field under each row's title in a smaller, quieter style.
             trailingField (string): Row field shown at the trailing edge of each row, in monospaced digits. Does: Prints that field at the end of each row, numbers lined up.
-            sectionField (string): Row field whose values group the rows under sticky section headers, in order of first appearance. Not used with paging or an itemTemplate. Does: Splits the rows into sections headed by that field's value.
+            sectionField (string): Row field whose values group the rows under sticky section headers, in order of first appearance. A header keeps the value's words, raising only a lowercase first letter (due today reads Due today; CPU load stays CPU load). Not used with paging or an itemTemplate. Does: Splits the rows into sections headed by that field's value.
             accessory (enum): The mark at each row's trailing edge: none, chevron, checkmark or detail (an info mark). Default: chevron when the list has an action, else none. Does: Adds a chevron, checkmark or info mark at the end of every row. Values: none = no mark, chevron = a chevron, the row opens something, checkmark = a checkmark, detail = an info mark.
             showSubtitle (bool, default false): Column rows: the second column is the subtitle under the title instead of a second value at the end. Does: Moves the second column to a quieter line under the first, instead of the end of the row.
             header (bool, default true): Column tables (listColumns set): the sticky header row of column names. Default on. Does: Shows or hides the row of column names above a column table.
+            cardColumns (number): Cards side by side in a card grid (itemLayout grid), 1-3 (default as many as the width fits). Does: Sets one to three columns of cards in the card grid.
+            categoryField (string): The row field the rows are grouped under, with a header per value (not with paging). Does: Puts a header above each run of rows that share this field.
 
         Example:
             ui.list('devices', label='Devices', rowStyle='inset', sectionField='room', leadingIcon='icon', titleField='name', subtitleField='state', trailingField='level', defaultValue=[{'id': 'a', 'room': 'Living room', 'icon': 'lamp.floor.fill', 'name': 'Floor lamp', 'state': 'On', 'level': 80}, {'id': 'b', 'room': 'Living room', 'icon': 'tv.fill', 'name': 'TV', 'state': 'Standby', 'level': 0}, {'id': 'c', 'room': 'Bedroom', 'icon': 'fan.fill', 'name': 'Fan', 'state': 'Off', 'level': 0}])
         """
-        return self._ctl("list", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, formatValue=formatValue, label=label, listColumns=listColumns, emptyText=emptyText, tint=tint, hideLabel=hideLabel, hideBackground=hideBackground, defaultValue=defaultValue, confirm=confirm, paging=paging, pageSize=pageSize, replyType=replyType, replyPath=replyPath, window=window, queryFrom=queryFrom, search=search, searchFields=searchFields, itemTemplate=itemTemplate, axis=axis, snap=snap, edge=edge, itemColumns=itemColumns, valueFrom=valueFrom, itemSpacing=itemSpacing, itemStyle=itemStyle, itemLayout=itemLayout, rowStyle=rowStyle, leadingIcon=leadingIcon, leadingImage=leadingImage, titleField=titleField, subtitleField=subtitleField, trailingField=trailingField, sectionField=sectionField, accessory=accessory, showSubtitle=showSubtitle, header=header), props)
+        return self._ctl("list", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, formatValue=formatValue, label=label, listColumns=listColumns, emptyText=emptyText, tint=tint, hideLabel=hideLabel, hideBackground=hideBackground, defaultValue=defaultValue, confirm=confirm, paging=paging, pageSize=pageSize, replyType=replyType, replyPath=replyPath, window=window, queryFrom=queryFrom, search=search, searchFields=searchFields, itemTemplate=itemTemplate, axis=axis, snap=snap, edge=edge, itemColumns=itemColumns, valueFrom=valueFrom, itemSpacing=itemSpacing, itemStyle=itemStyle, itemLayout=itemLayout, rowStyle=rowStyle, leadingIcon=leadingIcon, leadingImage=leadingImage, titleField=titleField, subtitleField=subtitleField, trailingField=trailingField, sectionField=sectionField, accessory=accessory, showSubtitle=showSubtitle, header=header, cardColumns=cardColumns, categoryField=categoryField), props)
 
     def log_console(
         self, id: str | None = None, *,
@@ -1531,6 +1567,7 @@ class ScopeControls:
         logColors: _Obj | None = None,
         tint: _Str | None = None,
         defaultValue: _Arr | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Log: Lines of messages as they arrive
@@ -1547,11 +1584,12 @@ class ScopeControls:
             logColors (object): Map log levels to colors: {\\"error\\": \\"#FF3B30\\", \\"warn\\": \\"#FF9500\\"}. Does: Colors each line by its level name, for example error or warn, overriding the theme's built-in level colors.
             tint (color, default #FFFFFF): Color of the lines with no level. Does: Colors the lines with no level, or a level no color names; lines with a level keep their level color.
             defaultValue (array): Seed lines shown before the first sync (strings, or objects with text and level). Does: Fills the console with these lines before any synced line arrives.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the lines start at the top of the card.
 
         Example:
             ui.log_console('app-logs', position=[0, 0], span=[3, 4], label='Application Logs', maxLines=500, showTimestamps=True, fontSize=12, autoScroll=True, logColors={'error': '#FF3B30', 'warn': '#FF9500', 'info': '#34C759', 'debug': '#8E8E93'}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'log_stream'}}])
         """
-        return self._ctl("logConsole", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, style=style, maxLines=maxLines, showTimestamps=showTimestamps, fontSize=fontSize, autoScroll=autoScroll, controlHeight=controlHeight, logColors=logColors, tint=tint, defaultValue=defaultValue), props)
+        return self._ctl("logConsole", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, style=style, maxLines=maxLines, showTimestamps=showTimestamps, fontSize=fontSize, autoScroll=autoScroll, controlHeight=controlHeight, logColors=logColors, tint=tint, defaultValue=defaultValue, hideLabel=hideLabel), props)
 
     def map(
         self, id: str | None = None, *,
@@ -1579,15 +1617,15 @@ class ScopeControls:
         markerStyle: Literal['dot', 'symbol', 'puck'] | None = None,
         recenter: Literal['auto', 'always', 'initial', 'off'] | None = None,
         markerSizeProperty: _Str | None = None,
-        markerSizeDomain: Any | None = None,
-        markerSizeRange: Any | None = None,
+        markerSizeDomain: _Arr | None = None,
+        markerSizeRange: _Arr | None = None,
         markerColorProperty: _Str | None = None,
         markerLabelProperty: _Str | None = None,
         rippleProperty: _Str | None = None,
         rippleThreshold: _Num | None = None,
         ripple: _Obj | None = None,
         maxMarkers: _Num | None = None,
-        center: Any | None = None,
+        center: _Arr | None = None,
         markersPath: _Str | None = None,
         markerLatProperty: _Str | None = None,
         markerLngProperty: _Str | None = None,
@@ -1615,15 +1653,15 @@ class ScopeControls:
             markerStyle (enum, default dot): How each pin is drawn (mapConfig.markerStyle). Does: Draws each pin as a plain dot, a bare SF Symbol (named by mapConfig.markerSymbol), or a symbol inside a filled circle. Values: dot = a plain round dot, symbol = a bare symbol such as an airplane, puck = a symbol inside a filled circle.
             recenter (enum, default auto): How the camera reacts to new data (mapConfig.recenter). Does: Chooses when the camera refits to the pins as new data arrives. Values: auto = frames and follows the pins, but stops once you pan or zoom yourself, always = refits to the pins on every update, initial = frames the pins once and then stays put, off = never moves the camera.
             markerSizeProperty (string): Numeric feed property that drives pin size (mapConfig.markerSizeProperty), scaled from markerSizeDomain into markerSizeRange. Does: Sizes each pin from this number in your data, so bigger readings draw bigger pins.
-            markerSizeDomain (number[], default [0, 10]): Input range [low, high] of markerSizeProperty (mapConfig.markerSizeDomain). Does: Treats readings at the low end as the smallest pin and at the high end as the largest.
-            markerSizeRange (number[], default [8, 30]): Output pin diameter range [smallest, largest] in points (mapConfig.markerSizeRange). Does: Sets the smallest and largest pin size in points.
+            markerSizeDomain (array, default [0, 10]): Input range [low, high] of markerSizeProperty (mapConfig.markerSizeDomain). Does: Treats readings at the low end as the smallest pin and at the high end as the largest.
+            markerSizeRange (array, default [8, 30]): Output pin diameter range [smallest, largest] in points (mapConfig.markerSizeRange). Does: Sets the smallest and largest pin size in points.
             markerColorProperty (string): Feed property holding a hex color for each pin (mapConfig.markerColorProperty). Does: Colors each pin with the hex color found under this name in your data.
             markerLabelProperty (string): Feed property used as each pin's label (mapConfig.markerLabelProperty). Does: Writes this value from your data beside each pin.
             rippleProperty (string): Numeric feed property that decides which pins ripple (mapConfig.rippleProperty). Does: Pulses a ring around every pin whose reading here reaches the ripple threshold.
             rippleThreshold (number, default 0): rippleProperty >= rippleThreshold makes that pin ripple (mapConfig.rippleThreshold). Does: Pulses only the pins whose reading is at least this number.
             ripple (object): Ring styling for rippling pins: color, period (s, default 1.6), radius (pt, default 44) (mapConfig.ripple). Does: Sets the ring's color, how long one pulse takes, and how wide it grows.
             maxMarkers (number, default 400): Cap on drawn pins; a public feed can be unbounded (mapConfig.maxMarkers). Does: Draws at most this many pins, so a huge feed stays smooth.
-            center (number[]): Fixed camera centre [lat, lng] instead of fitting the data; combines with recenter (mapConfig.center). Does: Points the map at this latitude and longitude instead of framing the pins.
+            center (array): Fixed camera centre [lat, lng] instead of fitting the data; combines with recenter (mapConfig.center). Does: Points the map at this latitude and longitude instead of framing the pins.
             markersPath (string): Dot-path to the array of point objects in a non-GeoJSON payload, e.g. "ac" (mapConfig.markersPath). Does: Reads the pins from the list found under this name in your data.
             markerLatProperty (string): Property holding latitude on each point object, e.g. "lat"; switches to object-array mode (mapConfig.markerLatProperty). Does: Places each pin at the latitude found under this name.
             markerLngProperty (string): Property holding longitude on each point object, e.g. "lon" (mapConfig.markerLngProperty). Does: Places each pin at the longitude found under this name.
@@ -1672,6 +1710,7 @@ class ScopeControls:
         azimuth: _Num | None = None,
         elevation: _Num | None = None,
         upAxis: Literal['auto', 'y', 'z'] | None = None,
+        defaultValue: _Obj | None = None,
         model3dConfig: _Obj | None = None,
         **props: Any,
     ) -> "Control":
@@ -1692,12 +1731,13 @@ class ScopeControls:
             azimuth (number, default 30): Where the view starts around the up axis, in degrees. Does: Turns the starting view around the model's up axis by this many degrees, from -180 to 180.
             elevation (number, default 20): How far above the horizon the view starts, in degrees. Does: Raises the starting view this many degrees above the horizon, from -85 (from below) to 85 (from the top).
             upAxis (enum, default auto): The file's up axis; auto reads STL, LAS and XYZ as Z-up and USDZ and PLY as Y-up. Does: Stands the model upright by naming the axis that points up in the file; auto treats STL, LAS and XYZ as Z-up and USDZ and PLY (phone scans) as Y-up. Values: auto = STL, LAS and XYZ are Z-up; USDZ and PLY (phone scans) are Y-up, as their tools write them, y = the file's Y axis points up, z = the file's Z axis points up.
+            defaultValue (object): The pose drawn before the first data arrives, written as the data itself (euler angles, vectors). Does: Draws the model in this pose until the first real data replaces it.
             model3dConfig (object): grouped config object (see grouped fields).
 
         Example:
             ui.model3d('part', position=[0, 0], span=[4, 4], label='Bracket', model='https://example.com/models/bracket.stl')
         """
-        return self._ctl("model3d", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, hideLabel=hideLabel, model=model, tint=tint, finish=finish, pointColor=pointColor, pointSize=pointSize, extent=extent, hideBackground=hideBackground, camera=camera, azimuth=azimuth, elevation=elevation, upAxis=upAxis, model3dConfig=model3dConfig), props)
+        return self._ctl("model3d", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, hideLabel=hideLabel, model=model, tint=tint, finish=finish, pointColor=pointColor, pointSize=pointSize, extent=extent, hideBackground=hideBackground, camera=camera, azimuth=azimuth, elevation=elevation, upAxis=upAxis, defaultValue=defaultValue, model3dConfig=model3dConfig), props)
 
     def picker(
         self, id: str | None = None, *,
@@ -1725,7 +1765,7 @@ class ScopeControls:
         label: _Str | None = None,
         tint: _Str | None = None,
         defaultValue: _Str | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         hideLabel: _Bool | None = None,
         hideBackground: _Bool | None = None,
         confirm: _Bool | None = None,
@@ -1744,7 +1784,7 @@ class ScopeControls:
             label (string): Display label. Does: Writes this text as the picker title.
             tint (color, default #667eea): Accent color. Does: Colors the selected choice and the picker accent with this color.
             defaultValue (string): Initially selected option. Does: Selects this choice when the layout first appears; it should match one of the stored values.
-            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a new choice is picked (default selection). Values: light = a faint tap, medium = a firm tap, heavy = a strong thud, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a happy double tap, warning = a cautionary buzz, error = a sharp triple buzz, selection = a tiny tick like scrolling a wheel.
+            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a new choice is picked (default selection). Values: light = a faint tap, medium = a firm tap, heavy = a strong thud, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a happy double tap, warning = a cautionary buzz, error = a sharp triple buzz, selection = a tiny tick like scrolling a wheel, none = no vibration.
             hideLabel (bool, default false): Hide the label. Does: Hides the label text above the control.
             hideBackground (bool, default false): Remove glass background. Does: Removes the frosted card behind the control so it sits on the page.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after you pick a choice.
@@ -1794,6 +1834,8 @@ class ScopeControls:
         startAngle: _Num | None = None,
         icon: _Str | None = None,
         hideValue: _Bool | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Pie: Parts of a whole
@@ -1806,7 +1848,7 @@ class ScopeControls:
             glowRadius (number, default 0): Soft glow behind the slices in their own colours, in points (0 = none). Cross-control, same on every control. Does: Adds a blurred glow in each slice's own color that reaches this many points out, from 0 (none) to 30.
             pieConfig (object): Full configuration object (see PieConfig section). Does: Holds the options below (hole size and gaps and labels and legend and spin and actions); each one changes the chart as listed.
             tint (color, default #667eea): First-slice color and palette seed. Does: Colors the first slice and seeds the palette used for the other slices when no colors are listed.
-            formatValue (string): Formatter for slice/center values. Does: Reformats the numbers shown on slices and in the center, for example as a currency or a rounded figure.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Reformats the numbers shown on slices and in the center, for example as a currency or a rounded figure.
             centerText (string): Donut center text; {{total}} interpolates the slice sum. Does: Replaces the center readout of a donut with this text; {{total}} becomes the sum of all slices.
             colors (string[]): Slice color cycle (per-slice color wins). Does: Colors slice one with the first entry, slice two with the second and so on, repeating when slices outnumber colors.
             donutRatio (number): Inner-radius fraction 0–0.85 (pie 0, donut 0.62, wheel 0.18, menu 0.3). Does: Sets the hole width as a fraction of the radius from 0 (solid) to 0.85 (thin ring); the default depends on the shape.
@@ -1823,11 +1865,13 @@ class ScopeControls:
             startAngle (number, default 0): Degrees the first slice starts at (0 = 12 o'clock, clockwise). Does: Rotates the whole chart so the first slice starts at this many degrees clockwise from the top, 0 to 360.
             icon (string): SF Symbol in the wheel/menu hub before a result lands. Does: Draws this SF Symbol in the wheel or menu hub until a result lands.
             hideValue (bool, default false): Suppress the donut/hub center readout. Does: On, removes the readout from the donut center or hub; the slices still draw.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The slices ease to their new sizes; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the pie takes the whole card.
 
         Example:
             ui.pie_chart('power-split', position=[0, 0], span=[3, 3], label='Power draw', pieStyle='donut', pieConfig={'centerText': '{{total}}W', 'showLegend': True, 'percent': True}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'power'}, 'valuePath': 'split'}])
         """
-        return self._ctl("pieChart", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, pieStyle=pieStyle, glowRadius=glowRadius, pieConfig=pieConfig, tint=tint, formatValue=formatValue, centerText=centerText, colors=colors, donutRatio=donutRatio, sliceGap=sliceGap, sliceCornerRadius=sliceCornerRadius, explodeSelected=explodeSelected, percent=percent, showLabels=showLabels, showLegend=showLegend, showValues=showValues, sliceAction=sliceAction, spinDuration=spinDuration, spinTicks=spinTicks, startAngle=startAngle, icon=icon, hideValue=hideValue), props)
+        return self._ctl("pieChart", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, pieStyle=pieStyle, glowRadius=glowRadius, pieConfig=pieConfig, tint=tint, formatValue=formatValue, centerText=centerText, colors=colors, donutRatio=donutRatio, sliceGap=sliceGap, sliceCornerRadius=sliceCornerRadius, explodeSelected=explodeSelected, percent=percent, showLabels=showLabels, showLegend=showLegend, showValues=showValues, sliceAction=sliceAction, spinDuration=spinDuration, spinTicks=spinTicks, startAngle=startAngle, icon=icon, hideValue=hideValue, animation=animation, hideLabel=hideLabel), props)
 
     def pinboard(
         self, id: str | None = None, *,
@@ -1916,13 +1960,15 @@ class ScopeControls:
         forecastRate: _Num | None = None,
         unit: _Str | None = None,
         unitOne: _Str | None = None,
+        formatValue: _Str | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Ring: How far along something is
         (catalog type `progressRing`)
 
         Fields:
-            animation (enum): Motion profile for value changes. Does: The fill eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The fill eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
             min (number, default 0): Minimum value (0%). Does: Sets the value at 0% fill, in the control's unit (e.g. 0).
             max (number, default 100): Maximum value (100%). Does: Sets the value at 100% fill, in the control's unit (e.g. 100).
             progressStyle (enum, default ring): Circular ring or linear bar. Does: Switches the display between a circular ring and a horizontal bar. Values: ring = a circular ring with the number in the middle, bar = a thin horizontal bar with the title and number above.
@@ -1934,18 +1980,20 @@ class ScopeControls:
             icon (string): SF Symbol in center (ring only). Does: Draws this SF Symbol in the centre of the ring; a bar ignores it.
             arcThickness (number): Ring stroke width, or bar height, in points. Absent scales with the control size. Does: Sets ring stroke width or bar height in points, 2 to 40; unset scales with the size.
             barCornerRadius (number, default 4): Corner rounding of the linear bar (progressStyle bar). Does: Rounds the bar's corners by this many points, 0 to 30 (4 by default).
-            hideValue (bool, default false): Show just the arc — hide the center value. Does: Removes the centre number when on, leaving just the arc.
+            hideValue (bool, default false): Hide the number: the ring's centre readout, or the bar's readout beside its label. Does: Removes the number when on: the ring's centre readout, or the bar's readout beside its label, leaving just the arc or bar.
             forecast (enum): Look ahead beside the real reading: countdown = the value is a time and the widget counts down to it; reach = the value is expected to arrive at forecastTarget (at the time forecastTimeFrom holds) or to keep moving by forecastRate per second. A newer real value always replaces the guess; past its end the value reads stale. Does: Counts the fill down to a time, or moves it toward a predicted value until a real reading arrives. Values: countdown = the value is a time and the control counts down to it, reach = the value is expected to arrive at a target number or to keep changing at a set rate.
             forecastTarget (number): The value this one is expected to arrive at (with forecast "reach"). Does: Moves the fill toward this value, between -1,000,000 and 1,000,000, until a real reading replaces it.
             forecastTimeFrom (string): Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Takes the arrival time from another control's value (epoch seconds or ISO date) so the guess lands on time.
             forecastRate (number): Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Keeps moving the fill by this much per second, -1000 to 1000, from the last real reading.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). With a unit the readout shows the value itself (converted to the device locale) instead of the fill percentage; min and max stay in this unit. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 356°F in the US; min and max stay in that unit.
             unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
+            formatValue (string, default percent): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Writes the ring's number in this format; with no unit the ring shows how full it is as a percent.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the ring or bar takes the whole card.
 
         Example:
             ui.progress_ring('download-progress', position=[0, 0], min=0, max=100, progressStyle='ring', tint='#34C759', label='Download', icon='arrow.down.circle', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'task': 'firmware_update'}, 'valuePath': 'percent'}])
         """
-        return self._ctl("progressRing", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, progressStyle=progressStyle, glowRadius=glowRadius, lineCap=lineCap, tint=tint, colorByValue=colorByValue, label=label, icon=icon, arcThickness=arcThickness, barCornerRadius=barCornerRadius, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne), props)
+        return self._ctl("progressRing", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, progressStyle=progressStyle, glowRadius=glowRadius, lineCap=lineCap, tint=tint, colorByValue=colorByValue, label=label, icon=icon, arcThickness=arcThickness, barCornerRadius=barCornerRadius, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne, formatValue=formatValue, hideLabel=hideLabel), props)
 
     def qr_code(
         self, id: str | None = None, *,
@@ -2025,6 +2073,8 @@ class ScopeControls:
         showPoints: _Bool | None = None,
         showValues: _Bool | None = None,
         step: _Num | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Radar: Several scores on one shape
@@ -2035,7 +2085,7 @@ class ScopeControls:
             label (string): Label under the chart. Does: Shows this text beneath the radar chart.
             radarConfig (object): Full configuration object (see RadarConfig section). Does: Groups the chart options (rings, fill, labels, editing) that shape how the radar draws and behaves.
             tint (color, default #667eea): First-series color and palette seed. Does: Colors the first series and seeds the palette the other series cycle through.
-            formatValue (string): Formatter for vertex values. Does: Formats the numeric value beside each vertex, e.g. as a whole number or a percent.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the numeric value beside each vertex, e.g. as a whole number or a percent.
             colors (string[]): Series color cycle (per-series color wins). Does: Gives each series its own outline and fill color in turn; a series with its own color keeps it.
             curved (bool, default false): Rounded polygon instead of straight edges. Does: Draws each series as a rounded shape instead of a polygon with straight edges.
             editable (bool, default false): Drag the **first** series' vertices along their axes. Does: Lets you drag the first series' vertices along their axes; releasing fires the action with every axis value.
@@ -2049,11 +2099,13 @@ class ScopeControls:
             showPoints (bool, default true): Vertex dots (always on while editing). Does: Draws a dot at each vertex of every series; dots always show while editing.
             showValues (bool, default false): Numeric value beside each vertex (the dragged vertex always shows). Does: Prints each vertex's number beside it; the vertex you are dragging always shows its number.
             step (number): Snap dragged values to this step (e.g. 1, 5, 0.1). Does: Snaps dragged values to multiples of this step, e.g. 5 or 0.1.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The web eases to its new shape; instant redraws it at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the web takes the whole card.
 
         Example:
             ui.radar('rover-compare', position=[0, 0], span=[3, 3], label='Rover profiles', radarConfig={'showLegend': True, 'curved': True}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'fleet_stats'}, 'valuePath': 'radar'}])
         """
-        return self._ctl("radar", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, radarConfig=radarConfig, tint=tint, formatValue=formatValue, colors=colors, curved=curved, editable=editable, fillOpacity=fillOpacity, glowRadius=glowRadius, lineCap=lineCap, maxValue=maxValue, rings=rings, showAxisLabels=showAxisLabels, showLegend=showLegend, showPoints=showPoints, showValues=showValues, step=step), props)
+        return self._ctl("radar", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, radarConfig=radarConfig, tint=tint, formatValue=formatValue, colors=colors, curved=curved, editable=editable, fillOpacity=fillOpacity, glowRadius=glowRadius, lineCap=lineCap, maxValue=maxValue, rings=rings, showAxisLabels=showAxisLabels, showLegend=showLegend, showPoints=showPoints, showValues=showValues, step=step, animation=animation, hideLabel=hideLabel), props)
 
     def sankey(
         self, id: str | None = None, *,
@@ -2086,6 +2138,8 @@ class ScopeControls:
         scrub: _Bool | None = None,
         showLabels: _Bool | None = None,
         showValues: _Bool | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Flows: Where amounts flow from and to
@@ -2096,7 +2150,7 @@ class ScopeControls:
             label (string): Header label above the diagram. Does: Shows this text as the header above the diagram.
             sankeyConfig (object): Full configuration object (see SankeyConfig section). Does: Holds the optional look and tap settings for the diagram.
             tint (color, default #667eea): First-node color and palette seed. Does: Colours the first node and seeds the colours of the others.
-            formatValue (string): Formatter for node throughput values. Does: Formats the throughput numbers shown next to node labels and the selection readout.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the throughput numbers shown next to node labels and the selection readout.
             colors (string[]): Node color cycle (per-node color wins). Does: Gives each node a colour in turn; a colour set on a node itself wins.
             linkOpacity (number, default 0.32): Ribbon opacity (selection brightens involved ribbons). Does: Sets how see-through the ribbons are, from 0 invisible to 1 solid; selected ones brighten.
             nodeAction (object): nodeAction. Does: Runs this action when a node is tapped, passing its name and in and out totals.
@@ -2106,11 +2160,13 @@ class ScopeControls:
             scrub (bool, default false): Drag sweeps the spotlight from node to node with haptic ticks (the action still fires on tap). Does: Lets a drag move the spotlight from node to node with a tick each step; a tap still fires the action.
             showLabels (bool, default true): Node names beside the bars. Does: Shows or hides the node names beside the bars.
             showValues (bool, default false): Throughput value alongside each label. Does: Shows or hides each node's throughput value next to its name.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The flows ease to their new widths; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the flows take the whole card.
 
         Example:
             ui.sankey('energy', position=[0, 0], span=[3, 4], label='Energy (kW)', sankeyConfig={'showValues': True}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'power_flow'}, 'valuePath': 'sankey'}])
         """
-        return self._ctl("sankey", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, sankeyConfig=sankeyConfig, tint=tint, formatValue=formatValue, colors=colors, linkOpacity=linkOpacity, nodeAction=nodeAction, nodeSpacing=nodeSpacing, cellCornerRadius=cellCornerRadius, nodeWidth=nodeWidth, scrub=scrub, showLabels=showLabels, showValues=showValues), props)
+        return self._ctl("sankey", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, sankeyConfig=sankeyConfig, tint=tint, formatValue=formatValue, colors=colors, linkOpacity=linkOpacity, nodeAction=nodeAction, nodeSpacing=nodeSpacing, cellCornerRadius=cellCornerRadius, nodeWidth=nodeWidth, scrub=scrub, showLabels=showLabels, showValues=showValues, animation=animation, hideLabel=hideLabel), props)
 
     def segmented_control(
         self, id: str | None = None, *,
@@ -2137,8 +2193,10 @@ class ScopeControls:
         style: Literal['default', 'pills', 'stars'] | None = None,
         tint: _Str | None = None,
         defaultValue: _Str | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         confirm: _Bool | None = None,
+        label: _Str | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Choice: Pick one of a few options
@@ -2153,13 +2211,15 @@ class ScopeControls:
             style (enum, default default): System segmented, capsule pills, or tap-a-star rating (options "1"…"N"; sends the number). Does: Switches between the system segmented bar, separate capsule buttons and a row of tappable stars. Values: default = the standard iOS segmented bar, pills = separate capsule buttons with the chosen one tinted, stars = a row of stars where tapping one fills up to it and sends its number.
             tint (color, default #667eea): Accent for pills style. Does: Colours the selected pill background and the filled stars; the default bar ignores it.
             defaultValue (string): Initially selected option. Does: The segment matching this option is highlighted when the control first appears; with no starting choice and nothing stored, the first option starts selected.
-            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a different segment is selected. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a confirming double pulse, warning = an alert pulse, error = a sharp failure buzz, selection = a tiny tick like scrolling a picker.
+            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a different segment is selected. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a confirming double pulse, warning = an alert pulse, error = a sharp failure buzz, selection = a tiny tick like scrolling a picker, none = no vibration.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: After each change a pill naming it with an Undo button shows for 3 seconds.
+            label (string): Header label. Does: Writes this text in the title line above the choices.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so only the choices show.
 
         Example:
             ui.segmented_control('drive-mode', position=[0, 0], options=['eco', 'comfort', 'sport'], optionLabels=['Economy', 'Comfort', 'Sport'], optionIcons=['leaf', 'car', 'bolt'], defaultValue='eco')
         """
-        return self._ctl("segmentedControl", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, optionLabels=optionLabels, placeholder=placeholder, options=options, optionIcons=optionIcons, style=style, tint=tint, defaultValue=defaultValue, haptic=haptic, confirm=confirm), props)
+        return self._ctl("segmentedControl", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, optionLabels=optionLabels, placeholder=placeholder, options=options, optionIcons=optionIcons, style=style, tint=tint, defaultValue=defaultValue, haptic=haptic, confirm=confirm, label=label, hideLabel=hideLabel), props)
 
     def slider(
         self, id: str | None = None, *,
@@ -2187,8 +2247,8 @@ class ScopeControls:
         label: _Str | None = None,
         defaultValue: _Num | None = None,
         tint: _Str | None = None,
-        style: Literal['default', 'scrubber', 'radial'] | None = None,
-        formatValue: Literal['decimal', 'time', 'percent', 'none'] | None = None,
+        style: Literal['default', 'scrubber', 'radial', 'wheel'] | None = None,
+        formatValue: _Str | None = None,
         minIcon: _Str | None = None,
         maxIcon: _Str | None = None,
         hideLabel: _Bool | None = None,
@@ -2199,6 +2259,19 @@ class ScopeControls:
         orientation: Literal['horizontal', 'vertical'] | None = None,
         track: Literal['shown', 'hidden'] | None = None,
         valueLabel: Literal['above', 'below', 'none'] | None = None,
+        wheelClick: Literal['none', 'soft', 'firm'] | None = None,
+        wheelMagnet: _Num | None = None,
+        wheelWeight: _Num | None = None,
+        wheelEnds: Literal['stop', 'soft', 'wrap'] | None = None,
+        wheelFace: Literal['ridges', 'numbers', 'both'] | None = None,
+        wheelTravel: _Num | None = None,
+        wheelNumberStyle: Literal['printed', 'engraved', 'lit'] | None = None,
+        wheelFinish: Literal['ribbed', 'knurled', 'glass'] | None = None,
+        wheelIndex: Literal['notch', 'line', 'window'] | None = None,
+        wheelWidth: _Num | None = None,
+        wheelSpacing: _Num | None = None,
+        wheelFine: _Bool | None = None,
+        wheelFineStep: _Num | None = None,
         confirm: _Bool | None = None,
         **props: Any,
     ) -> "Control":
@@ -2215,8 +2288,8 @@ class ScopeControls:
             label (string): Header label. Does: Writes this text in the header above the slider.
             defaultValue (number): Initial value. Does: Places the handle at this value (within lowest to highest) when the layout first appears.
             tint (color, default #667eea): Track fill color. Does: Colors the filled portion of the track or arc with this color.
-            style (enum, default default): Display style. Does: Switches between a bar with a big handle, a thin seek bar, or a circular arc. Values: default = a bar with a round handle and optional end symbols, scrubber = a thin progress line with a small draggable dot, radial = a circular arc you drag around.
-            formatValue (enum, default decimal): Value display format. Does: Changes how the readout is written, such as 72, 3:45 or 80%, or hides it. Values: decimal = a plain number like 72 or 3.5, time = minutes and seconds like 3:45, from a total in seconds, percent = a whole percentage like 80%, none = no number shown.
+            style (enum, default default): Display style. Does: Switches between a bar with a big handle, a thin seek bar, a circular arc, or a ridged thumbwheel you roll. Values: default = a bar with a round handle and optional end symbols, scrubber = a thin progress line with a small draggable dot, radial = a circular arc you drag around, wheel = a ridged thumbwheel seen from its edge; drag to roll it, flick to spin it.
+            formatValue (string, default decimal): Value display format: one of the values below, or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Changes how the readout is written, such as 72, 3:45 or 80%, or hides it. Values: decimal = a plain number like 72 or 3.5, time = minutes and seconds like 3:45, from a total in seconds, percent = a whole percentage like 80%, none = no number shown.
             minIcon (string): SF Symbol at minimum end. Does: Shows this SF Symbol at the left end of the bar (default look only).
             maxIcon (string): SF Symbol at maximum end. Does: Shows this SF Symbol at the right end of the bar (default look only).
             hideLabel (bool, default false): Hide the header. Does: Removes the header row so only the slider itself shows.
@@ -2227,12 +2300,25 @@ class ScopeControls:
             orientation (enum, default horizontal): Slide left to right, or bottom to top for EQ-style strips. Does: Stands the slider upright so you drag up and down, with the top as the highest value; the touch target stays at least 44 points wide. Values: horizontal = lies flat; drag left and right, vertical = stands upright; drag up and down, top is the highest value.
             track (enum, default shown): Show or hide the drawn track on a vertical slider; the handle stays. Does: Hides the drawn track and fill of an upright slider so only the handle shows; dragging works the same. Values: shown = the track and its fill are drawn, hidden = only the handle is drawn.
             valueLabel (enum, default above): Where an upright slider writes its number. Does: Puts the number above or below an upright slider, or leaves it off. Values: above = the number sits over the slider, below = the number sits under the slider, none = no number is shown.
+            wheelClick (enum, default soft): The tick felt at each step of a wheel; none also silences the bump at its ends. Does: Plays a tick in your hand at every step as the wheel turns, a little stronger the faster it spins, and a bump at each end; none is silent. Values: none = no ticks and no end bump, soft = a light tick at each step, firm = a sharp, mechanical click at each step.
+            wheelMagnet (number, default 0.5): How strongly a stepped wheel pulls into the nearest step, from 0 to 1. Does: Sets how much a slow drag sticks at each step and how quickly the wheel snaps onto one when you let go; 0 only eases onto the step at the end.
+            wheelWeight (number, default 0.5): How long a flicked wheel keeps turning, from 0 (stops dead) to 1 (a long spin). Does: Sets how long the wheel coasts after a flick; 0 stops the moment you lift your finger.
+            wheelEnds (enum, default stop): What a wheel does at its lowest and highest value. Does: Stops the wheel dead with one bump, lets it stretch a little and spring back, or lets it turn endlessly so the highest value meets the lowest. Values: stop = a hard stop with one firm bump, soft = stretches past the end, then springs back, wrap = endless; turning past the highest value comes round to the lowest.
+            wheelFace (enum, default both): What is on the wheel's surface. Does: Covers the wheel in ridges, prints its values on a plain drum that rolls toward you, or prints the values on the ridged surface itself. Values: ridges = a ridged wheel with no numbers, numbers = a plain drum of values that grow as they reach the middle and fade as they turn away, both = the values printed on the ridged wheel, rolling with it.
+            wheelTravel (number): Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel). Does: Sets how many points of dragging take a smooth wheel from its lowest to its highest value, from 60 to 4000; on a stepped wheel set the line spacing instead.
+            wheelNumberStyle (enum, default printed): How the numbers on a wheel are made. Does: Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing. Values: printed = flat, high-contrast paint in the text color, engraved = cut into the surface, dark on a pale wheel and pale on a dark one, lit = glowing in the fill color, brightest at the mark.
+            wheelFinish (enum, default ribbed): The surface of a wheel. Does: Gives the wheel straight ribs, a cross-cut diamond knurl, or a smooth glass bar with hairline marks and a glowing step. Values: ribbed = straight ribs across the wheel, knurled = a cross-cut diamond grip, glass = a smooth glass bar with hairline marks; the current step glows.
+            wheelIndex (enum, default notch): The mark a wheel's value is read at. Does: Marks the middle of the wheel, where its value is read, with a notch on each side, a line across it, or a framed window. Values: notch = a small notch either side of the wheel, line = a thin line in from both rims, broken around the number, window = a framed window that shows the value.
+            wheelWidth (number): How wide the wheel is across its travel, from 24 to 120 points; left out, it takes what the cell allows, up to 72. Does: Sets the wheel's width across its travel from 24 to 120 points, never wider than its cell.
+            wheelSpacing (number): Points between adjacent steps of a wheel at its middle, from 4 to 80; times the number of steps, this is how far you drag to cross the range. Does: Sets the distance between the wheel's lines from 4 to 80 points: wider means fewer lines on screen and more finger travel for each step.
+            wheelFine (bool, default true): Sliding the finger sideways off a wheel while dragging zooms in for fine dialing. Does: On, sliding your finger away from the wheel's side while you drag spreads its lines and makes it turn up to five times more slowly; off, the wheel turns the same wherever your finger is.
+            wheelFineStep (number): A smaller step that appears between the wheel's steps while fine dialing; it must divide step a whole number of times (2 to 100). Does: Adds finer steps of this size between the wheel's steps, reachable only while fine dialing; the wheel then rests on them and sends their values.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after you set a value.
 
         Example:
             ui.slider('seek', position=[0, 0], label='Playback', min=0, max=300, step=1, style='scrubber', formatValue='time', continuous=False)
         """
-        return self._ctl("slider", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, confirm=confirm), props)
+        return self._ctl("slider", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, wheelClick=wheelClick, wheelMagnet=wheelMagnet, wheelWeight=wheelWeight, wheelEnds=wheelEnds, wheelFace=wheelFace, wheelTravel=wheelTravel, wheelNumberStyle=wheelNumberStyle, wheelFinish=wheelFinish, wheelIndex=wheelIndex, wheelWidth=wheelWidth, wheelSpacing=wheelSpacing, wheelFine=wheelFine, wheelFineStep=wheelFineStep, confirm=confirm), props)
 
     def sortboard(
         self, id: str | None = None, *,
@@ -2342,7 +2428,9 @@ class ScopeControls:
         hub: _Str | None = None,
         series: _StrList | None = None,
         default: _Str | None = None,
-        defaultValue: _Arr | None = None,
+        defaultValue: Any | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Trend line: A little line that shows how a number changes
@@ -2362,12 +2450,14 @@ class ScopeControls:
             hub (string): The hub's target_name the query is routed to. Absent: the one hub on the layout's channel. Does: Sends the history request to the hub with this name instead of the only hub on the channel.
             series (string[]): The hub series id (a hub.history / hub.record name), as a list of one; extra entries are ignored. A bare string works too. Does: Draws the hub series with this name, e.g. temp.
             default (string, default 1d): How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d. Does: Loads this span of past readings, e.g. 1d for the last day.
-            defaultValue (array): Seed series drawn before the first sync (an array of numbers), trimmed to sparklinePoints. Does: Draws these numbers as the line until real readings arrive.
+            defaultValue (json): Seed series drawn before the first sync: an array of numbers, trimmed to sparklinePoints, or one number, drawn as a flat line at that value. Does: Draws these numbers as the line, or one number as a flat line, until real readings arrive.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The line eases as new points arrive; instant redraws it at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the line and its number take the whole card.
 
         Example:
             ui.sparkline('temp-history', position=[0, 0], span=[1, 3], sparklinePoints=100, sparklineFill=True, tint='#FF6B6B', label='Temperature', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'room': 'living'}, 'valuePath': 'temperature'}])
         """
-        return self._ctl("sparkline", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, sparklinePoints=sparklinePoints, lineWidth=lineWidth, sparklineFill=sparklineFill, glowRadius=glowRadius, lineCap=lineCap, colorByValue=colorByValue, colorBlend=colorBlend, tint=tint, label=label, history=history, hub=hub, series=series, default=default, defaultValue=defaultValue), props)
+        return self._ctl("sparkline", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, sparklinePoints=sparklinePoints, lineWidth=lineWidth, sparklineFill=sparklineFill, glowRadius=glowRadius, lineCap=lineCap, colorByValue=colorByValue, colorBlend=colorBlend, tint=tint, label=label, history=history, hub=hub, series=series, default=default, defaultValue=defaultValue, animation=animation, hideLabel=hideLabel), props)
 
     def stat_tile(
         self, id: str | None = None, *,
@@ -2421,14 +2511,14 @@ class ScopeControls:
             unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
             valueSize (number, default 34): Point size of the big number. Does: Sets the big number's size from 14 to 80 points.
             formatValue (string): Number format for the big number (see the formatValue table, e.g. decimal:1). Does: Formats the big number, e.g. decimal:1 shows 72.5 and decimal:0 shows 73.
-            step (number): Determines decimal formatting of the number when formatValue is unset. Does: Rounds the number when no format is set, e.g. 1 shows 72.5 and 0 shows 73.
+            step (number): The number's precision when it is written automatically (no formatValue, or a suffix: or prefix: one): as many decimals as the step has, so 0.1 shows one and 0.01 two; 1 or unset shows a whole number plain and any other with one decimal. Does: Sets the decimals the number shows when no format is set: a step of 0.01 shows 72.50, 0.1 shows 72.5.
             sparklinePoints (number, default 50): Max values kept in the faint history sparkline. Does: Keeps the last 5 to 500 readings in the trend line; more points show a longer history.
             lineWidth (number, default 2): Stroke width of the faint trend line, in points. Does: Sets the trend line stroke from 0.5 to 12 points.
             tint (color): Sparkline colour when no thresholds are set. Does: Paints the faint trend line in one color when there are no color zones.
             glowRadius (number, default 0): Soft glow behind the history curve in its own colour, in points (0 = none). Cross-control, same on every control. Does: Adds a glow behind the trend line from 0 (off) to 30 points wide.
             lineCap (enum, default round): End shape of the history curve. Cross-control, same on every control. Does: Rounds, flattens or squares the two ends of the trend line. Values: round = soft rounded ends, butt = flat ends cut exactly at the data point, square = flat ends that stick out half a stroke past the data point.
             hideBackground (bool, default false): Remove the card (and its threshold tint). Does: Removes the card fill and its zone tint when on so the number floats on the layout.
-            animation (enum): Motion profile for the number roll. Does: The number rolls to each new value; instant swaps it with no roll. Values: smooth = an even roll, snappy = a quick roll that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft roll, instant = swaps straight to the new number with no roll.
+            animation (enum): Motion profile for the number roll. Does: The number rolls to each new value; instant swaps it with no roll, as Reduce Motion always does. Values: smooth = an even roll, snappy = a quick roll that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft roll, instant = swaps straight to the new number with no roll.
             reference (number): The value the change is measured against (yesterday, target…). Does: Sets the baseline in the tile's unit; the arrow and change show the value minus this.
             referencePath (string): Dot path in the same payload as the value to a live reference; overrides reference once it arrives. Does: Reads the baseline from this dot path in the same data as the value and replaces Compare against once it arrives.
             deltaMode (enum, default percent): Percent change, or the absolute difference in the value's unit. Does: Shows the change as a percent of the baseline or as the plain difference in the tile's unit. Values: percent = change as a percent of the baseline, absolute = change as the plain difference in the value's unit.
@@ -2468,6 +2558,7 @@ class ScopeControls:
         style: Literal['dot', 'badge'] | None = None,
         glow: _Num | None = None,
         defaultValue: _Str | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Status dot: A colored dot: OK, busy, or off
@@ -2479,13 +2570,14 @@ class ScopeControls:
             statusColors (object): Map state strings to hex colors: {\\"online\\": \\"#34C759\\", \\"offline\\": \\"#FF3B30\\"}. Does: Recolors the light to the color matching the current state text; a state with no entry keeps the tint color.
             size (enum, default default): Indicator size: small (8pt), default (12pt), large (18pt). Does: Sets the dot diameter to 8, 12 or 18 points; the badge style scales with it. Values: small = a tiny 8 pt dot for dense rows, default = a standard 12 pt dot, large = a bold 18 pt dot you can read across the room.
             style (enum, default dot): dot (circle) or badge (pill with state text). Does: Switches between a round dot beside the label and a capsule that spells out the current state in text. Values: dot = a round colored light with the label beside it, badge = a rounded pill that shows the state name in its tint.
-            glow (number, default 0.3): Halo strength behind the light, 0 (none) to 1 (full). The badge style tints its pill by the same amount. Does: Sets the halo strength from 0 (flat) to 1 (full); in the badge shape it sets how strongly the pill is tinted.
+            glow (number, default 0.3): Halo strength behind the light, 0 (none) to 1 (full). The badge style tints its pill at half that strength. Does: Sets the halo strength from 0 (flat) to 1 (full); in the badge shape it sets how strongly the pill is tinted.
             defaultValue (string): Initial state key. Does: Picks which statusColors entry the light shows at first, until a synced value or a live update replaces it.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so only the light and its state show.
 
         Example:
             ui.status_light('power-light', position=[0, 0], label='Power', tint='#34C759')
         """
-        return self._ctl("statusLight", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, tint=tint, statusColors=statusColors, size=size, style=style, glow=glow, defaultValue=defaultValue), props)
+        return self._ctl("statusLight", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, tint=tint, statusColors=statusColors, size=size, style=style, glow=glow, defaultValue=defaultValue, hideLabel=hideLabel), props)
 
     def stepper(
         self, id: str | None = None, *,
@@ -2513,10 +2605,11 @@ class ScopeControls:
         hideValue: _Bool | None = None,
         label: _Str | None = None,
         icon: _Str | None = None,
-        formatValue: Literal['decimal', 'percent', 'time', 'duration', 'bytes', 'bytesKB', 'bps', 'relative', 'none'] | None = None,
+        formatValue: _Str | None = None,
         defaultValue: _Num | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'success', 'warning', 'error', 'selection', 'soft', 'rigid', 'none'] | None = None,
         confirm: _Bool | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Plus / minus: Count up or down one step at a time
@@ -2532,15 +2625,16 @@ class ScopeControls:
             hideValue (bool, default false): Hide the numeric readout; keep the buttons, label, and spoken value. Does: Removes the visible number between the buttons; the title and buttons stay and VoiceOver still reads the value.
             label (string): Display label. Does: Writes this text as the title of the stepper.
             icon (string): SF Symbol before value. Does: Shows this SF Symbol before the value.
-            formatValue (enum, default decimal): Value format: decimal, percent, time, duration, bytes, bytesKB, bps, relative or none; decimal:N, prefix:X and suffix:X also work in JSON. Does: Changes the readout from a plain number such as 72 to a time like 3:45 or a percentage like 80%; suffix:text adds a unit. Values: decimal = a plain number like 72 or 3.5, percent = a whole percentage like 80%, time = minutes and seconds like 3:45, from a total in seconds, duration = a length of time like 1h 5m, from seconds, bytes = a size like 1.2 MB, from bytes, bytesKB = a size like 1.2 MB, from kilobytes, bps = a speed like 4 Mbps, from bits per second, relative = how long ago, like 5 min ago, from a date, none = no number shown.
+            formatValue (string, default decimal): Value format: decimal, percent, time, duration, bytes, bytesKB, bps, relative or none; decimal:N, prefix:X and suffix:X also work in JSON. Does: Changes the readout from a plain number such as 72 to a time like 3:45 or a percentage like 80%; suffix:text adds a unit. Values: decimal = a plain number like 72 or 3.5, percent = a whole percentage like 80%, time = minutes and seconds like 3:45, from a total in seconds, duration = a length of time like 1h 5m, from seconds, bytes = a size like 1.2 MB, from bytes, bytesKB = a size like 1.2 MB, from kilobytes, bps = a speed like 4 Mbps, from bits per second, relative = how long ago, like 5 min ago, from a date, none = no number shown.
             defaultValue (number): Initial value. Does: Shows this number (within lowest to highest) until something else sets it.
-            haptic (enum, default light): Default haptic on step. Does: Plays this vibration on every step: light to heavy taps or a success warning error or selection pattern. Values: light = a soft tap, medium = a firmer tap, heavy = a strong thump, success = a pleasant double tap, warning = a cautionary buzz, error = a sharp failure buzz, selection = a tiny tick like a picker.
+            haptic (enum, default light): Default haptic on step. Does: Plays this vibration on every step: light to heavy taps or a success warning error or selection pattern. Values: light = a soft tap, medium = a firmer tap, heavy = a strong thump, success = a pleasant double tap, warning = a cautionary buzz, error = a sharp failure buzz, selection = a tiny tick like a picker, soft = a gentle cushioned tap, rigid = a firm sharp click, none = no vibration.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after you step.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so only the number and its buttons show.
 
         Example:
             ui.stepper('guests', position=[0, 0], label='Guests', icon='person.2', min=0, max=10, step=1, defaultValue=3)
         """
-        return self._ctl("stepper", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, step=step, repeatOnHold=repeatOnHold, wraps=wraps, hideValue=hideValue, label=label, icon=icon, formatValue=formatValue, defaultValue=defaultValue, haptic=haptic, confirm=confirm), props)
+        return self._ctl("stepper", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, step=step, repeatOnHold=repeatOnHold, wraps=wraps, hideValue=hideValue, label=label, icon=icon, formatValue=formatValue, defaultValue=defaultValue, haptic=haptic, confirm=confirm, hideLabel=hideLabel), props)
 
     def symbol(
         self, id: str | None = None, *,
@@ -2722,12 +2816,13 @@ class ScopeControls:
         offIcon: _Str | None = None,
         tint: _Str | None = None,
         hideBackground: _Bool | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'success', 'warning', 'error', 'selection', 'soft', 'none'] | None = None,
         trackLength: _Num | None = None,
         trackCurvature: _Num | None = None,
         trackRadius: _Num | None = None,
         knobRadius: _Num | None = None,
         confirm: _Bool | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Switch: Turns something on or off
@@ -2743,17 +2838,97 @@ class ScopeControls:
             offIcon (string): SF Symbol when off (button and icon-toggle styles). Does: Shows this SF Symbol while the control is off, replacing the main icon in button and icon-toggle looks.
             tint (color, default #667eea): Accent color when on. Does: Colors the track, glow or icon in this color whenever the control is on.
             hideBackground (bool, default false): Remove glass background. Does: Removes the frosted card behind the control so only the switch and label sit on the page.
-            haptic (enum, default rigid): Default haptic on toggle. Does: Plays this haptic on the phone each time the control flips. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thud, rigid = a firm sharp click, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error, selection = the faint tick of picking an item.
+            haptic (enum, default rigid): Default haptic on toggle. Does: Plays this haptic on the phone each time the control flips. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thud, rigid = a firm sharp click, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error, selection = the faint tick of picking an item, soft = a gentle cushioned tap, none = no vibration.
             trackLength (number, default 51): Track extent tip-to-tip along its path (pt). Does: Stretches the track tip to tip along its path from 31 to 400 pt (default 51).
             trackCurvature (number, default 0): Degrees of bend; 0 straight, positive bows up. Clamped to what the length can bend (lengthen the track to curve it more). Does: Bends the track from -180 to 180 degrees; 0 is straight, positive bows up and negative bows down.
             trackRadius (number, default 15.5): Track corner radius; on a curved track resolves to round caps (within 0.5 pt of half thickness) or sharp square ends (below). Does: Rounds the track corners from 0 (square) to 20 pt (fully round at default thickness).
             knobRadius (number, default 13.5): Knob corner radius; 0 is a square knob, which rotates to the track's direction on curved tracks. Knob SIZE is derived from the track (fixed ratio, D45a) and is not a dial. Does: Rounds the knob corners from 0 (square) to 13.5 pt (a circle).
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after each local write.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so only the switch shows.
 
         Example:
             ui.toggle('lr-main', position=[0, 0], label='Main Light', defaultValue=True, action={'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'hue-bridge', 'type': 'light', 'payload': {'room': 'living', 'fixture': 'main', 'command': '{{value}}'}}}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'room': 'living', 'fixture': 'main'}, 'valuePath': 'state'}])
         """
-        return self._ctl("toggle", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, label=label, icon=icon, style=style, defaultValue=defaultValue, onIcon=onIcon, offIcon=offIcon, tint=tint, hideBackground=hideBackground, haptic=haptic, trackLength=trackLength, trackCurvature=trackCurvature, trackRadius=trackRadius, knobRadius=knobRadius, confirm=confirm), props)
+        return self._ctl("toggle", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, label=label, icon=icon, style=style, defaultValue=defaultValue, onIcon=onIcon, offIcon=offIcon, tint=tint, hideBackground=hideBackground, haptic=haptic, trackLength=trackLength, trackCurvature=trackCurvature, trackRadius=trackRadius, knobRadius=knobRadius, confirm=confirm, hideLabel=hideLabel), props)
+
+    def touchpad(
+        self, id: str | None = None, *,
+        position: Sequence[int] | None = None,
+        span: Sequence[int] | None = None,
+        listen: str | Sequence[str] | None = None,
+        when: Any = None,
+        event: str = "broadcast",
+        send: str | None = None,
+        request: bool = False,
+        payload: Any = None,
+        sensor: str | Sequence[str] | None = None,
+        sync: Sequence[dict[str, Any]] | None = None,
+        action: Any = None,
+        visible: Any = None,
+        enabled: Any = None,
+        pulse: Any = None,
+        fallback: Any = None,
+        label: _Str | None = None,
+        mode: Literal['remote', 'pointer', 'scrub'] | None = None,
+        gestures: _Arr | None = None,
+        sensitivity: _Num | None = None,
+        stepDistance: _Num | None = None,
+        repeatDelay: _Num | None = None,
+        repeatRate: _Num | None = None,
+        longPressTime: _Num | None = None,
+        doubleTapTime: _Num | None = None,
+        edgeSize: _Num | None = None,
+        invertScroll: _Bool | None = None,
+        sendRate: _Num | None = None,
+        zones: _Arr | None = None,
+        events: _Obj | None = None,
+        showTrail: _Bool | None = None,
+        showHints: _Bool | None = None,
+        glowColor: _Str | None = None,
+        glowStrength: _Num | None = None,
+        haptics: Literal['off', 'light', 'full'] | None = None,
+        tint: _Str | None = None,
+        controlHeight: _Num | None = None,
+        hideLabel: _Bool | None = None,
+        hideBackground: _Bool | None = None,
+        defaultValue: _Obj | None = None,
+        touchpadConfig: _Obj | None = None,
+        **props: Any,
+    ) -> "Control":
+        """Touch pad: A touch surface that sends your gestures
+        (catalog type `touchpad`)
+
+        Fields:
+            label (string): A name at the top of the pad, until the hub sends a title. Does: Shows this text at the top of the pad in the label font size; a title from the hub takes its place.
+            mode (enum, default remote): What one finger's drag means: remote (swipe steps), pointer (a move stream) or scrub (left-right steps). Does: Chooses whether a drag sends swipe steps like a TV remote, a stream of movement for a cursor, or left-right steps for scrubbing. Values: remote = a drag sends one swipe per step distance, a hold after a swipe repeats it faster and faster, a quick short drag is a flick, pointer = a drag sends move events with the travel and speed, then moveEnd with the velocity; a long press that then moves sends drag events, for carrying something, scrub = left-right travel sends signed scrub steps; sliding the finger up or down away from the line makes it finer.
+            gestures (array, default [tap, doubleTap, longPress, swipe, flick, edgeTap, twoFingerTap, scroll]): Which gestures the pad recognises; one that is off costs no delay. Does: Turns each gesture on or off; with double tap off a tap sends at once, and with every two-finger gesture off a second finger is ignored. Values: tap = a touch and lift, doubleTap = two quick taps; a single tap then waits a moment to see if a second comes, longPress = a still finger held down, with an end event on lift, swipe = remote mode's drag steps and their hold-to-repeat, flick = a quick short drag in remote mode, edgeTap = a tap in the band along an edge, like a hidden direction pad, twoFingerTap = a tap with two fingers, scroll = two fingers moving together, ring = circling the rim, like a click wheel, pinch = two fingers moving apart or together, twist = two fingers turning, threeFingerTap = a tap with three fingers, pressRepeat = holding an edge repeats its edge tap instead of a long press.
+            sensitivity (number, default 1): Multiplies finger travel before it is counted (0.25-4). Does: Multiplies every drag before it is turned into steps or movement, so 2 needs half the travel and 0.5 twice as much.
+            stepDistance (number, default 44): Points of travel per swipe step in remote mode (16-200); a scrub step is a quarter of it. Does: Sets how many points of drag make one swipe step; scrub mode steps every quarter of this distance.
+            repeatDelay (number, default 0.4): Seconds a finger rests after a swipe step (or on an edge with pressRepeat) before repeats start. Does: Waits this long with the finger resting after a swipe step before sending the first repeat.
+            repeatRate (number, default 0.08): The shortest gap between repeats in seconds; each repeat comes a little sooner than the last until this. Does: Lets a held swipe speed up until its repeats are this many seconds apart.
+            longPressTime (number, default 0.5): Seconds a still finger takes to become a long press (0.2-3). Does: Sends the long press once a finger has stayed still this long.
+            doubleTapTime (number, default 0.25): Seconds a tap waits for a second one while double tap is on (0.15-0.6). Does: Holds a single tap back this long in case a second tap follows; shorter feels snappier, longer is easier to hit.
+            edgeSize (number, default 0.16): Width of the edge band as a fraction of the pad's shorter side (0.05-0.4). Does: Sets how much of the pad along each edge counts as an edge tap.
+            invertScroll (bool, default false): Flip the sign of two-finger scroll and ring steps. Does: Flips the direction two-finger scroll and ring steps report.
+            sendRate (number, default 0.05): Minimum seconds between events of a continuous gesture (move, scroll, scrub, pinch, twist). Does: Sends a moving gesture at most this often, adding up the travel in between so none is lost (0.02-10, default 0.05).
+            zones (array): Named rectangles on the pad, in fractions of its width and height; a tap inside one sends zoneTap with its name (up to 24). Does: Draws each zone as an outlined area with its label or symbol; a tap inside sends zoneTap with the zone's name instead of a tap.
+            events (object): Gesture name to its own action, sent as well as the control's action. Keys: a gesture (doubleTap, swipe) or, written in JSON, a gesture with its direction, edge or zone (swipe.left, edgeTap.up, zoneTap.menu, ring.cw, ring.ccw). Does: Sends the bound action when that gesture happens, with the gesture's details available as payload tokens such as {{dir}} and {{step}}.
+            showTrail (bool, default true): Draw a short fading trail behind the finger. Does: Draws a short line behind the finger that fades when it lifts; Reduce Motion hides it.
+            showHints (bool, default true): Draw faint chevrons at the edges while edge taps are on. Does: Draws a faint chevron and a soft wash at each edge that takes an edge tap; the title and hint sit inside them.
+            glowColor (color): Color of the light under the finger, the trail and the gesture glyph; unset, the pad's own color. Does: Colors the light under the finger, the trail behind it, the glyph for the gesture and the pad's faint resting glow; until set they use the pad's color.
+            glowStrength (number, default 0.5): How strong the glow is, 0 (none) to 1 (0.5 by default). Does: Brightens the resting rim light and sheen, the light under the finger, the trail and the glyph's halo as it rises; 0 removes the glow and leaves a plain surface and a flat glyph.
+            haptics (enum, default full): How much the pad says through touch: off, light (taps, long press, edges) or full (step ticks, repeats and detents too). Does: Chooses whether the pad plays nothing, only a tap for taps, long presses and edges, or also a tick for every step, repeat and detent. Values: off = no haptics, light = a tap for taps, zone and edge taps and long presses only, full = also a light tick per swipe, scrub and ring step, a softer one per repeat, and a faint one per pinch, twist and scroll detent.
+            tint (color): Color of the hub's cursor and progress bar and a tapped zone, and of the glow until a glow color is set. Does: Colors the hub's cursor and progress and a tapped zone, and the glow under the finger until a glow color is set.
+            controlHeight (number): Pad height in points; unset, the pad is a little wider than tall. Does: Sets the pad's height; keep it shorter than the screen so the page can still be scrolled from above or below it.
+            hideLabel (bool, default false): Hide the label at the top of the pad. Does: When on, hides the label; a title sent by the hub still shows.
+            hideBackground (bool, default false): Remove the card behind the pad. Does: Removes the card so the pad's hints and light sit on the page.
+            defaultValue (object): The status shown before the hub sends one, written as the status itself (title, symbol, hint). Does: Shows this title, symbol and hint until the first status arrives.
+            touchpadConfig (object): grouped config object (see grouped fields).
+
+        Example:
+            ui.touchpad('tv-remote', position=[0, 0], span=[4, 4], label='Remote', defaultValue={'title': 'Living Room TV', 'symbol': 'tv', 'hint': 'swipe to browse'}, touchpadConfig={'mode': 'remote', 'events': {'doubleTap': {'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'key', 'payload': {'key': 'home'}}}, 'longPress': {'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'key', 'payload': {'key': 'menu'}}}}}, action={'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'pad', 'payload': '{{value}}'}})
+        """
+        return self._ctl("touchpad", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, mode=mode, gestures=gestures, sensitivity=sensitivity, stepDistance=stepDistance, repeatDelay=repeatDelay, repeatRate=repeatRate, longPressTime=longPressTime, doubleTapTime=doubleTapTime, edgeSize=edgeSize, invertScroll=invertScroll, sendRate=sendRate, zones=zones, events=events, showTrail=showTrail, showHints=showHints, glowColor=glowColor, glowStrength=glowStrength, haptics=haptics, tint=tint, controlHeight=controlHeight, hideLabel=hideLabel, hideBackground=hideBackground, defaultValue=defaultValue, touchpadConfig=touchpadConfig), props)
 
     def treemap(
         self, id: str | None = None, *,
@@ -2785,6 +2960,8 @@ class ScopeControls:
         scrub: _Bool | None = None,
         showLabels: _Bool | None = None,
         showValues: _Bool | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
         """Blocks: Sizes compared as blocks
@@ -2795,7 +2972,7 @@ class ScopeControls:
             label (string): Header label above the map. Does: Shows this text as the header, which becomes a back button while you are zoomed into a group.
             treemapConfig (object): Full configuration object (see TreemapConfig section). Does: Holds the optional look and behavior settings for the blocks.
             tint (color, default #667eea): First-item color and palette seed. Does: Colors the first block and seeds the colors of the rest.
-            formatValue (string): Formatter for item values. Does: Formats the values shown on blocks, for example with a unit after the number.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the values shown on blocks, for example with a unit after the number.
             cellCornerRadius (number, default 5): Cell corner rounding. Does: Rounds each block's corners from square to 30 points.
             cellGap (number, default 2): Gap between cells. Does: Leaves this many points of gap between neighboring blocks.
             colors (string[]): Item color cycle (per-item color wins). Does: Gives blocks colors from this list in turn; a color set on an item wins.
@@ -2804,11 +2981,13 @@ class ScopeControls:
             scrub (bool, default false): Drag highlights the cell under the finger with a live readout (no drilling/actions until a tap). Does: When on, dragging highlights the block under your finger with a live readout, and only a tap drills in or acts.
             showLabels (bool, default true): Item labels inside cells that have room. Does: Draws each block's name inside it where there is room.
             showValues (bool, default false): Value under the label (taller cells only). Does: Draws each block's value under its name on blocks tall enough to fit.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The blocks ease to their new sizes; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the blocks take the whole card.
 
         Example:
             ui.treemap('storage', position=[0, 0], span=[3, 4], label='Storage', formatValue='suffix: GB', treemapConfig={'showValues': True}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'disk_usage'}, 'valuePath': 'tree'}])
         """
-        return self._ctl("treemap", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, treemapConfig=treemapConfig, tint=tint, formatValue=formatValue, cellCornerRadius=cellCornerRadius, cellGap=cellGap, colors=colors, drillDown=drillDown, itemAction=itemAction, scrub=scrub, showLabels=showLabels, showValues=showValues), props)
+        return self._ctl("treemap", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, haptic=haptic, label=label, treemapConfig=treemapConfig, tint=tint, formatValue=formatValue, cellCornerRadius=cellCornerRadius, cellGap=cellGap, colors=colors, drillDown=drillDown, itemAction=itemAction, scrub=scrub, showLabels=showLabels, showValues=showValues, animation=animation, hideLabel=hideLabel), props)
 
     def video(
         self, id: str | None = None, *,
@@ -2829,7 +3008,7 @@ class ScopeControls:
         fallback: Any = None,
         label: _Str | None = None,
         source: _Str | None = None,
-        fit: _Str | None = None,
+        fit: Literal['fill', 'fit'] | None = None,
         hideLabel: _Bool | None = None,
         **props: Any,
     ) -> "Control":
@@ -2839,7 +3018,7 @@ class ScopeControls:
         Fields:
             label (string): Header label. Does: Shows this text above the video in the label font size (8-24 pt, default 12); with no label no header row appears.
             source (string): The hub's camera id to show (its direct_hello video id). Does: Names the hub camera to play, by the id the hub advertises. Left empty it shows the hub's first camera. While the phone connects it says Connecting; a camera that is off or unknown shows Camera unavailable.
-            fit (string, default fill): How the picture fills its cell: fill or fit. Does: Fill scales the picture to cover the cell and crops what overflows; fit keeps the whole picture visible with empty bars. Values: fill = the picture covers the whole cell, cropping the edges, fit = the whole picture shows, with bars where the shapes differ.
+            fit (enum, default fill): How the picture fills its cell: fill or fit. Does: Fill scales the picture to cover the cell and crops what overflows; fit keeps the whole picture visible with empty bars. Values: fill = the picture covers the whole cell, cropping the edges, fit = the whole picture shows, with bars where the shapes differ.
             hideLabel (bool, default false): Hide the header label. Does: On hides the title row above the video even when a label is set; off shows it.
 
         Example:
@@ -2905,7 +3084,7 @@ class BuildControls:
         accordionMode: Literal['single', 'multi'] | None = None,
         expandedIndex: _Num | None = None,
         showChevron: _Bool | None = None,
-        panels: _Obj | None = None,
+        panels: _ObjList | None = None,
         containerAnimation: _Obj | None = None,
         defaultValue: _Num | None = None,
         **props: Any,
@@ -2917,7 +3096,7 @@ class BuildControls:
             accordionMode (enum, default single): Whether one or many sections can be open. Does: Single keeps one section open at a time; multi lets any number stay open together. Values: single = opening a section closes the one that was open, multi = every section opens and closes on its own.
             expandedIndex (number, default 0): Section open on load (-1 = all collapsed). Does: Opens the section at this position on load, counting from 0; -1 starts with every section closed.
             showChevron (bool, default true): Show the disclosure chevron. Does: Shows or hides the arrow at the end of each heading; hidden leaves just the heading text.
-            panels (object): The panel groups this container pages through (group defs with children). Does: Each entry becomes one heading row that expands to show its own controls.
+            panels (object[]): The panel groups this container pages through (group defs with children). Does: Each entry becomes one heading row that expands to show its own controls.
             containerAnimation (object): Transition tuning, e.g. { profile, duration }. Does: Tunes the spring and speed of expanding and collapsing, e.g. profile smooth or duration 0.3 seconds.
             defaultValue (number): Initial open index (overrides expandedIndex; -1 = all collapsed). Does: Opens the section at this position on load (from 0) and wins over the open-on-load index; -1 starts all closed.
 
@@ -2971,6 +3150,8 @@ class BuildControls:
         whiskers: Literal['tukey', 'minmax'] | None = None,
         yMax: _Num | None = None,
         yMin: _Num | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Spread: How a set of numbers spreads out
@@ -2982,10 +3163,10 @@ class BuildControls:
             boxStyle (enum, default box): 'box' (box-and-whisker) or 'violin' (kernel density body). Does: Draws each category as a box-and-whisker or as a smooth violin-shaped density body. Values: box = a box with whiskers marking the quartiles and median, violin = a smooth shape showing where the samples cluster (needs raw samples).
             boxPlotConfig (object): Full configuration object (see BoxPlotConfig section). Does: Groups the options for axes, whiskers, colors, scrubbing and the tap action.
             tint (color, default #667eea): First-category color and palette seed. Does: Colors the first box and seeds the color of the others.
-            formatValue (string): Formatter for axis/readout numbers. Does: Formats the axis labels and the median readout, e.g. as a unit or with fixed decimals.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the axis labels and the median readout, e.g. as a unit or with fixed decimals.
             boxAction (object): boxAction. Does: Fires this action when you tap a box, passing its five-number summary as {{value}}.
             barCornerRadius (number, default 3): Box corner rounding. Does: Rounds the box corners from square (0) to 30 points; box mode only (violins ignore it).
-            boxWidth (number, default 0.55): Box width as a fraction of the category slot. Does: Sets each box's width as a fraction (0 to 1) of its category slot; in violin mode it does nothing.
+            boxWidth (number, default 0.55): Box width as a fraction of the category slot. Does: Sets each box's width as a fraction (0.1 to 1) of its category slot; in violin mode it does nothing.
             colors (string[]): Per-category color cycle. Does: Cycles through this list of colors, one per category, instead of the built-in palette.
             scrub (bool, default false): Drag sweeps the selection across categories with haptic ticks (readout only — the action still fires on tap). Does: Lets a drag sweep the selection across categories with a tick for each change; the action still fires only on tap.
             showGrid (bool, default true): Horizontal grid lines. Does: Shows or hides the horizontal grid lines behind the boxes.
@@ -2996,11 +3177,13 @@ class BuildControls:
             whiskers (enum, default tukey): 'tukey' (1.5 × IQR fences + outlier dots) or 'minmax' (full range). Does: Sets whether the whiskers stop at the Tukey fences with outliers as dots, or stretch to the full range. Values: tukey = whiskers stop at 1.5 times the spread and farther values show as dots, minmax = whiskers reach the smallest and largest values with no outlier dots.
             yMax (number): Pin the value axis. Does: Pins the top of the value axis instead of fitting it to the data.
             yMin (number): Pin the value axis. Does: Pins the bottom of the value axis instead of fitting it to the data.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The boxes and whiskers ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the boxes take the whole card.
 
         Example:
             ui.box_plot('latency', position=[0, 0], span=[3, 4], label='Latency (ms)', boxPlotConfig={'boxAction': {'method': 'meshsocket', 'mode': 'broadcast', 'event': 'broadcast_request', 'payload': {'msg_type': 'inspect_region', 'stats': '{{value}}'}}}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'latency_samples'}, 'valuePath': 'regions'}])
         """
-        return self._ctl("boxPlot", dict(id=id, position=position, span=span, haptic=haptic, label=label, boxStyle=boxStyle, boxPlotConfig=boxPlotConfig, tint=tint, formatValue=formatValue, boxAction=boxAction, barCornerRadius=barCornerRadius, boxWidth=boxWidth, colors=colors, scrub=scrub, showGrid=showGrid, showMean=showMean, showOutliers=showOutliers, showXAxis=showXAxis, showYAxis=showYAxis, whiskers=whiskers, yMax=yMax, yMin=yMin), props)
+        return self._ctl("boxPlot", dict(id=id, position=position, span=span, haptic=haptic, label=label, boxStyle=boxStyle, boxPlotConfig=boxPlotConfig, tint=tint, formatValue=formatValue, boxAction=boxAction, barCornerRadius=barCornerRadius, boxWidth=boxWidth, colors=colors, scrub=scrub, showGrid=showGrid, showMean=showMean, showOutliers=showOutliers, showXAxis=showXAxis, showYAxis=showYAxis, whiskers=whiskers, yMax=yMax, yMin=yMin, animation=animation, hideLabel=hideLabel), props)
 
     def button(
         self, *,
@@ -3013,7 +3196,7 @@ class BuildControls:
         size: Literal['compact', 'default', 'large'] | None = None,
         tint: _Str | None = None,
         hideLabel: _Bool | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         repeatOnHold: _Bool | None = None,
         valueMap: _Obj | None = None,
         iconMap: _Obj | None = None,
@@ -3031,7 +3214,7 @@ class BuildControls:
             size (enum, default default): Size variant. Does: Scales the button's height and text between compact, normal and large. Values: compact = small and tight, for crowded grids, default = the normal size, large = tall and roomy, easy to hit.
             tint (color, default #667eea): Accent color. Does: Recolors the fill, border or text (per Look) to the chosen color.
             hideLabel (bool, default false): Show icon only. Does: When on, the label text disappears and only the symbol remains.
-            haptic (enum, default medium): Haptic feedback on press. Does: Plays the chosen buzz on the phone each time the button is pressed. Values: light = a faint tick, medium = a normal tap, heavy = a firm thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz for failure, selection = a tiny click like scrolling a picker.
+            haptic (enum, default medium): Haptic feedback on press. Does: Plays the chosen buzz on the phone each time the button is pressed. Values: light = a faint tick, medium = a normal tap, heavy = a firm thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz for failure, selection = a tiny click like scrolling a picker, none = no vibration.
             repeatOnHold (bool, default false): Keep firing the action while held, using the system repeat behavior (ignored when longPressAction/longPressGroup is set). Does: Holding the button refires its action repeatedly, speeding up the longer you hold.
             valueMap (object): Synced value → button text ("default" catches the rest). Does: Replaces the label with the text matching the synced value, e.g. true shows Pause.
             iconMap (object): Synced value → SF Symbol name (swaps with the native replace effect). Does: Swaps the symbol to the one matching the synced value, with a replace animation.
@@ -3056,7 +3239,7 @@ class BuildControls:
         torch: _Bool | None = None,
         snapshot: _Bool | None = None,
         snapshotAction: _Obj | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         icon: _Str | None = None,
         snapshotQuality: _Num | None = None,
         snapshotMaxDimension: _Num | None = None,
@@ -3075,7 +3258,7 @@ class BuildControls:
             torch (bool, default true): Show a torch toggle while scanning. Does: Shows a torch toggle in the viewfinder while scanning.
             snapshot (bool, default false): Show a shutter button (implied when snapshotAction is set). Does: Shows a shutter button that takes a photo while the camera is running.
             snapshotAction (object): Action fired on the shutter with {{image}}, {{width}}, {{height}}; falls back to action when omitted. Does: Runs this command with the photo each time the shutter is pressed.
-            haptic (enum, default light): Haptic played when a code or text is sent. Does: Plays this haptic on the phone each time a detection is sent. Values: light = a faint tick, medium = a normal tap, heavy = a firm thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz, selection = a tiny click like scrolling a picker.
+            haptic (enum, default light): Haptic played when a code or text is sent. Does: Plays this haptic on the phone each time a detection is sent. Values: light = a faint tick, medium = a normal tap, heavy = a firm thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz, selection = a tiny click like scrolling a picker, none = no vibration.
             icon (string): SF Symbol on the Tap to Start card. Does: Draws this SF Symbol on the Tap to Start card instead of the camera glyph.
             snapshotQuality (number, default 0.6): JPEG quality 0–1 (auto-lowered to fit the mesh frame budget). Does: Sets the photo's JPEG quality from 0 to 1; it is lowered automatically if the photo is too big to send.
             snapshotMaxDimension (number, default 1280): Longest snapshot edge in pixels. Does: Caps the photo's longest side, 240 to 4096 pixels.
@@ -3132,7 +3315,7 @@ class BuildControls:
         span: Sequence[int] | None = None,
         itemTemplate: _Obj | None = None,
         cardColumns: _Num | None = None,
-        cardStyle: _Str | None = None,
+        cardStyle: Literal['tile', 'glass', 'hero'] | None = None,
         categoryField: _Str | None = None,
         itemSpacing: _Num | None = None,
         search: _Str | None = None,
@@ -3145,8 +3328,8 @@ class BuildControls:
         Fields:
             itemTemplate (object): A group definition ({grid, children}) drawn once per card; {{item.<field>}} in its children is replaced from that row. With grid.scale auto a card whose group is 1x5 holding a 3x15 inner grid draws its children at 1/3. Absent: the docs-browser card. Does: Lays out each card as its own small grid of controls filled in from that row; the inner grid shrinks to fit the card.
             cardColumns (number): Cards side by side, 1-3 (default: 1 for the docs browser, else as many as the width fits). Does: Sets one to three columns of cards.
-            cardStyle (string, default tile): The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols; the template controls and bindings stay. Does: Switches every card between the tile, glass and hero looks. Values: tile, glass, hero.
-            categoryField (string): The row field cards are grouped under, with a header per value (docs browser: group). Does: Puts a header above each run of cards that share this field.
+            cardStyle (enum, default tile): The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols (an image that names its own colour, its tint, keeps it); the template controls and bindings stay. Does: Switches every card between the tile, glass and hero looks. Values: tile = a solid tinted card, a small symbol top left and the name bottom left, glass = a translucent card with a light rim, the symbol centred and the name under it, hero = a tall card, a large symbol on a gradient and the name over a scrim.
+            categoryField (string): The row field cards are grouped under, with a header per value (docs browser: group). A header keeps the value's words, raising only a lowercase first letter (due today reads Due today). Does: Puts a header above each run of cards that share this field.
             itemSpacing (number, default 8): Points between cards (0-64). Does: Widens or tightens the space between cards.
             search (string, default builtin): builtin: the list's own search box (default for old layouts); none: no filtering; or the id of a search box control that filters this list. Does: Points the cards at their own box, at none, or at a separate search box control. Values: builtin, none.
             placeholder (string, default Search): Placeholder text shown in the search field while it is empty (default: Search). Does: Replaces the grey word shown in the search box until you type, e.g. Search models.
@@ -3167,7 +3350,7 @@ class BuildControls:
         carouselStyle: Literal['glass', 'translucent', 'liquidGlass'] | None = None,
         autoAdvance: _Num | None = None,
         loop: _Bool | None = None,
-        panels: _Obj | None = None,
+        panels: _ObjList | None = None,
         itemsFrom: _Str | None = None,
         itemTemplate: _Obj | None = None,
         containerAnimation: _Obj | None = None,
@@ -3184,7 +3367,7 @@ class BuildControls:
             carouselStyle (enum, default glass): Panel chrome style. Does: Chooses the page card material: standard glass, a see-through tint, or liquid glass. Values: glass = the standard frosted glass card, translucent = a lighter see-through card, liquidGlass = the liquid glass material.
             autoAdvance (number, default 0): Seconds between auto-advances (0 = off). Does: Moves to the next page every this many seconds (0 to 60); 0 keeps it manual.
             loop (bool, default false): Wrap past the first/last page. Does: On, swiping past the last page returns to the first and the reverse; off, the ends resist with a rubber-band.
-            panels (object): The panel groups this container pages through (group defs with children). Does: Supplies the list of pages; each group definition becomes one swipeable page holding its own controls.
+            panels (object[]): The panel groups this container pages through (group defs with children). Does: Supplies the list of pages; each group definition becomes one swipeable page holding its own controls.
             itemsFrom (string): Id of the list control the hub fills with the items to page through. Does: Draws one page per row the named list control holds, each from the carousel's itemTemplate with its {{item.field}} filled in; with no items yet the static pages stay.
             itemTemplate (object): The page drawn for every hub item (a group whose controls use {{item.field}}). Does: Sets the page layout repeated for each item named by itemsFrom; its controls read {{item.field}} from that item.
             containerAnimation (object): Transition tuning, e.g. { profile, duration }. Does: Tunes the page transition: motion profile, duration, bounce and the side or stack shape in coverflow and deck.
@@ -3238,10 +3421,12 @@ class BuildControls:
         name: _Str | None = None,
         type: Literal['bar', 'line', 'area', 'scatter', 'histogram', 'waterfall'] | None = None,
         color: _Str | None = None,
-        values: Any | None = None,
+        values: _Arr | None = None,
         points: _Arr | None = None,
-        sizes: Any | None = None,
-        totals: Any | None = None,
+        sizes: _Arr | None = None,
+        totals: _Arr | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Chart: Lines or bars over time
@@ -3252,7 +3437,7 @@ class BuildControls:
             label (string): Header label above the chart. Does: Shows this text at the top left of the chart; the selected reading appears beside it.
             chartConfig (object): Full configuration object (see ChartConfig section). Does: Groups the axis, series, streaming and tap options below; any entry left out uses its default.
             tint (color, default #667eea): First-series color and palette seed. Does: Colors the first series and seeds the colors of the rest, as any hex color.
-            formatValue (string): Formatter for axis/readout numbers (see control-def). Does: Formats the axis labels and the selection readout, for example with units or fixed decimals.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the axis labels and the selection readout, for example with units or fixed decimals.
             barCornerRadius (number, default 3): Bar corner rounding. Does: Rounds the corners of every bar from square (0) to 30 points.
             defaultType (enum, default bar): Drawing type for every series that sets no type of its own. Does: Draws each series that has no type of its own as this kind; a series with its own type keeps it. Values: bar = vertical bars, line = a line joining the points, area = a line with the space beneath it filled, scatter = loose dots at x and y positions, histogram = raw samples grouped into frequency bars, waterfall = bars that step up and down from a running level.
             bins (number): Bin count for histogram series. Does: Splits the histogram samples into 1 to 50 bars; left unset it uses about the square root of the sample count.
@@ -3286,15 +3471,17 @@ class BuildControls:
             name (string): Legend name and append routing key. Does: Labels the series in the legend and is the key a streamed append uses to find it.
             type (enum, default bar): Series drawing type, matched by a switch in CARChart (anything else draws as bar); mix bar, line, area and scatter freely. Does: Draws that series as bars, a line, a filled area, dots, binned bars or a waterfall; series of different kinds share one chart. Values: bar = vertical bars, line = a line joining the points, area = a line with the space beneath it filled, scatter = loose dots at x and y positions, histogram = raw samples grouped into frequency bars, waterfall = bars that step up and down from a running level.
             color (color): Series colour (hex); wins over chartConfig.colors. Does: Paints that series in this hex color, overriding the color list.
-            values (number[]): Y values at implicit x = 0, 1, 2 (aligned with categories); null is a gap. Histogram - raw samples to bin; waterfall - signed deltas. Does: Gives the height at each position in order lined up with the categories; null leaves a gap.
+            values (array): Y values at implicit x = 0, 1, 2 (aligned with categories); null is a gap. Histogram - raw samples to bin; waterfall - signed deltas. Does: Gives the height at each position in order lined up with the categories; null leaves a gap.
             points (array): Explicit [x, y] pairs for scatter or unevenly sampled series. Does: Places each mark at its own x and y pair, for scatter or unevenly spaced data.
-            sizes (number[]): Per-point size multipliers (bubble scatter). Does: Scales each scatter dot by the matching multiplier, so 2 draws twice the normal size.
-            totals (number[]): Waterfall only: indices drawn as running totals from zero. Does: Draws the bars at these positions as running totals from zero instead of changes.
+            sizes (array): Per-point size multipliers (bubble scatter). Does: Scales each scatter dot by the matching multiplier, so 2 draws twice the normal size.
+            totals (array): Waterfall only: indices drawn as running totals from zero. Does: Draws the bars at these positions as running totals from zero instead of changes.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: Lines, bars and points ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the chart takes the whole card.
 
         Example:
             ui.chart('cpu-chart', position=[0, 0], span=[3, 4], label='CPU / GPU', chartConfig={'showLegend': True, 'smooth': True, 'maxPoints': 60}, defaultValue='{"series":[{"name":"CPU","type":"area","values":[42,51,38,64,55]},{"name":"GPU","type":"line","values":[20,34,28,41,36]}]}', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'telemetry'}, 'valuePath': 'chart'}])
         """
-        return self._ctl("chart", dict(id=id, position=position, span=span, haptic=haptic, label=label, chartConfig=chartConfig, tint=tint, formatValue=formatValue, barCornerRadius=barCornerRadius, defaultType=defaultType, bins=bins, colors=colors, datumAction=datumAction, horizontal=horizontal, lineWidth=lineWidth, glowRadius=glowRadius, lineCap=lineCap, maxPoints=maxPoints, history=history, hub=hub, series=series, ranges=ranges, default=default, limit=limit, negativeColor=negativeColor, pointSize=pointSize, positiveColor=positiveColor, scrub=scrub, showGrid=showGrid, showLegend=showLegend, showValues=showValues, showXAxis=showXAxis, showYAxis=showYAxis, smooth=smooth, stacked=stacked, totalColor=totalColor, yMax=yMax, yMin=yMin, name=name, type=type, color=color, values=values, points=points, sizes=sizes, totals=totals), props)
+        return self._ctl("chart", dict(id=id, position=position, span=span, haptic=haptic, label=label, chartConfig=chartConfig, tint=tint, formatValue=formatValue, barCornerRadius=barCornerRadius, defaultType=defaultType, bins=bins, colors=colors, datumAction=datumAction, horizontal=horizontal, lineWidth=lineWidth, glowRadius=glowRadius, lineCap=lineCap, maxPoints=maxPoints, history=history, hub=hub, series=series, ranges=ranges, default=default, limit=limit, negativeColor=negativeColor, pointSize=pointSize, positiveColor=positiveColor, scrub=scrub, showGrid=showGrid, showLegend=showLegend, showValues=showValues, showXAxis=showXAxis, showYAxis=showYAxis, smooth=smooth, stacked=stacked, totalColor=totalColor, yMax=yMax, yMin=yMin, name=name, type=type, color=color, values=values, points=points, sizes=sizes, totals=totals, animation=animation, hideLabel=hideLabel), props)
 
     def chat(
         self, *,
@@ -3361,6 +3548,8 @@ class BuildControls:
         ribbonOpacity: _Num | None = None,
         scrub: _Bool | None = None,
         showLabels: _Bool | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Connections: How things connect to each other
@@ -3371,18 +3560,20 @@ class BuildControls:
             label (string): Header label above the diagram. Does: Shows this text as the header above the diagram, with the selected group's readout beside it.
             chordConfig (object): Full configuration object (see ChordConfig section). Does: Groups the arc, ribbon, color and action settings for the diagram; every part is optional.
             tint (color, default #667eea): First-group color and palette seed. Does: Colors the first group and seeds the palette for the rest when no colors list is given.
-            formatValue (string): Formatter for group totals. Does: Formats the group total shown in the selection readout, for example as a number or percent.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the group total shown in the selection readout, for example as a number or percent.
             arcAction (object): arcAction. Does: Runs this action when you tap an arc; the value sent is the group's label and total.
             colors (string[]): Group color cycle (payload colors wins). Does: Colors the arcs in order and repeats the list if there are more groups; colors in the data take priority.
             pad (number, default 2.5): Degrees of breathing room between arcs. Does: Leaves this many degrees of empty space between neighbouring arcs, from 0 to 20 (default 2.5).
             ribbonOpacity (number, default 0.4): Ribbon opacity (selection brightens involved ribbons). Does: Sets how opaque the ribbons are from 0 to 1 (default 0.4); ribbons of the selected group brighten.
             scrub (bool, default false): Drag around the ring sweeps the spotlight arc-to-arc like a dial, with haptic ticks (the action still fires on tap). Does: When on, dragging around the ring moves the spotlight from group to group with a tick at each one; tapping still runs the action.
             showLabels (bool, default true): Group names around the rim. Does: Writes each group's name around the outside of the ring; turn off to hide them.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The arcs and ribbons ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the ring takes the whole card.
 
         Example:
             ui.chord('mesh-traffic', position=[0, 0], span=[3, 3], label='Calls/min', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'mesh_matrix'}, 'valuePath': 'chord'}])
         """
-        return self._ctl("chord", dict(id=id, position=position, span=span, haptic=haptic, label=label, chordConfig=chordConfig, tint=tint, formatValue=formatValue, arcAction=arcAction, colors=colors, pad=pad, ribbonOpacity=ribbonOpacity, scrub=scrub, showLabels=showLabels), props)
+        return self._ctl("chord", dict(id=id, position=position, span=span, haptic=haptic, label=label, chordConfig=chordConfig, tint=tint, formatValue=formatValue, arcAction=arcAction, colors=colors, pad=pad, ribbonOpacity=ribbonOpacity, scrub=scrub, showLabels=showLabels, animation=animation, hideLabel=hideLabel), props)
 
     def color_picker(
         self, *,
@@ -3470,7 +3661,7 @@ class BuildControls:
         label: _Str | None = None,
         tint: _Str | None = None,
         defaultValue: _Str | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         hideLabel: _Bool | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         confirm: _Bool | None = None,
@@ -3487,13 +3678,13 @@ class BuildControls:
             label (string): Display label. Does: Writes this text next to the date or time field.
             tint (color, default #667eea): Accent color. Does: Colors the selected day and highlights in the picker with this color.
             defaultValue (string): Initial ISO 8601 date string. Does: Starts the picker on this ISO 8601 moment when the layout first appears.
-            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a new date or time is chosen. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thud, rigid = a firm sharp click, soft = a gentle cushioned tap, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error, selection = the faint tick of picking an item.
+            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a new date or time is chosen. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thud, rigid = a firm sharp click, soft = a gentle cushioned tap, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error, selection = the faint tick of picking an item, none = no vibration.
             hideLabel (bool, default false): Hide the label. Does: Hides the label text above the control.
             animation (enum): Motion profile for value changes. Does: Sets how the control transitions when the value changes, from instant swap to a soft glide. Values: smooth = an even natural transition, snappy = a quick firm change, bouncy = overshoots slightly then settles, gentle = a slow soft change, instant = swaps with no transition.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after each local write.
 
         Example:
-            ui.date_picker('alarm-time', position=[0, 0], span=[1, 2], datePickerMode='time', datePickerStyle='compact', label='Wake Up', action={'method': 'meshsocket', 'mode': 'broadcast', 'event': 'broadcast_request', 'payload': {'msg_type': 'set_alarm', 'time': '{{value}}'}})
+            ui.date_picker('alarm-time', position=[0, 0], span=[2, 2], datePickerMode='time', datePickerStyle='compact', label='Wake Up', action={'method': 'meshsocket', 'mode': 'broadcast', 'event': 'broadcast_request', 'payload': {'msg_type': 'set_alarm', 'time': '{{value}}'}})
         """
         return self._ctl("datePicker", dict(id=id, position=position, span=span, datePickerStyle=datePickerStyle, datePickerMode=datePickerMode, dateMin=dateMin, dateMax=dateMax, label=label, tint=tint, defaultValue=defaultValue, haptic=haptic, hideLabel=hideLabel, animation=animation, confirm=confirm), props)
 
@@ -3529,7 +3720,7 @@ class BuildControls:
         span: Sequence[int] | None = None,
         flipTrigger: Literal['tap', 'longPress'] | None = None,
         flipAxis: Literal['horizontal', 'vertical'] | None = None,
-        panels: _Obj | None = None,
+        panels: _ObjList | None = None,
         containerAnimation: _Obj | None = None,
         defaultValue: _Num | None = None,
         **props: Any,
@@ -3540,7 +3731,7 @@ class BuildControls:
         Fields:
             flipTrigger (enum, default tap): Gesture that advances to the next face. Does: Chooses whether a tap or a long press turns the card to its next face. Values: tap = a quick tap flips the card, longPress = press and hold to flip, so taps reach controls on the face.
             flipAxis (enum, default horizontal): Axis the card rotates around. Does: Turns the card left-to-right around a vertical axis or top-to-bottom around a horizontal one. Values: horizontal = spins left to right like a page of a book, vertical = tips top to bottom like a notepad.
-            panels (object): The panel groups this container pages through (group defs with children). Does: Lists the faces the card flips through, each a group with its own controls.
+            panels (object[]): The panel groups this container pages through (group defs with children). Does: Lists the faces the card flips through, each a group with its own controls.
             containerAnimation (object): Transition tuning, e.g. { profile, duration }. Does: Tunes the flip motion, such as speed, bounce and 3D depth.
             defaultValue (number, default 0): Initial face index. Does: Picks the face shown at start, counting from 0.
 
@@ -3569,6 +3760,8 @@ class BuildControls:
         showToday: _Bool | None = None,
         step: _Num | None = None,
         taskAction: _Obj | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Timeline: Tasks laid out over time
@@ -3590,11 +3783,13 @@ class BuildControls:
             showToday (bool, default true): Dashed 'now' line (date timelines only). Does: Draws a dashed line at the current time on date-based timelines; number timelines never show it.
             step (number, default 0.05): Progress snap while dragging. Does: Rounds dragged progress to multiples of this size (0.05 is 5 percent steps), with a tick at each notch.
             taskAction (object): taskAction. Does: The action fired when a task is tapped or a progress drag ends; {{value}} carries the task as JSON.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The task bars ease to new dates and progress; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the timeline takes the whole card.
 
         Example:
             ui.gantt('sprint', position=[0, 0], span=[3, 4], label='Sprint 12', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'sprint_plan'}, 'valuePath': 'gantt'}])
         """
-        return self._ctl("gantt", dict(id=id, position=position, span=span, haptic=haptic, label=label, ganttConfig=ganttConfig, tint=tint, barCornerRadius=barCornerRadius, colors=colors, editable=editable, rowHeight=rowHeight, scrub=scrub, showAxis=showAxis, showGrid=showGrid, showProgress=showProgress, showToday=showToday, step=step, taskAction=taskAction), props)
+        return self._ctl("gantt", dict(id=id, position=position, span=span, haptic=haptic, label=label, ganttConfig=ganttConfig, tint=tint, barCornerRadius=barCornerRadius, colors=colors, editable=editable, rowHeight=rowHeight, scrub=scrub, showAxis=showAxis, showGrid=showGrid, showProgress=showProgress, showToday=showToday, step=step, taskAction=taskAction, animation=animation, hideLabel=hideLabel), props)
 
     def gauge(
         self, *,
@@ -3623,13 +3818,15 @@ class BuildControls:
         forecastRate: _Num | None = None,
         unit: _Str | None = None,
         unitOne: _Str | None = None,
+        formatValue: _Str | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Dial: A number on a dial, from low to high
         (catalog type `gauge`)
 
         Fields:
-            animation (enum): Motion profile for value changes. Does: The needle or arc eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The needle or arc eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
             min (number, default 0): Minimum value. Does: The value shown at the empty end of the arc, in the gauge's unit (e.g. 0).
             max (number, default 100): Maximum value. Does: The value shown at the full end of the arc; readings at or above it fill the arc completely.
             gaugeStyle (enum, default half): Shorthand: half = 180° arc, full = 360° circle. Does: Switches between a wide 180° half dial and a 360° square ring. Values: half = a half-circle dial that is wide and short, full = a closed ring that is square.
@@ -3651,11 +3848,13 @@ class BuildControls:
             forecastRate (number): Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Keeps moving the dial by this much per second, -1000 to 1000, from the last real reading.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). The readout converts to the device locale (°C → °F in the US); min, max and segments stay in this unit, so the arc is the same everywhere. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 70.7°F in the US.
             unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Writes the dial's number in this format, for example decimal:1 or suffix:°C.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the dial takes the whole card.
 
         Example:
             ui.gauge('cpu-temp', position=[0, 0], min=30, max=100, gaugeStyle='half', label='CPU Temp', icon='thermometer.medium', segments=[{'limit': 60, 'color': '#34C759'}, {'limit': 80, 'color': '#FF9500'}, {'limit': 100, 'color': '#FF3B30'}], sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'device': 'server'}, 'valuePath': 'cpu_temp'}])
         """
-        return self._ctl("gauge", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, gaugeStyle=gaugeStyle, glowRadius=glowRadius, lineCap=lineCap, segments=segments, colorBlend=colorBlend, tint=tint, label=label, icon=icon, step=step, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne), props)
+        return self._ctl("gauge", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, gaugeStyle=gaugeStyle, glowRadius=glowRadius, lineCap=lineCap, segments=segments, colorBlend=colorBlend, tint=tint, label=label, icon=icon, step=step, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne, formatValue=formatValue, hideLabel=hideLabel), props)
 
     def graph(
         self, *,
@@ -3696,6 +3895,7 @@ class BuildControls:
         showParticles: _Bool | None = None,
         velocityDecay: _Num | None = None,
         zoomRange: _Obj | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Network: Dots joined by lines
@@ -3716,7 +3916,7 @@ class BuildControls:
             edgeOpacity (number, default 0.4): Edge line opacity (0-1). Does: Sets line opacity from 0 (invisible) to 1 (solid); the default 0.4 keeps lines soft.
             edgeWidth (number, default 1.0): Edge line width. Does: Sets the line thickness in points, 0.5 to 12; an edge can override it.
             glowColor (color): Glow color. Does: Tints the glow behind nodes with this hex color; it only shows while glow is on.
-            glowEnabled (bool, default true): Node glow effect. Does: On draws a blurred glow behind every node; off leaves flat dots.
+            glowEnabled (bool, default true): Node glow effect. Does: On draws a blurred glow behind every node once the layout has settled; off leaves flat dots.
             glowRadius (number, default 6.0): Glow blur radius. Does: Sets the glow blur in points, 0 to 30; larger values spread a softer, wider halo.
             groupColors (object): groupColors. Does: Maps group names to hex colors so nodes whose group matches are filled with that color.
             interactive (bool, default true): Allow pan and zoom. Does: On lets a drag move the canvas and a pinch zoom it; off freezes the view.
@@ -3736,11 +3936,12 @@ class BuildControls:
             showParticles (bool, default false): Animated particles travelling along edges. Does: On animates small particles running along the edges; off leaves the lines still.
             velocityDecay (number, default 0.6): Velocity decay rate (0-1, lower = faster settling). Does: Sets how quickly dot speed fades, 0 to 1; lower values let the layout come to rest sooner.
             zoomRange (object): Pinch zoom limits. Does: Sets the smallest and largest pinch zoom as [min, max], default [0.3, 3.0].
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the network takes the whole card.
 
         Example:
             ui.graph('network-topology', position=[0, 0], span=[4, 4], label='Network Topology', graphConfig={'nodeColor': '#667eea', 'nodeSize': 10, 'nodeBorderWidth': 1.5, 'nodeBorderColor': '#FFFFFF', 'edgeColor': '#FFFFFF', 'edgeWidth': 1.0, 'edgeOpacity': 0.3, 'edgeCurved': True, 'showLabels': True, 'labelColor': '#AAAAAA', 'labelSize': 9, 'repulsionForce': 120, 'attractionForce': 0.015, 'centerForce': 0.03, 'damping': 0.85, 'velocityDecay': 0.5, 'interactive': True, 'draggable': True, 'zoomRange': [0.5, 2.5], 'backgroundColor': '#0A0A1A', 'glowEnabled': True, 'glowRadius': 8, 'glowColor': '#667eea', 'groupColors': {'hub': '#FF6B6B', 'bridge': '#FFD93D', 'device': '#6BCB77', 'mobile': '#4D96FF'}}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'network_graph'}, 'valuePath': 'graph_data'}])
         """
-        return self._ctl("graph", dict(id=id, position=position, span=span, label=label, graphConfig=graphConfig, tint=tint, attractionForce=attractionForce, backgroundColor=backgroundColor, centerForce=centerForce, contentEvent=contentEvent, damping=damping, draggable=draggable, edgeColor=edgeColor, edgeCurved=edgeCurved, edgeOpacity=edgeOpacity, edgeWidth=edgeWidth, glowColor=glowColor, glowEnabled=glowEnabled, glowRadius=glowRadius, groupColors=groupColors, interactive=interactive, labelColor=labelColor, labelOffset=labelOffset, labelSize=labelSize, nodeAction=nodeAction, nodeBorderColor=nodeBorderColor, nodeBorderWidth=nodeBorderWidth, nodeColor=nodeColor, nodeHighlightColor=nodeHighlightColor, nodeSize=nodeSize, particleColor=particleColor, particleSpeed=particleSpeed, repulsionForce=repulsionForce, showLabels=showLabels, showParticles=showParticles, velocityDecay=velocityDecay, zoomRange=zoomRange), props)
+        return self._ctl("graph", dict(id=id, position=position, span=span, label=label, graphConfig=graphConfig, tint=tint, attractionForce=attractionForce, backgroundColor=backgroundColor, centerForce=centerForce, contentEvent=contentEvent, damping=damping, draggable=draggable, edgeColor=edgeColor, edgeCurved=edgeCurved, edgeOpacity=edgeOpacity, edgeWidth=edgeWidth, glowColor=glowColor, glowEnabled=glowEnabled, glowRadius=glowRadius, groupColors=groupColors, interactive=interactive, labelColor=labelColor, labelOffset=labelOffset, labelSize=labelSize, nodeAction=nodeAction, nodeBorderColor=nodeBorderColor, nodeBorderWidth=nodeBorderWidth, nodeColor=nodeColor, nodeHighlightColor=nodeHighlightColor, nodeSize=nodeSize, particleColor=particleColor, particleSpeed=particleSpeed, repulsionForce=repulsionForce, showLabels=showLabels, showParticles=showParticles, velocityDecay=velocityDecay, zoomRange=zoomRange, hideLabel=hideLabel), props)
 
     def heatmap(
         self, *,
@@ -3771,6 +3972,8 @@ class BuildControls:
         showValues: _Bool | None = None,
         vMax: _Num | None = None,
         vMin: _Num | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Heat grid: Colored squares that show how much
@@ -3781,7 +3984,7 @@ class BuildControls:
             label (string): Header label above the grid. Does: Shows this text as the header above the grid in the title text size.
             heatmapConfig (object): Full configuration object (see HeatmapConfig section). Does: Holds the cell look, labels, editing and calendar options below; leave it out for a plain read-only grid.
             tint (color, default #667eea): Ramp/palette seed color. Does: Colors the top of the default ramp or the palette accent when no scale colors are set.
-            formatValue (string): Formatter for scale/cell values. Does: Formats the scale legend and in-cell numbers, e.g. suffix:°C turns 24 into 24°C.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the scale legend and in-cell numbers, e.g. suffix:°C turns 24 into 24°C.
             calendar (bool, default false): Activity calendar: lay a day-keyed payload out as 7 weekday rows x week columns, zero-filled, month labels; tap a day to read it. Does: Lays day-keyed data out as 7 weekday rows by week columns with month labels; tapping a day shows its date and value.
             weekStartsOn (enum): Calendar week start (default: the bound local source's weekStartsOn, else monday). Does: Sets the top row of each calendar column to Monday or Sunday. Values: monday = weeks run Monday to Sunday, sunday = weeks run Sunday to Saturday.
             weeks (number): Calendar shows only the most recent N weeks (default the whole span, up to 106). Does: Keeps only the most recent N weeks (1 to 106) and drops older ones.
@@ -3801,11 +4004,13 @@ class BuildControls:
             showValues (bool, default false): Numeric value inside each cell (when cells are large enough). Does: Prints each cell's number on it when the cells are big enough to read.
             vMax (number): Continuous color-scale bounds. Does: Sets the number that maps to the last scale color; larger values stay at that color.
             vMin (number): Continuous color-scale bounds. Does: Sets the number that maps to the first scale color; smaller values stay at that color.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The cells ease to their new colours; instant repaints them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the grid of cells takes the whole card.
 
         Example:
             ui.heatmap('rack-temps', defaultValue='{"rows":["Mon","Tue","Wed"],"cols":["00","06","12","18"],"values":[[24,31,62,45],[28,55,81,49],[22,38,74,68]]}', position=[0, 0], span=[3, 4], label='Rack temperatures', formatValue='suffix:°C', heatmapConfig={'colors': ['#1B2845', '#667eea', '#FF9500', '#FF6B6B'], 'showScale': True, 'vMin': 20, 'vMax': 90}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'rack_temps'}, 'valuePath': 'grid'}])
         """
-        return self._ctl("heatmap", dict(id=id, position=position, span=span, haptic=haptic, label=label, heatmapConfig=heatmapConfig, tint=tint, formatValue=formatValue, calendar=calendar, weekStartsOn=weekStartsOn, weeks=weeks, cellAction=cellAction, cellCornerRadius=cellCornerRadius, cellCorner=cellCorner, cellGap=cellGap, cellShape=cellShape, colors=colors, discrete=discrete, drag=drag, editable=editable, sendMode=sendMode, showColLabels=showColLabels, showRowLabels=showRowLabels, showScale=showScale, showValues=showValues, vMax=vMax, vMin=vMin), props)
+        return self._ctl("heatmap", dict(id=id, position=position, span=span, haptic=haptic, label=label, heatmapConfig=heatmapConfig, tint=tint, formatValue=formatValue, calendar=calendar, weekStartsOn=weekStartsOn, weeks=weeks, cellAction=cellAction, cellCornerRadius=cellCornerRadius, cellCorner=cellCorner, cellGap=cellGap, cellShape=cellShape, colors=colors, discrete=discrete, drag=drag, editable=editable, sendMode=sendMode, showColLabels=showColLabels, showRowLabels=showRowLabels, showScale=showScale, showValues=showValues, vMax=vMax, vMin=vMin, animation=animation, hideLabel=hideLabel), props)
 
     def image(
         self, *,
@@ -3868,7 +4073,7 @@ class BuildControls:
             style (enum, default analog): analog (free) or dpad (4/8-direction snapping). Does: Chooses whether the stick moves freely or snaps to one of 8 directions, with a diagonal counting as full strength. Values: analog = the stick moves freely and sends smooth x and y values, dpad = snaps to one of 8 directions, sending x and y of -1, 0 or 1 (diagonals scaled to unit length).
             deadzone (number, default 0.1): Center deadzone radius (0-1). Does: Draws a faint center disc and sends nothing until the stick is pushed past this fraction of its full travel (0-1, default 0.1).
             sticky (bool, default false): Stick stays where released instead of snapping to center. Does: When on, the stick stays where you released it and sends that position once; when off, it springs back to center and sends x 0, y 0.
-            sendRate (number, default 0.1): Throttle interval in seconds for action firing. Does: Sets the minimum seconds between sends while you hold the stick outside the dead zone (0.1-10, default 0.1).
+            sendRate (number, default 0.1): Throttle interval in seconds for action firing. Does: Sets the minimum seconds between sends while you hold the stick outside the dead zone (0.02-10, default 0.1).
             hideLabel (bool, default false): Hide label and coordinate readout. Does: When on, hides the label and the x/y readout under the stick.
             hideBackground (bool, default false): Remove glass background. Does: Removes the frosted card behind the stick so it sits on the page.
 
@@ -3896,6 +4101,8 @@ class BuildControls:
         valueTint: _Str | None = None,
         hideLabel: _Bool | None = None,
         hideBackground: _Bool | None = None,
+        defaultValue: _Obj | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Details: Labeled readings from one object
@@ -3916,11 +4123,13 @@ class BuildControls:
             valueTint (color): Color of the values when no colorMap entry matches (default: tint). Does: Colors the values that have no status color; unset follows the accent color.
             hideLabel (bool, default false): Hide the header label. Does: When on the header line is removed and the table moves up to fill the space.
             hideBackground (bool, default false): Draw without the card surface. Does: When on the fill and border are removed so the readings sit straight on the page.
+            defaultValue (object): Rows shown before the first data arrives, written as the data itself (an object of label to value, or a list of rows). Does: Fills the table with these rows until the first real data replaces them.
+            haptic (enum, default selection): Haptic played when a row is tapped. Does: Plays this haptic on the phone each time a row is tapped (default selection). Values: light = a faint tap, medium = a firm tap, heavy = a strong thud, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a happy double tap, warning = a cautionary buzz, error = a sharp triple buzz, selection = a tiny tick like scrolling a wheel, none = no vibration.
 
         Example:
             ui.key_value('health', position=[0, 0], span=[3, 4], label='Pi Health', rows=[{'key': 'cpu', 'label': 'CPU', 'format': 'percent', 'icon': 'cpu'}, {'key': 'temp', 'label': 'Temp', 'format': 'suffix:°C', 'icon': 'thermometer.medium'}, {'key': 'uptime', 'label': 'Uptime', 'format': 'duration', 'icon': 'clock'}, {'key': 'ip', 'label': 'IP', 'icon': 'network'}, {'key': 'online', 'label': 'Link', 'icon': 'antenna.radiowaves.left.and.right'}], colorMap={'true': '#34C759', 'false': '#FF3B30'}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'health'}, 'valuePath': 'stats'}])
         """
-        return self._ctl("keyValue", dict(id=id, position=position, span=span, label=label, rows=rows, keyValueStyle=keyValueStyle, columns=columns, sortKeys=sortKeys, hideEmpty=hideEmpty, maxRows=maxRows, format=format, colorMap=colorMap, tint=tint, keyTint=keyTint, valueTint=valueTint, hideLabel=hideLabel, hideBackground=hideBackground), props)
+        return self._ctl("keyValue", dict(id=id, position=position, span=span, label=label, rows=rows, keyValueStyle=keyValueStyle, columns=columns, sortKeys=sortKeys, hideEmpty=hideEmpty, maxRows=maxRows, format=format, colorMap=colorMap, tint=tint, keyTint=keyTint, valueTint=valueTint, hideLabel=hideLabel, hideBackground=hideBackground, defaultValue=defaultValue, haptic=haptic), props)
 
     def label(
         self, *,
@@ -3949,6 +4158,7 @@ class BuildControls:
         valueMap: _Obj | None = None,
         iconMap: _Obj | None = None,
         colorMap: _Obj | None = None,
+        fontSize: _Num | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Text: A line of text, or a value with a caption
@@ -3977,11 +4187,12 @@ class BuildControls:
             valueMap (object): Incoming value → display text ("default" catches the rest). Does: Replaces a raw incoming value such as 61 with the words you pick, with default catching the rest.
             iconMap (object): Incoming value → SF Symbol name. Does: Swaps the symbol in front of the text to match the incoming value.
             colorMap (object): Incoming value → hex tint. Does: Recolors the text to match the incoming value, for example green for running.
+            fontSize (number): The largest text size of a terminal label (style terminal, or mono / large-mono that scrolls); default 14, large-mono 20. Does: Sets the terminal's largest text size; long lines still shrink to fit.
 
         Example:
             ui.label('fern-watered', label='Fern — last watered', icon='leaf.fill', formatValue='relative:day', placeholder='Not watered yet', sync=[{'method': 'meshsocket', 'event': 'broadcast', 'filter': {'msg_type': 'fern'}, 'valuePath': 'lastWatered'}])
         """
-        return self._ctl("label", dict(id=id, position=position, span=span, text=text, label=label, subtitle=subtitle, lines=lines, icon=icon, style=style, glowRadius=glowRadius, tint=tint, align=align, fontWeight=fontWeight, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne, scrollable=scrollable, formatValue=formatValue, placeholder=placeholder, valueMap=valueMap, iconMap=iconMap, colorMap=colorMap), props)
+        return self._ctl("label", dict(id=id, position=position, span=span, text=text, label=label, subtitle=subtitle, lines=lines, icon=icon, style=style, glowRadius=glowRadius, tint=tint, align=align, fontWeight=fontWeight, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne, scrollable=scrollable, formatValue=formatValue, placeholder=placeholder, valueMap=valueMap, iconMap=iconMap, colorMap=colorMap, fontSize=fontSize), props)
 
     def list(
         self, *,
@@ -4025,13 +4236,15 @@ class BuildControls:
         accessory: Literal['none', 'chevron', 'checkmark', 'detail'] | None = None,
         showSubtitle: _Bool | None = None,
         header: _Bool | None = None,
+        cardColumns: _Num | None = None,
+        categoryField: _Str | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Table: Rows of information
         (catalog type `list`)
 
         Fields:
-            formatValue (string): Default date format for columns with no `format` of their own: relative:day (4 days ago), relative, date, date:time. Applies to date text and epoch numbers; other text shows as is. Does: Dates in columns without their own format show as e.g. 4 days ago (relative:day) or a calendar date; other text is unchanged.
+            formatValue (string): Default date format for columns with no `format` of their own: relative:day (4 days ago), relative, date, date:time. Applies to date text and epoch numbers; other text shows as is. Does: Dates in columns without their own format show as e.g. 4 days ago (relative:day) or a calendar date; other text is unchanged. Values: relative:day, relative, date, date:time.
             label (string): Header label. Does: Shows this text as the header line above the rows in the header text size.
             listColumns (array): Column definitions: [{key, label, format, align}] (align: leading, trailing or numeric). Absent or empty: a store-bound list shows its collection's first fields, any other list its rows' own keys. Does: Sets the columns across each row: their order, header text and number or date format; with none, up to 3 columns are picked from the data.
             emptyText (string): Line shown when the list has no rows. Default: \\"No <label> yet\\". Does: Replaces the line shown when there are no rows, e.g. No books yet.
@@ -4055,7 +4268,7 @@ class BuildControls:
             edge (enum, default soft): Strip: items soften toward the strip's ends (the scroller engine's helper). none: a hard edge. Does: Softens the items that run off either end of the strip, or leaves them cut square. Values: soft = items soften at the ends, none = items are cut at the ends.
             itemColumns (number, default 1): Strip: an item's width in grid columns of the list's own width (default 1). Does: Sets how many of the list's columns one item takes; at least a finger wide.
             valueFrom (string): On a control inside a strip's itemTemplate: the item's value it starts at and follows when the hub patches that item, usually \\"{{item.value}}\\". A drag by the user wins for 600 ms. Does: Keeps this control (a slider) at its item's value, so the hub moving one item moves only that item's control.
-            itemSpacing (number, default 2): Points between rows (0-64, default 2), and between the cards of a card grid (itemLayout: grid). Does: Opens up space between rows, so card-style rows stand apart from each other.
+            itemSpacing (number, default 2): Points between rows (0-64). Plain rows touch, a hairline between them, until you set it; rows drawn from an itemTemplate and the cards of a card grid (itemLayout: grid) default to 2. Does: Opens up space between rows, so card-style rows stand apart from each other.
             itemStyle (enum, default plain): plain: rows sit inside the list's card. card: each itemTemplate row draws its template group's own card (fill, corners, theme), so rows read as separate cards; pair it with hideBackground: true and an itemSpacing. See [[#Card rows]]. Does: Gives every templated row a card of its own, styled by the template's theme, instead of lines inside one list card. Values: plain = rows sit inside the list's own card, as before, card = each templated row is its own card, styled by the template group.
             itemLayout (enum, default rows): rows: one templated row per line. grid: the itemTemplate rows as cards side by side, as many columns as keep each card 150 pt wide or more, at most 3 (2 on a phone-wide list, 3 on an iPad or in landscape, 1 on a list too narrow for two), itemSpacing apart; paging, search, row taps and itemStyle work as in rows. Needs an itemTemplate: column rows stay one per line. Any other value is rows. See [[#Card grid]]. Does: Lays the templated rows out as a grid of cards, 2 or 3 to a line by the list's width, scrolling and loading as the rows do. Values: rows = one templated row per line, as before, grid = templated rows as cards side by side, 2 or 3 columns by the list's width.
             rowStyle (enum, default plain): inset: rounded section cards on the page like Settings. plain: an edge-to-edge list, hairlines inset 16 pt. dense: a data table with 36 pt rows. Default: dense for a column table (listColumns set), else plain. See [[#Table rows]]. Does: Draws the rows as inset cards, a plain edge-to-edge list or a dense data table. Values: inset = rounded section cards with hairlines inside, like Settings, plain = an edge-to-edge list with inset hairlines, dense = a data table: 36 pt rows, smaller type, full-width hairlines.
@@ -4064,15 +4277,17 @@ class BuildControls:
             titleField (string): Row field for the first line of each row. Default: the first column. Does: Prints that field as each row's title line.
             subtitleField (string): Row field for the second, secondary line of each row. Does: Prints that field under each row's title in a smaller, quieter style.
             trailingField (string): Row field shown at the trailing edge of each row, in monospaced digits. Does: Prints that field at the end of each row, numbers lined up.
-            sectionField (string): Row field whose values group the rows under sticky section headers, in order of first appearance. Not used with paging or an itemTemplate. Does: Splits the rows into sections headed by that field's value.
+            sectionField (string): Row field whose values group the rows under sticky section headers, in order of first appearance. A header keeps the value's words, raising only a lowercase first letter (due today reads Due today; CPU load stays CPU load). Not used with paging or an itemTemplate. Does: Splits the rows into sections headed by that field's value.
             accessory (enum): The mark at each row's trailing edge: none, chevron, checkmark or detail (an info mark). Default: chevron when the list has an action, else none. Does: Adds a chevron, checkmark or info mark at the end of every row. Values: none = no mark, chevron = a chevron, the row opens something, checkmark = a checkmark, detail = an info mark.
             showSubtitle (bool, default false): Column rows: the second column is the subtitle under the title instead of a second value at the end. Does: Moves the second column to a quieter line under the first, instead of the end of the row.
             header (bool, default true): Column tables (listColumns set): the sticky header row of column names. Default on. Does: Shows or hides the row of column names above a column table.
+            cardColumns (number): Cards side by side in a card grid (itemLayout grid), 1-3 (default as many as the width fits). Does: Sets one to three columns of cards in the card grid.
+            categoryField (string): The row field the rows are grouped under, with a header per value (not with paging). Does: Puts a header above each run of rows that share this field.
 
         Example:
             ui.list('devices', label='Devices', rowStyle='inset', sectionField='room', leadingIcon='icon', titleField='name', subtitleField='state', trailingField='level', defaultValue=[{'id': 'a', 'room': 'Living room', 'icon': 'lamp.floor.fill', 'name': 'Floor lamp', 'state': 'On', 'level': 80}, {'id': 'b', 'room': 'Living room', 'icon': 'tv.fill', 'name': 'TV', 'state': 'Standby', 'level': 0}, {'id': 'c', 'room': 'Bedroom', 'icon': 'fan.fill', 'name': 'Fan', 'state': 'Off', 'level': 0}])
         """
-        return self._ctl("list", dict(id=id, position=position, span=span, formatValue=formatValue, label=label, listColumns=listColumns, emptyText=emptyText, tint=tint, hideLabel=hideLabel, hideBackground=hideBackground, defaultValue=defaultValue, confirm=confirm, paging=paging, pageSize=pageSize, request=request, replyType=replyType, replyPath=replyPath, window=window, queryFrom=queryFrom, search=search, searchFields=searchFields, itemTemplate=itemTemplate, axis=axis, snap=snap, edge=edge, itemColumns=itemColumns, valueFrom=valueFrom, itemSpacing=itemSpacing, itemStyle=itemStyle, itemLayout=itemLayout, rowStyle=rowStyle, leadingIcon=leadingIcon, leadingImage=leadingImage, titleField=titleField, subtitleField=subtitleField, trailingField=trailingField, sectionField=sectionField, accessory=accessory, showSubtitle=showSubtitle, header=header), props)
+        return self._ctl("list", dict(id=id, position=position, span=span, formatValue=formatValue, label=label, listColumns=listColumns, emptyText=emptyText, tint=tint, hideLabel=hideLabel, hideBackground=hideBackground, defaultValue=defaultValue, confirm=confirm, paging=paging, pageSize=pageSize, request=request, replyType=replyType, replyPath=replyPath, window=window, queryFrom=queryFrom, search=search, searchFields=searchFields, itemTemplate=itemTemplate, axis=axis, snap=snap, edge=edge, itemColumns=itemColumns, valueFrom=valueFrom, itemSpacing=itemSpacing, itemStyle=itemStyle, itemLayout=itemLayout, rowStyle=rowStyle, leadingIcon=leadingIcon, leadingImage=leadingImage, titleField=titleField, subtitleField=subtitleField, trailingField=trailingField, sectionField=sectionField, accessory=accessory, showSubtitle=showSubtitle, header=header, cardColumns=cardColumns, categoryField=categoryField), props)
 
     def log_console(
         self, *,
@@ -4089,6 +4304,7 @@ class BuildControls:
         logColors: _Obj | None = None,
         tint: _Str | None = None,
         defaultValue: _Arr | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Log: Lines of messages as they arrive
@@ -4105,11 +4321,12 @@ class BuildControls:
             logColors (object): Map log levels to colors: {\\"error\\": \\"#FF3B30\\", \\"warn\\": \\"#FF9500\\"}. Does: Colors each line by its level name, for example error or warn, overriding the theme's built-in level colors.
             tint (color, default #FFFFFF): Color of the lines with no level. Does: Colors the lines with no level, or a level no color names; lines with a level keep their level color.
             defaultValue (array): Seed lines shown before the first sync (strings, or objects with text and level). Does: Fills the console with these lines before any synced line arrives.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the lines start at the top of the card.
 
         Example:
             ui.log_console('app-logs', position=[0, 0], span=[3, 4], label='Application Logs', maxLines=500, showTimestamps=True, fontSize=12, autoScroll=True, logColors={'error': '#FF3B30', 'warn': '#FF9500', 'info': '#34C759', 'debug': '#8E8E93'}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'log_stream'}}])
         """
-        return self._ctl("logConsole", dict(id=id, position=position, span=span, label=label, style=style, maxLines=maxLines, showTimestamps=showTimestamps, fontSize=fontSize, autoScroll=autoScroll, controlHeight=controlHeight, logColors=logColors, tint=tint, defaultValue=defaultValue), props)
+        return self._ctl("logConsole", dict(id=id, position=position, span=span, label=label, style=style, maxLines=maxLines, showTimestamps=showTimestamps, fontSize=fontSize, autoScroll=autoScroll, controlHeight=controlHeight, logColors=logColors, tint=tint, defaultValue=defaultValue, hideLabel=hideLabel), props)
 
     def map(
         self, *,
@@ -4125,15 +4342,15 @@ class BuildControls:
         markerStyle: Literal['dot', 'symbol', 'puck'] | None = None,
         recenter: Literal['auto', 'always', 'initial', 'off'] | None = None,
         markerSizeProperty: _Str | None = None,
-        markerSizeDomain: Any | None = None,
-        markerSizeRange: Any | None = None,
+        markerSizeDomain: _Arr | None = None,
+        markerSizeRange: _Arr | None = None,
         markerColorProperty: _Str | None = None,
         markerLabelProperty: _Str | None = None,
         rippleProperty: _Str | None = None,
         rippleThreshold: _Num | None = None,
         ripple: _Obj | None = None,
         maxMarkers: _Num | None = None,
-        center: Any | None = None,
+        center: _Arr | None = None,
         markersPath: _Str | None = None,
         markerLatProperty: _Str | None = None,
         markerLngProperty: _Str | None = None,
@@ -4161,15 +4378,15 @@ class BuildControls:
             markerStyle (enum, default dot): How each pin is drawn (mapConfig.markerStyle). Does: Draws each pin as a plain dot, a bare SF Symbol (named by mapConfig.markerSymbol), or a symbol inside a filled circle. Values: dot = a plain round dot, symbol = a bare symbol such as an airplane, puck = a symbol inside a filled circle.
             recenter (enum, default auto): How the camera reacts to new data (mapConfig.recenter). Does: Chooses when the camera refits to the pins as new data arrives. Values: auto = frames and follows the pins, but stops once you pan or zoom yourself, always = refits to the pins on every update, initial = frames the pins once and then stays put, off = never moves the camera.
             markerSizeProperty (string): Numeric feed property that drives pin size (mapConfig.markerSizeProperty), scaled from markerSizeDomain into markerSizeRange. Does: Sizes each pin from this number in your data, so bigger readings draw bigger pins.
-            markerSizeDomain (number[], default [0, 10]): Input range [low, high] of markerSizeProperty (mapConfig.markerSizeDomain). Does: Treats readings at the low end as the smallest pin and at the high end as the largest.
-            markerSizeRange (number[], default [8, 30]): Output pin diameter range [smallest, largest] in points (mapConfig.markerSizeRange). Does: Sets the smallest and largest pin size in points.
+            markerSizeDomain (array, default [0, 10]): Input range [low, high] of markerSizeProperty (mapConfig.markerSizeDomain). Does: Treats readings at the low end as the smallest pin and at the high end as the largest.
+            markerSizeRange (array, default [8, 30]): Output pin diameter range [smallest, largest] in points (mapConfig.markerSizeRange). Does: Sets the smallest and largest pin size in points.
             markerColorProperty (string): Feed property holding a hex color for each pin (mapConfig.markerColorProperty). Does: Colors each pin with the hex color found under this name in your data.
             markerLabelProperty (string): Feed property used as each pin's label (mapConfig.markerLabelProperty). Does: Writes this value from your data beside each pin.
             rippleProperty (string): Numeric feed property that decides which pins ripple (mapConfig.rippleProperty). Does: Pulses a ring around every pin whose reading here reaches the ripple threshold.
             rippleThreshold (number, default 0): rippleProperty >= rippleThreshold makes that pin ripple (mapConfig.rippleThreshold). Does: Pulses only the pins whose reading is at least this number.
             ripple (object): Ring styling for rippling pins: color, period (s, default 1.6), radius (pt, default 44) (mapConfig.ripple). Does: Sets the ring's color, how long one pulse takes, and how wide it grows.
             maxMarkers (number, default 400): Cap on drawn pins; a public feed can be unbounded (mapConfig.maxMarkers). Does: Draws at most this many pins, so a huge feed stays smooth.
-            center (number[]): Fixed camera centre [lat, lng] instead of fitting the data; combines with recenter (mapConfig.center). Does: Points the map at this latitude and longitude instead of framing the pins.
+            center (array): Fixed camera centre [lat, lng] instead of fitting the data; combines with recenter (mapConfig.center). Does: Points the map at this latitude and longitude instead of framing the pins.
             markersPath (string): Dot-path to the array of point objects in a non-GeoJSON payload, e.g. "ac" (mapConfig.markersPath). Does: Reads the pins from the list found under this name in your data.
             markerLatProperty (string): Property holding latitude on each point object, e.g. "lat"; switches to object-array mode (mapConfig.markerLatProperty). Does: Places each pin at the latitude found under this name.
             markerLngProperty (string): Property holding longitude on each point object, e.g. "lon" (mapConfig.markerLngProperty). Does: Places each pin at the longitude found under this name.
@@ -4206,6 +4423,7 @@ class BuildControls:
         azimuth: _Num | None = None,
         elevation: _Num | None = None,
         upAxis: Literal['auto', 'y', 'z'] | None = None,
+        defaultValue: _Obj | None = None,
         model3dConfig: _Obj | None = None,
         **props: Any,
     ) -> dict[str, Any]:
@@ -4226,12 +4444,13 @@ class BuildControls:
             azimuth (number, default 30): Where the view starts around the up axis, in degrees. Does: Turns the starting view around the model's up axis by this many degrees, from -180 to 180.
             elevation (number, default 20): How far above the horizon the view starts, in degrees. Does: Raises the starting view this many degrees above the horizon, from -85 (from below) to 85 (from the top).
             upAxis (enum, default auto): The file's up axis; auto reads STL, LAS and XYZ as Z-up and USDZ and PLY as Y-up. Does: Stands the model upright by naming the axis that points up in the file; auto treats STL, LAS and XYZ as Z-up and USDZ and PLY (phone scans) as Y-up. Values: auto = STL, LAS and XYZ are Z-up; USDZ and PLY (phone scans) are Y-up, as their tools write them, y = the file's Y axis points up, z = the file's Z axis points up.
+            defaultValue (object): The pose drawn before the first data arrives, written as the data itself (euler angles, vectors). Does: Draws the model in this pose until the first real data replaces it.
             model3dConfig (object): grouped config object (see grouped fields).
 
         Example:
             ui.model3d('part', position=[0, 0], span=[4, 4], label='Bracket', model='https://example.com/models/bracket.stl')
         """
-        return self._ctl("model3d", dict(id=id, position=position, span=span, label=label, hideLabel=hideLabel, model=model, tint=tint, finish=finish, pointColor=pointColor, pointSize=pointSize, extent=extent, hideBackground=hideBackground, camera=camera, azimuth=azimuth, elevation=elevation, upAxis=upAxis, model3dConfig=model3dConfig), props)
+        return self._ctl("model3d", dict(id=id, position=position, span=span, label=label, hideLabel=hideLabel, model=model, tint=tint, finish=finish, pointColor=pointColor, pointSize=pointSize, extent=extent, hideBackground=hideBackground, camera=camera, azimuth=azimuth, elevation=elevation, upAxis=upAxis, defaultValue=defaultValue, model3dConfig=model3dConfig), props)
 
     def picker(
         self, *,
@@ -4247,7 +4466,7 @@ class BuildControls:
         label: _Str | None = None,
         tint: _Str | None = None,
         defaultValue: _Str | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         hideLabel: _Bool | None = None,
         hideBackground: _Bool | None = None,
         confirm: _Bool | None = None,
@@ -4266,7 +4485,7 @@ class BuildControls:
             label (string): Display label. Does: Writes this text as the picker title.
             tint (color, default #667eea): Accent color. Does: Colors the selected choice and the picker accent with this color.
             defaultValue (string): Initially selected option. Does: Selects this choice when the layout first appears; it should match one of the stored values.
-            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a new choice is picked (default selection). Values: light = a faint tap, medium = a firm tap, heavy = a strong thud, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a happy double tap, warning = a cautionary buzz, error = a sharp triple buzz, selection = a tiny tick like scrolling a wheel.
+            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a new choice is picked (default selection). Values: light = a faint tap, medium = a firm tap, heavy = a strong thud, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a happy double tap, warning = a cautionary buzz, error = a sharp triple buzz, selection = a tiny tick like scrolling a wheel, none = no vibration.
             hideLabel (bool, default false): Hide the label. Does: Hides the label text above the control.
             hideBackground (bool, default false): Remove glass background. Does: Removes the frosted card behind the control so it sits on the page.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after you pick a choice.
@@ -4304,6 +4523,8 @@ class BuildControls:
         startAngle: _Num | None = None,
         icon: _Str | None = None,
         hideValue: _Bool | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Pie: Parts of a whole
@@ -4316,7 +4537,7 @@ class BuildControls:
             glowRadius (number, default 0): Soft glow behind the slices in their own colours, in points (0 = none). Cross-control, same on every control. Does: Adds a blurred glow in each slice's own color that reaches this many points out, from 0 (none) to 30.
             pieConfig (object): Full configuration object (see PieConfig section). Does: Holds the options below (hole size and gaps and labels and legend and spin and actions); each one changes the chart as listed.
             tint (color, default #667eea): First-slice color and palette seed. Does: Colors the first slice and seeds the palette used for the other slices when no colors are listed.
-            formatValue (string): Formatter for slice/center values. Does: Reformats the numbers shown on slices and in the center, for example as a currency or a rounded figure.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Reformats the numbers shown on slices and in the center, for example as a currency or a rounded figure.
             centerText (string): Donut center text; {{total}} interpolates the slice sum. Does: Replaces the center readout of a donut with this text; {{total}} becomes the sum of all slices.
             colors (string[]): Slice color cycle (per-slice color wins). Does: Colors slice one with the first entry, slice two with the second and so on, repeating when slices outnumber colors.
             donutRatio (number): Inner-radius fraction 0–0.85 (pie 0, donut 0.62, wheel 0.18, menu 0.3). Does: Sets the hole width as a fraction of the radius from 0 (solid) to 0.85 (thin ring); the default depends on the shape.
@@ -4333,11 +4554,13 @@ class BuildControls:
             startAngle (number, default 0): Degrees the first slice starts at (0 = 12 o'clock, clockwise). Does: Rotates the whole chart so the first slice starts at this many degrees clockwise from the top, 0 to 360.
             icon (string): SF Symbol in the wheel/menu hub before a result lands. Does: Draws this SF Symbol in the wheel or menu hub until a result lands.
             hideValue (bool, default false): Suppress the donut/hub center readout. Does: On, removes the readout from the donut center or hub; the slices still draw.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The slices ease to their new sizes; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the pie takes the whole card.
 
         Example:
             ui.pie_chart('power-split', position=[0, 0], span=[3, 3], label='Power draw', pieStyle='donut', pieConfig={'centerText': '{{total}}W', 'showLegend': True, 'percent': True}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'power'}, 'valuePath': 'split'}])
         """
-        return self._ctl("pieChart", dict(id=id, position=position, span=span, haptic=haptic, label=label, pieStyle=pieStyle, glowRadius=glowRadius, pieConfig=pieConfig, tint=tint, formatValue=formatValue, centerText=centerText, colors=colors, donutRatio=donutRatio, sliceGap=sliceGap, sliceCornerRadius=sliceCornerRadius, explodeSelected=explodeSelected, percent=percent, showLabels=showLabels, showLegend=showLegend, showValues=showValues, sliceAction=sliceAction, spinDuration=spinDuration, spinTicks=spinTicks, startAngle=startAngle, icon=icon, hideValue=hideValue), props)
+        return self._ctl("pieChart", dict(id=id, position=position, span=span, haptic=haptic, label=label, pieStyle=pieStyle, glowRadius=glowRadius, pieConfig=pieConfig, tint=tint, formatValue=formatValue, centerText=centerText, colors=colors, donutRatio=donutRatio, sliceGap=sliceGap, sliceCornerRadius=sliceCornerRadius, explodeSelected=explodeSelected, percent=percent, showLabels=showLabels, showLegend=showLegend, showValues=showValues, sliceAction=sliceAction, spinDuration=spinDuration, spinTicks=spinTicks, startAngle=startAngle, icon=icon, hideValue=hideValue, animation=animation, hideLabel=hideLabel), props)
 
     def pinboard(
         self, *,
@@ -4402,13 +4625,15 @@ class BuildControls:
         forecastRate: _Num | None = None,
         unit: _Str | None = None,
         unitOne: _Str | None = None,
+        formatValue: _Str | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Ring: How far along something is
         (catalog type `progressRing`)
 
         Fields:
-            animation (enum): Motion profile for value changes. Does: The fill eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The fill eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
             min (number, default 0): Minimum value (0%). Does: Sets the value at 0% fill, in the control's unit (e.g. 0).
             max (number, default 100): Maximum value (100%). Does: Sets the value at 100% fill, in the control's unit (e.g. 100).
             progressStyle (enum, default ring): Circular ring or linear bar. Does: Switches the display between a circular ring and a horizontal bar. Values: ring = a circular ring with the number in the middle, bar = a thin horizontal bar with the title and number above.
@@ -4420,18 +4645,20 @@ class BuildControls:
             icon (string): SF Symbol in center (ring only). Does: Draws this SF Symbol in the centre of the ring; a bar ignores it.
             arcThickness (number): Ring stroke width, or bar height, in points. Absent scales with the control size. Does: Sets ring stroke width or bar height in points, 2 to 40; unset scales with the size.
             barCornerRadius (number, default 4): Corner rounding of the linear bar (progressStyle bar). Does: Rounds the bar's corners by this many points, 0 to 30 (4 by default).
-            hideValue (bool, default false): Show just the arc — hide the center value. Does: Removes the centre number when on, leaving just the arc.
+            hideValue (bool, default false): Hide the number: the ring's centre readout, or the bar's readout beside its label. Does: Removes the number when on: the ring's centre readout, or the bar's readout beside its label, leaving just the arc or bar.
             forecast (enum): Look ahead beside the real reading: countdown = the value is a time and the widget counts down to it; reach = the value is expected to arrive at forecastTarget (at the time forecastTimeFrom holds) or to keep moving by forecastRate per second. A newer real value always replaces the guess; past its end the value reads stale. Does: Counts the fill down to a time, or moves it toward a predicted value until a real reading arrives. Values: countdown = the value is a time and the control counts down to it, reach = the value is expected to arrive at a target number or to keep changing at a set rate.
             forecastTarget (number): The value this one is expected to arrive at (with forecast "reach"). Does: Moves the fill toward this value, between -1,000,000 and 1,000,000, until a real reading replaces it.
             forecastTimeFrom (string): Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Takes the arrival time from another control's value (epoch seconds or ISO date) so the guess lands on time.
             forecastRate (number): Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Keeps moving the fill by this much per second, -1000 to 1000, from the last real reading.
             unit (string): Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). With a unit the readout shows the value itself (converted to the device locale) instead of the fill percentage; min and max stay in this unit. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 356°F in the US; min and max stay in that unit.
             unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
+            formatValue (string, default percent): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Writes the ring's number in this format; with no unit the ring shows how full it is as a percent.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the ring or bar takes the whole card.
 
         Example:
             ui.progress_ring('download-progress', position=[0, 0], min=0, max=100, progressStyle='ring', tint='#34C759', label='Download', icon='arrow.down.circle', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'task': 'firmware_update'}, 'valuePath': 'percent'}])
         """
-        return self._ctl("progressRing", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, progressStyle=progressStyle, glowRadius=glowRadius, lineCap=lineCap, tint=tint, colorByValue=colorByValue, label=label, icon=icon, arcThickness=arcThickness, barCornerRadius=barCornerRadius, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne), props)
+        return self._ctl("progressRing", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, progressStyle=progressStyle, glowRadius=glowRadius, lineCap=lineCap, tint=tint, colorByValue=colorByValue, label=label, icon=icon, arcThickness=arcThickness, barCornerRadius=barCornerRadius, hideValue=hideValue, forecast=forecast, forecastTarget=forecastTarget, forecastTimeFrom=forecastTimeFrom, forecastRate=forecastRate, unit=unit, unitOne=unitOne, formatValue=formatValue, hideLabel=hideLabel), props)
 
     def qr_code(
         self, *,
@@ -4487,6 +4714,8 @@ class BuildControls:
         showPoints: _Bool | None = None,
         showValues: _Bool | None = None,
         step: _Num | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Radar: Several scores on one shape
@@ -4497,7 +4726,7 @@ class BuildControls:
             label (string): Label under the chart. Does: Shows this text beneath the radar chart.
             radarConfig (object): Full configuration object (see RadarConfig section). Does: Groups the chart options (rings, fill, labels, editing) that shape how the radar draws and behaves.
             tint (color, default #667eea): First-series color and palette seed. Does: Colors the first series and seeds the palette the other series cycle through.
-            formatValue (string): Formatter for vertex values. Does: Formats the numeric value beside each vertex, e.g. as a whole number or a percent.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the numeric value beside each vertex, e.g. as a whole number or a percent.
             colors (string[]): Series color cycle (per-series color wins). Does: Gives each series its own outline and fill color in turn; a series with its own color keeps it.
             curved (bool, default false): Rounded polygon instead of straight edges. Does: Draws each series as a rounded shape instead of a polygon with straight edges.
             editable (bool, default false): Drag the **first** series' vertices along their axes. Does: Lets you drag the first series' vertices along their axes; releasing fires the action with every axis value.
@@ -4511,11 +4740,13 @@ class BuildControls:
             showPoints (bool, default true): Vertex dots (always on while editing). Does: Draws a dot at each vertex of every series; dots always show while editing.
             showValues (bool, default false): Numeric value beside each vertex (the dragged vertex always shows). Does: Prints each vertex's number beside it; the vertex you are dragging always shows its number.
             step (number): Snap dragged values to this step (e.g. 1, 5, 0.1). Does: Snaps dragged values to multiples of this step, e.g. 5 or 0.1.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The web eases to its new shape; instant redraws it at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the web takes the whole card.
 
         Example:
             ui.radar('rover-compare', position=[0, 0], span=[3, 3], label='Rover profiles', radarConfig={'showLegend': True, 'curved': True}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'fleet_stats'}, 'valuePath': 'radar'}])
         """
-        return self._ctl("radar", dict(id=id, position=position, span=span, haptic=haptic, label=label, radarConfig=radarConfig, tint=tint, formatValue=formatValue, colors=colors, curved=curved, editable=editable, fillOpacity=fillOpacity, glowRadius=glowRadius, lineCap=lineCap, maxValue=maxValue, rings=rings, showAxisLabels=showAxisLabels, showLegend=showLegend, showPoints=showPoints, showValues=showValues, step=step), props)
+        return self._ctl("radar", dict(id=id, position=position, span=span, haptic=haptic, label=label, radarConfig=radarConfig, tint=tint, formatValue=formatValue, colors=colors, curved=curved, editable=editable, fillOpacity=fillOpacity, glowRadius=glowRadius, lineCap=lineCap, maxValue=maxValue, rings=rings, showAxisLabels=showAxisLabels, showLegend=showLegend, showPoints=showPoints, showValues=showValues, step=step, animation=animation, hideLabel=hideLabel), props)
 
     def sankey(
         self, *,
@@ -4536,6 +4767,8 @@ class BuildControls:
         scrub: _Bool | None = None,
         showLabels: _Bool | None = None,
         showValues: _Bool | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Flows: Where amounts flow from and to
@@ -4546,7 +4779,7 @@ class BuildControls:
             label (string): Header label above the diagram. Does: Shows this text as the header above the diagram.
             sankeyConfig (object): Full configuration object (see SankeyConfig section). Does: Holds the optional look and tap settings for the diagram.
             tint (color, default #667eea): First-node color and palette seed. Does: Colours the first node and seeds the colours of the others.
-            formatValue (string): Formatter for node throughput values. Does: Formats the throughput numbers shown next to node labels and the selection readout.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the throughput numbers shown next to node labels and the selection readout.
             colors (string[]): Node color cycle (per-node color wins). Does: Gives each node a colour in turn; a colour set on a node itself wins.
             linkOpacity (number, default 0.32): Ribbon opacity (selection brightens involved ribbons). Does: Sets how see-through the ribbons are, from 0 invisible to 1 solid; selected ones brighten.
             nodeAction (object): nodeAction. Does: Runs this action when a node is tapped, passing its name and in and out totals.
@@ -4556,11 +4789,13 @@ class BuildControls:
             scrub (bool, default false): Drag sweeps the spotlight from node to node with haptic ticks (the action still fires on tap). Does: Lets a drag move the spotlight from node to node with a tick each step; a tap still fires the action.
             showLabels (bool, default true): Node names beside the bars. Does: Shows or hides the node names beside the bars.
             showValues (bool, default false): Throughput value alongside each label. Does: Shows or hides each node's throughput value next to its name.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The flows ease to their new widths; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the flows take the whole card.
 
         Example:
             ui.sankey('energy', position=[0, 0], span=[3, 4], label='Energy (kW)', sankeyConfig={'showValues': True}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'power_flow'}, 'valuePath': 'sankey'}])
         """
-        return self._ctl("sankey", dict(id=id, position=position, span=span, haptic=haptic, label=label, sankeyConfig=sankeyConfig, tint=tint, formatValue=formatValue, colors=colors, linkOpacity=linkOpacity, nodeAction=nodeAction, nodeSpacing=nodeSpacing, cellCornerRadius=cellCornerRadius, nodeWidth=nodeWidth, scrub=scrub, showLabels=showLabels, showValues=showValues), props)
+        return self._ctl("sankey", dict(id=id, position=position, span=span, haptic=haptic, label=label, sankeyConfig=sankeyConfig, tint=tint, formatValue=formatValue, colors=colors, linkOpacity=linkOpacity, nodeAction=nodeAction, nodeSpacing=nodeSpacing, cellCornerRadius=cellCornerRadius, nodeWidth=nodeWidth, scrub=scrub, showLabels=showLabels, showValues=showValues, animation=animation, hideLabel=hideLabel), props)
 
     def segmented_control(
         self, *,
@@ -4575,8 +4810,10 @@ class BuildControls:
         style: Literal['default', 'pills', 'stars'] | None = None,
         tint: _Str | None = None,
         defaultValue: _Str | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'soft', 'success', 'warning', 'error', 'selection', 'none'] | None = None,
         confirm: _Bool | None = None,
+        label: _Str | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Choice: Pick one of a few options
@@ -4591,13 +4828,15 @@ class BuildControls:
             style (enum, default default): System segmented, capsule pills, or tap-a-star rating (options "1"…"N"; sends the number). Does: Switches between the system segmented bar, separate capsule buttons and a row of tappable stars. Values: default = the standard iOS segmented bar, pills = separate capsule buttons with the chosen one tinted, stars = a row of stars where tapping one fills up to it and sends its number.
             tint (color, default #667eea): Accent for pills style. Does: Colours the selected pill background and the filled stars; the default bar ignores it.
             defaultValue (string): Initially selected option. Does: The segment matching this option is highlighted when the control first appears; with no starting choice and nothing stored, the first option starts selected.
-            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a different segment is selected. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a confirming double pulse, warning = an alert pulse, error = a sharp failure buzz, selection = a tiny tick like scrolling a picker.
+            haptic (enum, default selection): Default haptic on change. Does: Plays this haptic on the phone each time a different segment is selected. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thump, rigid = a firm sharp click, soft = a gentle cushioned tap, success = a confirming double pulse, warning = an alert pulse, error = a sharp failure buzz, selection = a tiny tick like scrolling a picker, none = no vibration.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: After each change a pill naming it with an Undo button shows for 3 seconds.
+            label (string): Header label. Does: Writes this text in the title line above the choices.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so only the choices show.
 
         Example:
             ui.segmented_control('drive-mode', position=[0, 0], options=['eco', 'comfort', 'sport'], optionLabels=['Economy', 'Comfort', 'Sport'], optionIcons=['leaf', 'car', 'bolt'], defaultValue='eco')
         """
-        return self._ctl("segmentedControl", dict(id=id, position=position, span=span, animation=animation, optionLabels=optionLabels, placeholder=placeholder, options=options, optionIcons=optionIcons, style=style, tint=tint, defaultValue=defaultValue, haptic=haptic, confirm=confirm), props)
+        return self._ctl("segmentedControl", dict(id=id, position=position, span=span, animation=animation, optionLabels=optionLabels, placeholder=placeholder, options=options, optionIcons=optionIcons, style=style, tint=tint, defaultValue=defaultValue, haptic=haptic, confirm=confirm, label=label, hideLabel=hideLabel), props)
 
     def slider(
         self, *,
@@ -4613,8 +4852,8 @@ class BuildControls:
         label: _Str | None = None,
         defaultValue: _Num | None = None,
         tint: _Str | None = None,
-        style: Literal['default', 'scrubber', 'radial'] | None = None,
-        formatValue: Literal['decimal', 'time', 'percent', 'none'] | None = None,
+        style: Literal['default', 'scrubber', 'radial', 'wheel'] | None = None,
+        formatValue: _Str | None = None,
         minIcon: _Str | None = None,
         maxIcon: _Str | None = None,
         hideLabel: _Bool | None = None,
@@ -4625,6 +4864,19 @@ class BuildControls:
         orientation: Literal['horizontal', 'vertical'] | None = None,
         track: Literal['shown', 'hidden'] | None = None,
         valueLabel: Literal['above', 'below', 'none'] | None = None,
+        wheelClick: Literal['none', 'soft', 'firm'] | None = None,
+        wheelMagnet: _Num | None = None,
+        wheelWeight: _Num | None = None,
+        wheelEnds: Literal['stop', 'soft', 'wrap'] | None = None,
+        wheelFace: Literal['ridges', 'numbers', 'both'] | None = None,
+        wheelTravel: _Num | None = None,
+        wheelNumberStyle: Literal['printed', 'engraved', 'lit'] | None = None,
+        wheelFinish: Literal['ribbed', 'knurled', 'glass'] | None = None,
+        wheelIndex: Literal['notch', 'line', 'window'] | None = None,
+        wheelWidth: _Num | None = None,
+        wheelSpacing: _Num | None = None,
+        wheelFine: _Bool | None = None,
+        wheelFineStep: _Num | None = None,
         confirm: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
@@ -4641,8 +4893,8 @@ class BuildControls:
             label (string): Header label. Does: Writes this text in the header above the slider.
             defaultValue (number): Initial value. Does: Places the handle at this value (within lowest to highest) when the layout first appears.
             tint (color, default #667eea): Track fill color. Does: Colors the filled portion of the track or arc with this color.
-            style (enum, default default): Display style. Does: Switches between a bar with a big handle, a thin seek bar, or a circular arc. Values: default = a bar with a round handle and optional end symbols, scrubber = a thin progress line with a small draggable dot, radial = a circular arc you drag around.
-            formatValue (enum, default decimal): Value display format. Does: Changes how the readout is written, such as 72, 3:45 or 80%, or hides it. Values: decimal = a plain number like 72 or 3.5, time = minutes and seconds like 3:45, from a total in seconds, percent = a whole percentage like 80%, none = no number shown.
+            style (enum, default default): Display style. Does: Switches between a bar with a big handle, a thin seek bar, a circular arc, or a ridged thumbwheel you roll. Values: default = a bar with a round handle and optional end symbols, scrubber = a thin progress line with a small draggable dot, radial = a circular arc you drag around, wheel = a ridged thumbwheel seen from its edge; drag to roll it, flick to spin it.
+            formatValue (string, default decimal): Value display format: one of the values below, or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Changes how the readout is written, such as 72, 3:45 or 80%, or hides it. Values: decimal = a plain number like 72 or 3.5, time = minutes and seconds like 3:45, from a total in seconds, percent = a whole percentage like 80%, none = no number shown.
             minIcon (string): SF Symbol at minimum end. Does: Shows this SF Symbol at the left end of the bar (default look only).
             maxIcon (string): SF Symbol at maximum end. Does: Shows this SF Symbol at the right end of the bar (default look only).
             hideLabel (bool, default false): Hide the header. Does: Removes the header row so only the slider itself shows.
@@ -4653,12 +4905,25 @@ class BuildControls:
             orientation (enum, default horizontal): Slide left to right, or bottom to top for EQ-style strips. Does: Stands the slider upright so you drag up and down, with the top as the highest value; the touch target stays at least 44 points wide. Values: horizontal = lies flat; drag left and right, vertical = stands upright; drag up and down, top is the highest value.
             track (enum, default shown): Show or hide the drawn track on a vertical slider; the handle stays. Does: Hides the drawn track and fill of an upright slider so only the handle shows; dragging works the same. Values: shown = the track and its fill are drawn, hidden = only the handle is drawn.
             valueLabel (enum, default above): Where an upright slider writes its number. Does: Puts the number above or below an upright slider, or leaves it off. Values: above = the number sits over the slider, below = the number sits under the slider, none = no number is shown.
+            wheelClick (enum, default soft): The tick felt at each step of a wheel; none also silences the bump at its ends. Does: Plays a tick in your hand at every step as the wheel turns, a little stronger the faster it spins, and a bump at each end; none is silent. Values: none = no ticks and no end bump, soft = a light tick at each step, firm = a sharp, mechanical click at each step.
+            wheelMagnet (number, default 0.5): How strongly a stepped wheel pulls into the nearest step, from 0 to 1. Does: Sets how much a slow drag sticks at each step and how quickly the wheel snaps onto one when you let go; 0 only eases onto the step at the end.
+            wheelWeight (number, default 0.5): How long a flicked wheel keeps turning, from 0 (stops dead) to 1 (a long spin). Does: Sets how long the wheel coasts after a flick; 0 stops the moment you lift your finger.
+            wheelEnds (enum, default stop): What a wheel does at its lowest and highest value. Does: Stops the wheel dead with one bump, lets it stretch a little and spring back, or lets it turn endlessly so the highest value meets the lowest. Values: stop = a hard stop with one firm bump, soft = stretches past the end, then springs back, wrap = endless; turning past the highest value comes round to the lowest.
+            wheelFace (enum, default both): What is on the wheel's surface. Does: Covers the wheel in ridges, prints its values on a plain drum that rolls toward you, or prints the values on the ridged surface itself. Values: ridges = a ridged wheel with no numbers, numbers = a plain drum of values that grow as they reach the middle and fade as they turn away, both = the values printed on the ridged wheel, rolling with it.
+            wheelTravel (number): Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel). Does: Sets how many points of dragging take a smooth wheel from its lowest to its highest value, from 60 to 4000; on a stepped wheel set the line spacing instead.
+            wheelNumberStyle (enum, default printed): How the numbers on a wheel are made. Does: Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing. Values: printed = flat, high-contrast paint in the text color, engraved = cut into the surface, dark on a pale wheel and pale on a dark one, lit = glowing in the fill color, brightest at the mark.
+            wheelFinish (enum, default ribbed): The surface of a wheel. Does: Gives the wheel straight ribs, a cross-cut diamond knurl, or a smooth glass bar with hairline marks and a glowing step. Values: ribbed = straight ribs across the wheel, knurled = a cross-cut diamond grip, glass = a smooth glass bar with hairline marks; the current step glows.
+            wheelIndex (enum, default notch): The mark a wheel's value is read at. Does: Marks the middle of the wheel, where its value is read, with a notch on each side, a line across it, or a framed window. Values: notch = a small notch either side of the wheel, line = a thin line in from both rims, broken around the number, window = a framed window that shows the value.
+            wheelWidth (number): How wide the wheel is across its travel, from 24 to 120 points; left out, it takes what the cell allows, up to 72. Does: Sets the wheel's width across its travel from 24 to 120 points, never wider than its cell.
+            wheelSpacing (number): Points between adjacent steps of a wheel at its middle, from 4 to 80; times the number of steps, this is how far you drag to cross the range. Does: Sets the distance between the wheel's lines from 4 to 80 points: wider means fewer lines on screen and more finger travel for each step.
+            wheelFine (bool, default true): Sliding the finger sideways off a wheel while dragging zooms in for fine dialing. Does: On, sliding your finger away from the wheel's side while you drag spreads its lines and makes it turn up to five times more slowly; off, the wheel turns the same wherever your finger is.
+            wheelFineStep (number): A smaller step that appears between the wheel's steps while fine dialing; it must divide step a whole number of times (2 to 100). Does: Adds finer steps of this size between the wheel's steps, reachable only while fine dialing; the wheel then rests on them and sends their values.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after you set a value.
 
         Example:
             ui.slider('seek', position=[0, 0], label='Playback', min=0, max=300, step=1, style='scrubber', formatValue='time', continuous=False)
         """
-        return self._ctl("slider", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, confirm=confirm), props)
+        return self._ctl("slider", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, wheelClick=wheelClick, wheelMagnet=wheelMagnet, wheelWeight=wheelWeight, wheelEnds=wheelEnds, wheelFace=wheelFace, wheelTravel=wheelTravel, wheelNumberStyle=wheelNumberStyle, wheelFinish=wheelFinish, wheelIndex=wheelIndex, wheelWidth=wheelWidth, wheelSpacing=wheelSpacing, wheelFine=wheelFine, wheelFineStep=wheelFineStep, confirm=confirm), props)
 
     def sortboard(
         self, *,
@@ -4732,7 +4997,9 @@ class BuildControls:
         hub: _Str | None = None,
         series: _StrList | None = None,
         default: _Str | None = None,
-        defaultValue: _Arr | None = None,
+        defaultValue: Any | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Trend line: A little line that shows how a number changes
@@ -4752,12 +5019,14 @@ class BuildControls:
             hub (string): The hub's target_name the query is routed to. Absent: the one hub on the layout's channel. Does: Sends the history request to the hub with this name instead of the only hub on the channel.
             series (string[]): The hub series id (a hub.history / hub.record name), as a list of one; extra entries are ignored. A bare string works too. Does: Draws the hub series with this name, e.g. temp.
             default (string, default 1d): How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d. Does: Loads this span of past readings, e.g. 1d for the last day.
-            defaultValue (array): Seed series drawn before the first sync (an array of numbers), trimmed to sparklinePoints. Does: Draws these numbers as the line until real readings arrive.
+            defaultValue (json): Seed series drawn before the first sync: an array of numbers, trimmed to sparklinePoints, or one number, drawn as a flat line at that value. Does: Draws these numbers as the line, or one number as a flat line, until real readings arrive.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The line eases as new points arrive; instant redraws it at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the line and its number take the whole card.
 
         Example:
             ui.sparkline('temp-history', position=[0, 0], span=[1, 3], sparklinePoints=100, sparklineFill=True, tint='#FF6B6B', label='Temperature', sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'room': 'living'}, 'valuePath': 'temperature'}])
         """
-        return self._ctl("sparkline", dict(id=id, position=position, span=span, sparklinePoints=sparklinePoints, lineWidth=lineWidth, sparklineFill=sparklineFill, glowRadius=glowRadius, lineCap=lineCap, colorByValue=colorByValue, colorBlend=colorBlend, tint=tint, label=label, history=history, hub=hub, series=series, default=default, defaultValue=defaultValue), props)
+        return self._ctl("sparkline", dict(id=id, position=position, span=span, sparklinePoints=sparklinePoints, lineWidth=lineWidth, sparklineFill=sparklineFill, glowRadius=glowRadius, lineCap=lineCap, colorByValue=colorByValue, colorBlend=colorBlend, tint=tint, label=label, history=history, hub=hub, series=series, default=default, defaultValue=defaultValue, animation=animation, hideLabel=hideLabel), props)
 
     def stat_tile(
         self, *,
@@ -4799,14 +5068,14 @@ class BuildControls:
             unitOne (string): The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
             valueSize (number, default 34): Point size of the big number. Does: Sets the big number's size from 14 to 80 points.
             formatValue (string): Number format for the big number (see the formatValue table, e.g. decimal:1). Does: Formats the big number, e.g. decimal:1 shows 72.5 and decimal:0 shows 73.
-            step (number): Determines decimal formatting of the number when formatValue is unset. Does: Rounds the number when no format is set, e.g. 1 shows 72.5 and 0 shows 73.
+            step (number): The number's precision when it is written automatically (no formatValue, or a suffix: or prefix: one): as many decimals as the step has, so 0.1 shows one and 0.01 two; 1 or unset shows a whole number plain and any other with one decimal. Does: Sets the decimals the number shows when no format is set: a step of 0.01 shows 72.50, 0.1 shows 72.5.
             sparklinePoints (number, default 50): Max values kept in the faint history sparkline. Does: Keeps the last 5 to 500 readings in the trend line; more points show a longer history.
             lineWidth (number, default 2): Stroke width of the faint trend line, in points. Does: Sets the trend line stroke from 0.5 to 12 points.
             tint (color): Sparkline colour when no thresholds are set. Does: Paints the faint trend line in one color when there are no color zones.
             glowRadius (number, default 0): Soft glow behind the history curve in its own colour, in points (0 = none). Cross-control, same on every control. Does: Adds a glow behind the trend line from 0 (off) to 30 points wide.
             lineCap (enum, default round): End shape of the history curve. Cross-control, same on every control. Does: Rounds, flattens or squares the two ends of the trend line. Values: round = soft rounded ends, butt = flat ends cut exactly at the data point, square = flat ends that stick out half a stroke past the data point.
             hideBackground (bool, default false): Remove the card (and its threshold tint). Does: Removes the card fill and its zone tint when on so the number floats on the layout.
-            animation (enum): Motion profile for the number roll. Does: The number rolls to each new value; instant swaps it with no roll. Values: smooth = an even roll, snappy = a quick roll that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft roll, instant = swaps straight to the new number with no roll.
+            animation (enum): Motion profile for the number roll. Does: The number rolls to each new value; instant swaps it with no roll, as Reduce Motion always does. Values: smooth = an even roll, snappy = a quick roll that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft roll, instant = swaps straight to the new number with no roll.
             reference (number): The value the change is measured against (yesterday, target…). Does: Sets the baseline in the tile's unit; the arrow and change show the value minus this.
             referencePath (string): Dot path in the same payload as the value to a live reference; overrides reference once it arrives. Does: Reads the baseline from this dot path in the same data as the value and replaces Compare against once it arrives.
             deltaMode (enum, default percent): Percent change, or the absolute difference in the value's unit. Does: Shows the change as a percent of the baseline or as the plain difference in the tile's unit. Values: percent = change as a percent of the baseline, absolute = change as the plain difference in the value's unit.
@@ -4835,6 +5104,7 @@ class BuildControls:
         glow: _Num | None = None,
         pulse: _Bool | None = None,
         defaultValue: _Str | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Status dot: A colored dot: OK, busy, or off
@@ -4846,14 +5116,15 @@ class BuildControls:
             statusColors (object): Map state strings to hex colors: {\\"online\\": \\"#34C759\\", \\"offline\\": \\"#FF3B30\\"}. Does: Recolors the light to the color matching the current state text; a state with no entry keeps the tint color.
             size (enum, default default): Indicator size: small (8pt), default (12pt), large (18pt). Does: Sets the dot diameter to 8, 12 or 18 points; the badge style scales with it. Values: small = a tiny 8 pt dot for dense rows, default = a standard 12 pt dot, large = a bold 18 pt dot you can read across the room.
             style (enum, default dot): dot (circle) or badge (pill with state text). Does: Switches between a round dot beside the label and a capsule that spells out the current state in text. Values: dot = a round colored light with the label beside it, badge = a rounded pill that shows the state name in its tint.
-            glow (number, default 0.3): Halo strength behind the light, 0 (none) to 1 (full). The badge style tints its pill by the same amount. Does: Sets the halo strength from 0 (flat) to 1 (full); in the badge shape it sets how strongly the pill is tinted.
-            pulse (bool, default false): Pulse animation when active. Does: Makes the light fade in and out continuously while true; false keeps it steady.
+            glow (number, default 0.3): Halo strength behind the light, 0 (none) to 1 (full). The badge style tints its pill at half that strength. Does: Sets the halo strength from 0 (flat) to 1 (full); in the badge shape it sets how strongly the pill is tinted.
+            pulse (bool, default false): Pulse animation when active. Does: Makes the light fade in and out continuously while true (with Reduce Motion it holds a steady full glow); false keeps it steady.
             defaultValue (string): Initial state key. Does: Picks which statusColors entry the light shows at first, until a synced value or a live update replaces it.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so only the light and its state show.
 
         Example:
             ui.status_light('power-light', position=[0, 0], label='Power', tint='#34C759')
         """
-        return self._ctl("statusLight", dict(id=id, position=position, span=span, label=label, tint=tint, statusColors=statusColors, size=size, style=style, glow=glow, pulse=pulse, defaultValue=defaultValue), props)
+        return self._ctl("statusLight", dict(id=id, position=position, span=span, label=label, tint=tint, statusColors=statusColors, size=size, style=style, glow=glow, pulse=pulse, defaultValue=defaultValue, hideLabel=hideLabel), props)
 
     def stepper(
         self, *,
@@ -4869,10 +5140,11 @@ class BuildControls:
         hideValue: _Bool | None = None,
         label: _Str | None = None,
         icon: _Str | None = None,
-        formatValue: Literal['decimal', 'percent', 'time', 'duration', 'bytes', 'bytesKB', 'bps', 'relative', 'none'] | None = None,
+        formatValue: _Str | None = None,
         defaultValue: _Num | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'success', 'warning', 'error', 'selection', 'soft', 'rigid', 'none'] | None = None,
         confirm: _Bool | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Plus / minus: Count up or down one step at a time
@@ -4888,15 +5160,16 @@ class BuildControls:
             hideValue (bool, default false): Hide the numeric readout; keep the buttons, label, and spoken value. Does: Removes the visible number between the buttons; the title and buttons stay and VoiceOver still reads the value.
             label (string): Display label. Does: Writes this text as the title of the stepper.
             icon (string): SF Symbol before value. Does: Shows this SF Symbol before the value.
-            formatValue (enum, default decimal): Value format: decimal, percent, time, duration, bytes, bytesKB, bps, relative or none; decimal:N, prefix:X and suffix:X also work in JSON. Does: Changes the readout from a plain number such as 72 to a time like 3:45 or a percentage like 80%; suffix:text adds a unit. Values: decimal = a plain number like 72 or 3.5, percent = a whole percentage like 80%, time = minutes and seconds like 3:45, from a total in seconds, duration = a length of time like 1h 5m, from seconds, bytes = a size like 1.2 MB, from bytes, bytesKB = a size like 1.2 MB, from kilobytes, bps = a speed like 4 Mbps, from bits per second, relative = how long ago, like 5 min ago, from a date, none = no number shown.
+            formatValue (string, default decimal): Value format: decimal, percent, time, duration, bytes, bytesKB, bps, relative or none; decimal:N, prefix:X and suffix:X also work in JSON. Does: Changes the readout from a plain number such as 72 to a time like 3:45 or a percentage like 80%; suffix:text adds a unit. Values: decimal = a plain number like 72 or 3.5, percent = a whole percentage like 80%, time = minutes and seconds like 3:45, from a total in seconds, duration = a length of time like 1h 5m, from seconds, bytes = a size like 1.2 MB, from bytes, bytesKB = a size like 1.2 MB, from kilobytes, bps = a speed like 4 Mbps, from bits per second, relative = how long ago, like 5 min ago, from a date, none = no number shown.
             defaultValue (number): Initial value. Does: Shows this number (within lowest to highest) until something else sets it.
-            haptic (enum, default light): Default haptic on step. Does: Plays this vibration on every step: light to heavy taps or a success warning error or selection pattern. Values: light = a soft tap, medium = a firmer tap, heavy = a strong thump, success = a pleasant double tap, warning = a cautionary buzz, error = a sharp failure buzz, selection = a tiny tick like a picker.
+            haptic (enum, default light): Default haptic on step. Does: Plays this vibration on every step: light to heavy taps or a success warning error or selection pattern. Values: light = a soft tap, medium = a firmer tap, heavy = a strong thump, success = a pleasant double tap, warning = a cautionary buzz, error = a sharp failure buzz, selection = a tiny tick like a picker, soft = a gentle cushioned tap, rigid = a firm sharp click, none = no vibration.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after you step.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so only the number and its buttons show.
 
         Example:
             ui.stepper('guests', position=[0, 0], label='Guests', icon='person.2', min=0, max=10, step=1, defaultValue=3)
         """
-        return self._ctl("stepper", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, step=step, repeatOnHold=repeatOnHold, wraps=wraps, hideValue=hideValue, label=label, icon=icon, formatValue=formatValue, defaultValue=defaultValue, haptic=haptic, confirm=confirm), props)
+        return self._ctl("stepper", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, step=step, repeatOnHold=repeatOnHold, wraps=wraps, hideValue=hideValue, label=label, icon=icon, formatValue=formatValue, defaultValue=defaultValue, haptic=haptic, confirm=confirm, hideLabel=hideLabel), props)
 
     def symbol(
         self, *,
@@ -5042,12 +5315,13 @@ class BuildControls:
         offIcon: _Str | None = None,
         tint: _Str | None = None,
         hideBackground: _Bool | None = None,
-        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'success', 'warning', 'error', 'selection'] | None = None,
+        haptic: Literal['light', 'medium', 'heavy', 'rigid', 'success', 'warning', 'error', 'selection', 'soft', 'none'] | None = None,
         trackLength: _Num | None = None,
         trackCurvature: _Num | None = None,
         trackRadius: _Num | None = None,
         knobRadius: _Num | None = None,
         confirm: _Bool | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Switch: Turns something on or off
@@ -5063,17 +5337,85 @@ class BuildControls:
             offIcon (string): SF Symbol when off (button and icon-toggle styles). Does: Shows this SF Symbol while the control is off, replacing the main icon in button and icon-toggle looks.
             tint (color, default #667eea): Accent color when on. Does: Colors the track, glow or icon in this color whenever the control is on.
             hideBackground (bool, default false): Remove glass background. Does: Removes the frosted card behind the control so only the switch and label sit on the page.
-            haptic (enum, default rigid): Default haptic on toggle. Does: Plays this haptic on the phone each time the control flips. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thud, rigid = a firm sharp click, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error, selection = the faint tick of picking an item.
+            haptic (enum, default rigid): Default haptic on toggle. Does: Plays this haptic on the phone each time the control flips. Values: light = a small soft tap, medium = a medium tap, heavy = a strong thud, rigid = a firm sharp click, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error, selection = the faint tick of picking an item, soft = a gentle cushioned tap, none = no vibration.
             trackLength (number, default 51): Track extent tip-to-tip along its path (pt). Does: Stretches the track tip to tip along its path from 31 to 400 pt (default 51).
             trackCurvature (number, default 0): Degrees of bend; 0 straight, positive bows up. Clamped to what the length can bend (lengthen the track to curve it more). Does: Bends the track from -180 to 180 degrees; 0 is straight, positive bows up and negative bows down.
             trackRadius (number, default 15.5): Track corner radius; on a curved track resolves to round caps (within 0.5 pt of half thickness) or sharp square ends (below). Does: Rounds the track corners from 0 (square) to 20 pt (fully round at default thickness).
             knobRadius (number, default 13.5): Knob corner radius; 0 is a square knob, which rotates to the track's direction on curved tracks. Knob SIZE is derived from the track (fixed ratio, D45a) and is not a dial. Does: Rounds the knob corners from 0 (square) to 13.5 pt (a circle).
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after each local write.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so only the switch shows.
 
         Example:
             ui.toggle('lr-main', position=[0, 0], label='Main Light', defaultValue=True, action={'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'hue-bridge', 'type': 'light', 'payload': {'room': 'living', 'fixture': 'main', 'command': '{{value}}'}}}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'room': 'living', 'fixture': 'main'}, 'valuePath': 'state'}])
         """
-        return self._ctl("toggle", dict(id=id, position=position, span=span, animation=animation, label=label, icon=icon, style=style, defaultValue=defaultValue, onIcon=onIcon, offIcon=offIcon, tint=tint, hideBackground=hideBackground, haptic=haptic, trackLength=trackLength, trackCurvature=trackCurvature, trackRadius=trackRadius, knobRadius=knobRadius, confirm=confirm), props)
+        return self._ctl("toggle", dict(id=id, position=position, span=span, animation=animation, label=label, icon=icon, style=style, defaultValue=defaultValue, onIcon=onIcon, offIcon=offIcon, tint=tint, hideBackground=hideBackground, haptic=haptic, trackLength=trackLength, trackCurvature=trackCurvature, trackRadius=trackRadius, knobRadius=knobRadius, confirm=confirm, hideLabel=hideLabel), props)
+
+    def touchpad(
+        self, *,
+        id: str,
+        position: Sequence[int] | None = None,
+        span: Sequence[int] | None = None,
+        label: _Str | None = None,
+        mode: Literal['remote', 'pointer', 'scrub'] | None = None,
+        gestures: _Arr | None = None,
+        sensitivity: _Num | None = None,
+        stepDistance: _Num | None = None,
+        repeatDelay: _Num | None = None,
+        repeatRate: _Num | None = None,
+        longPressTime: _Num | None = None,
+        doubleTapTime: _Num | None = None,
+        edgeSize: _Num | None = None,
+        invertScroll: _Bool | None = None,
+        sendRate: _Num | None = None,
+        zones: _Arr | None = None,
+        events: _Obj | None = None,
+        showTrail: _Bool | None = None,
+        showHints: _Bool | None = None,
+        glowColor: _Str | None = None,
+        glowStrength: _Num | None = None,
+        haptics: Literal['off', 'light', 'full'] | None = None,
+        tint: _Str | None = None,
+        controlHeight: _Num | None = None,
+        hideLabel: _Bool | None = None,
+        hideBackground: _Bool | None = None,
+        defaultValue: _Obj | None = None,
+        touchpadConfig: _Obj | None = None,
+        **props: Any,
+    ) -> dict[str, Any]:
+        """Touch pad: A touch surface that sends your gestures
+        (catalog type `touchpad`)
+
+        Fields:
+            label (string): A name at the top of the pad, until the hub sends a title. Does: Shows this text at the top of the pad in the label font size; a title from the hub takes its place.
+            mode (enum, default remote): What one finger's drag means: remote (swipe steps), pointer (a move stream) or scrub (left-right steps). Does: Chooses whether a drag sends swipe steps like a TV remote, a stream of movement for a cursor, or left-right steps for scrubbing. Values: remote = a drag sends one swipe per step distance, a hold after a swipe repeats it faster and faster, a quick short drag is a flick, pointer = a drag sends move events with the travel and speed, then moveEnd with the velocity; a long press that then moves sends drag events, for carrying something, scrub = left-right travel sends signed scrub steps; sliding the finger up or down away from the line makes it finer.
+            gestures (array, default [tap, doubleTap, longPress, swipe, flick, edgeTap, twoFingerTap, scroll]): Which gestures the pad recognises; one that is off costs no delay. Does: Turns each gesture on or off; with double tap off a tap sends at once, and with every two-finger gesture off a second finger is ignored. Values: tap = a touch and lift, doubleTap = two quick taps; a single tap then waits a moment to see if a second comes, longPress = a still finger held down, with an end event on lift, swipe = remote mode's drag steps and their hold-to-repeat, flick = a quick short drag in remote mode, edgeTap = a tap in the band along an edge, like a hidden direction pad, twoFingerTap = a tap with two fingers, scroll = two fingers moving together, ring = circling the rim, like a click wheel, pinch = two fingers moving apart or together, twist = two fingers turning, threeFingerTap = a tap with three fingers, pressRepeat = holding an edge repeats its edge tap instead of a long press.
+            sensitivity (number, default 1): Multiplies finger travel before it is counted (0.25-4). Does: Multiplies every drag before it is turned into steps or movement, so 2 needs half the travel and 0.5 twice as much.
+            stepDistance (number, default 44): Points of travel per swipe step in remote mode (16-200); a scrub step is a quarter of it. Does: Sets how many points of drag make one swipe step; scrub mode steps every quarter of this distance.
+            repeatDelay (number, default 0.4): Seconds a finger rests after a swipe step (or on an edge with pressRepeat) before repeats start. Does: Waits this long with the finger resting after a swipe step before sending the first repeat.
+            repeatRate (number, default 0.08): The shortest gap between repeats in seconds; each repeat comes a little sooner than the last until this. Does: Lets a held swipe speed up until its repeats are this many seconds apart.
+            longPressTime (number, default 0.5): Seconds a still finger takes to become a long press (0.2-3). Does: Sends the long press once a finger has stayed still this long.
+            doubleTapTime (number, default 0.25): Seconds a tap waits for a second one while double tap is on (0.15-0.6). Does: Holds a single tap back this long in case a second tap follows; shorter feels snappier, longer is easier to hit.
+            edgeSize (number, default 0.16): Width of the edge band as a fraction of the pad's shorter side (0.05-0.4). Does: Sets how much of the pad along each edge counts as an edge tap.
+            invertScroll (bool, default false): Flip the sign of two-finger scroll and ring steps. Does: Flips the direction two-finger scroll and ring steps report.
+            sendRate (number, default 0.05): Minimum seconds between events of a continuous gesture (move, scroll, scrub, pinch, twist). Does: Sends a moving gesture at most this often, adding up the travel in between so none is lost (0.02-10, default 0.05).
+            zones (array): Named rectangles on the pad, in fractions of its width and height; a tap inside one sends zoneTap with its name (up to 24). Does: Draws each zone as an outlined area with its label or symbol; a tap inside sends zoneTap with the zone's name instead of a tap.
+            events (object): Gesture name to its own action, sent as well as the control's action. Keys: a gesture (doubleTap, swipe) or, written in JSON, a gesture with its direction, edge or zone (swipe.left, edgeTap.up, zoneTap.menu, ring.cw, ring.ccw). Does: Sends the bound action when that gesture happens, with the gesture's details available as payload tokens such as {{dir}} and {{step}}.
+            showTrail (bool, default true): Draw a short fading trail behind the finger. Does: Draws a short line behind the finger that fades when it lifts; Reduce Motion hides it.
+            showHints (bool, default true): Draw faint chevrons at the edges while edge taps are on. Does: Draws a faint chevron and a soft wash at each edge that takes an edge tap; the title and hint sit inside them.
+            glowColor (color): Color of the light under the finger, the trail and the gesture glyph; unset, the pad's own color. Does: Colors the light under the finger, the trail behind it, the glyph for the gesture and the pad's faint resting glow; until set they use the pad's color.
+            glowStrength (number, default 0.5): How strong the glow is, 0 (none) to 1 (0.5 by default). Does: Brightens the resting rim light and sheen, the light under the finger, the trail and the glyph's halo as it rises; 0 removes the glow and leaves a plain surface and a flat glyph.
+            haptics (enum, default full): How much the pad says through touch: off, light (taps, long press, edges) or full (step ticks, repeats and detents too). Does: Chooses whether the pad plays nothing, only a tap for taps, long presses and edges, or also a tick for every step, repeat and detent. Values: off = no haptics, light = a tap for taps, zone and edge taps and long presses only, full = also a light tick per swipe, scrub and ring step, a softer one per repeat, and a faint one per pinch, twist and scroll detent.
+            tint (color): Color of the hub's cursor and progress bar and a tapped zone, and of the glow until a glow color is set. Does: Colors the hub's cursor and progress and a tapped zone, and the glow under the finger until a glow color is set.
+            controlHeight (number): Pad height in points; unset, the pad is a little wider than tall. Does: Sets the pad's height; keep it shorter than the screen so the page can still be scrolled from above or below it.
+            hideLabel (bool, default false): Hide the label at the top of the pad. Does: When on, hides the label; a title sent by the hub still shows.
+            hideBackground (bool, default false): Remove the card behind the pad. Does: Removes the card so the pad's hints and light sit on the page.
+            defaultValue (object): The status shown before the hub sends one, written as the status itself (title, symbol, hint). Does: Shows this title, symbol and hint until the first status arrives.
+            touchpadConfig (object): grouped config object (see grouped fields).
+
+        Example:
+            ui.touchpad('tv-remote', position=[0, 0], span=[4, 4], label='Remote', defaultValue={'title': 'Living Room TV', 'symbol': 'tv', 'hint': 'swipe to browse'}, touchpadConfig={'mode': 'remote', 'events': {'doubleTap': {'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'key', 'payload': {'key': 'home'}}}, 'longPress': {'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'key', 'payload': {'key': 'menu'}}}}}, action={'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'pad', 'payload': '{{value}}'}})
+        """
+        return self._ctl("touchpad", dict(id=id, position=position, span=span, label=label, mode=mode, gestures=gestures, sensitivity=sensitivity, stepDistance=stepDistance, repeatDelay=repeatDelay, repeatRate=repeatRate, longPressTime=longPressTime, doubleTapTime=doubleTapTime, edgeSize=edgeSize, invertScroll=invertScroll, sendRate=sendRate, zones=zones, events=events, showTrail=showTrail, showHints=showHints, glowColor=glowColor, glowStrength=glowStrength, haptics=haptics, tint=tint, controlHeight=controlHeight, hideLabel=hideLabel, hideBackground=hideBackground, defaultValue=defaultValue, touchpadConfig=touchpadConfig), props)
 
     def treemap(
         self, *,
@@ -5093,6 +5435,8 @@ class BuildControls:
         scrub: _Bool | None = None,
         showLabels: _Bool | None = None,
         showValues: _Bool | None = None,
+        animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
+        hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
         """Blocks: Sizes compared as blocks
@@ -5103,7 +5447,7 @@ class BuildControls:
             label (string): Header label above the map. Does: Shows this text as the header, which becomes a back button while you are zoomed into a group.
             treemapConfig (object): Full configuration object (see TreemapConfig section). Does: Holds the optional look and behavior settings for the blocks.
             tint (color, default #667eea): First-item color and palette seed. Does: Colors the first block and seeds the colors of the rest.
-            formatValue (string): Formatter for item values. Does: Formats the values shown on blocks, for example with a unit after the number.
+            formatValue (string): How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the values shown on blocks, for example with a unit after the number.
             cellCornerRadius (number, default 5): Cell corner rounding. Does: Rounds each block's corners from square to 30 points.
             cellGap (number, default 2): Gap between cells. Does: Leaves this many points of gap between neighboring blocks.
             colors (string[]): Item color cycle (per-item color wins). Does: Gives blocks colors from this list in turn; a color set on an item wins.
@@ -5112,11 +5456,13 @@ class BuildControls:
             scrub (bool, default false): Drag highlights the cell under the finger with a live readout (no drilling/actions until a tap). Does: When on, dragging highlights the block under your finger with a live readout, and only a tap drills in or acts.
             showLabels (bool, default true): Item labels inside cells that have room. Does: Draws each block's name inside it where there is room.
             showValues (bool, default false): Value under the label (taller cells only). Does: Draws each block's value under its name on blocks tall enough to fit.
+            animation (enum): Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The blocks ease to their new sizes; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel.
+            hideLabel (bool, default false): Hide the title. Does: Removes the title line so the blocks take the whole card.
 
         Example:
             ui.treemap('storage', position=[0, 0], span=[3, 4], label='Storage', formatValue='suffix: GB', treemapConfig={'showValues': True}, sync=[{'method': 'meshsocket', 'type': 'listen', 'event': 'broadcast', 'filter': {'msg_type': 'disk_usage'}, 'valuePath': 'tree'}])
         """
-        return self._ctl("treemap", dict(id=id, position=position, span=span, haptic=haptic, label=label, treemapConfig=treemapConfig, tint=tint, formatValue=formatValue, cellCornerRadius=cellCornerRadius, cellGap=cellGap, colors=colors, drillDown=drillDown, itemAction=itemAction, scrub=scrub, showLabels=showLabels, showValues=showValues), props)
+        return self._ctl("treemap", dict(id=id, position=position, span=span, haptic=haptic, label=label, treemapConfig=treemapConfig, tint=tint, formatValue=formatValue, cellCornerRadius=cellCornerRadius, cellGap=cellGap, colors=colors, drillDown=drillDown, itemAction=itemAction, scrub=scrub, showLabels=showLabels, showValues=showValues, animation=animation, hideLabel=hideLabel), props)
 
     def video(
         self, *,
@@ -5125,7 +5471,7 @@ class BuildControls:
         span: Sequence[int] | None = None,
         label: _Str | None = None,
         source: _Str | None = None,
-        fit: _Str | None = None,
+        fit: Literal['fill', 'fit'] | None = None,
         hideLabel: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
@@ -5135,7 +5481,7 @@ class BuildControls:
         Fields:
             label (string): Header label. Does: Shows this text above the video in the label font size (8-24 pt, default 12); with no label no header row appears.
             source (string): The hub's camera id to show (its direct_hello video id). Does: Names the hub camera to play, by the id the hub advertises. Left empty it shows the hub's first camera. While the phone connects it says Connecting; a camera that is off or unknown shows Camera unavailable.
-            fit (string, default fill): How the picture fills its cell: fill or fit. Does: Fill scales the picture to cover the cell and crops what overflows; fit keeps the whole picture visible with empty bars. Values: fill = the picture covers the whole cell, cropping the edges, fit = the whole picture shows, with bars where the shapes differ.
+            fit (enum, default fill): How the picture fills its cell: fill or fit. Does: Fill scales the picture to cover the cell and crops what overflows; fit keeps the whole picture visible with empty bars. Values: fill = the picture covers the whole cell, cropping the edges, fit = the whole picture shows, with bars where the shapes differ.
             hideLabel (bool, default false): Hide the header label. Does: On hides the title row above the video even when a label is set; off shows it.
 
         Example:

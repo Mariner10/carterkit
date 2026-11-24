@@ -21,7 +21,7 @@ io:
     says: a list of numbers that becomes the trend, with its last point shown large
     reacts: the list replaces the trend and the number shows its last point
     example: [31, 34, 33, 36, 35, 38, 37, 40]
-    since: next
+    since: "2.0.1"
   - receives: value
     role: show
     type: number
@@ -29,7 +29,7 @@ io:
     says: a number to show large
     reacts: the number updates and joins the faint trend under it
     example: 40
-    since: next
+    since: "2.0.1"
   - sample: [31, 34, 33, 36, 35, 38, 37, 40]
     next: [34, 33, 36, 35, 38, 37, 40, 45]
 fields:
@@ -65,7 +65,7 @@ fields:
     description: "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
     summary: The unit when the number is 1
     does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
-    since: next
+    since: "2.0.1"
   - name: valueSize
     edit: scrub
     depth: hold
@@ -90,12 +90,12 @@ fields:
     summary: "How the number is written"
     does: "Formats the big number, e.g. decimal:1 shows 72.5 and decimal:0 shows 73."
   - name: step
-    title: Decimal places
+    title: Precision
     bounds: none
     type: number
-    description: Determines decimal formatting of the number when formatValue is unset
+    description: "The number's precision when it is written automatically (no formatValue, or a suffix: or prefix: one): as many decimals as the step has, so 0.1 shows one and 0.01 two; 1 or unset shows a whole number plain and any other with one decimal"
     summary: "How many digits after the point"
-    does: "Rounds the number when no format is set, e.g. 1 shows 72.5 and 0 shows 73."
+    does: "Sets the decimals the number shows when no format is set: a step of 0.01 shows 72.50, 0.1 shows 72.5."
   - name: sparklinePoints
     title: History length
     min: 5
@@ -173,7 +173,7 @@ fields:
     values: [smooth, snappy, bouncy, gentle, instant]
     description: Motion profile for the number roll
     summary: "How the number moves when it changes"
-    does: "The number rolls to each new value; instant swaps it with no roll."
+    does: "The number rolls to each new value; instant swaps it with no roll, as Reduce Motion always does."
     valueHelp: {"smooth": "an even roll", "snappy": "a quick roll that settles fast", "bouncy": "overshoots slightly then springs back", "gentle": "a slow and soft roll", "instant": "swaps straight to the new number with no roll"}
     valueTitles: {"smooth": "Smooth", "snappy": "Snappy", "bouncy": "Bouncy", "gentle": "Gentle", "instant": "Instant"}
     valueSymbols: {"smooth": "water.waves", "snappy": "bolt.fill", "bouncy": "arrow.up.and.down.circle", "gentle": "wind", "instant": "forward.end.fill"}
@@ -276,7 +276,7 @@ colorSlots:
   - slot: line
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the trend line
     does: Draws the sparkline when no threshold band colors it; until the layout picks a color it follows the primary role.
 ---
@@ -402,9 +402,9 @@ Demonstrates the minimal control: with no `statTileConfig` the tile is just a ti
 ```
 
 ### Number size, decimals and no title
-Demonstrates `valueSize: 56`, `step: 2` and `hideLabel: true`: a large number with two decimals and the title line removed.
+Demonstrates `valueSize: 56`, `step: 0.01` and `hideLabel: true`: a large number with two decimals and the title line removed.
 ```json
-{ "type": "statTile", "id": "big", "position": [0, 0], "span": [3, 2], "label": "Balance", "hideLabel": true, "valueSize": 56, "step": 2, "unit": "usd" }
+{ "type": "statTile", "id": "big", "position": [0, 0], "span": [3, 2], "label": "Balance", "hideLabel": true, "valueSize": 56, "step": 0.01, "unit": "usd" }
 ```
 
 ### Converted unit
@@ -459,7 +459,7 @@ Demonstrates the theme fields: rounder corners, more inner spacing, custom fill,
 ```
 
 ## Behavior
-- The number rolls with the native numeric-text transition (via the shared numeric readout); the band tint cross-fades.
+- The number rolls with the native numeric-text transition (via the shared numeric readout); the band tint cross-fades. With Reduce Motion on, the new number shows at once, with no roll.
 - Tapping does nothing — the tile is display-only. Add a `longPressGroup` for detail.
 - VoiceOver reads the title, the value with its unit, and "up 12.4%" / "down" / "unchanged".
 - Free control (no Pro unlock).
