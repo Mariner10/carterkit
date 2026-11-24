@@ -956,10 +956,22 @@ def _validate_child(ch, catalog, where, findings, seen_ids, sources=None, depth=
     theme_names = {f["name"] for f in entry.get("themeFields", [])}
     allowed = SHARED_FIELDS | set(fields) | theme_names
 
+    # A field its doc files under a group object is read only inside that object: at the top level of the control
+    # the app ignores it (a pin board with top-level `items` comes up empty). `build.*` nests it; hand-written JSON
+    # is told here. A name that is also a top-level field, or a field of an array element, is left alone.
+    top_level = {f["name"] for f in entry.get("fields", []) if not f.get("group")}
+    grouped = {f["name"]: f["group"] for f in entry.get("fields", [])
+               if f.get("group") and "." not in f["group"] and f["name"] not in top_level}
+
     for k, v in ch.items():
         if k not in allowed:
             findings.append(_f("warn", "unknown_field", spot,
                                f"{ctype}: unknown field '{k}'{_EXT_HINT}"))
+            continue
+        if k in grouped:
+            findings.append(_f("warn", "misplaced_field", spot,
+                               f"{ctype}: '{k}' belongs inside '{grouped[k]}' "
+                               f"({grouped[k]}: {{\"{k}\": ...}}); at the top level the app ignores it"))
             continue
         if k == "unit":
             _unit_findings(ctype, v, spot, findings)
