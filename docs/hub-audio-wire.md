@@ -34,7 +34,7 @@ No reply, except `hello`.
 | `hello` | plus `mode` (`listen` or `remote`, from the layout) and `path` (`direct`, `local` or `relay`; missing means `local`, the 2.0.1 app) | replies with `audio_state`. `mode: remote` selects the hub's output; nothing sounds until `play` |
 | `play`, `pause`, `toggle`, `stop` | | sets the state |
 | `next`, `previous` | | moves in the queue; `next` at the end does nothing unless repeat is `all` |
-| `advanced` | | the phone moved on to `next` by itself; at the end of the queue the state becomes `stopped` |
+| `advanced` | `item`: the id of the item the phone left | the phone moved on to `next` by itself. The hub moves on only while that item is still its current one, so two phones on one queue advance it once. At the end of the queue the state becomes `stopped` |
 | `ended` | | the state becomes `stopped` |
 | `seek` | `position` in seconds | |
 | `skip` | `value`: signed seconds | |
@@ -57,7 +57,7 @@ one it applied.
             "renditions": [ { "id": "main", "codec": "flac", "container": "flac", "lossless": true,
                               "sampleRate": 44100, "bitDepth": 16, "channels": 2, "bitrate": 910000,
                               "bytes": 27917312 } ] },
-  "next": { },
+  "next": null,
   "capabilities": ["play", "pause", "next", "previous", "seek", "shuffle", "repeat", "like",
                    "listen", "remote", "volume"],
   "shuffle": false, "repeat": "off", "liked": null,
@@ -65,6 +65,8 @@ one it applied.
   "output": { "where": "phone", "available": true, "player": "mpv", "volume": 1.0 } }
 ```
 
+- `item` and `next` are an item or `null`, never an empty object (the 2.0.1 app cannot decode
+  `{}` and drops the whole state).
 - `state`: `playing`, `paused` or `stopped`. `position` is in seconds at the time `at` (Unix ms).
   With the output on the phone they are advisory: the phone's own playback leads.
 - **Every rendition must carry** `id`, `codec` (one of `flac`, `alac`, `aac`, `mp3`, `opus`,

@@ -369,3 +369,23 @@ def test_live_reply_stays_under_the_chunk_cap(music):
         assert 1 <= len(r["chunks"]) < 20
         assert sum(len(c["data"]) for c in r["chunks"]) <= audio.MAX_CHUNK
     run(go())
+
+
+def test_advanced_from_two_phones_moves_the_queue_once(tmp_path):
+    """`advanced` carries the id of the item the phone left: a second phone reporting the same
+    change (or a late one) must not skip a track."""
+    for n in range(3):
+        _wav(tmp_path / f"{n}.wav", 0.2)
+
+    async def go():
+        hub = Hub()
+        srv = hub.audio(tmp_path, output=None)
+        await ask(hub, "audio_command", {"verb": "advanced", "item": "t-0"}, sender="phoneA")
+        rev = srv.rev
+        await ask(hub, "audio_command", {"verb": "advanced", "item": "t-0"}, sender="phoneB")
+        assert srv.audio_state()["item"]["id"] == "t-1" and srv.rev == rev     # once, no new rev
+        await ask(hub, "audio_command", {"verb": "advanced"})                   # no id: as before
+        assert srv.audio_state()["item"]["id"] == "t-2"
+        st = srv.audio_state()
+        assert st["next"] is None                    # never {}: the 2.0.1 app cannot decode that
+    run(go())

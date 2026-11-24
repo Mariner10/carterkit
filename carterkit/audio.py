@@ -417,6 +417,11 @@ class AudioServer:
             self.state, self.position = "stopped", 0.0
         elif verb in ("next", "advanced"):
             auto = verb == "advanced"
+            # `advanced` names the item the phone left. When that is no longer the current one,
+            # another phone already reported it: the queue moves once, not once per phone.
+            left = data.get("item")
+            if auto and isinstance(left, str) and cur is not None and left != cur.item["id"]:
+                return None
             nxt = self.cursor if (auto and self.repeat == "one") else self._next_cursor()
             if nxt is None:
                 if not auto:
