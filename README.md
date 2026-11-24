@@ -606,11 +606,12 @@ binds `127.0.0.1` unless you pass `--lan`. Running it open (no key) requires
 ## Direct link
 
 A peer-to-peer WebRTC link between the phone and your hub: cameras (`hub.camera()`), audio
-and request/reply data that bypass the relay. The sidecar keeps one fixed port, asks the
-router to forward it (NAT-PMP, PCP, UPnP), uses IPv6 and ICE-TCP, and restarts ICE when the
-phone changes network. `carterkit direct doctor` says which phone networks can reach your
-hub; `carterkit direct stats` gives the hit rate of real sessions. Setup, the ffmpeg note and
-what happens where no direct path exists: [docs/direct-link.md](docs/direct-link.md).
+and request/reply data that bypass the relay. No TURN, no media on Connect+, and nothing is
+ever asked of a router: the two sides find each other over IPv6 or through their NATs, and
+ICE restarts when the phone changes network. `carterkit direct doctor` says which phone
+networks can reach your hub; `carterkit direct stats` gives the hit rate of real sessions.
+Setup, the ffmpeg note and what still works where no direct path exists:
+[docs/direct-link.md](docs/direct-link.md).
 
 ## Hub audio
 

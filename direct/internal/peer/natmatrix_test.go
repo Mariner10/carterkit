@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/binary"
 	"net"
-	"net/netip"
 	"testing"
 	"time"
 
@@ -15,19 +14,17 @@ import (
 )
 
 // The hit rate, measured: a hub and a phone on a virtual internet, each behind its own NAT,
-// with real ICE on both sides and a STUN server between them. No relay, no TURN.
+// with real ICE on both sides and a STUN server between them. No relay, no TURN, and nothing
+// asked of either router.
 //
-//	easy      the same public port towards everyone, replies only from where it has sent
-//	          (most home routers and many mobile networks)
-//	hard      a new public port per destination (symmetric: some carriers, hotel, office)
-//	forwarded the router forwards the hub's port (what NAT-PMP / PCP / UPnP or a manual
-//	          forward gives): the hub offers that public address itself, and uses no STUN
+//	easy  the same public port towards everyone, replies only from where it has sent
+//	      (most home routers and many mobile networks)
+//	hard  a new public port per destination (symmetric: some carriers, hotel, office)
 var (
 	natEasy = &vnet.NATType{MappingBehavior: vnet.EndpointIndependent,
 		FilteringBehavior: vnet.EndpointAddrPortDependent, MappingLifeTime: 30 * time.Second}
 	natHard = &vnet.NATType{MappingBehavior: vnet.EndpointAddrPortDependent,
 		FilteringBehavior: vnet.EndpointAddrPortDependent, MappingLifeTime: 30 * time.Second}
-	natForwarded = &vnet.NATType{Mode: vnet.NATModeNAT1To1}
 )
 
 const (
@@ -122,12 +119,9 @@ func quick(se *webrtc.SettingEngine) {
 
 // tryLink runs one offer/answer between a phone and the manager and reports whether the
 // phone's data channel opened.
-func tryLink(t *testing.T, w *world, hubSTUN bool, forwarded bool) bool {
+func tryLink(t *testing.T, w *world) bool {
 	t.Helper()
-	cfg := Config{GatherTimeout: 1500 * time.Millisecond}
-	if hubSTUN {
-		cfg.ICEServers = []string{"stun:" + stunIP + ":3478"}
-	}
+	cfg := Config{GatherTimeout: 1500 * time.Millisecond, ICEServers: []string{"stun:" + stunIP + ":3478"}}
 	cfg.tune = func(se *webrtc.SettingEngine) {
 		se.SetNet(w.hub)
 		quick(se)
@@ -141,11 +135,6 @@ func tryLink(t *testing.T, w *world, hubSTUN bool, forwarded bool) bool {
 	}
 	t.Cleanup(fixed.Close)
 	m.SetNet(fixed)
-	if forwarded {
-		fixed.SetExtra("map-udp", &Extra{Proto: "udp",
-			Addr: netip.MustParseAddrPort(hubWAN + ":47816"), Base: netip.MustParseAddrPort(hubLAN + ":47816")})
-	}
-
 	se := webrtc.SettingEngine{}
 	se.SetNet(w.phone)
 	quick(&se)
@@ -189,23 +178,19 @@ func TestNATMatrix(t *testing.T) {
 	cases := []struct {
 		name          string
 		hub, phone    *vnet.NATType
-		hubSTUN, fwd  bool
 		wantConnected bool
 	}{
-		{"hub easy, phone easy", natEasy, natEasy, true, false, true},
-		{"hub easy, phone hard", natEasy, natHard, true, false, false},
-		{"hub hard, phone easy", natHard, natEasy, true, false, false},
-		{"hub hard, phone hard", natHard, natHard, true, false, false},
-		{"hub port forwarded, phone easy", natForwarded, natEasy, false, true, true},
-		{"hub port forwarded, phone hard", natForwarded, natHard, false, true, true},
-		{"hub port forwarded but not offered, phone hard", natForwarded, natHard, false, false, false},
+		{"hub easy, phone easy", natEasy, natEasy, true},
+		{"hub easy, phone hard", natEasy, natHard, false},
+		{"hub hard, phone easy", natHard, natEasy, false},
+		{"hub hard, phone hard", natHard, natHard, false},
 	}
 	for _, c := range cases {
 		c := c
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w := buildWorld(t, c.hub, c.phone)
-			if got := tryLink(t, w, c.hubSTUN, c.fwd); got != c.wantConnected {
+			if got := tryLink(t, w); got != c.wantConnected {
 				t.Fatalf("connected = %v, want %v", got, c.wantConnected)
 			}
 		})

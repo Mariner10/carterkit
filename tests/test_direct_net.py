@@ -24,44 +24,37 @@ def _run(body, **hub_kw):
     asyncio.run(go())
 
 
-def test_the_sidecar_gets_the_port_and_mapping_options(fake_bin, monkeypatch):
-
+def test_the_sidecar_gets_the_port_options_and_nothing_about_routers(fake_bin):
     async def body(hub):
         cfg = [e["h"] for e in _logs(fake_bin) if e["h"]["op"] == "config"][-1]
-        assert cfg["udp_port"] == direct.DEFAULT_PORT and cfg["tcp"] is True and cfg["port_map"] is True
-    monkeypatch.delenv("CARTERKIT_DIRECT_PORTMAP", raising=False)      # the default: ask the router
+        assert cfg["udp_port"] == direct.DEFAULT_PORT and cfg["tcp"] is True
+        assert "port_map" not in cfg
     _run(body)
-    monkeypatch.setenv("CARTERKIT_DIRECT_PORTMAP", "0")
-    assert Hub()._dx()["opts"]["port_map"] is False
-
-    async def off(hub):
-        cfg = [e["h"] for e in _logs(fake_bin) if e["h"]["op"] == "config"][-1]
-        assert cfg["udp_port"] == 50123 and cfg["tcp"] is False and cfg["port_map"] is False
     fake_bin.write_text("")
 
     async def go():
         hub = Hub()
-        hub.direct_options(port=50123, tcp=False, port_map=False)
+        hub.direct_options(port=50123, tcp=False)
         await hub._direct_start()
         try:
-            await off(hub)
+            cfg = [e["h"] for e in _logs(fake_bin) if e["h"]["op"] == "config"][-1]
+            assert cfg["udp_port"] == 50123 and cfg["tcp"] is False
         finally:
             await hub._direct_stop()
     asyncio.run(go())
     with pytest.raises(ValueError):
         Hub().direct_options(port=70000)
+    with pytest.raises(TypeError):
+        Hub().direct_options(port_map=True)          # there is no such thing
 
 
-def test_hub_net_rides_in_hello_and_the_answer(fake_bin, monkeypatch):
-
+def test_hub_net_rides_in_hello_and_the_answer(fake_bin):
     async def body(hub):
-        assert (await _offer(hub))["hubNet"] == {"ipv6": False, "mapped": None, "tcp": False,
-                                                 "nat": "unknown"}
-        await _frame(hub, {"op": "net", "ipv6": True, "mapped": "upnp", "tcp": True, "nat": "hard",
-                           "udp_port": 47816, "external": "203.0.113.9:47816",
-                           "tried": {"natpmp": "no reply", "pcp": "no reply", "upnp": ""}})
-        await _until(lambda: hub.direct_net.get("mapped") == "upnp")
-        want = {"ipv6": True, "mapped": "upnp", "tcp": True, "nat": "hard"}
+        assert (await _offer(hub))["hubNet"] == {"ipv6": False, "tcp": False, "nat": "unknown"}
+        await _frame(hub, {"op": "net", "ipv6": True, "tcp": True, "nat": "hard",
+                           "udp_port": 47816, "external": "203.0.113.9:47816"})
+        await _until(lambda: hub.direct_net.get("nat") == "hard")
+        want = {"ipv6": True, "tcp": True, "nat": "hard"}
         assert (await _offer(hub, session="s2"))["hubNet"] == want
         assert hub.direct_capabilities()["net"] == want          # never the address itself
         assert "203.0.113.9" not in json.dumps(await _offer(hub, session="s3"))

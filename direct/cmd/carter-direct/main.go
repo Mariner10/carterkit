@@ -37,15 +37,15 @@ func str(h map[string]any, k string) string { s, _ := h[k].(string); return s }
 
 // openNet binds the fixed port once and starts watching the network. A port that cannot be
 // bound is not fatal: sessions then use a port of their own each, as before.
-func openNet(mgr *peer.Manager, port int, tcp, portMap bool, stun []string) (*peer.Net, context.CancelFunc) {
+func openNet(mgr *peer.Manager, port int, tcp bool, stun []string) (*peer.Net, context.CancelFunc) {
 	n, err := peer.OpenNet(port, tcp)
 	if err != nil {
-		logf("warn", "fixed port not available ("+err.Error()+"): using a port per session; the router cannot forward those")
+		logf("warn", "fixed port not available ("+err.Error()+"): using a port per session")
 		return nil, nil
 	}
 	mgr.SetNet(n)
 	ctx, cancel := context.WithCancel(context.Background())
-	go netwatch.Watch(ctx, n, netwatch.Options{STUN: stun, PortMap: portMap}, func(r netwatch.Report) {
+	go netwatch.Watch(ctx, n, netwatch.Options{STUN: stun}, func(r netwatch.Report) {
 		send(r.Frame(), nil)
 	})
 	return n, cancel
@@ -76,9 +76,8 @@ func main() {
 	shutdown := func() { // sessions first, then encoders, so no ffmpeg outlives the sidecar
 		mgr.CloseAll()
 		cams.StopAll()
-		if stopWatch != nil { // removes the router mappings
+		if stopWatch != nil {
 			stopWatch()
-			time.Sleep(300 * time.Millisecond)
 		}
 		if fixed != nil {
 			fixed.Close()
@@ -128,8 +127,7 @@ func main() {
 			if port, ok := h["udp_port"].(float64); ok && port > 0 && !netTried {
 				netTried = true // once per process: the port does not change under live sessions
 				tcp, _ := h["tcp"].(bool)
-				portMap, _ := h["port_map"].(bool)
-				fixed, stopWatch = openNet(mgr, int(port), tcp, portMap, cfg.ICEServers)
+				fixed, stopWatch = openNet(mgr, int(port), tcp, cfg.ICEServers)
 			}
 			if arr, ok := h["cameras"].([]any); ok {
 				for _, e := range arr {

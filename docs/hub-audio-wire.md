@@ -143,8 +143,8 @@ The hub never starts its own output by itself. It starts only after a phone asks
 
 ## Direct link additions (2.0.2)
 
-- `direct_answer` gains `hubNet`: `{ "ipv6": bool, "mapped": "natpmp" | "pcp" | "upnp" | null,
-  "tcp": bool, "nat": "open" | "easy" | "hard" | "unknown" }`.
+- `direct_answer` gains `hubNet`: `{ "ipv6": bool, "tcp": bool, "nat": "open" | "easy" | "hard" |
+  "unknown" }`. The hub never asks a router to open a port, so there is nothing else to report.
 - `direct_answer.error` gains `no_route`: the hub knows no candidate pair can work.
 - A `direct_offer` with `"restart": true` for a live session renegotiates that session (ICE
   restart); the data channel and the video tracks survive.

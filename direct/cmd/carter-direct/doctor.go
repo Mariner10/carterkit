@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -12,12 +11,10 @@ import (
 
 	"github.com/Mariner10/carterkit/direct/internal/netwatch"
 	"github.com/Mariner10/carterkit/direct/internal/peer"
-	"github.com/Mariner10/carterkit/direct/internal/portmap"
 )
 
 // doctor prints one JSON object saying what this network allows, then exits. It opens the
-// fixed port, asks the STUN servers what they see, asks the router whether it forwards ports
-// (and proves it with a one-minute mapping that it removes again).
+// fixed port and asks the STUN servers what they see. It asks nothing of the router.
 func doctor(args []string) {
 	port, stun := 47816, []string{}
 	for i := 0; i+1 < len(args); i += 2 {
@@ -36,8 +33,7 @@ func doctor(args []string) {
 	}
 	local := netwatch.LocalIPv4()
 	rep := map[string]any{"version": version, "port": port, "udp": false, "tcp": false,
-		"ipv6": false, "busy": false, "local": "", "stun": []string{}, "nat": "unknown",
-		"portmap": map[string]string{}, "mapping": nil}
+		"ipv6": false, "busy": false, "local": "", "stun": []string{}, "nat": "unknown"}
 	if local.IsValid() {
 		rep["local"] = local.String()
 	}
@@ -61,16 +57,6 @@ func doctor(args []string) {
 		rep["stun"], rep["nat"] = seen, peer.ClassifyNAT(local, mapped)
 	}
 
-	opt := portmap.Options{Lifetime: time.Minute}
-	rep["portmap"] = portmap.Probe(ctx, opt)
-	if m, err := portmap.Map(ctx, "udp", port, opt); err == nil {
-		rep["mapping"] = map[string]any{"method": m.Method,
-			"external": netip.AddrPortFrom(m.ExternalIP, uint16(m.ExternalPort)).String(),
-			"public":   netwatch.IsPublic(m.ExternalIP)}
-		if rep["busy"] == false { // never remove a mapping a running hub is using
-			_ = portmap.Unmap(ctx, m, opt)
-		}
-	}
 	out, _ := json.Marshal(rep)
 	fmt.Println(string(out))
 	os.Exit(0)

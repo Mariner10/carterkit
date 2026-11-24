@@ -160,10 +160,9 @@ def test_e2e_hub_audio_bytes_ride_the_data_channel_and_never_the_relay(testpeer,
                                   "-type", "audio_read",
                                   "-payload", json.dumps({"item": "t-0", "offset": 0, "length": 4096}))
             assert "body=4096" in out, out
-            # the real sidecar has told the hub what it sees of this network (no router asked:
-            # conftest turns port mapping off for test runs)
+            # the real sidecar has told the hub what it sees of this network
             await _until(lambda: hub.direct_net.get("udp_port") is not None and "nat" in hub.direct_net)
-            assert hub.direct_net["mapped"] is None and hub.direct_net["tried"] == {}
+            assert "mapped" not in hub.direct_net and "tried" not in hub.direct_net
             head = json.loads(out.splitlines()[0])
             assert head["payload"]["total"] == size and "error" not in head["payload"]
         finally:

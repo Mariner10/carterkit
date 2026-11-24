@@ -18,9 +18,9 @@ import (
 )
 
 // Net is the sidecar's fixed sockets: one UDP port (IPv4 and IPv6) and, when asked, one TCP
-// port with the same number, shared by every session. A fixed port is what a router can
-// forward (NAT-PMP, PCP, UPnP or by hand), which is what lets a phone behind a strict NAT
-// reach the hub without a relay.
+// port with the same number, shared by every session. One stable port keeps one NAT mapping
+// alive for every phone, so what a STUN server saw of it stays true. It needs nothing from
+// the router: the sidecar only listens and sends, and never asks for a port to be opened.
 type Net struct {
 	Port   int
 	udp4   *tapConn
@@ -34,8 +34,8 @@ type Net struct {
 	extras map[string]Extra
 }
 
-// Extra is a public address of the fixed port that Pion cannot discover by itself: the
-// router's port mapping, or what a STUN server saw. It is added to every answer.
+// Extra is a public address of the fixed port that Pion does not gather by itself: what STUN
+// servers saw of the shared socket. It is added to every answer.
 type Extra struct {
 	Proto string         // "udp" or "tcp"
 	Addr  netip.AddrPort // the public address and port

@@ -8,46 +8,35 @@ import carterkit.direct_doctor as dd
 from carterkit import cli
 
 BASE = {"version": "1", "port": 47816, "udp": True, "tcp": True, "ipv6": False,
-        "local": "192.168.1.20", "stun": [], "nat": "unknown",
-        "portmap": {"natpmp": "no reply", "pcp": "no reply", "upnp": "no reply"}, "mapping": None}
+        "local": "192.168.1.20", "stun": [], "nat": "unknown"}
 
 
 def rep(**kw):
     return {**BASE, **kw}
 
 
-MAPPED = {"method": "upnp", "external": "203.0.113.9:47816", "public": True}
-
-
 @pytest.mark.parametrize("report,want", [
     # (same wifi, easy phone network, strict phone network, udp blocked)
-    (rep(mapping=MAPPED, nat="hard"), ("yes", "yes", "yes", "yes")),
-    (rep(mapping=MAPPED, nat="hard", tcp=False), ("yes", "yes", "yes", "no")),
-    (rep(nat="open"), ("yes", "yes", "yes", "no")),               # public address, tcp not forwarded
+    (rep(nat="open"), ("yes", "yes", "yes", "yes")),              # the hub has a public address
+    (rep(nat="open", tcp=False), ("yes", "yes", "yes", "no")),
     (rep(nat="easy"), ("yes", "yes", "no", "no")),
     (rep(nat="easy", ipv6=True), ("yes", "yes", "ipv6", "no")),
     (rep(nat="hard"), ("yes", "no", "no", "no")),
     (rep(nat="hard", ipv6=True), ("yes", "ipv6", "ipv6", "no")),
     (rep(nat="unknown"), ("yes", "unknown", "no", "no")),
     (rep(udp=False, tcp=False), ("no", "no", "no", "no")),
-    (rep(nat="hard", mapping={"method": "upnp", "external": "100.64.1.2:47816", "public": False}),
-     ("yes", "no", "no", "no")),
 ])
 def test_verdict(report, want):
     v = dd.verdict(report)
     assert (v["same_wifi"], v["easy"], v["strict"], v["udp_blocked"]) == want
 
 
-def test_advice_names_the_fix():
-    text = dd.format_report(rep(nat="hard"))
-    assert "47816" in text and "UPnP" in text and "forward" in text
-    assert "strict" in text.lower()
-    good = dd.format_report(rep(mapping=MAPPED, nat="hard"))
-    assert "upnp" in good.lower() and "203.0.113.9:47816" in good
-    assert "forward UDP" not in good                      # nothing to fix
-    double = dd.format_report(rep(nat="hard", mapping={"method": "upnp", "external": "100.64.1.2:47816",
-                                                       "public": False}))
-    assert "second NAT" in double or "double NAT" in double
+def test_the_report_never_tells_anyone_to_touch_the_router():
+    for report in (rep(nat="hard"), rep(nat="easy"), rep(nat="unknown"), rep(nat="hard", ipv6=True)):
+        text = dd.format_report(report).lower()
+        for word in ("upnp", "nat-pmp", "pcp", "forward"):
+            assert word not in text.replace("never asks the router", ""), (word, text)
+        assert "remote" in text and "home network" in text      # what still works
     busy = dd.format_report(rep(udp=False, tcp=False))
     assert "in use" in busy
     shared = dd.format_report(rep(busy=True, nat="easy"))

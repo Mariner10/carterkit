@@ -3,8 +3,6 @@ package netwatch
 import (
 	"net/netip"
 	"testing"
-
-	"github.com/Mariner10/carterkit/direct/internal/portmap"
 )
 
 func TestIsPublic(t *testing.T) {
@@ -24,28 +22,17 @@ func TestIsPublic(t *testing.T) {
 }
 
 func TestReportFrame(t *testing.T) {
-	r := Report{Port: 47816, TCP: true, IPv6: true, NAT: "hard",
-		Tried: map[string]string{"natpmp": "no reply", "pcp": "no reply", "upnp": ""}}
-	r.Mapping = portmap.Mapping{Method: "upnp", Protocol: "udp", InternalPort: 47816,
-		ExternalIP: netip.MustParseAddr("203.0.113.9"), ExternalPort: 47816}
+	r := Report{Port: 47816, TCP: true, IPv6: true, NAT: "easy", STUN: netip.MustParseAddrPort("198.51.100.4:6000")}
 	f := r.Frame()
-	if f["op"] != "net" || f["mapped"] != "upnp" || f["external"] != "203.0.113.9:47816" ||
-		f["nat"] != "open" || f["ipv6"] != true || f["tcp"] != true || f["udp_port"] != 47816 {
+	if f["op"] != "net" || f["external"] != "198.51.100.4:6000" || f["nat"] != "easy" ||
+		f["ipv6"] != true || f["tcp"] != true || f["udp_port"] != 47816 {
 		t.Fatalf("frame = %v", f)
 	}
-	// a router that is itself behind another NAT cannot make the hub reachable
-	r.Mapping.ExternalIP = netip.MustParseAddr("100.64.3.7")
-	f = r.Frame()
-	if f["mapped"] != nil || f["nat"] != "hard" || f["external"] != nil {
-		t.Fatalf("double NAT must not count as mapped: %v", f)
+	if _, has := f["mapped"]; has {
+		t.Fatal("there is no router mapping to report: the sidecar never asks for one")
 	}
-	if got := f["tried"].(map[string]string)["upnp"]; got != "double NAT: the router's own address 100.64.3.7 is not public" {
-		t.Fatalf("tried = %q", got)
-	}
-	// no mapping, an easy NAT: the STUN address is the public one
-	r = Report{Port: 47816, NAT: "easy", STUN: netip.MustParseAddrPort("198.51.100.4:6000")}
-	f = r.Frame()
-	if f["mapped"] != nil || f["external"] != "198.51.100.4:6000" || f["nat"] != "easy" {
+	r.NAT = "hard" // a new public port per destination: what one server saw is no use to a phone
+	if f = r.Frame(); f["external"] != nil {
 		t.Fatalf("frame = %v", f)
 	}
 	if !r.Equal(r) || r.Equal(Report{Port: 1}) {

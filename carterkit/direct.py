@@ -31,20 +31,16 @@ MAX_INFLIGHT = 32
 MAX_MESSAGE = 262144
 OFFER_TIMEOUT = 10.0
 BACKOFF_MIN, BACKOFF_MAX = 1.0, 30.0
-#: The sidecar's one UDP port (and TCP port, same number) for every session. A fixed port is
-#: what a router can forward, by NAT-PMP / PCP / UPnP or by hand.
+#: The sidecar's one UDP port (and TCP port, same number) for every session: a stable port
+#: keeps one NAT mapping alive for all phones. It needs nothing from the router, and carterkit
+#: never asks a router to open or forward a port.
 DEFAULT_PORT = 47816
 DEFAULT_STATS = Path("~/.carter/direct/stats.jsonl")
 STATS_MAX_BYTES = 1048576
-NET_UNKNOWN = {"ipv6": False, "mapped": None, "tcp": False, "nat": "unknown"}
+NET_UNKNOWN = {"ipv6": False, "tcp": False, "nat": "unknown"}
 #: "direct" while a handler runs for a request that came over the rpc data channel, else None.
 #: Set here only, so nothing a peer sends can claim the direct path (carterkit.audio reads it).
 VIA: contextvars.ContextVar = contextvars.ContextVar("carterkit_direct_via", default=None)
-
-
-def _port_map_default() -> bool:
-    """Ask the router to forward the port unless CARTERKIT_DIRECT_PORTMAP says 0 / off / no."""
-    return os.environ.get("CARTERKIT_DIRECT_PORTMAP", "1").strip().lower() not in ("0", "off", "no", "false")
 
 
 # ─── codecs ──────────────────────────────────────────────────────────────────
@@ -205,8 +201,7 @@ class HubDirect:
         if st is None:
             st = self._dx_state = {"cameras": {}, "status": {}, "sessions": {}, "pending": {},
                                    "sidecar": None, "ice": list(DEFAULT_ICE), "tasks": set(),
-                                   "net": {}, "opts": {"udp_port": DEFAULT_PORT, "tcp": True,
-                                                       "port_map": _port_map_default()}}
+                                   "net": {}, "opts": {"udp_port": DEFAULT_PORT, "tcp": True}}
         return st
 
     @property
@@ -216,19 +211,16 @@ class HubDirect:
 
     @property
     def direct_net(self) -> dict:
-        """What the sidecar last reported about this network (`net` frame): ipv6, mapped, tcp,
-        nat, udp_port, external, tried. Empty until it has looked."""
+        """What the sidecar last reported about this network (`net` frame): ipv6, tcp, nat,
+        udp_port, external. Empty until it has looked."""
         return self._dx()["net"]
 
     def direct_options(self, *, port: int | None = None, tcp: bool | None = None,
-                       port_map: bool | None = None, ice_servers: list | None = None) -> None:
+                       ice_servers: list | None = None) -> None:
         """Tune the direct link before the hub runs. `port`: the sidecar's fixed UDP (and TCP)
-        port, default 47816; 0 = a new port per session, as before 0.24 (then nothing can be
-        forwarded). `tcp`: also accept ICE-TCP on that port, for networks that drop UDP.
-        `port_map`: ask the router to forward the port (NAT-PMP, PCP, then UPnP); turn it off
-        if you forward the port by hand or do not want the hub to ask (the environment
-        variable CARTERKIT_DIRECT_PORTMAP=0 does the same). `ice_servers`: STUN
-        servers, as `[{"urls": [...]}]`."""
+        port, default 47816; 0 = a new port per session. `tcp`: also accept ICE-TCP on that
+        port, for networks that drop UDP. `ice_servers`: STUN servers, as `[{"urls": [...]}]`.
+        Nothing here, and nothing in carterkit, asks a router to open a port."""
         st = self._dx()
         if port is not None:
             if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
@@ -236,8 +228,6 @@ class HubDirect:
             st["opts"]["udp_port"] = port
         if tcp is not None:
             st["opts"]["tcp"] = bool(tcp)
-        if port_map is not None:
-            st["opts"]["port_map"] = bool(port_map)
         if ice_servers is not None:
             st["ice"] = list(ice_servers)
 

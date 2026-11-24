@@ -59,7 +59,7 @@ def test_offer_answer_round_trip(fake_bin):
         try:
             r = await _offer(hub)
             assert r == {"msg_type": "direct_answer", "session": "s1", "sdp": "fake-answer-s1",
-                         "hubNet": {"ipv6": False, "mapped": None, "tcp": False, "nat": "unknown"}}
+                         "hubNet": {"ipv6": False, "tcp": False, "nat": "unknown"}}
             await _until(lambda: hub.direct_sessions["s1"]["state"] == "connected")
         finally:
             await hub._direct_stop()
@@ -141,7 +141,7 @@ def test_direct_hello_advertises(fake_bin, monkeypatch):
             r = await hub.client.dispatch_request("direct_hello", {"v": 1}, {"_relayFrom": "p"},
                                                   sealed=False)
             assert r == {"v": 1, "data": True,
-                         "net": {"ipv6": False, "mapped": None, "tcp": False, "nat": "unknown"},
+                         "net": {"ipv6": False, "tcp": False, "nat": "unknown"},
                          "video": [{"id": "printer", "name": "printer", "status": "idle"}]}
         finally:
             await hub._direct_stop()
