@@ -17,6 +17,7 @@ import logging
 import os
 import shutil
 import struct
+import time
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -30,6 +31,12 @@ MAX_INFLIGHT = 32
 MAX_MESSAGE = 262144
 OFFER_TIMEOUT = 10.0
 BACKOFF_MIN, BACKOFF_MAX = 1.0, 30.0
+#: The sidecar's one UDP port (and TCP port, same number) for every session. A fixed port is
+#: what a router can forward, by NAT-PMP / PCP / UPnP or by hand.
+DEFAULT_PORT = 47816
+DEFAULT_STATS = Path("~/.carter/direct/stats.jsonl")
+STATS_MAX_BYTES = 1048576
+NET_UNKNOWN = {"ipv6": False, "mapped": None, "tcp": False, "nat": "unknown"}
 #: "direct" while a handler runs for a request that came over the rpc data channel, else None.
 #: Set here only, so nothing a peer sends can claim the direct path (carterkit.audio reads it).
 VIA: contextvars.ContextVar = contextvars.ContextVar("carterkit_direct_via", default=None)
@@ -192,13 +199,46 @@ class HubDirect:
         st = self.__dict__.get("_dx_state")
         if st is None:
             st = self._dx_state = {"cameras": {}, "status": {}, "sessions": {}, "pending": {},
-                                   "sidecar": None, "ice": list(DEFAULT_ICE), "tasks": set()}
+                                   "sidecar": None, "ice": list(DEFAULT_ICE), "tasks": set(),
+                                   "net": {}, "opts": {"udp_port": DEFAULT_PORT, "tcp": True,
+                                                       "port_map": True}}
         return st
 
     @property
     def direct_sessions(self) -> dict:
         """session id -> {"peer", "state", "path"}."""
         return self._dx()["sessions"]
+
+    @property
+    def direct_net(self) -> dict:
+        """What the sidecar last reported about this network (`net` frame): ipv6, mapped, tcp,
+        nat, udp_port, external, tried. Empty until it has looked."""
+        return self._dx()["net"]
+
+    def direct_options(self, *, port: int | None = None, tcp: bool | None = None,
+                       port_map: bool | None = None, ice_servers: list | None = None) -> None:
+        """Tune the direct link before the hub runs. `port`: the sidecar's fixed UDP (and TCP)
+        port, default 47816; 0 = a new port per session, as before 0.24 (then nothing can be
+        forwarded). `tcp`: also accept ICE-TCP on that port, for networks that drop UDP.
+        `port_map`: ask the router to forward the port (NAT-PMP, PCP, then UPnP); turn it off
+        if you forward the port by hand or do not want the hub to ask. `ice_servers`: STUN
+        servers, as `[{"urls": [...]}]`."""
+        st = self._dx()
+        if port is not None:
+            if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
+                raise ValueError(f"direct port must be 0 to 65535, got {port!r}")
+            st["opts"]["udp_port"] = port
+        if tcp is not None:
+            st["opts"]["tcp"] = bool(tcp)
+        if port_map is not None:
+            st["opts"]["port_map"] = bool(port_map)
+        if ice_servers is not None:
+            st["ice"] = list(ice_servers)
+
+    def _dx_hub_net(self) -> dict:
+        """The part of `direct_net` a phone may see: no addresses, only what kind of network."""
+        net = self._dx()["net"]
+        return {k: net.get(k, v) for k, v in NET_UNKNOWN.items()}
 
     def camera(self, id: str, url: str, name: str | None = None) -> None:
         """Offer a camera (an RTSP/HTTP stream URL) on the direct link. Sync; safe before run."""
@@ -214,7 +254,7 @@ class HubDirect:
         if find_sidecar() is None:
             return None
         st = self._dx()
-        return {"v": 1, "data": True,
+        return {"v": 1, "data": True, "net": self._dx_hub_net(),
                 "video": [{"id": c["id"], "name": c["name"],
                            "status": st["status"].get(c["id"], "idle")}
                           for c in st["cameras"].values()]}
@@ -228,7 +268,8 @@ class HubDirect:
     def _dx_config(self) -> dict:
         st = self._dx()
         return {"ice_servers": st["ice"], "cameras": list(st["cameras"].values()),
-                "gather_timeout_ms": GATHER_TIMEOUT_MS, "max_inflight": MAX_INFLIGHT}
+                "gather_timeout_ms": GATHER_TIMEOUT_MS, "max_inflight": MAX_INFLIGHT,
+                **st["opts"]}
 
     async def _direct_start(self):
         path = find_sidecar()
@@ -290,24 +331,35 @@ class HubDirect:
         bound = st["sessions"].get(session)
         if bound is not None and bound["peer"] != peer:
             return err("denied")
+        # A second offer for a live session is an ICE restart (the phone changed network): the
+        # sidecar renegotiates the same connection, so the session keeps its state here too.
+        restart = bound is not None and bound["state"] not in ("closed",)
         fut = asyncio.get_running_loop().create_future()
         st["pending"][session] = fut
-        st["sessions"][session] = {"peer": peer, "state": "offered", "path": None}
-        if not await sc.send({"op": "offer", "session": session, "peer": peer,
-                              "sdp": data["sdp"], "want": want}):
+        if restart:
+            bound["restarts"] = bound.get("restarts", 0) + 1
+        else:
+            st["sessions"][session] = {"peer": peer, "state": "offered", "path": None,
+                                       "t0": time.time()}
+
+        def forget():
             st["pending"].pop(session, None)
-            st["sessions"].pop(session, None)
+            if not restart:
+                st["sessions"].pop(session, None)
+        if not await sc.send({"op": "offer", "session": session, "peer": peer,
+                              "sdp": data["sdp"], "want": want, "restart": restart}):
+            forget()
             return err("no_sidecar")
         try:
             res = await asyncio.wait_for(fut, OFFER_TIMEOUT)
         except asyncio.TimeoutError:
-            st["pending"].pop(session, None)
-            st["sessions"].pop(session, None)
+            forget()
             return err("busy")
         if res.get("error"):
-            st["sessions"].pop(session, None)
-            return err(res["error"])
-        return {"msg_type": "direct_answer", "session": session, "sdp": res["sdp"]}
+            forget()
+            return {**err(res["error"]), "hubNet": self._dx_hub_net()}
+        return {"msg_type": "direct_answer", "session": session, "sdp": res["sdp"],
+                "hubNet": self._dx_hub_net()}
 
     async def _dx_close(self, data):
         st = self._dx()
@@ -334,7 +386,14 @@ class HubDirect:
             s = st["sessions"].get(h.get("session"))
             if s is not None:
                 s["state"] = h.get("state", s["state"])
-                s["path"] = h.get("path", s["path"])
+                s["path"] = h.get("path") or s["path"]
+                for key in ("pair", "reason"):
+                    if h.get(key):
+                        s[key] = h[key]
+                if s["state"] in ("connected", "failed"):
+                    record_stat(h.get("session"), s, self._dx_hub_net())
+        elif op == "net":
+            st["net"] = {k: v for k, v in h.items() if k != "op"}
         elif op == "camera_status":
             st["status"][h.get("id")] = h.get("status")
         elif op == "rpc_request":
@@ -392,3 +451,65 @@ class HubDirect:
                 return await done(reply({"error": "too_large"}))
             return await done(reply(res, raw, "data"))
         await done(reply(res))
+
+
+# ─── how often the direct link forms ─────────────────────────────────────────
+def stats_path() -> Path | None:
+    """Where session outcomes are kept: env CARTERKIT_DIRECT_STATS (a path, or `off`), else
+    ~/.carter/direct/stats.jsonl."""
+    env = os.environ.get("CARTERKIT_DIRECT_STATS")
+    if env is not None:
+        return None if env.strip().lower() in ("", "off", "none", "0") else Path(env).expanduser()
+    return DEFAULT_STATS.expanduser()
+
+
+def record_stat(session, s: dict, net: dict) -> None:
+    """Append one session outcome (connected or failed): no peer, no addresses, no SDP."""
+    path = stats_path()
+    if path is None:
+        return
+    row = {"t": round(time.time(), 1), "session": session, "state": s.get("state"),
+           "path": s.get("path"), "pair": s.get("pair"), "reason": s.get("reason"),
+           "restarts": s.get("restarts", 0),
+           "seconds": round(time.time() - s["t0"], 2) if s.get("t0") else None, "net": net}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and path.stat().st_size > STATS_MAX_BYTES:      # keep the newer half
+            lines = path.read_text(encoding="utf-8").splitlines()
+            path.write_text("\n".join(lines[len(lines) // 2:]) + "\n", encoding="utf-8")
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, separators=(",", ":")) + "\n")
+    except OSError as exc:
+        log.debug("direct: stats not written: %s", exc)
+
+
+def summarize_stats(path=None) -> dict:
+    """The hit rate from the outcomes file: each session counts once, by its last outcome
+    (a session that connected after a restart counts as connected)."""
+    path = Path(path) if path is not None else stats_path()
+    last: dict = {}
+    if path is not None and path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                row = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and row.get("session"):
+                if row.get("state") == "connected" or row["session"] not in last \
+                        or last[row["session"]].get("state") != "connected":
+                    last[row["session"]] = row
+    out = {"sessions": len(last), "connected": 0, "failed": 0, "hit_rate": None,
+           "paths": {}, "pairs": {}, "reasons": {}}
+    for row in last.values():
+        if row.get("state") == "connected":
+            out["connected"] += 1
+            for key, field in (("paths", "path"), ("pairs", "pair")):
+                if row.get(field):
+                    out[key][row[field]] = out[key].get(row[field], 0) + 1
+        else:
+            out["failed"] += 1
+            reason = row.get("reason") or "unknown"
+            out["reasons"][reason] = out["reasons"].get(reason, 0) + 1
+    if last:
+        out["hit_rate"] = out["connected"] / len(last)
+    return out

@@ -15,3 +15,8 @@ if importlib.util.find_spec("meshsocket") is None:
         if cand and os.path.isdir(os.path.join(cand, "meshsocket")):
             sys.path.append(os.path.abspath(cand))
             break
+
+# Tests never write this machine's real direct-link stats, and never find a real audio player:
+# a test that wants either sets the variable itself.
+os.environ.setdefault("CARTERKIT_DIRECT_STATS", "off")
+os.environ.setdefault("CARTERKIT_AUDIO_PLAYER", "none")

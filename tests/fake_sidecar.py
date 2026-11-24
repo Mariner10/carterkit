@@ -32,7 +32,8 @@ while True:
     op = h.get("op")
     if op == "offer":
         send({"op": "answer", "session": h["session"], "sdp": "fake-answer-" + h["session"]})
-        send({"op": "session", "session": h["session"], "state": "connected", "path": "lan"})
+        if not h["session"].startswith("never"):       # a session id "never…" stays unconnected
+            send({"op": "session", "session": h["session"], "state": "connected", "path": "lan"})
     elif op == "inject":
         send(h["frame"], base64.b64decode(h.get("body_b64", "")))
     elif op == "die":

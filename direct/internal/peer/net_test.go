@@ -211,3 +211,25 @@ func TestOpenNetFailsCleanlyWhenThePortIsTaken(t *testing.T) {
 		t.Fatal("want an error when the port is in use")
 	}
 }
+
+func TestFailureReasonAndPair(t *testing.T) {
+	if got := failureReason("v=0\r\nm=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n"); got != "no_remote_candidates" {
+		t.Fatalf("got %q", got)
+	}
+	if got := failureReason("a=candidate:1 1 udp 1 10.0.0.2 5 typ host\r\n"); got != "checks_timed_out" {
+		t.Fatalf("got %q", got)
+	}
+	m := New(Config{})
+	defer m.CloseAll()
+	states := make(chan State, 4)
+	m.OnState(func(s State) { states <- s })
+	connect(t, m, "s1")
+	select {
+	case s := <-states:
+		if s.State != "connected" || s.Session != "s1" || !strings.HasPrefix(s.Pair, "udp") || !strings.Contains(s.Pair, "-") {
+			t.Fatalf("state = %+v", s)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no connected state")
+	}
+}

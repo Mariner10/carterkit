@@ -44,8 +44,9 @@ func main() {
 	mgr.OnRPC(func(s string, h map[string]any, b []byte) {
 		send(map[string]any{"op": "rpc_request", "session": s, "header": h}, b)
 	})
-	mgr.OnState(func(s, st, path string) {
-		send(map[string]any{"op": "session", "session": s, "state": st, "path": path}, nil)
+	mgr.OnState(func(st peer.State) {
+		send(map[string]any{"op": "session", "session": st.Session, "state": st.State, "path": st.Path,
+			"pair": st.Pair, "reason": st.Reason}, nil)
 	})
 	shutdown := func() { // sessions first, then encoders, so no ffmpeg outlives the sidecar
 		mgr.CloseAll()

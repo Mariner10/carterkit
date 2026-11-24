@@ -65,7 +65,7 @@ type Manager struct {
 	cfg      Config
 	sessions map[string]*session
 	onRPC    func(session string, header map[string]any, body []byte)
-	onState  func(session, state, path string)
+	onState  func(State)
 	cameras  Cameras
 	net      *Net
 }
@@ -122,19 +122,54 @@ func (m *Manager) OnRPC(f func(session string, header map[string]any, body []byt
 }
 
 // OnState registers the session state handler.
-func (m *Manager) OnState(f func(session, state, path string)) {
+func (m *Manager) OnState(f func(State)) {
 	m.mu.Lock()
 	m.onState = f
 	m.mu.Unlock()
 }
 
-func (m *Manager) emit(id, state, path string) {
+// State is one change of a session, as the host hears it.
+type State struct {
+	Session string
+	State   string // "connected", "failed" or "closed"
+	Path    string // "lan" or "internet", when connected
+	Pair    string // the candidate pair in use, e.g. "udp4 host-srflx", when connected
+	Reason  string // why it failed: "no_remote_candidates" or "checks_timed_out"
+}
+
+func (m *Manager) emit(st State) {
 	m.mu.Lock()
 	f := m.onState
 	m.mu.Unlock()
 	if f != nil {
-		f(id, state, path)
+		f(st)
 	}
+}
+
+// failureReason names why ICE gave up, from what the offer carried.
+func failureReason(offerSDP string) string {
+	if !strings.Contains(offerSDP, "a=candidate:") {
+		return "no_remote_candidates"
+	}
+	return "checks_timed_out"
+}
+
+// pairOf describes the selected candidate pair: protocol and family, then local-remote types.
+func pairOf(pc *webrtc.PeerConnection) string {
+	sc := pc.SCTP()
+	if sc == nil {
+		return ""
+	}
+	pair, err := sc.Transport().ICETransport().GetSelectedCandidatePair()
+	if err != nil || pair == nil || pair.Local == nil || pair.Remote == nil {
+		return ""
+	}
+	fam := "4"
+	if a, err := netip.ParseAddr(pair.Remote.Address); err == nil && a.Is6() && !a.Is4In6() {
+		fam = "6"
+	}
+	return fmt.Sprintf("%s%s %s-%s", strings.ToLower(pair.Local.Protocol.String()), fam,
+		pair.Local.Typ.String(), pair.Remote.Typ.String())
 }
 
 // Answer builds a peer for the offer and returns the answer SDP with ICE complete.
@@ -200,11 +235,11 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 	pc.OnConnectionStateChange(func(st webrtc.PeerConnectionState) {
 		switch st {
 		case webrtc.PeerConnectionStateConnected:
-			m.emit(sid, "connected", pathOf(pc))
+			m.emit(State{Session: sid, State: "connected", Path: pathOf(pc), Pair: pairOf(pc)})
 		case webrtc.PeerConnectionStateFailed:
-			m.emit(sid, "failed", "")
+			m.emit(State{Session: sid, State: "failed", Reason: failureReason(offerSDP)})
 		case webrtc.PeerConnectionStateClosed:
-			m.emit(sid, "closed", "")
+			m.emit(State{Session: sid, State: "closed"})
 		}
 	})
 
