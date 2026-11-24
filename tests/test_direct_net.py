@@ -29,7 +29,10 @@ def test_the_sidecar_gets_the_port_and_mapping_options(fake_bin, monkeypatch):
     async def body(hub):
         cfg = [e["h"] for e in _logs(fake_bin) if e["h"]["op"] == "config"][-1]
         assert cfg["udp_port"] == direct.DEFAULT_PORT and cfg["tcp"] is True and cfg["port_map"] is True
+    monkeypatch.delenv("CARTERKIT_DIRECT_PORTMAP", raising=False)      # the default: ask the router
     _run(body)
+    monkeypatch.setenv("CARTERKIT_DIRECT_PORTMAP", "0")
+    assert Hub()._dx()["opts"]["port_map"] is False
 
     async def off(hub):
         cfg = [e["h"] for e in _logs(fake_bin) if e["h"]["op"] == "config"][-1]

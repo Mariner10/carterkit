@@ -19,4 +19,5 @@ if importlib.util.find_spec("meshsocket") is None:
 # Tests never write this machine's real direct-link stats, and never find a real audio player:
 # a test that wants either sets the variable itself.
 os.environ.setdefault("CARTERKIT_DIRECT_STATS", "off")
+os.environ.setdefault("CARTERKIT_DIRECT_PORTMAP", "0")     # a test run never asks a real router for a port
 os.environ.setdefault("CARTERKIT_AUDIO_PLAYER", "none")

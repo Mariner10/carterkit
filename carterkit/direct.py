@@ -42,6 +42,11 @@ NET_UNKNOWN = {"ipv6": False, "mapped": None, "tcp": False, "nat": "unknown"}
 VIA: contextvars.ContextVar = contextvars.ContextVar("carterkit_direct_via", default=None)
 
 
+def _port_map_default() -> bool:
+    """Ask the router to forward the port unless CARTERKIT_DIRECT_PORTMAP says 0 / off / no."""
+    return os.environ.get("CARTERKIT_DIRECT_PORTMAP", "1").strip().lower() not in ("0", "off", "no", "false")
+
+
 # ─── codecs ──────────────────────────────────────────────────────────────────
 def encode_frame(header: dict, body: bytes = b"") -> bytes:
     h = json.dumps(header, separators=(",", ":")).encode()
@@ -201,7 +206,7 @@ class HubDirect:
             st = self._dx_state = {"cameras": {}, "status": {}, "sessions": {}, "pending": {},
                                    "sidecar": None, "ice": list(DEFAULT_ICE), "tasks": set(),
                                    "net": {}, "opts": {"udp_port": DEFAULT_PORT, "tcp": True,
-                                                       "port_map": True}}
+                                                       "port_map": _port_map_default()}}
         return st
 
     @property
@@ -221,7 +226,8 @@ class HubDirect:
         port, default 47816; 0 = a new port per session, as before 0.24 (then nothing can be
         forwarded). `tcp`: also accept ICE-TCP on that port, for networks that drop UDP.
         `port_map`: ask the router to forward the port (NAT-PMP, PCP, then UPnP); turn it off
-        if you forward the port by hand or do not want the hub to ask. `ice_servers`: STUN
+        if you forward the port by hand or do not want the hub to ask (the environment
+        variable CARTERKIT_DIRECT_PORTMAP=0 does the same). `ice_servers`: STUN
         servers, as `[{"urls": [...]}]`."""
         st = self._dx()
         if port is not None:

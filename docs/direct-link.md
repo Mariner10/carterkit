@@ -78,7 +78,8 @@ happen on more networks:
   `hub.direct_options(port=...)`; `port=0` goes back to a new port per session.
 - **The router forwards that port.** The sidecar asks the router by NAT-PMP, then PCP, then UPnP,
   renews the mapping, and removes it when the hub stops. A forwarded port makes the hub reachable
-  from a phone behind any NAT. Turn the asking off with `hub.direct_options(port_map=False)`;
+  from a phone behind any NAT. Turn the asking off with `hub.direct_options(port_map=False)`
+  or `CARTERKIT_DIRECT_PORTMAP=0`;
   forwarding UDP and TCP 47816 to the hub machine by hand does the same job.
 - **IPv6.** When the hub has a public IPv6 address the phone can reach it there with no NAT at
   all, which is how most mobile networks work today.
