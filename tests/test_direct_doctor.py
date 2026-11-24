@@ -19,10 +19,11 @@ def rep(**kw):
     # (same wifi, easy phone network, strict phone network, udp blocked)
     (rep(nat="open"), ("yes", "yes", "yes", "yes")),              # the hub has a public address
     (rep(nat="open", tcp=False), ("yes", "yes", "yes", "no")),
-    (rep(nat="easy"), ("yes", "yes", "no", "no")),
-    (rep(nat="easy", ipv6=True), ("yes", "yes", "ipv6", "no")),
-    (rep(nat="hard"), ("yes", "no", "no", "no")),
-    (rep(nat="hard", ipv6=True), ("yes", "ipv6", "ipv6", "no")),
+    (rep(nat="easy", mapping="same"), ("yes", "yes", "guess_phone", "no")),
+    (rep(nat="hard", mapping="sequential"), ("yes", "guess", "no", "no")),
+    (rep(nat="hard", mapping="sequential", ipv6=True), ("yes", "guess", "ipv6", "no")),
+    (rep(nat="hard", mapping="random"), ("yes", "no", "no", "no")),
+    (rep(nat="hard", mapping="random", ipv6=True), ("yes", "ipv6", "ipv6", "no")),
     (rep(nat="unknown"), ("yes", "unknown", "no", "no")),
     (rep(udp=False, tcp=False), ("no", "no", "no", "no")),
 ])
@@ -37,6 +38,8 @@ def test_the_report_never_tells_anyone_to_touch_the_router():
         for word in ("upnp", "nat-pmp", "pcp", "forward"):
             assert word not in text.replace("never asks the router", ""), (word, text)
         assert "remote" in text and "home network" in text      # what still works
+    told = dd.format_report(rep(nat="hard", mapping="sequential", filtering="restricted"))
+    assert "in sequence" in told and "lets in only who the hub has sent to" in told
     busy = dd.format_report(rep(udp=False, tcp=False))
     assert "in use" in busy
     shared = dd.format_report(rep(busy=True, nat="easy"))

@@ -20,7 +20,14 @@ PHONE_NETWORKS = (
     ("udp_blocked", "Phone on a network that blocks UDP"),
 )
 WORDS = {"yes": "yes", "no": "no", "ipv6": "only when the phone also has IPv6",
-         "unknown": "probably (no STUN server answered, so the NAT is not known)"}
+         "unknown": "probably (no STUN server answered, so the NAT is not known)",
+         "guess": "yes: this network hands out ports in sequence, so the hub offers the next ones",
+         "guess_phone": "when that network hands out ports in sequence; otherwise only with IPv6 on both sides"}
+MAPPING_WORDS = {"same": "one public port for everyone", "sequential": "a new public port per destination, in sequence",
+                 "random": "a new public port per destination, at random", "unknown": "not known"}
+FILTERING_WORDS = {"open": "lets in anyone once the port is in use",
+                   "restricted": "lets in only who the hub has sent to",
+                   "unknown": "not known (no STUN server here can test it)"}
 
 
 def run_doctor(port: int | None = None, stun: list | None = None, timeout: float = 30.0) -> dict:
@@ -52,15 +59,17 @@ def reach(report: dict) -> str:
 
 
 def verdict(report: dict) -> dict:
-    """Per phone network: `yes`, `no`, `ipv6` (only over IPv6) or `unknown`."""
+    """Per phone network: `yes`, `no`, `ipv6` (only over IPv6), `guess` / `guess_phone` (a NAT
+    that hands out ports in sequence lets the hub guess the next one) or `unknown`."""
     r = reach(report)
     if r == "none":
         return {key: "no" for key, _ in PHONE_NETWORKS}
     v6 = "ipv6" if report.get("ipv6") else "no"
+    sequential = report.get("mapping") == "sequential"
     return {
         "same_wifi": "yes",
-        "easy": {"open": "yes", "easy": "yes", "hard": v6}.get(r, "unknown"),
-        "strict": "yes" if r == "open" else v6,
+        "easy": {"open": "yes", "easy": "yes", "hard": "guess" if sequential else v6}.get(r, "unknown"),
+        "strict": {"open": "yes", "easy": "guess_phone"}.get(r, v6),
         # ICE-TCP needs an address the phone can open a connection to: a public one.
         "udp_blocked": "yes" if r == "open" and report.get("tcp") else "no",
     }
@@ -81,6 +90,8 @@ def format_report(report: dict) -> str:
     seen = report.get("stun") or []
     lines.append(f"  NAT: {report.get('nat') or 'unknown'}"
                  + (f" (STUN servers see {', '.join(seen)})" if seen else " (no STUN server answered)"))
+    lines.append(f"  Ports: {MAPPING_WORDS.get(report.get('mapping') or 'unknown', 'not known')}"
+                 f"; incoming: {FILTERING_WORDS.get(report.get('filtering') or 'unknown', 'not known')}")
     lines.append("")
     v = verdict(report)
     for key, label in PHONE_NETWORKS:

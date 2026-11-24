@@ -87,6 +87,14 @@ hub can find a path to each other by themselves:
 - **STUN.** `stun.cloudflare.com:3478` and `stun.l.google.com:19302` tell the sidecar how its
   port looks from outside and what kind of NAT it sits behind (override with
   `hub.direct_options(ice_servers=[...])`).
+- **Guessing the next port.** Some NATs give a new public port for every destination, so the
+  port a STUN server saw is not the one the other side must reach. Many of them hand ports out
+  in sequence. When the hub sits behind one, it asks a STUN server what its port is right now
+  and offers the next 24 as candidates. When the phone sits behind one, the hub sends a tiny
+  packet from its own port to the 64 ports after the phone's (and 8 before), so the phone's
+  first packet finds the hub's NAT already open for it. That is at most 256 small packets a
+  round, five rounds in four seconds, only to the phone's own public address, and it stops as
+  soon as the link is up.
 - **ICE restart.** When the phone moves between Wi-Fi and cellular it sends a new offer for the
   same session, and the sidecar renegotiates the live connection: the data channel and the video
   keep going.
@@ -112,6 +120,9 @@ Direct link on this network (carter-direct 1, port 47816)
 It opens the port and asks the STUN servers what they see; `--json` prints the raw report. NAT
 words: `open` (the machine has a public address), `easy` (the same public port towards
 everyone: reachable once both sides have sent), `hard` (a new public port per destination).
+A `Ports:` line says how the NAT picks public ports (one for everyone, in sequence, or at
+random) and who it lets in, when a STUN server that can test that is in the list (the two
+default ones cannot, and then it says "not known" instead of guessing).
 
 ### How often it works: `carterkit direct stats`
 
@@ -127,11 +138,30 @@ answer). `hub.direct_net` holds the sidecar's full report. A session that fails 
 in `hub.direct_sessions`: `checks_timed_out` (both sides had addresses and no pair worked) or
 `no_remote_candidates`.
 
+### What connects, measured
+
+Hub and phone each behind their own NAT on a virtual internet, real ICE on both sides, no
+relay (`go test ./internal/peer -run TestNATMatrix`):
+
+| Hub's NAT | Phone's NAT | Plain ICE | With port guessing |
+|---|---|---|---|
+| easy | easy | connects | connects |
+| easy | hard, ports in sequence | fails | connects |
+| hard, ports in sequence | easy | fails | connects |
+| hard | hard | fails | fails |
+
+The virtual NAT hands out ports in sequence. A hard NAT that picks ports at random is not
+helped by guessing, and no real router or carrier network was part of this measurement:
+`carterkit direct stats` is where real networks show up.
+
 ### Networks that cannot connect
 
-Two NATs that each give a new public port per destination, with no IPv6 on one side, leave no
-direct path; neither does a network that only lets traffic out to known sites. There the app
-shows:
+- Both sides behind NATs that give a new public port per destination, without IPv6 on both.
+- One such NAT that picks its ports at random, without IPv6 on both sides.
+- A network that drops UDP, unless the hub has a public address (then ICE-TCP works).
+- A network that only lets traffic out to known sites.
+
+There the app shows:
 
 > **Can't connect from this network**
 

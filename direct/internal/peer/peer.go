@@ -65,7 +65,11 @@ type session struct {
 	inflight map[string]bool
 	closed   bool
 	releases []func()
+	settled  chan struct{} // closed once the session is connected or over
+	once     sync.Once
 }
+
+func (s *session) settle() { s.once.Do(func() { close(s.settled) }) }
 
 // Manager owns all peer sessions.
 type Manager struct {
@@ -104,15 +108,21 @@ func (m *Manager) SetNet(n *Net) {
 	m.mu.Unlock()
 }
 
-// public adds the fixed sockets' public candidates to an answer.
-func (m *Manager) public(sdp string) string {
+// public adds the fixed sockets' public candidates to an answer: what STUN saw, and on a
+// sequential hard NAT the ports it will hand out next. It also starts opening this side's NAT
+// for a phone whose own NAT is hard.
+func (m *Manager) public(ctx context.Context, sdp, offerSDP string, s *session) string {
 	m.mu.Lock()
 	n := m.net
 	m.mu.Unlock()
 	if n == nil {
 		return sdp
 	}
-	return injectCandidates(sdp, n.Extras())
+	extras := append(n.Extras(), n.predict(ctx)...)
+	if s != nil {
+		go n.punchFor(offerSDP, s.settled)
+	}
+	return injectCandidates(sdp, extras)
 }
 
 // SetCameras sets the video source used for `want.video`.
@@ -219,7 +229,7 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 	if err != nil {
 		return "", err
 	}
-	s := &session{id: sid, peerID: peerID, pc: pc, inflight: map[string]bool{}}
+	s := &session{id: sid, peerID: peerID, pc: pc, inflight: map[string]bool{}, settled: make(chan struct{})}
 
 	m.mu.Lock()
 	old := m.sessions[sid]
@@ -246,6 +256,7 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 	pc.OnConnectionStateChange(func(st webrtc.PeerConnectionState) {
 		switch st {
 		case webrtc.PeerConnectionStateConnected:
+			s.settle()
 			m.emit(State{Session: sid, State: "connected", Path: pathOf(pc), Pair: pairOf(pc)})
 		case webrtc.PeerConnectionStateFailed:
 			m.emit(State{Session: sid, State: "failed", Reason: failureReason(offerSDP)})
@@ -301,10 +312,11 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 	if ld == nil {
 		return fail(errors.New("no local description"))
 	}
-	if !strings.Contains(m.public(ld.SDP), "a=candidate:") {
+	final := m.public(ctx, ld.SDP, offerSDP, s)
+	if !strings.Contains(final, "a=candidate:") {
 		return fail(ErrNoRoute) // nothing a phone could reach: say so instead of a dead answer
 	}
-	return endOfCandidates(m.public(ld.SDP)), nil
+	return endOfCandidates(final), nil
 }
 
 // usable says whether the session's connection can still be renegotiated.
@@ -352,7 +364,7 @@ func (m *Manager) renegotiate(ctx context.Context, s *session, offerSDP string, 
 	if ld == nil {
 		return "", errors.New("no local description")
 	}
-	return endOfCandidates(m.public(ld.SDP)), nil
+	return endOfCandidates(m.public(ctx, ld.SDP, offerSDP, s)), nil
 }
 
 // endOfCandidates makes sure every media section closes its candidate list.
@@ -388,6 +400,7 @@ func pathOf(pc *webrtc.PeerConnection) string {
 }
 
 func (s *session) shutdown() {
+	s.settle()
 	s.mu.Lock()
 	s.closed = true
 	rel := s.releases

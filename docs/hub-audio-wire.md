@@ -145,6 +145,10 @@ The hub never starts its own output by itself. It starts only after a phone asks
 
 - `direct_answer` gains `hubNet`: `{ "ipv6": bool, "tcp": bool, "nat": "open" | "easy" | "hard" |
   "unknown" }`. The hub never asks a router to open a port, so there is nothing else to report.
+- The answer may carry up to 25 extra `a=candidate` lines of type `srflx`: the address STUN saw
+  of the hub's port, and on a sequential NAT the next ports it will be given. After answering,
+  the hub may send STUN binding indications from its port to ports next to the phone's public
+  one; a STUN or ICE stack ignores them.
 - `direct_answer.error` gains `no_route`: the hub knows no candidate pair can work.
 - A `direct_offer` with `"restart": true` for a live session renegotiates that session (ICE
   restart); the data channel and the video tracks survive.

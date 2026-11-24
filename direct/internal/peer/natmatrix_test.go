@@ -105,10 +105,12 @@ func buildWorld(t *testing.T, hubNAT, phoneNAT *vnet.NATType) *world {
 	must(wan.Start())
 	t.Cleanup(func() { _ = wan.Stop() })
 
-	sc, err := stunNet.ListenPacket("udp4", stunIP+":3478")
-	must(err)
-	t.Cleanup(func() { sc.Close() })
-	go serveSTUN(sc)
+	for _, port := range []string{":3478", ":3479"} { // two ports: two destinations for a NAT
+		sc, err := stunNet.ListenPacket("udp4", stunIP+port)
+		must(err)
+		t.Cleanup(func() { sc.Close() })
+		go serveSTUN(sc)
+	}
 	return w
 }
 
@@ -119,7 +121,7 @@ func quick(se *webrtc.SettingEngine) {
 
 // tryLink runs one offer/answer between a phone and the manager and reports whether the
 // phone's data channel opened.
-func tryLink(t *testing.T, w *world) bool {
+func tryLink(t *testing.T, w *world, punching bool) bool {
 	t.Helper()
 	cfg := Config{GatherTimeout: 1500 * time.Millisecond, ICEServers: []string{"stun:" + stunIP + ":3478"}}
 	cfg.tune = func(se *webrtc.SettingEngine) {
@@ -135,6 +137,17 @@ func tryLink(t *testing.T, w *world) bool {
 	}
 	t.Cleanup(fixed.Close)
 	m.SetNet(fixed)
+	// what the network watcher does on a real hub: ask two STUN destinations, learn the pattern
+	urls := []string{"stun:" + stunIP + ":3478", "stun:" + stunIP + ":3479"}
+	seen := fixed.ProbeSTUN(context.Background(), urls, time.Second)
+	pattern := MappingPattern(seen)
+	if pattern == "same" && len(seen) > 0 {
+		fixed.SetExtra("stun", &Extra{Proto: "udp", Addr: seen[0], Base: fixed.localBase()})
+	}
+	if !punching {
+		pattern = "off"
+	}
+	fixed.SetNAT(pattern, urls)
 	se := webrtc.SettingEngine{}
 	se.SetNet(w.phone)
 	quick(&se)
@@ -171,6 +184,8 @@ func tryLink(t *testing.T, w *world) bool {
 	}
 }
 
+// The matrix: every pair of NAT kinds, before (plain ICE) and after (prediction and bounded
+// probing for NATs that hand out ports in sequence, which is what the virtual NAT does).
 func TestNATMatrix(t *testing.T) {
 	if testing.Short() {
 		t.Skip("the NAT matrix takes about 10 s")
@@ -178,21 +193,28 @@ func TestNATMatrix(t *testing.T) {
 	cases := []struct {
 		name          string
 		hub, phone    *vnet.NATType
-		wantConnected bool
+		before, after bool
 	}{
-		{"hub easy, phone easy", natEasy, natEasy, true},
-		{"hub easy, phone hard", natEasy, natHard, false},
-		{"hub hard, phone easy", natHard, natEasy, false},
-		{"hub hard, phone hard", natHard, natHard, false},
+		{"hub easy, phone easy", natEasy, natEasy, true, true},
+		{"hub easy, phone hard", natEasy, natHard, false, true},
+		{"hub hard, phone easy", natHard, natEasy, false, true},
+		{"hub hard, phone hard", natHard, natHard, false, false},
 	}
 	for _, c := range cases {
 		c := c
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			w := buildWorld(t, c.hub, c.phone)
-			if got := tryLink(t, w); got != c.wantConnected {
-				t.Fatalf("connected = %v, want %v", got, c.wantConnected)
+		for _, punching := range []bool{false, true} {
+			punching := punching
+			want, label := c.before, c.name+", before"
+			if punching {
+				want, label = c.after, c.name+", after"
 			}
-		})
+			t.Run(label, func(t *testing.T) {
+				t.Parallel()
+				w := buildWorld(t, c.hub, c.phone)
+				if got := tryLink(t, w, punching); got != want {
+					t.Fatalf("connected = %v, want %v", got, want)
+				}
+			})
+		}
 	}
 }

@@ -65,6 +65,9 @@ type Report struct {
 	IPv6 bool
 	NAT  string         // "open", "easy", "hard" or "unknown", from STUN
 	STUN netip.AddrPort // what STUN servers see for the fixed port, when they agree
+	// Mapping is how the NAT picks public ports ("same", "sequential", "random", "unknown");
+	// Filtering is who it lets in ("open", "restricted", "unknown").
+	Mapping, Filtering string
 }
 
 // Equal compares two reports.
@@ -73,7 +76,7 @@ func (r Report) Equal(o Report) bool { return r == o }
 // Frame is the `net` IPC frame for the hub.
 func (r Report) Frame() map[string]any {
 	f := map[string]any{"op": "net", "udp_port": r.Port, "tcp": r.TCP, "ipv6": r.IPv6,
-		"nat": r.NAT, "external": nil}
+		"nat": r.NAT, "external": nil, "mapping": orUnknown(r.Mapping), "filtering": orUnknown(r.Filtering)}
 	if f["nat"] == "" {
 		f["nat"] = "unknown"
 	}
@@ -81,6 +84,13 @@ func (r Report) Frame() map[string]any {
 		f["external"] = r.STUN.String()
 	}
 	return f
+}
+
+func orUnknown(s string) string {
+	if s == "" {
+		return "unknown"
+	}
+	return s
 }
 
 // Options for Watch.
@@ -114,10 +124,13 @@ func Watch(ctx context.Context, n *peer.Net, opt Options, onChange func(Report))
 
 	tick := time.NewTicker(opt.Interval)
 	defer tick.Stop()
+	filtering := n.ProbeFiltering(ctx, opt.STUN, 1500*time.Millisecond)
 	for {
 		mapped := n.ProbeSTUN(ctx, opt.STUN, 1500*time.Millisecond)
 		local := LocalIPv4()
 		nat := peer.ClassifyNAT(local, mapped)
+		pattern := peer.MappingPattern(mapped)
+		n.SetNAT(pattern, opt.STUN) // lets the peer manager guess the next port on a sequential NAT
 		var seen netip.AddrPort
 		if (nat == "easy" || nat == "open") && len(mapped) > 0 {
 			seen = mapped[0]
@@ -128,7 +141,9 @@ func Watch(ctx context.Context, n *peer.Net, opt Options, onChange func(Report))
 			n.SetExtra("stun", nil)
 		}
 		v6 := n.HasIPv6() && GlobalIPv6()
-		publish(func(r *Report) { r.NAT, r.STUN, r.IPv6 = nat, seen, v6 })
+		publish(func(r *Report) {
+			r.NAT, r.STUN, r.IPv6, r.Mapping, r.Filtering = nat, seen, v6, pattern, filtering
+		})
 		select {
 		case <-ctx.Done():
 			return

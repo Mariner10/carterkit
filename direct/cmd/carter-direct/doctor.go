@@ -33,7 +33,8 @@ func doctor(args []string) {
 	}
 	local := netwatch.LocalIPv4()
 	rep := map[string]any{"version": version, "port": port, "udp": false, "tcp": false,
-		"ipv6": false, "busy": false, "local": "", "stun": []string{}, "nat": "unknown"}
+		"ipv6": false, "busy": false, "local": "", "stun": []string{}, "nat": "unknown",
+		"mapping": "unknown", "filtering": "unknown"}
 	if local.IsValid() {
 		rep["local"] = local.String()
 	}
@@ -55,6 +56,8 @@ func doctor(args []string) {
 			seen = append(seen, m.String())
 		}
 		rep["stun"], rep["nat"] = seen, peer.ClassifyNAT(local, mapped)
+		rep["mapping"] = peer.MappingPattern(mapped)
+		rep["filtering"] = n.ProbeFiltering(ctx, stun, 1500*time.Millisecond)
 	}
 
 	out, _ := json.Marshal(rep)

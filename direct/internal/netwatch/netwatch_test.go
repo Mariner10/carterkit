@@ -28,6 +28,13 @@ func TestReportFrame(t *testing.T) {
 		f["ipv6"] != true || f["tcp"] != true || f["udp_port"] != 47816 {
 		t.Fatalf("frame = %v", f)
 	}
+	if f["mapping"] != "unknown" || f["filtering"] != "unknown" {
+		t.Fatalf("frame = %v", f)
+	}
+	r.Mapping, r.Filtering = "same", "restricted"
+	if f = r.Frame(); f["mapping"] != "same" || f["filtering"] != "restricted" {
+		t.Fatalf("frame = %v", f)
+	}
 	if _, has := f["mapped"]; has {
 		t.Fatal("there is no router mapping to report: the sidecar never asks for one")
 	}

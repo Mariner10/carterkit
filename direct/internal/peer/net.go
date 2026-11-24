@@ -30,8 +30,10 @@ type Net struct {
 	tcpMux ice.TCPMux
 	nw     transport.Net
 
-	mu     sync.Mutex
-	extras map[string]Extra
+	mu      sync.Mutex
+	extras  map[string]Extra
+	pattern string   // how this side's NAT picks ports, see MappingPattern
+	stun    []string // servers to ask when predicting the next port
 }
 
 // Extra is a public address of the fixed port that Pion does not gather by itself: what STUN
@@ -59,7 +61,8 @@ func openNetOn(nw transport.Net, port int, wantTCP bool) (*Net, error) {
 		return nil, fmt.Errorf("udp port %d: %w", port, err)
 	}
 	n := &Net{Port: c4.LocalAddr().(*net.UDPAddr).Port, extras: map[string]Extra{}, nw: nw}
-	n.udp4 = &tapConn{PacketConn: c4, waiting: map[[12]byte]chan netip.AddrPort{}}
+	n.udp4 = &tapConn{PacketConn: c4, waiting: map[[12]byte]chan netip.AddrPort{},
+		raw: map[[12]byte]chan []byte{}}
 	dual := &dualMux{v4: ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: n.udp4, Net: nw})}
 	if c6, err := nw.ListenUDP("udp6", &net.UDPAddr{IP: net.IPv6unspecified, Port: n.Port}); err == nil {
 		n.udp6 = c6
@@ -204,6 +207,7 @@ type tapConn struct {
 	net.PacketConn
 	mu      sync.Mutex
 	waiting map[[12]byte]chan netip.AddrPort
+	raw     map[[12]byte]chan []byte // requests whose whole answer is wanted
 }
 
 func (t *tapConn) ReadFrom(p []byte) (int, net.Addr, error) {
@@ -225,7 +229,13 @@ func (t *tapConn) take(b []byte) bool {
 	t.mu.Lock()
 	ch := t.waiting[id]
 	delete(t.waiting, id)
+	rawCh := t.raw[id]
+	delete(t.raw, id)
 	t.mu.Unlock()
+	if rawCh != nil {
+		rawCh <- append([]byte(nil), b...)
+		return true
+	}
 	if ch == nil {
 		return false
 	}
