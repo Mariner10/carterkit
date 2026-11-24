@@ -126,6 +126,50 @@ def test_e2e_rpc_audio_read(testpeer, tmp_path):
     asyncio.run(go())
 
 
+def test_e2e_hub_audio_bytes_ride_the_data_channel_and_never_the_relay(testpeer, tmp_path):
+    """hub.audio() on a hub whose connection is Connect+: the real sidecar and a real peer get
+    the file's bytes raw over the data channel; the same read through the relay is refused."""
+    import wave
+    music = tmp_path / "music"
+    music.mkdir()
+    with wave.open(str(music / "a.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(bytes(range(256)) * 64)
+    size = (music / "a.wav").stat().st_size
+
+    async def go():
+        hub = Hub(None, None, name="hub", port=_port())
+        hub.audio(music, output=None)
+        _stamp_like_relay(hub)
+        await hub.start()
+        phone = None
+        try:
+            phone = await _phone(hub)
+            hub.connection.kind = "device"      # from here on the hub believes it is on Connect+
+            nodes = await phone._sock.request("get_nodes", None, timeout=5.0)
+            hub_id = next(c["id"] for c in nodes["clients"] if c.get("name") == "hub")
+            relayed = await phone._sock.request("route_msg", {
+                "target_id": hub_id, "type": "audio_read",
+                "payload": {"msg_type": "audio_read", "item": "t-0", "offset": 0}}, timeout=10)
+            if isinstance(relayed, dict) and "error" not in relayed:
+                relayed = phone._open(relayed)          # a sealed reply
+            assert relayed["error"] == "no_media_path" and "data" not in relayed, relayed
+            out = await _run_peer(testpeer, phone, tmp_path, {"video": [], "data": True},
+                                  "-type", "audio_read",
+                                  "-payload", json.dumps({"item": "t-0", "offset": 0, "length": 4096}))
+            assert "body=4096" in out, out
+            head = json.loads(out.splitlines()[0])
+            assert head["payload"]["total"] == size and "error" not in head["payload"]
+        finally:
+            if phone:
+                await phone.close()
+            hub.connection.kind = "local"
+            await hub.close()
+    asyncio.run(go())
+
+
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg for the camera case")
 def test_e2e_camera_frames(testpeer, tmp_path):
     clip = tmp_path / "testsrc.mp4"

@@ -14,6 +14,7 @@ import (
 
 	"github.com/Mariner10/carterkit/direct/internal/camera"
 	"github.com/Mariner10/carterkit/direct/internal/ipc"
+	"github.com/Mariner10/carterkit/direct/internal/netwatch"
 	"github.com/Mariner10/carterkit/direct/internal/peer"
 )
 
@@ -34,7 +35,31 @@ func logf(level, msg string) { send(map[string]any{"op": "log", "level": level, 
 
 func str(h map[string]any, k string) string { s, _ := h[k].(string); return s }
 
+// openNet binds the fixed port once and starts watching the network. A port that cannot be
+// bound is not fatal: sessions then use a port of their own each, as before.
+func openNet(mgr *peer.Manager, port int, tcp, portMap bool, stun []string) (*peer.Net, context.CancelFunc) {
+	n, err := peer.OpenNet(port, tcp)
+	if err != nil {
+		logf("warn", "fixed port not available ("+err.Error()+"): using a port per session; the router cannot forward those")
+		return nil, nil
+	}
+	mgr.SetNet(n)
+	ctx, cancel := context.WithCancel(context.Background())
+	go netwatch.Watch(ctx, n, netwatch.Options{STUN: stun, PortMap: portMap}, func(r netwatch.Report) {
+		send(r.Frame(), nil)
+	})
+	return n, cancel
+}
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--doctor" {
+		doctor(os.Args[2:])
+	}
+	var (
+		fixed     *peer.Net
+		stopWatch context.CancelFunc
+		netTried  bool
+	)
 	mgr := peer.New(peer.Config{})
 	cams := camera.NewRegistry()
 	mgr.SetCameras(cams)
@@ -51,6 +76,13 @@ func main() {
 	shutdown := func() { // sessions first, then encoders, so no ffmpeg outlives the sidecar
 		mgr.CloseAll()
 		cams.StopAll()
+		if stopWatch != nil { // removes the router mappings
+			stopWatch()
+			time.Sleep(300 * time.Millisecond)
+		}
+		if fixed != nil {
+			fixed.Close()
+		}
 	}
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGTERM, os.Interrupt)
@@ -93,6 +125,12 @@ func main() {
 				cfg.MaxInflight = int(v)
 			}
 			mgr.SetConfig(cfg)
+			if port, ok := h["udp_port"].(float64); ok && port > 0 && !netTried {
+				netTried = true // once per process: the port does not change under live sessions
+				tcp, _ := h["tcp"].(bool)
+				portMap, _ := h["port_map"].(bool)
+				fixed, stopWatch = openNet(mgr, int(port), tcp, portMap, cfg.ICEServers)
+			}
 			if arr, ok := h["cameras"].([]any); ok {
 				for _, e := range arr {
 					if m, ok := e.(map[string]any); ok {

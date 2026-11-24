@@ -17,6 +17,7 @@ func main() {
 	sdpOut := flag.String("sdp-out", "", "file to write the offer SDP to (default stdout)")
 	answerIn := flag.String("answer-in", "", "file to read the answer SDP from (waits for it)")
 	typ := flag.String("type", "echo", "request msg_type")
+	payload := flag.String("payload", "{}", "request payload, as JSON")
 	timeout := flag.Duration("timeout", 20*time.Second, "overall timeout")
 	video := flag.Int("video", 0, "receive video instead of sending a request: exit after this many RTP packets")
 	flag.Parse()
@@ -48,7 +49,12 @@ func main() {
 		if *video > 0 {
 			return
 		}
-		h, _ := json.Marshal(map[string]any{"id": "t1", "type": *typ, "payload": map[string]any{}})
+		var pl map[string]any
+		if err := json.Unmarshal([]byte(*payload), &pl); err != nil {
+			fmt.Fprintln(os.Stderr, "bad -payload:", err)
+			os.Exit(2)
+		}
+		h, _ := json.Marshal(map[string]any{"id": "t1", "type": *typ, "payload": pl})
 		msg := binary.BigEndian.AppendUint32(nil, uint32(len(h)))
 		must(dc.Send(append(msg, h...)))
 	})

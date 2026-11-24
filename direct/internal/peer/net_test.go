@@ -76,7 +76,7 @@ func TestClassifyNAT(t *testing.T) {
 		{"a new port per destination", []netip.AddrPort{ap("203.0.113.9:6000"), ap("203.0.113.9:6001")}, "hard"},
 	}
 	for _, c := range cases {
-		if got := classifyNAT(local, c.mapped); got != c.want {
+		if got := ClassifyNAT(local, c.mapped); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)
 		}
 	}
@@ -231,5 +231,12 @@ func TestFailureReasonAndPair(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("no connected state")
+	}
+}
+
+func TestErrorCodes(t *testing.T) {
+	if ErrorCode(ErrNoRoute) != "no_route" || ErrorCode(ErrUnknownCamera) != "unknown_camera" ||
+		ErrorCode(fmt.Errorf("x: %w", ErrNoRoute)) != "no_route" || ErrorCode(fmt.Errorf("other")) != "unsupported" {
+		t.Fatal("error codes")
 	}
 }

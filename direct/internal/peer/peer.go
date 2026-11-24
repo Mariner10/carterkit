@@ -22,6 +22,9 @@ const MaxMessage = 262144
 // ErrUnknownCamera is returned when an offer wants a camera that is not registered.
 var ErrUnknownCamera = errors.New("unknown_camera")
 
+// ErrNoRoute is returned when the hub has no address at all to offer (no network).
+var ErrNoRoute = errors.New("no_route")
+
 // Cameras supplies video tracks; release must be called when the viewer is gone.
 type Cameras interface {
 	Track(id string) (*webrtc.TrackLocalStaticRTP, func(), error)
@@ -31,6 +34,9 @@ type Cameras interface {
 func ErrorCode(err error) string {
 	if errors.Is(err, ErrUnknownCamera) {
 		return "unknown_camera"
+	}
+	if errors.Is(err, ErrNoRoute) {
+		return "no_route"
 	}
 	return "unsupported"
 }
@@ -46,6 +52,8 @@ type Config struct {
 	ICEServers    []string      // STUN urls
 	GatherTimeout time.Duration // cap on ICE gathering (default 1.5 s)
 	MaxInflight   int           // per-session requests in flight (default 32)
+
+	tune func(*webrtc.SettingEngine) // tests: a virtual network, short ICE timeouts
 }
 
 type session struct {
@@ -199,6 +207,9 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 	if fixed != nil {
 		fixed.apply(&se)
 	}
+	if cfg.tune != nil {
+		cfg.tune(&se)
+	}
 	api := webrtc.NewAPI(webrtc.WithSettingEngine(se))
 	wcfg := webrtc.Configuration{}
 	if len(cfg.ICEServers) > 0 {
@@ -289,6 +300,9 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 	ld := pc.LocalDescription()
 	if ld == nil {
 		return fail(errors.New("no local description"))
+	}
+	if !strings.Contains(m.public(ld.SDP), "a=candidate:") {
+		return fail(ErrNoRoute) // nothing a phone could reach: say so instead of a dead answer
 	}
 	return endOfCandidates(m.public(ld.SDP)), nil
 }

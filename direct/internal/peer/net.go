@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/pion/ice/v4"
+	"github.com/pion/transport/v5"
+	"github.com/pion/transport/v5/stdnet"
 	"github.com/pion/webrtc/v4"
 )
 
@@ -26,6 +28,7 @@ type Net struct {
 	tcp    net.Listener
 	udpMux ice.UDPMux
 	tcpMux ice.TCPMux
+	nw     transport.Net
 
 	mu     sync.Mutex
 	extras map[string]Extra
@@ -41,16 +44,26 @@ type Extra struct {
 
 // OpenNet binds the fixed port. UDP over IPv4 is required; IPv6 and TCP are used when they bind.
 func OpenNet(port int, wantTCP bool) (*Net, error) {
-	c4, err := net.ListenUDP("udp4", &net.UDPAddr{Port: port})
+	nw, err := stdnet.NewNet()
+	if err != nil {
+		return nil, err
+	}
+	return openNetOn(nw, port, wantTCP)
+}
+
+// openNetOn is OpenNet on a given network (the real one, or a virtual one in tests; a
+// virtual network has no TCP).
+func openNetOn(nw transport.Net, port int, wantTCP bool) (*Net, error) {
+	c4, err := nw.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: port})
 	if err != nil {
 		return nil, fmt.Errorf("udp port %d: %w", port, err)
 	}
-	n := &Net{Port: c4.LocalAddr().(*net.UDPAddr).Port, extras: map[string]Extra{}}
+	n := &Net{Port: c4.LocalAddr().(*net.UDPAddr).Port, extras: map[string]Extra{}, nw: nw}
 	n.udp4 = &tapConn{PacketConn: c4, waiting: map[[12]byte]chan netip.AddrPort{}}
-	dual := &dualMux{v4: ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: n.udp4})}
-	if c6, err := net.ListenUDP("udp6", &net.UDPAddr{Port: n.Port}); err == nil {
+	dual := &dualMux{v4: ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: n.udp4, Net: nw})}
+	if c6, err := nw.ListenUDP("udp6", &net.UDPAddr{IP: net.IPv6unspecified, Port: n.Port}); err == nil {
 		n.udp6 = c6
-		dual.v6 = ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: c6})
+		dual.v6 = ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: c6, Net: nw})
 	}
 	n.udpMux = dual
 	if wantTCP {
@@ -163,11 +176,11 @@ func injectCandidates(sdp string, extras []Extra) string {
 	return strings.Join(parts, "\r\nm=")
 }
 
-// classifyNAT names the hub's NAT from what STUN servers saw of the fixed port: "open" (the
+// ClassifyNAT names the hub's NAT from what STUN servers saw of the fixed port: "open" (the
 // machine has the public address itself), "easy" (the same mapping towards every server, so a
 // phone can reach it once the hub has sent to the phone), "hard" (a new mapping per
 // destination: only a forwarded port or IPv6 helps) or "unknown".
-func classifyNAT(local netip.Addr, mapped []netip.AddrPort) string {
+func ClassifyNAT(local netip.Addr, mapped []netip.AddrPort) string {
 	if len(mapped) == 0 {
 		return "unknown"
 	}
