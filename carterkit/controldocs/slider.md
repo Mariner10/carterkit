@@ -272,9 +272,6 @@ fields:
     valueSymbols: {"above": "arrow.up.to.line", "below": "arrow.down.to.line", "none": "eye.slash"}
     since: "2.0.1"
   - name: wheelClick
-    edit: look
-    depth: hold
-    under: style
     title: Wheel click
     styles: [wheel]
     type: enum
@@ -288,9 +285,6 @@ fields:
     valueSymbols: {"none": "nosign", "soft": "circle", "firm": "circle.fill"}
     since: next
   - name: wheelMagnet
-    edit: scrub
-    depth: hold
-    under: style
     title: Wheel magnet
     styles: [wheel]
     min: 0
@@ -303,9 +297,6 @@ fields:
     does: "Sets how much a slow drag sticks at each step and how quickly the wheel snaps onto one when you let go; 0 only eases onto the step at the end."
     since: next
   - name: wheelWeight
-    edit: scrub
-    depth: hold
-    under: style
     title: Wheel weight
     styles: [wheel]
     min: 0
@@ -318,9 +309,6 @@ fields:
     does: "Sets how long the wheel coasts after a flick; 0 stops the moment you lift your finger."
     since: next
   - name: wheelEnds
-    edit: look
-    depth: hold
-    under: style
     title: Wheel ends
     styles: [wheel]
     type: enum
@@ -334,9 +322,6 @@ fields:
     valueSymbols: {"stop": "stop.fill", "soft": "arrow.left.and.right", "wrap": "arrow.triangle.2.circlepath"}
     since: next
   - name: wheelFace
-    edit: look
-    depth: hold
-    under: style
     title: Wheel face
     tab: style
     styles: [wheel]
@@ -351,9 +336,6 @@ fields:
     valueSymbols: {"ridges": "line.3.horizontal", "numbers": "number", "both": "list.number"}
     since: next
   - name: wheelTravel
-    edit: scrub
-    depth: hold
-    under: style
     title: Wheel travel
     unit: pt
     styles: [wheel]
@@ -366,9 +348,6 @@ fields:
     does: "Sets how many points of dragging take a smooth wheel from its lowest to its highest value, from 60 to 4000; on a stepped wheel set the line spacing instead."
     since: next
   - name: wheelNumberStyle
-    edit: look
-    depth: hold
-    under: style
     title: Wheel numbers
     tab: style
     styles: [wheel]
@@ -383,9 +362,6 @@ fields:
     valueSymbols: {"printed": "textformat", "engraved": "square.and.pencil", "lit": "lightbulb.fill"}
     since: next
   - name: wheelFinish
-    edit: look
-    depth: hold
-    under: style
     title: Wheel finish
     tab: style
     styles: [wheel]
@@ -400,9 +376,6 @@ fields:
     valueSymbols: {"ribbed": "line.3.horizontal", "knurled": "circle.grid.3x3.fill", "glass": "capsule"}
     since: next
   - name: wheelIndex
-    edit: look
-    depth: hold
-    under: style
     title: Wheel mark
     tab: style
     styles: [wheel]
@@ -417,9 +390,6 @@ fields:
     valueSymbols: {"notch": "arrow.right.to.line", "line": "minus", "window": "rectangle"}
     since: next
   - name: wheelWidth
-    edit: scrub
-    depth: hold
-    under: style
     unit: pt
     title: Wheel width
     tab: style
@@ -433,9 +403,6 @@ fields:
     does: "Sets the wheel's width across its travel from 24 to 120 points, never wider than its cell."
     since: next
   - name: wheelSpacing
-    edit: scrub
-    depth: hold
-    under: style
     unit: pt
     title: Line spacing
     tab: style
@@ -449,9 +416,6 @@ fields:
     does: "Sets the distance between the wheel's lines from 4 to 80 points: wider means fewer lines on screen and more finger travel for each step."
     since: next
   - name: wheelFine
-    effect: behavior
-    edit: switch
-    depth: hold
     title: Fine dialing
     styles: [wheel]
     type: bool

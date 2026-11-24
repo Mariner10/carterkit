@@ -4,7 +4,7 @@
 repo: http://10.10.10.5:3000/Mariner10/CAR-TER.git
 path: CAR-TER/Tutorials
 index: frontmatter
-commit: 85561543f5ed496af8dad474ddc590b5cfb1863c
+commit: 934491a3dbd4efd730dad18fb01939d50be75320
 # Code tutorials CAR-TER does not host yet (their kits live here); dropped once CAR-TER carries them.
 also-repo: http://10.10.10.5:3000/Mariner10/CAR-TER-workspace.git
 also-path: dev-guide/tutorials
