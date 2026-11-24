@@ -67,6 +67,7 @@ type Manager struct {
 	onRPC    func(session string, header map[string]any, body []byte)
 	onState  func(session, state, path string)
 	cameras  Cameras
+	net      *Net
 }
 
 // New returns a Manager with defaults applied.
@@ -86,6 +87,24 @@ func (m *Manager) SetConfig(cfg Config) {
 	m.mu.Lock()
 	m.cfg = n.cfg
 	m.mu.Unlock()
+}
+
+// SetNet makes every new session use the fixed sockets and carry their public candidates.
+func (m *Manager) SetNet(n *Net) {
+	m.mu.Lock()
+	m.net = n
+	m.mu.Unlock()
+}
+
+// public adds the fixed sockets' public candidates to an answer.
+func (m *Manager) public(sdp string) string {
+	m.mu.Lock()
+	n := m.net
+	m.mu.Unlock()
+	if n == nil {
+		return sdp
+	}
+	return injectCandidates(sdp, n.Extras())
 }
 
 // SetCameras sets the video source used for `want.video`.
@@ -125,8 +144,26 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 	cams := m.cameras
 	m.mu.Unlock()
 
+	// A second offer for a live session from the same peer is an ICE restart (the phone moved
+	// between Wi-Fi and cellular): renegotiate the same connection, so the data channel and the
+	// video tracks survive. Anything else builds a new session.
+	m.mu.Lock()
+	live := m.sessions[sid]
+	m.mu.Unlock()
+	if live != nil && live.peerID == peerID && live.usable() {
+		if sdp, err := m.renegotiate(ctx, live, offerSDP, cfg); err == nil {
+			return sdp, nil
+		}
+	}
+
 	se := webrtc.SettingEngine{}
 	se.SetSTUNGatherTimeout(cfg.GatherTimeout)
+	m.mu.Lock()
+	fixed := m.net
+	m.mu.Unlock()
+	if fixed != nil {
+		fixed.apply(&se)
+	}
 	api := webrtc.NewAPI(webrtc.WithSettingEngine(se))
 	wcfg := webrtc.Configuration{}
 	if len(cfg.ICEServers) > 0 {
@@ -218,7 +255,55 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 	if ld == nil {
 		return fail(errors.New("no local description"))
 	}
-	return endOfCandidates(ld.SDP), nil
+	return endOfCandidates(m.public(ld.SDP)), nil
+}
+
+// usable says whether the session's connection can still be renegotiated.
+func (s *session) usable() bool {
+	s.mu.Lock()
+	closed := s.closed
+	s.mu.Unlock()
+	return !closed && s.pc.ConnectionState() != webrtc.PeerConnectionStateClosed &&
+		s.pc.SignalingState() == webrtc.SignalingStateStable
+}
+
+// renegotiate answers a new offer on the session's existing connection (an ICE restart) and
+// returns the answer with ICE complete.
+func (m *Manager) renegotiate(ctx context.Context, s *session, offerSDP string, cfg Config) (string, error) {
+	pc := s.pc
+	gathered := make(chan struct{}, 1)
+	pc.OnICEGatheringStateChange(func(st webrtc.ICEGatheringState) {
+		if st == webrtc.ICEGatheringStateComplete {
+			select {
+			case gathered <- struct{}{}:
+			default:
+			}
+		}
+	})
+	defer pc.OnICEGatheringStateChange(func(webrtc.ICEGatheringState) {})
+	if err := pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSDP}); err != nil {
+		return "", err
+	}
+	ans, err := pc.CreateAnswer(nil)
+	if err != nil {
+		return "", err
+	}
+	if err := pc.SetLocalDescription(ans); err != nil {
+		return "", err
+	}
+	timer := time.NewTimer(cfg.GatherTimeout)
+	defer timer.Stop()
+	select {
+	case <-gathered:
+	case <-timer.C:
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	ld := pc.LocalDescription()
+	if ld == nil {
+		return "", errors.New("no local description")
+	}
+	return endOfCandidates(m.public(ld.SDP)), nil
 }
 
 // endOfCandidates makes sure every media section closes its candidate list.
