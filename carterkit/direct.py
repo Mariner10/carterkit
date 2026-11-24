@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextvars
 import json
 import logging
 import os
@@ -29,6 +30,9 @@ MAX_INFLIGHT = 32
 MAX_MESSAGE = 262144
 OFFER_TIMEOUT = 10.0
 BACKOFF_MIN, BACKOFF_MAX = 1.0, 30.0
+#: "direct" while a handler runs for a request that came over the rpc data channel, else None.
+#: Set here only, so nothing a peer sends can claim the direct path (carterkit.audio reads it).
+VIA: contextvars.ContextVar = contextvars.ContextVar("carterkit_direct_via", default=None)
 
 
 # ─── codecs ──────────────────────────────────────────────────────────────────
@@ -366,11 +370,14 @@ class HubDirect:
         if body:
             payload = dict(payload, **{req.get("body") or "data": body})
         ctx = {RELAY_SENDER_KEY: s["peer"], "_from": s["peer"]}
+        token = VIA.set("direct")
         try:
             res = await self.client.dispatch_request(mtype, payload, ctx, sealed=False)
         except Exception:
             log.exception("direct: handler %r failed", mtype)
             return await done(reply({"error": "handler_error"}))
+        finally:
+            VIA.reset(token)
         res = dict(res) if isinstance(res, dict) else {}
         raw = res.get("data")
         if isinstance(raw, str):
