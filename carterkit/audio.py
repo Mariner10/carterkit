@@ -29,6 +29,11 @@ CODECS = {".flac": ("flac", "flac", True), ".m4a": ("aac", "m4a", False),
           ".aif": ("pcm", "aiff", True), ".aiff": ("pcm", "aiff", True),
           ".caf": ("alac", "caf", True), ".opus": ("opus", "ogg", False)}
 REFUSED = "no_media_path"
+#: the codecs the app decodes (its AudioCodec enum); anything else kills the whole audio_state
+APP_CODECS = frozenset({"flac", "alac", "aac", "mp3", "opus", "pcm"})
+#: URL endings that are not local file types: (codec, container, lossless)
+URL_CODECS = {".aac": ("aac", "adts", False), ".mp4": ("aac", "m4a", False),
+              ".ogg": ("opus", "ogg", False), ".m3u8": ("aac", "hls", False)}
 
 
 # ─── which path a request came on ────────────────────────────────────────────
@@ -194,28 +199,97 @@ class Library:
     def from_folder(cls, folder) -> "Library":
         """Every audio file in `folder`, in name order. Art: embedded pictures (mutagen), else
         `cover.jpg` / `folder.jpg` / `cover.png` beside the files."""
-        folder = Path(folder).expanduser()
+        return cls().add_folder(folder)
+
+    @classmethod
+    def from_sources(cls, sources) -> "Library":
+        """A queue from a list, in order: a file path, a folder path, or a public URL the phone
+        plays by itself: `{"url": "https://…", "title": …, "artist": …, "live": True}`."""
         lib = cls()
+        for src in sources:
+            if isinstance(src, dict):
+                lib.add_url(**src)
+                continue
+            if not isinstance(src, (str, Path)):
+                raise ValueError(f"audio source {src!r}: give a file, a folder or {{'url': …}}")
+            path = Path(src).expanduser()
+            if path.is_dir():
+                lib.add_folder(path)
+            elif path.is_file() and path.suffix.lower() in CODECS:
+                lib.add_file(path)
+            else:
+                raise ValueError(f"audio source {str(src)!r} is not a file or a folder of audio")
+        return lib
+
+    def add_folder(self, folder) -> "Library":
+        folder = Path(folder).expanduser()
+        cover = None
         for name, mime in (("cover.jpg", "image/jpeg"), ("folder.jpg", "image/jpeg"),
                            ("cover.png", "image/png")):
             if (folder / name).is_file():
-                lib.art["art-cover"] = ((folder / name).read_bytes(), mime)
+                cover = "art-cover" if "art-cover" not in self.art else f"art-cover-{len(self.art)}"
+                self.art[cover] = ((folder / name).read_bytes(), mime)
                 break
-        files = [p for p in sorted(folder.iterdir())
-                 if p.is_file() and p.suffix.lower() in CODECS and not p.name.startswith(".")]
-        for n, path in enumerate(files):
-            codec, container, lossless = CODECS[path.suffix.lower()]
-            item = {"id": f"t-{n}", "title": path.stem, "artist": "", "album": "",
-                    "duration": 0, "live": False}
-            # The app needs sampleRate, channels and bitrate; these hold until the file says more.
-            rendition = {"id": "main", "codec": codec, "container": container,
-                         "lossless": lossless, "sampleRate": 44100, "channels": 2, "bitrate": 0,
-                         "bytes": path.stat().st_size}
-            _probe(path, item, rendition, lib.art, n)
-            item["renditions"] = [rendition]
-            lib._attach_art(item, f"art-{n}" if f"art-{n}" in lib.art else "art-cover")
-            lib.tracks.append(Track(item, path=path))
-        return lib
+        for path in sorted(folder.iterdir()):
+            if path.is_file() and path.suffix.lower() in CODECS and not path.name.startswith("."):
+                self.add_file(path, cover)
+        return self
+
+    def add_file(self, path, cover: str | None = None) -> Track:
+        path = Path(path)
+        n = len(self.tracks)
+        codec, container, lossless = CODECS[path.suffix.lower()]
+        item = {"id": f"t-{n}", "title": path.stem, "artist": "", "album": "",
+                "duration": 0, "live": False}
+        # The app needs sampleRate, channels and bitrate; these hold until the file says more.
+        rendition = {"id": "main", "codec": codec, "container": container,
+                     "lossless": lossless, "sampleRate": 44100, "channels": 2, "bitrate": 0,
+                     "bytes": path.stat().st_size}
+        _probe(path, item, rendition, self.art, n)
+        item["renditions"] = [rendition]
+        self._attach_art(item, f"art-{n}" if f"art-{n}" in self.art else cover)
+        track = Track(item, path=path)
+        self.tracks.append(track)
+        return track
+
+    def add_url(self, url=None, *, title: str | None = None, artist: str = "", album: str = "",
+                duration: float = 0, live: bool = False, codec: str | None = None,
+                container: str | None = None, bitrate: int = 0, sample_rate: int = 44100,
+                channels: int = 2, artwork: str | None = None) -> Track:
+        """A public https URL (radio, a stream, a file on the web). The hub hands the phone the
+        URL and the phone plays it directly: no hub bytes on any path, so it works on every
+        network. `codec`/`container` are guessed from the URL's ending when not given."""
+        if not _is_https(url):
+            raise ValueError(f"audio url {url!r}: only https:// URLs play on the phone")
+        if artwork is not None and not _is_https(artwork):
+            raise ValueError(f"audio artwork {artwork!r}: only https:// URLs")
+        suffix = Path(urlsplit(url).path).suffix.lower()
+        g_codec, g_container, _ = CODECS.get(suffix, URL_CODECS.get(suffix, ("mp3", "mp3", False)))
+        codec, container = codec or g_codec, container or g_container
+        if codec not in APP_CODECS:
+            raise ValueError(f"audio codec {codec!r}: the app plays {', '.join(sorted(APP_CODECS))}")
+        n = len(self.tracks)
+        item = {"id": f"t-{n}", "title": title or Path(urlsplit(url).path).stem or url,
+                "artist": artist, "album": album, "duration": 0 if live else duration,
+                "live": bool(live),
+                "renditions": [{"id": "main", "codec": codec, "container": container,
+                                "lossless": codec in ("flac", "alac", "pcm"),
+                                "sampleRate": sample_rate, "channels": channels,
+                                "bitrate": bitrate, "url": url}]}
+        if artwork:
+            item["artwork"] = {"url": artwork}
+        track = Track(item, url=url)
+        self.tracks.append(track)
+        return track
+
+
+def _is_https(url) -> bool:
+    try:
+        parts = urlsplit(url) if isinstance(url, str) else None
+    except ValueError:
+        return False
+    return bool(parts and parts.scheme == "https" and parts.hostname)
+
 
 
 # ─── the server ──────────────────────────────────────────────────────────────
@@ -309,6 +383,8 @@ class AudioServer:
                  channels: int = 2, chunk_ms: int = 250) -> "LiveFeed":
         """Add an endless stream to the queue. Feed it with the returned feed's `push(bytes)`:
         one chunk of the encoded stream every `chunk_ms`."""
+        if codec not in APP_CODECS:
+            raise ValueError(f"audio codec {codec!r}: the app plays {', '.join(sorted(APP_CODECS))}")
         item = {"id": item_id, "title": title, "artist": artist, "album": "", "duration": 0,
                 "live": True,
                 "renditions": [{"id": "main", "codec": codec, "container": container,
@@ -495,15 +571,22 @@ def _int(v, default: int) -> int:
 class HubAudio:
     """Mixin for Hub: `audio()`."""
 
-    def audio(self, folder=None, *, library: Library | None = None,
-              output="auto") -> AudioServer:
+    def audio(self, folder=None, *, sources=None, library: Library | None = None,
+              output="auto", play: bool = False) -> AudioServer:
         """Serve a folder of audio files to the app's player (the layout's `audio` block names
         this hub). Sync; safe before the hub runs. Returns the server (queue, state).
 
         `output`: the hub's own sound output, for the phone as a remote. "auto" uses mpv or
         ffplay when the machine has one (see carterkit.audio_player); None turns it off. The hub
-        plays nothing by itself: only after a phone selects it (`mode: remote`)."""
-        lib = library if library is not None else Library.from_folder(folder)
+        plays nothing by itself: only after a phone selects it (`mode: remote`).
+
+        `sources=[...]` instead of a folder: file paths, folder paths and public URLs
+        (`{"url": "https://…", "title": …, "live": True}`) the phone plays by itself.
+        `play=True` starts the queue in the playing state."""
+        if sum(x is not None for x in (folder, sources, library)) != 1:
+            raise ValueError("hub.audio(): give a folder, or sources=[...], not both and not neither")
+        lib = library if library is not None else (
+            Library.from_folder(folder) if folder is not None else Library.from_sources(sources))
         server = self.__dict__.get("_audio_server")
         if server is None:
             server = self._audio_server = AudioServer(self, lib, output)
@@ -512,6 +595,8 @@ class HubAudio:
             self.on("audio_live", lambda d: server.live(d))
         else:
             server.library, server.order, server.cursor = lib, list(range(len(lib.tracks))), 0
+        if play:
+            server.state = "playing"
         return server
 
     async def _audio_stop(self) -> None:
