@@ -31,6 +31,11 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
+[project.optional-dependencies]
+# hub.audio(): tags, durations and embedded cover art (mutagen); small thumbnails (Pillow).
+# Both optional: without them file names are the titles and only small art gets a thumbnail.
+audio = ["mutagen>=1.45", "pillow>=9"]
+
 [project.urls]
 Homepage = "https://github.com/Mariner10/carterkit"
 Repository = "https://github.com/Mariner10/carterkit"

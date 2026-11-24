@@ -363,6 +363,7 @@ def _validate_layout(layout: dict, catalog: dict) -> list[dict]:
     # them (an mqtt/http `source:` must name a declared source). See sources.md.
     sources = _validate_sources_defs(layout, findings)
     _validate_top_level(layout, findings)
+    _audio_block_findings(layout, findings)
     _validate_contract(layout, findings)
     # Palette tokens (carter-m7s.16): raw colours that equal a token, unknown `$name`
     # refs, ignored palette entries. Warnings only; run on the document as written so
@@ -1350,6 +1351,82 @@ def _validate_local_sync(s, ctype, spot, i, findings, sources):
 
 
 _EXPAND_ACTIONS = ("expand", "collapse", "toggleExpand")
+
+
+_AUDIO_FIELDS = ("hub", "mode", "quality", "commands", "nowPlaying", "normalize")
+_AUDIO_NETWORKS = ("local", "wifi", "cellular")
+_AUDIO_QUALITIES = ("best", "lossless", "lossy")
+_AUDIO_SKIP_SLOTS = ("skipForward", "skipBackward")
+
+
+@functools.lru_cache(maxsize=1)
+def _command_slots() -> tuple:
+    """The audio block's command slots, from audio.md's `commandSlots` frontmatter."""
+    from . import controldocs_dir
+    text = (Path(controldocs_dir()) / "audio.md").read_text(encoding="utf-8")
+    head = text.split("commandSlots:", 1)[-1].split("\n---", 1)[0]
+    return tuple(re.findall(r"^\s*- \{ slot: (\w+)", head, re.M))
+
+
+def _audio_block_findings(layout: dict, findings: list) -> None:
+    """The top-level `audio` block (audio.md). Warnings: the app ignores what it cannot read,
+    and then plays nothing or shows no command, without saying why."""
+    if "audio" not in layout:
+        return
+    block, spot = layout["audio"], "audio"
+
+    def warn(detail: str) -> None:
+        findings.append(_f("warn", "bad_audio", spot, detail))
+    if not isinstance(block, dict):
+        return warn("audio must be an object: { \"hub\": \"<hub name>\", ... }")
+    if not isinstance(block.get("hub"), str) or not block.get("hub"):
+        warn("audio.hub is required: the name of the hub that serves the audio")
+    for key in block:
+        if key not in _AUDIO_FIELDS:
+            warn(f"audio.{key} is not a field of the audio block ({', '.join(_AUDIO_FIELDS)})")
+    if "mode" in block and block["mode"] not in ("listen", "remote"):
+        warn(f"audio.mode must be 'listen' or 'remote', got {block['mode']!r}")
+    quality = block.get("quality")
+    if quality is not None and not isinstance(quality, dict):
+        warn("audio.quality must be an object: { local, wifi, cellular }")
+    for net, rule in (quality.items() if isinstance(quality, dict) else ()):
+        if net not in _AUDIO_NETWORKS:
+            warn(f"audio.quality.{net} is not a network ({', '.join(_AUDIO_NETWORKS)})")
+        elif isinstance(rule, list):
+            if not rule or not all(isinstance(r, str) and r for r in rule):
+                warn(f"audio.quality.{net} must list rendition ids (a non-empty list of strings)")
+        elif rule not in _AUDIO_QUALITIES:
+            warn(f"audio.quality.{net} must be {', '.join(_AUDIO_QUALITIES)} or a list of "
+                 f"rendition ids, got {rule!r}")
+    commands = block.get("commands")
+    if commands is not None and commands != "hub" and not isinstance(commands, dict):
+        warn("audio.commands must be \"hub\" or an object of command slots")
+    slots = _command_slots()
+    for slot, value in (commands.items() if isinstance(commands, dict) else ()):
+        if slot not in slots:
+            warn(f"audio.commands.{slot} is not a command slot ({', '.join(slots)})")
+        elif value == "hub":
+            continue
+        elif not isinstance(value, dict):
+            warn(f"audio.commands.{slot} must be \"hub\", an action or {{ \"seconds\": n }}, got {value!r}")
+        elif "seconds" in value:
+            sec = value["seconds"]
+            if slot not in _AUDIO_SKIP_SLOTS:
+                warn(f"audio.commands.{slot}: seconds is for skipForward and skipBackward only")
+            elif isinstance(sec, bool) or not isinstance(sec, (int, float)) or sec <= 0:
+                warn(f"audio.commands.{slot}.seconds must be a number above 0, got {sec!r}")
+        elif not (value.get("method") or value.get("event")):
+            warn(f"audio.commands.{slot}: an action needs a method or an event")
+    now = block.get("nowPlaying")
+    if now is not None and not isinstance(now, dict):
+        warn("audio.nowPlaying must be an object: { title, subtitle }")
+    for key, value in (now.items() if isinstance(now, dict) else ()):
+        if key not in ("title", "subtitle"):
+            warn(f"audio.nowPlaying.{key} is not read (title, subtitle)")
+        elif not isinstance(value, str):
+            warn(f"audio.nowPlaying.{key} must be a template string")
+    if "normalize" in block and not isinstance(block["normalize"], bool):
+        warn("audio.normalize must be true or false")
 
 
 @functools.lru_cache(maxsize=1)

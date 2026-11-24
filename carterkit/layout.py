@@ -649,6 +649,28 @@ class Layout(ScopeControls):
         self._buf.layout.setdefault("publishers", []).append(pub)
         return self
 
+    def audio(self, hub: str, *, mode: str | None = None, quality: dict | None = None,
+              commands=None, now_playing: dict | None = None,
+              normalize: bool | None = None) -> "Layout":
+        """Turn the layout into a music system: the top-level `audio` block (audio.md). `hub` is
+        the name of the hub that serves the audio (`Hub(name=...)` running `hub.audio(folder)`).
+        `mode`: "listen" (this phone plays) or "remote" (the hub plays on its own output).
+        `quality`: {"local" | "wifi" | "cellular": "best" | "lossless" | "lossy" | [rendition ids]}.
+        `commands`: "hub", or {slot: "hub" | action | {"seconds": n}} for the lock screen and
+        headset. `now_playing`: {"title", "subtitle"} templates. Controls bind the player with
+        `sync=[{"method": "player", "key": "title"}]` and `action={"method": "player", "verb": "toggle"}`."""
+        if not isinstance(hub, str) or not hub:
+            raise ValueError("audio: hub must be the serving hub's name")
+        if mode is not None and mode not in ("listen", "remote"):
+            raise ValueError(f"audio: mode must be 'listen' or 'remote', got {mode!r}")
+        block: dict = {"hub": hub}
+        for key, value in (("mode", mode), ("quality", quality), ("commands", commands),
+                           ("nowPlaying", now_playing), ("normalize", normalize)):
+            if value is not None:
+                block[key] = value
+        self._buf.layout["audio"] = block
+        return self
+
     # ─── alerts (relay-watcher push rules) ──────────────────────────────────────
     def alert(self, *, event: str, value_path: str, operator: str, value,
               title: str, body: str, id: str | None = None, cooldown: int | None = None,

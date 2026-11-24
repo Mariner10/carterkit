@@ -12,7 +12,7 @@ from carterkit import Hub
 from test_hub import _FakeSock
 
 EX = pathlib.Path(__file__).resolve().parent.parent / "examples"
-NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "pager", "touchpad_remote", "wheel_dial"]
+NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "pager", "touchpad_remote", "wheel_dial", "music_folder"]
 
 
 def _load(name):
@@ -111,6 +111,34 @@ def test_wheel_dial_keeps_values_and_snaps_tuning_to_a_station():
     assert mod.state == {"volume": 60.0, "tune": 99.3}
     tune = [c for c in hub.layout["tabs"][0]["children"] if c["id"] == "tune"][0]
     assert tune["style"] == "wheel" and tune["wheelFineStep"] == 0.1 and tune["continuous"] is False
+
+
+def test_music_folder_serves_the_folder_and_its_layout_is_clean(tmp_path, capsys):
+    import wave
+    for name in ("b.wav", "a.wav"):
+        with wave.open(str(tmp_path / name), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(8000)
+            w.writeframes(bytes(1600))
+    mod = _load("music_folder")
+    hub = mod.ui.serve(name=mod.HUB)
+    _fake(hub)
+    assert hub.layout["audio"]["hub"] == mod.HUB == hub.name
+    assert [f for f in hub.validate() if f["severity"] == "error" or f["kind"] == "bad_audio"] == []
+
+    async def go():
+        hub.push_layout = lambda: asyncio.sleep(0)
+        player = await mod.run(hub, tmp_path, forever=False)
+        assert [t.item["title"] for t in player.library.tracks] == ["a", "b"]
+        st = await hub.client.dispatch_request("audio_command", {"verb": "hello"}, {}, sealed=False)
+        assert st["item"]["title"] == "a" and st["queue"]["count"] == 2
+        r = await hub.client.dispatch_request(
+            "audio_read", {"item": "t-0", "offset": 0, "length": 64}, {}, sealed=False)
+        assert r["total"] == (tmp_path / "a.wav").stat().st_size and "error" not in r
+    asyncio.run(go())
+    assert "2 tracks" in capsys.readouterr().out
+    assert mod.main(["--lan", str(tmp_path / "missing")]) == 1
 
 
 def test_live_tab_adds_pushes_removes():
