@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Optional, TypeGuard
 from urllib.parse import urlsplit
 
+from . import contract as contractmod
 from . import derive as derivemod
 from . import grid as gridmod
 from . import local as localmod
@@ -1182,6 +1183,14 @@ def _validate_bindings(ch, ctype, spot, findings, sources=None):
             findings.append(_f("error", "bad_action", spot, f"{ctype}.{akey} must be an object"))
             continue
         _validate_action_entry(a, ctype, akey, spot, findings, sources)
+    # A touch pad's per-gesture actions (touchpadConfig.events) are actions like any other.
+    events = (ch.get("touchpadConfig") or {}).get("events") if isinstance(ch.get("touchpadConfig"), dict) else None
+    for gesture, a in (events.items() if isinstance(events, dict) else ()):
+        if not isinstance(a, dict):
+            findings.append(_f("error", "bad_action", spot,
+                               f"{ctype}.touchpadConfig.events.{gesture} must be an action object"))
+        else:
+            _validate_action_entry(a, ctype, f"touchpadConfig.events.{gesture}", spot, findings, sources)
     # Secondary action carriers ride the same rules (SECONDARY_ACTION_KEYS).
     for akey in SECONDARY_ACTION_KEYS:
         a = ch.get(akey)
@@ -2520,7 +2529,163 @@ def _list_findings(ch: dict, spot: str, by_id: dict, findings: list) -> None:
                            f"search names '{s}', which is not a textInput with role 'search'"))
 
 
+#: The slider's wheel style (CAR-TER aif-av2xy.1, slider.md). Numbers the app clamps (CARTERKit WheelDialConfig).
+_WHEEL_RANGES = {"wheelMagnet": (0, 1), "wheelWeight": (0, 1), "wheelTravel": (60, 4000),
+                 "wheelWidth": (24, 120), "wheelSpacing": (4, 80)}
+_WHEEL_FIELDS = ("wheelClick", "wheelMagnet", "wheelWeight", "wheelEnds", "wheelFace", "wheelTravel",
+                 "wheelNumberStyle", "wheelFinish", "wheelIndex", "wheelWidth", "wheelSpacing", "wheelFine",
+                 "wheelFineStep")
+
+
+def _is_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and v == v and abs(v) != float("inf")
+
+
+def _wheel_findings(ch: dict, spot: str, findings: list) -> None:
+    """The wheel style's own fields: they do nothing on another style, numbers stay in the app's ranges, and a
+    fine step or an endless wheel needs a range of whole steps. Warnings: the app clamps or ignores, never rejects."""
+    used = [k for k in _WHEEL_FIELDS if k in ch]
+    if ch.get("style") != "wheel":
+        if used:
+            findings.append(_f("warn", "bad_wheel", spot,
+                               f"slider: {', '.join(used)} is for style 'wheel' only (this slider's style is "
+                               f"{ch.get('style', 'default')!r})"))
+        return
+    for key, (lo, hi) in _WHEEL_RANGES.items():
+        if key not in ch:
+            continue
+        v = ch[key]
+        if not _is_number(v):
+            findings.append(_f("warn", "bad_wheel", spot, f"slider.{key} must be a number ({lo} to {hi})"))
+        elif not lo <= v <= hi:
+            findings.append(_f("warn", "bad_wheel", spot,
+                               f"slider.{key} = {v} is outside {lo} to {hi}; the app clamps it"))
+    if "wheelFine" in ch and not isinstance(ch["wheelFine"], bool):
+        findings.append(_f("warn", "bad_wheel", spot, "slider.wheelFine must be true or false"))
+    lo, hi, step = ch.get("min", 0), ch.get("max", 100), ch.get("step", 1)
+    stepped = _is_number(lo) and _is_number(hi) and _is_number(step) and step > 0 and hi > lo
+    steps = (hi - lo) / step if stepped else 0
+    whole = stepped and abs(steps - round(steps)) < 1e-6
+    if "wheelSpacing" in ch and "wheelTravel" in ch and stepped:
+        findings.append(_f("warn", "bad_wheel", spot,
+                           "slider: wheelSpacing and wheelTravel are both set; on a stepped wheel wheelSpacing wins "
+                           "(spacing x steps is the travel), so wheelTravel does nothing"))
+    fine = ch.get("wheelFineStep")
+    if fine is not None:
+        ratio = step / fine if stepped and _is_number(fine) and fine > 0 else 0
+        if ch.get("wheelFine") is False:
+            findings.append(_f("warn", "bad_wheel", spot, "slider.wheelFineStep does nothing with wheelFine false"))
+        elif not (whole and abs(ratio - round(ratio)) < 1e-6 and 2 <= round(ratio) <= 100):
+            findings.append(_f("warn", "bad_wheel", spot,
+                               f"slider.wheelFineStep = {fine!r} is ignored: it must divide step ({step!r}) 2 to 100 "
+                               f"times, and max - min must be a whole number of steps"))
+    if ch.get("wheelEnds") == "wrap" and stepped and not whole:
+        findings.append(_f("warn", "bad_wheel", spot,
+                           "slider: an endless wheel (wheelEnds 'wrap') wants max - min to be a whole number of "
+                           "steps; max is the same place as min"))
+
+
+#: The touch pad (CAR-TER aif-av2xy.2, touchpad.md). The words and clamps are the app's (TouchpadConfig.swift:
+#: TouchpadMode, TouchpadGesture.optional, TouchpadSettings' ranges, maxZones).
+_TOUCHPAD_MODES = ("remote", "pointer", "scrub")
+_TOUCHPAD_HAPTICS = ("off", "light", "full")
+_TOUCHPAD_GESTURES = ("tap", "doubleTap", "longPress", "swipe", "flick", "edgeTap", "twoFingerTap", "scroll",
+                      "ring", "pinch", "twist", "threeFingerTap", "pressRepeat")
+_TOUCHPAD_RANGES = {"sensitivity": (0.25, 4), "stepDistance": (16, 200), "repeatDelay": (0.15, 3),
+                    "repeatRate": (0.03, 2), "longPressTime": (0.2, 3), "doubleTapTime": (0.15, 0.6),
+                    "edgeSize": (0.05, 0.4), "glowStrength": (0, 1)}
+_TOUCHPAD_BOOLS = ("invertScroll", "showTrail", "showHints")
+_TOUCHPAD_KEYS = {"mode", "gestures", "zones", "glowColor", "haptics", "events",
+                  *_TOUCHPAD_RANGES, *_TOUCHPAD_BOOLS}
+MAX_TOUCHPAD_ZONES = 24
+#: What may follow a gesture in an events key (`swipe.left`): the gesture's direction, edge, zone name or turn.
+_TOUCHPAD_EVENT_PARTS = {"swipe": ("up", "down", "left", "right"), "flick": ("up", "down", "left", "right"),
+                         "edgeTap": ("up", "down", "left", "right"), "ring": ("cw", "ccw"), "zoneTap": None}
+
+
+def _touchpad_findings(ch: dict, spot: str, findings: list) -> None:
+    """`touchpadConfig`: its words, number ranges, zones and events keys. Warnings: the app falls back or clamps."""
+    cfg = ch.get("touchpadConfig")
+    if cfg is None:
+        return
+    def warn(detail: str) -> None:
+        findings.append(_f("warn", "bad_touchpad", spot, detail))
+    if not isinstance(cfg, dict):
+        warn("touchpad.touchpadConfig must be an object")
+        return
+    for key in sorted(set(cfg) - _TOUCHPAD_KEYS):
+        warn(f"touchpadConfig: unknown key '{key}'")
+    for key, words in (("mode", _TOUCHPAD_MODES), ("haptics", _TOUCHPAD_HAPTICS)):
+        if key in cfg and cfg[key] not in words:
+            warn(f"touchpadConfig.{key} = {cfg[key]!r} is not one of {list(words)}; the app falls back to the default")
+    gestures = cfg.get("gestures")
+    if gestures is not None:
+        if not isinstance(gestures, list) or not all(isinstance(g, str) for g in gestures):
+            warn("touchpadConfig.gestures must be a list of gesture names")
+        else:
+            for g in gestures:
+                if g not in _TOUCHPAD_GESTURES:
+                    warn(f"touchpadConfig.gestures: '{g}' is not a gesture that can be switched "
+                         f"({', '.join(_TOUCHPAD_GESTURES)})")
+    for key, (lo, hi) in _TOUCHPAD_RANGES.items():
+        if key in cfg:
+            v = cfg[key]
+            if not _is_number(v):
+                warn(f"touchpadConfig.{key} must be a number ({lo} to {hi})")
+            elif not lo <= v <= hi:
+                warn(f"touchpadConfig.{key} = {v} is outside {lo} to {hi}; the app clamps it")
+    for key in _TOUCHPAD_BOOLS:
+        if key in cfg and not isinstance(cfg[key], bool):
+            warn(f"touchpadConfig.{key} must be true or false")
+    if "glowColor" in cfg and not isinstance(cfg["glowColor"], str):
+        warn("touchpadConfig.glowColor must be a color string")
+    zone_names = _touchpad_zone_findings(cfg.get("zones"), warn)
+    events = cfg.get("events")
+    if events is not None and not isinstance(events, dict):
+        warn("touchpadConfig.events must be an object: gesture name to action")
+    for key in events if isinstance(events, dict) else ():
+        gesture, _, part = str(key).partition(".")
+        if gesture not in contractmod.TOUCHPAD_GESTURES:
+            warn(f"touchpadConfig.events: '{key}' is not a touch pad gesture")
+        elif part:
+            allowed = _TOUCHPAD_EVENT_PARTS.get(gesture, ())
+            if allowed is None:
+                if part not in zone_names:
+                    warn(f"touchpadConfig.events: '{key}' names zone '{part}', which touchpadConfig.zones lacks")
+            elif part not in allowed:
+                warn(f"touchpadConfig.events: '{key}': after '{gesture}.' comes "
+                     f"{' or '.join(allowed) if allowed else 'nothing'}")
+
+
+def _touchpad_zone_findings(zones, warn) -> set:
+    """Zones are named rectangles in fractions of the pad; returns the names."""
+    names: set = set()
+    if zones is None:
+        return names
+    if not isinstance(zones, list):
+        warn("touchpadConfig.zones must be a list")
+        return names
+    if len(zones) > MAX_TOUCHPAD_ZONES:
+        warn(f"touchpadConfig.zones has {len(zones)} zones; the app keeps the first {MAX_TOUCHPAD_ZONES}")
+    for i, z in enumerate(zones):
+        if not isinstance(z, dict) or not isinstance(z.get("name"), str) or not z.get("name"):
+            warn(f"touchpadConfig.zones[{i}] needs a name")
+            continue
+        if z["name"] in names:
+            warn(f"touchpadConfig.zones[{i}]: a second zone named '{z['name']}'")
+        names.add(z["name"])
+        box = [z.get(k) for k in ("x", "y", "w", "h")]
+        if not all(_is_number(v) for v in box):
+            warn(f"touchpadConfig.zones[{i}] ('{z['name']}') needs numbers x, y, w and h (fractions of the pad)")
+        elif not (0 <= box[0] <= 1 and 0 <= box[1] <= 1 and box[2] > 0 and box[3] > 0
+                  and box[0] + box[2] <= 1 + 1e-9 and box[1] + box[3] <= 1 + 1e-9):
+            warn(f"touchpadConfig.zones[{i}] ('{z['name']}') reaches outside the pad: x, y, w and h are fractions "
+                 f"of its width and height, 0 to 1")
+    return names
+
+
 def _slider_findings(ch: dict, spot: str, findings: list) -> None:
+    _wheel_findings(ch, spot, findings)
     if ch.get("orientation") != "vertical":
         return
     span = gridmod.child_span(ch)
@@ -2557,6 +2722,8 @@ def dynamic_list_findings(layout: dict) -> list[dict]:
             _list_findings(ch, spot, by_id, findings)
         elif ctype == "slider":
             _slider_findings(ch, spot, findings)
+        elif ctype == "touchpad":
+            _touchpad_findings(ch, spot, findings)
         tpl = ch.get("itemTemplate")
         if isinstance(tpl, dict):
             if "customize" in tpl:
@@ -2567,4 +2734,6 @@ def dynamic_list_findings(layout: dict) -> list[dict]:
             for sc, sspot in sub:
                 if sc.get("type") == "slider":
                     _slider_findings(sc, sspot, findings)
+                elif sc.get("type") == "touchpad":
+                    _touchpad_findings(sc, sspot, findings)
     return findings
