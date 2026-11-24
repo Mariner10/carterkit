@@ -21,7 +21,7 @@ steps:
   - id: title
     goal: Change its title
     where: [editor, pose]
-    getThere: {landing: {app: "Tap **Start blank**.", points: {"Start blank": landing.startBlank}}, canvas: {app: "Tap **Menu**, then **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}, studio: {app: "Close Studio, then tap **Menu** and **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}}
+    getThere: {landing: {app: "Tap **Start blank**.", points: {"Start blank": landing.startBlank}}, canvas: {app: "Tap **Menu**, then **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}, studio: {app: "Tap **Done** to close Studio, then tap **Menu** and **Edit Layout**.", points: {Done: studio.done, Menu: header.settings, "Edit Layout": menu.row.editLayout}}}
     do:
       app: Select a control, or on an empty page tap **Add** and choose **Dial**. Then tap **Text** and type a new title, such as **Reading**.
       target: editor.add

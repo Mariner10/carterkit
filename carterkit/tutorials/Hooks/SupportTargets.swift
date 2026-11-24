@@ -17,7 +17,7 @@ enum SupportTargets {
         // picker / templates / studio / editor
         "picker.heading", "picker.search", "picker.pinned", "picker.layouts", "picker.actions", "picker.templates",
         "templates.featured", "templates.starters", "templates.load",
-        "studio.create", "studio.new", "studio.claude", "studio.connect", "studio.input",
+        "studio.create", "studio.new", "studio.claude", "studio.connect", "studio.input", "studio.done",
         "editor.canvas", "editor.add", "editor.tray", "editor.inspector", "editor.attributes", "editor.save", "editor.agent",
         // the tutorials' pose hooks (aif-6jc0k.4)
         "editor.binding", "editor.try", "editor.pose.more", "editor.pose.done", "editor.pose.bars",
@@ -25,7 +25,7 @@ enum SupportTargets {
         "connection.status", "connection.hub", "connection.qr",
         "settings.feed", "settings.paywall",
         // §19.1 pane
-        "pane", "pane.grabber", "pane.search", "pane.recent", "pane.row.current",
+        "pane", "pane.grabber", "pane.expand", "pane.search", "pane.recent", "pane.row.current",
         "pane.actions", "pane.actions.studio", "pane.actions.templates", "pane.actions.scan",
         "hub.connection", "hub.info", "hub.hubs", "hub.pipes", "hub.studioSession", "hub.details",
         // §19.1 info

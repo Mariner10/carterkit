@@ -195,3 +195,26 @@ def test_the_docs_event_rows_parse():
     table = text[text.index("## What the hub receives"):text.index("### One gesture owns a touch")]
     for payload in re.findall(r"`(\{\"gesture\".*?\})`", table):
         json.loads(payload)
+
+
+# ── the ranges are the docs' ─────────────────────────────────────────────────
+
+def _doc_ranges(doc, keep):
+    """{field: (min, max)} from a vendored doc's front matter, for the fields `keep` picks."""
+    front = catalog.resolved_frontmatter((DOCS / doc).read_text(), catalog.load_shared(DOCS))
+    return {f["name"]: (float(f["min"]), float(f["max"])) for f in front["fields"]
+            if f.get("name") and "min" in f and "max" in f and keep(f)}
+
+
+def test_the_wheels_number_ranges_are_the_docs():
+    """validate.py's clamps are written out (the catalog drops a field's min and max); the vendored slider.md
+    carries them, so a re-vendor that moves one fails here."""
+    assert _doc_ranges("slider.md", lambda f: f["name"].startswith("wheel")) == \
+        {k: (float(lo), float(hi)) for k, (lo, hi) in validate._WHEEL_RANGES.items()}
+
+
+def test_the_pads_number_ranges_are_the_docs():
+    assert _doc_ranges("touchpad.md", lambda f: f.get("group") == "touchpadConfig") == \
+        {k: (float(lo), float(hi)) for k, (lo, hi) in validate._TOUCHPAD_RANGES.items()}
+    # sendRate is the pad's own top-level field: its floor is the layout-wide one the validator already holds.
+    assert _doc_ranges("touchpad.md", lambda f: f["name"] == "sendRate")["sendRate"][0] == validate.MIN_SEND_RATE

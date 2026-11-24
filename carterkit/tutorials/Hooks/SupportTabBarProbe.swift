@@ -33,14 +33,17 @@ struct SupportTabBarProbe: UIViewRepresentable {
             guard let window, let registry else { return }
             guard let bar = Self.tabBar(in: window), !bar.isHidden, bar.alpha > 0.01 else { clear(); return }
             var ids: Set<String> = []
-            let barFrame = bar.convert(bar.bounds, to: nil)
-            let scene = window.windowScene.map(ObjectIdentifier.init)
+            // Typed step by step (4.1 s to type-check as one chain, aif-c6bre.5); `to: nil` is UIView's
+            // convert(_:to: UIView?), the only overload that takes nil: the window's coordinates, as before.
+            let barFrame: CGRect = bar.convert(bar.bounds, to: nil as UIView?)
+            let scene: ObjectIdentifier? = window.windowScene.map(ObjectIdentifier.init)
             registry.register("header.tabs", owner: owner, frame: barFrame, scene: scene)
             ids.insert("header.tabs")
-            let buttons = bar.subviews.flatMap { Self.controls(in: $0) }
-                .map { $0.convert($0.bounds, to: nil) }
-                .filter { $0.width > 10 && $0.height > 10 && barFrame.intersects($0) }
-                .sorted { $0.minX < $1.minX }
+            let controlViews: [UIView] = bar.subviews.flatMap { (sub: UIView) -> [UIView] in Self.controls(in: sub) }
+            let frames: [CGRect] = controlViews.map { (c: UIView) -> CGRect in c.convert(c.bounds, to: nil as UIView?) }
+            let buttons: [CGRect] = frames
+                .filter { (f: CGRect) -> Bool in f.width > 10 && f.height > 10 && barFrame.intersects(f) }
+                .sorted { (a: CGRect, b: CGRect) -> Bool in a.minX < b.minX }
             for (i, frame) in buttons.prefix(count).enumerated() {
                 registry.register("canvas.tab.\(i)", owner: owner, frame: frame, scene: scene)
                 ids.insert("canvas.tab.\(i)")

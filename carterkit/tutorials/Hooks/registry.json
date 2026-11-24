@@ -408,7 +408,9 @@
         "none",
         "layouts",
         "hub",
-        "menu"
+        "menu",
+        "request",
+        "background"
       ]
     },
     {
@@ -514,6 +516,75 @@
 
       ],
       "type" : "bool"
+    },
+    {
+      "comparators" : [
+        "truthy",
+        "is",
+        "isNot"
+      ],
+      "id" : "place",
+      "params" : [
+
+      ],
+      "type" : "string",
+      "values" : [
+        "landing",
+        "canvas",
+        "studio",
+        "editor",
+        "pose",
+        "try",
+        "other"
+      ]
+    },
+    {
+      "comparators" : [
+        "truthy",
+        "is",
+        "isNot"
+      ],
+      "id" : "poseChip",
+      "params" : [
+
+      ],
+      "type" : "string"
+    },
+    {
+      "comparators" : [
+        "truthy"
+      ],
+      "id" : "addSheetOpen",
+      "params" : [
+
+      ],
+      "type" : "bool"
+    },
+    {
+      "comparators" : [
+        "truthy",
+        "is",
+        "isNot",
+        "gte",
+        "lte"
+      ],
+      "id" : "controlCount",
+      "params" : [
+        "id"
+      ],
+      "type" : "number"
+    },
+    {
+      "comparators" : [
+        "truthy",
+        "is",
+        "isNot"
+      ],
+      "id" : "selectedType",
+      "params" : [
+
+      ],
+      "type" : "string"
     }
   ],
   "infoSections" : [
@@ -530,10 +601,12 @@
   ],
   "labels" : {
     "cards" : [
+      "Audio player",
       "Binding",
-      "It can also follow a color",
+      "It can also follow a colour",
       "It can also follow a date",
       "It can also follow a number",
+      "It can also follow a pose",
       "It can also follow an arrangement",
       "It can also follow on\/off",
       "It can also follow text",
@@ -551,7 +624,7 @@
       "When the wheel stops",
       "When you aim at a puck",
       "When you change the date or time",
-      "When you choose a color",
+      "When you choose a colour",
       "When you drop a card",
       "When you drop a pin",
       "When you drop a puck",
@@ -572,6 +645,7 @@
       "When you tap a bar or point",
       "When you tap a block",
       "When you tap a box",
+      "When you tap a card",
       "When you tap a node",
       "When you tap a placed pin",
       "When you tap a row",
@@ -587,28 +661,36 @@
     ],
     "chips" : [
       "Background",
+      "Camera",
       "Cards",
+      "Chart",
       "Chat",
       "Code",
       "Colour",
       "Compare",
       "Default value",
+      "Drill down",
+      "Heatmap",
+      "Hub",
       "Items",
       "Lines",
       "Look",
       "Look ahead",
-      "Lowest value",
       "Map",
+      "Model file",
       "Options",
       "Page",
       "Panels",
       "Picture",
       "Pins",
       "Pucks",
+      "Radar",
       "Range",
+      "Repeat while held",
+      "Role",
       "Rows",
       "Scan",
-      "Send button",
+      "Step",
       "Stick",
       "Symbol",
       "Text",
@@ -617,8 +699,10 @@
     "targets" : {
       "editor.add" : [
         "+",
+        "3D model",
         "Action ring",
         "Add",
+        "AirPlay",
         "Blocks",
         "Button",
         "Cards",
@@ -638,6 +722,7 @@
         "Heat grid",
         "Joystick",
         "Live group",
+        "Live video",
         "Log",
         "Map",
         "Menu",
@@ -667,6 +752,10 @@
         "Trend line",
         "Web page"
       ],
+      "editor.pose.more" : [
+        "More",
+        "Try it"
+      ],
       "editor.save" : [
         "Done"
       ],
@@ -683,9 +772,11 @@
   "paneModes" : [
     "layouts",
     "hub",
-    "menu"
+    "menu",
+    "request",
+    "background"
   ],
-  "schema" : 2,
+  "schema" : 3,
   "signals" : [
     {
       "carriesValue" : false,
@@ -1024,7 +1115,9 @@
     "mode" : [
       "layouts",
       "hub",
-      "menu"
+      "menu",
+      "request",
+      "background"
     ],
     "section" : [
       "overview",
@@ -1039,7 +1132,281 @@
       "secrets"
     ]
   },
+  "targetPlaces" : {
+    "canvas" : [
+      "canvas"
+    ],
+    "canvas.tab.<n>" : [
+      "canvas"
+    ],
+    "connection.hub" : [
+      "other"
+    ],
+    "connection.qr" : [
+      "other"
+    ],
+    "connection.status" : [
+      "other"
+    ],
+    "control.<id>" : [
+      "canvas",
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.add" : [
+      "editor"
+    ],
+    "editor.addChoice.<id>" : [
+      "pose"
+    ],
+    "editor.addIntent.<intent>" : [
+      "pose"
+    ],
+    "editor.agent" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.attributes" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.attributes.<field>" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.binding" : [
+      "pose"
+    ],
+    "editor.canvas" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.chip.<chip>" : [
+      "pose",
+      "try"
+    ],
+    "editor.inspector" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.petal.<field>" : [
+      "pose"
+    ],
+    "editor.pose.bars" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.pose.done" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.pose.more" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.pose.more.<item>" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.save" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.tray" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.tray.<type>" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "editor.try" : [
+      "editor",
+      "pose",
+      "try"
+    ],
+    "group.<id>" : [
+      "canvas",
+      "editor",
+      "pose",
+      "try"
+    ],
+    "header.connection" : [
+      "canvas"
+    ],
+    "header.pipes" : [
+      "canvas"
+    ],
+    "header.settings" : [
+      "canvas"
+    ],
+    "header.studio" : [
+      "canvas"
+    ],
+    "header.tabs" : [
+      "canvas"
+    ],
+    "header.title" : [
+      "canvas"
+    ],
+    "hub.connection" : [
+      "canvas"
+    ],
+    "hub.details" : [
+      "canvas"
+    ],
+    "hub.hubs" : [
+      "canvas"
+    ],
+    "hub.info" : [
+      "canvas"
+    ],
+    "hub.pipes" : [
+      "canvas"
+    ],
+    "hub.studioSession" : [
+      "canvas"
+    ],
+    "info" : [
+      "other"
+    ],
+    "info.apply" : [
+      "other"
+    ],
+    "info.card.<section>.<slug>" : [
+      "other"
+    ],
+    "info.section.<section>" : [
+      "other"
+    ],
+    "info.tabs" : [
+      "other"
+    ],
+    "landing.startBlank" : [
+      "landing"
+    ],
+    "landing.tour" : [
+      "landing"
+    ],
+    "menu.row.<id>" : [
+      "canvas"
+    ],
+    "pane" : [
+      "canvas"
+    ],
+    "pane.actions" : [
+      "canvas"
+    ],
+    "pane.actions.scan" : [
+      "canvas"
+    ],
+    "pane.actions.studio" : [
+      "canvas"
+    ],
+    "pane.actions.templates" : [
+      "canvas"
+    ],
+    "pane.expand" : [
+      "canvas"
+    ],
+    "pane.grabber" : [
+      "canvas"
+    ],
+    "pane.recent" : [
+      "canvas"
+    ],
+    "pane.row.<layoutId>" : [
+      "canvas"
+    ],
+    "pane.row.<layoutId>.pin" : [
+      "canvas"
+    ],
+    "pane.row.<layoutId>.reorder" : [
+      "canvas"
+    ],
+    "pane.row.current" : [
+      "canvas"
+    ],
+    "pane.search" : [
+      "canvas"
+    ],
+    "picker.actions" : [
+      "canvas"
+    ],
+    "picker.heading" : [
+      "canvas"
+    ],
+    "picker.layouts" : [
+      "canvas"
+    ],
+    "picker.pinned" : [
+      "canvas"
+    ],
+    "picker.search" : [
+      "canvas"
+    ],
+    "picker.templates" : [
+      "canvas"
+    ],
+    "settings.feed" : [
+      "other"
+    ],
+    "settings.paywall" : [
+      "other"
+    ],
+    "settings.row.<id>" : [
+      "other"
+    ],
+    "studio.claude" : [
+      "studio"
+    ],
+    "studio.connect" : [
+      "studio"
+    ],
+    "studio.create" : [
+      "studio"
+    ],
+    "studio.done" : [
+      "studio"
+    ],
+    "studio.input" : [
+      "studio"
+    ],
+    "studio.new" : [
+      "studio"
+    ],
+    "templates.card.<id>" : [
+      "other"
+    ],
+    "templates.featured" : [
+      "other"
+    ],
+    "templates.load" : [
+      "other"
+    ],
+    "templates.starters" : [
+      "other"
+    ],
+    "xray.control.<id>" : [
+      "canvas"
+    ]
+  },
   "targets" : [
+    "landing.startBlank",
+    "landing.tour",
     "header.title",
     "header.connection",
     "header.pipes",
@@ -1061,6 +1428,7 @@
     "studio.claude",
     "studio.connect",
     "studio.input",
+    "studio.done",
     "editor.canvas",
     "editor.add",
     "editor.tray",
@@ -1070,6 +1438,9 @@
     "editor.agent",
     "editor.binding",
     "editor.try",
+    "editor.pose.more",
+    "editor.pose.done",
+    "editor.pose.bars",
     "connection.status",
     "connection.hub",
     "connection.qr",
@@ -1077,6 +1448,7 @@
     "settings.paywall",
     "pane",
     "pane.grabber",
+    "pane.expand",
     "pane.search",
     "pane.recent",
     "pane.row.current",
@@ -1122,6 +1494,9 @@
     },
     {
       "pattern" : "editor.petal.<field>"
+    },
+    {
+      "pattern" : "editor.pose.more.<item>"
     },
     {
       "pattern" : "settings.row.<id>"

@@ -3,7 +3,7 @@ id: touch-to-learn
 kind: recipe
 level: beginner
 audience: app
-title: Touch a control to learn it
+title: Learn a control by touch
 time: 1
 builds: A look at what any control lets you change.
 prerequisites: []
@@ -16,12 +16,13 @@ uses:
   profiles: [first-look]
 result: quick-controls.layout.json
 starterKit: null
+startsFrom: quick-controls
 next: [first-dial]
 steps:
   - id: pick
     goal: Select a control
     where: [editor, pose]
-    getThere: {landing: {app: "Tap **Start blank**.", points: {"Start blank": landing.startBlank}}, canvas: {app: "Tap **Menu**, then **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}, studio: {app: "Close Studio, then tap **Menu** and **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}}
+    getThere: {landing: {app: "Tap **Start blank**.", points: {"Start blank": landing.startBlank}}, canvas: {app: "Tap **Menu**, then **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}, studio: {app: "Tap **Done** to close Studio, then tap **Menu** and **Edit Layout**.", points: {Done: studio.done, Menu: header.settings, "Edit Layout": menu.row.editLayout}}}
     do:
       app: Touch a control on the page to select it. On an empty page, tap **Add** and choose **Dial**.
       target: editor.add

@@ -13,9 +13,9 @@ enum SupportRegistry {
     /// Mirrors `HeaderPaneMode`. The exhaustive switch fails to compile when a case is
     /// added there, forcing this list (and so the registry) to follow.
     static var paneModes: [String] {
-        let all: [HeaderPaneMode] = [.layouts, .hub, .menu]
+        let all: [HeaderPaneMode] = [.layouts, .hub, .menu, .request, .background]
         return all.map { mode -> String in
-            switch mode { case .layouts, .hub, .menu: return mode.rawValue }
+            switch mode { case .layouts, .hub, .menu, .request, .background: return mode.rawValue }
         }
     }
 

@@ -95,7 +95,7 @@ extension SupportCoordinator {
     /// `local` | `connectPlus` | `none` for the current layout's own connection.
     var connectionKind: String {
         guard let connection = app?.currentLayout?.connection else { return "none" }
-        return AppState.isConnectPlusHost(connection.url) ? "connectPlus" : "local"
+        return RelayHost.isConnectPlusHost(connection.url) ? "connectPlus" : "local"
     }
 
     var tier: String {
@@ -118,8 +118,9 @@ extension SupportCoordinator {
         if app.showingStudio { return "studio" }
         if app.showingTemplateGallery { return "templates" }
         if app.layoutHubTarget != nil { return "info" }
-        if app.showingSettings { return "settings" }
+        // The Pro sheet opens over Settings (aif-qc77m).
         if app.showingPaywall { return "paywall" }
+        if app.showingSettings { return "settings" }
         if app.showingPermissionsPanel { return "permissions" }
         if app.showingConnectionPanel { return "connection" }
         if app.showingLayoutPicker { return "picker" }

@@ -12,7 +12,7 @@ from carterkit import Hub
 from test_hub import _FakeSock
 
 EX = pathlib.Path(__file__).resolve().parent.parent / "examples"
-NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "pager"]
+NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "pager", "touchpad_remote", "wheel_dial"]
 
 
 def _load(name):
@@ -68,6 +68,49 @@ def test_button_tap_counts():
     asyncio.run(go())
     counts = _values(hub, "count")
     assert counts == [0, 1, 2]
+
+
+def test_touchpad_remote_answers_gestures_with_a_status():
+    mod = _load("touchpad_remote")
+    hub = mod.ui.serve()
+    _fake(hub)
+    mod.state.update(track=0, playing=False)
+
+    async def go():
+        hub.push_layout = lambda: asyncio.sleep(0)
+        await mod.run(hub, forever=False)
+        await hub._dispatch({"msg_type": "play_pause", "value": '{"gesture":"doubleTap","x":0.5,"y":0.5}'})
+        await hub._dispatch({"msg_type": "skip", "dir": "left", "step": 1})
+        await hub._dispatch({"msg_type": "pad", "value": '{"gesture":"ring","step":1,"total":1}'})
+        await hub._dispatch({"msg_type": "pad", "value": '{"gesture":"tap","x":0.3,"y":0.6}'})   # no reply
+    asyncio.run(go())
+    shown = _values(hub, "pad_status")
+    assert [s["title"] for s in shown] == ["Blue in Green", "Blue in Green", "So What", "Flamenco Sketches"]
+    assert [s["symbol"] for s in shown] == ["play.fill", "pause.fill", "pause.fill", "pause.fill"]
+    assert all(0 < s["progress"] <= 1 for s in shown)
+    pad = hub.layout["tabs"][0]["children"][0]
+    assert set(pad["touchpadConfig"]["events"]) == {"doubleTap", "swipe"}
+    assert pad["touchpadConfig"]["events"]["swipe"]["payload"]["dir"] == "{{dir}}"
+
+
+def test_wheel_dial_keeps_values_and_snaps_tuning_to_a_station():
+    mod = _load("wheel_dial")
+    hub = mod.ui.serve()
+    _fake(hub)
+    mod.state.update(volume=35, tune=98.6)
+
+    async def go():
+        hub.push_layout = lambda: asyncio.sleep(0)
+        await mod.run(hub, forever=False)
+        await hub._dispatch({"msg_type": "volume", "value": 60})
+        await hub._dispatch({"msg_type": "tune", "value": 100})      # a whole step: the nearest station
+        await hub._dispatch({"msg_type": "tune", "value": 99.3})     # a fine step: kept as dialled
+    asyncio.run(go())
+    assert _values(hub, "volume") == [35]
+    assert _values(hub, "tune") == [98.6, 101.1]
+    assert mod.state == {"volume": 60.0, "tune": 99.3}
+    tune = [c for c in hub.layout["tabs"][0]["children"] if c["id"] == "tune"][0]
+    assert tune["style"] == "wheel" and tune["wheelFineStep"] == 0.1 and tune["continuous"] is False
 
 
 def test_live_tab_adds_pushes_removes():

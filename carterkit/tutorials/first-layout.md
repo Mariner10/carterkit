@@ -18,10 +18,46 @@ result: first-layout.layout.json
 starterKit: null
 next: [first-hub]
 steps:
+  - id: studio
+    goal: Open Studio
+    where: [canvas]
+    getThere: none
+    here: "Your layout's name at the top opens a pane of all your layouts. Pulled to full size, it shows Studio, where new layouts begin."
+    do:
+      app: Tap the **layout name** at the top, then **Expand**, then **Studio**.
+      target: header.title
+      points: {"layout name": header.title, Expand: pane.expand, Studio: pane.actions.studio}
+    check: Studio opens with a few ways to start.
+    expect: {signal: studio.open}
+    profile: {canvas: []}
+  - id: new
+    goal: Start a new layout
+    where: [studio]
+    getThere: {canvas: {app: "Tap the **layout name** at the top, then **Expand**, then **Studio**.", points: {"layout name": header.title, Expand: pane.expand, Studio: pane.actions.studio}}, editor: {app: "Tap **Done** to leave the editor.", points: {Done: editor.save}}}
+    here: "Studio is the workshop: Create makes a layout, Claude builds one with you, Connect links tools on your computer."
+    do:
+      app: Tap **Create**.
+      target: studio.create
+      points: {Create: studio.create}
+    check: Studio shows the ways to make a layout, a blank one first.
+    expect: {signal: studio.create}
+    profile: {canvas: []}
+  - id: name
+    goal: Name the empty page
+    where: [studio]
+    getThere: {canvas: {app: "Tap the **layout name** at the top, then **Expand**, then **Studio**, and start a new layout there.", points: {"layout name": header.title, Expand: pane.expand, Studio: pane.actions.studio}}, editor: {app: "Tap **Done** to leave the editor.", points: {Done: editor.save}}}
+    here: "This new layout is only for this tutorial: it is empty, so the dial is the one thing on it."
+    do:
+      app: Tap **New Layout** (it is under Create), type a name, then tap Create.
+      target: studio.new
+      points: {"New Layout": studio.new}
+    check: The editor opens on an empty page.
+    expect: {signal: editor.created}
+    profile: {canvas: []}
   - id: place
     goal: Place a dial
     where: [editor, pose]
-    getThere: {landing: {app: "Tap **Start blank**.", points: {"Start blank": landing.startBlank}}, canvas: {app: "Tap **Menu**, then **Studio**, then **New Layout**, name it and tap **Create**.", points: {Menu: header.settings, Studio: menu.row.studio, "New Layout": studio.new, Create: studio.create}}, studio: {app: "Tap **New Layout**, name it and tap **Create**.", points: {"New Layout": studio.new, Create: studio.create}}}
+    getThere: {landing: {app: "Tap **Start blank**.", points: {"Start blank": landing.startBlank}}, canvas: {app: "Tap the **layout name** at the top, then **Expand**, then **Studio**, and make a new layout there.", here: "You are in a layout that already exists. The tutorial wants an empty one of its own.", points: {"layout name": header.title, Expand: pane.expand, Studio: pane.actions.studio}}, studio: {app: "Tap **Create**, then **New Layout**, and name it.", here: "This is Studio, where new layouts begin.", points: {Create: studio.create, "New Layout": studio.new}}}
     do:
       app: Tap **Add** and choose **Dial**.
       target: editor.add
@@ -34,7 +70,7 @@ steps:
   - id: bind
     goal: Give it a value to show
     where: [editor, pose]
-    getThere: {landing: {app: "Tap **Start blank**.", points: {"Start blank": landing.startBlank}}, canvas: {app: "Tap **Menu**, then **Studio**, then **New Layout**, name it and tap **Create**.", points: {Menu: header.settings, Studio: menu.row.studio, "New Layout": studio.new, Create: studio.create}}, studio: {app: "Tap **New Layout**, name it and tap **Create**.", points: {"New Layout": studio.new, Create: studio.create}}}
+    getThere: {landing: {app: "Tap **Start blank**.", points: {"Start blank": landing.startBlank}}, canvas: {app: "Tap the **layout name** at the top, then **Expand**, then **Studio**, and make a new layout there.", here: "You are in a layout that already exists. The tutorial wants an empty one of its own.", points: {"layout name": header.title, Expand: pane.expand, Studio: pane.actions.studio}}, studio: {app: "Tap **Create**, then **New Layout**, and name it.", here: "This is Studio, where new layouts begin.", points: {Create: studio.create, "New Layout": studio.new}}}
     do:
       app: Tap **Binding**. Under **What it shows**, choose **My Data**, then **New value**. Call it **Level** and add it.
       target: editor.binding
@@ -51,8 +87,8 @@ steps:
     profile: {chips: [control], petals: 0}
   - id: add-slider
     goal: Add a slider
-    where: [editor]
-    getThere: {pose: {app: "Tap **Done** under the dial to put it down.", points: {Done: editor.pose.done}}, canvas: {app: "Tap **Menu**, then **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}, studio: {app: "Close Studio, then tap **Menu** and **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}}
+    where: [editor, pose]
+    getThere: {canvas: {app: "Tap **Menu**, then **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}, studio: {app: "Tap **Done** to close Studio, then tap **Menu** and **Edit Layout**.", points: {Done: studio.done, Menu: header.settings, "Edit Layout": menu.row.editLayout}}}
     do:
       app: Tap **Done** under the dial to put it down, then tap **Add** and choose **Slider**.
       target: editor.pose.done
@@ -64,7 +100,7 @@ steps:
   - id: send
     goal: Make the slider set Level
     where: [editor, pose]
-    getThere: {landing: {app: "Tap **Start blank**.", points: {"Start blank": landing.startBlank}}, canvas: {app: "Tap **Menu**, then **Studio**, then **New Layout**, name it and tap **Create**.", points: {Menu: header.settings, Studio: menu.row.studio, "New Layout": studio.new, Create: studio.create}}, studio: {app: "Tap **New Layout**, name it and tap **Create**.", points: {"New Layout": studio.new, Create: studio.create}}}
+    getThere: {landing: {app: "Tap **Start blank**.", points: {"Start blank": landing.startBlank}}, canvas: {app: "Tap the **layout name** at the top, then **Expand**, then **Studio**, and make a new layout there.", here: "You are in a layout that already exists. The tutorial wants an empty one of its own.", points: {"layout name": header.title, Expand: pane.expand, Studio: pane.actions.studio}}, studio: {app: "Tap **Create**, then **New Layout**, and name it.", here: "This is Studio, where new layouts begin.", points: {Create: studio.create, "New Layout": studio.new}}}
     do:
       app: With the slider selected, tap **Binding**. Under **When you slide it**, choose **Save on this phone**, then **Level**.
       target: editor.binding
@@ -82,7 +118,7 @@ steps:
   - id: try
     goal: Try it
     where: [editor, pose]
-    getThere: {canvas: {app: "Tap **Menu**, then **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}, studio: {app: "Close Studio, then tap **Menu** and **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}}
+    getThere: {canvas: {app: "Tap **Menu**, then **Edit Layout**.", points: {Menu: header.settings, "Edit Layout": menu.row.editLayout}}, studio: {app: "Tap **Done** to close Studio, then tap **Menu** and **Edit Layout**.", points: {Done: studio.done, Menu: header.settings, "Edit Layout": menu.row.editLayout}}}
     do:
       app: Tap **More** (⋯) beside the slider's chips and choose **Try it**. Drag the slider to the middle and let go.
       target: editor.pose.more
@@ -105,6 +141,21 @@ steps:
 You will put a dial on a page, give it a value to show, set its range, add a slider that changes that value, and
 watch the two work together. Nothing needs a computer or a hub: the value lives on your phone. Each step shows you
 only the part of the editor it uses; tap **Full** at any time to see everything.
+
+## Open Studio {#studio}
+
+Your layout's name at the top opens a pane of all your layouts. **Expand** pulls it to full size, where Studio sits
+under the list. Studio is where new layouts are made, by hand or with Claude's help.
+
+## Start a new layout {#new}
+
+**Create** holds the ways to make a layout: an empty page, a template, or one you saved. This tutorial uses an empty
+page of its own so that the one thing it teaches is the only thing on screen.
+
+## Name the empty page {#name}
+
+**New Layout** asks for a name. Any name will do; you can rename it later. Its **Create** opens the editor on the empty
+page.
 
 ## Place a dial {#place}
 
