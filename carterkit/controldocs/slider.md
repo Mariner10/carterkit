@@ -905,3 +905,4 @@ Shows `theme` overrides: a tall track, a large square-ish handle with no shadow,
 - [[#Relevant Fields]] — Full field reference
 - [[actions]] — `{{value}}` substitution
 - [[sync]] — Value sync from network
+- [[haptics]] — The app's haptic profiles; the wheel style has its own

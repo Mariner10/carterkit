@@ -171,12 +171,12 @@ def test_every_event_key_is_a_token_and_the_docs_examples_use_only_those():
         try:
             event = json.loads(payload)
         except ValueError:
-            continue   # a row the app's doc mistyped; test_the_docs_event_rows_parse holds it
+            continue   # a mistyped row; test_the_docs_event_rows_parse names it
         seen_gestures.add(event["gesture"])
         seen_keys |= set(event)
     assert seen_keys <= keys, seen_keys - keys
     assert seen_gestures <= set(contract.TOUCHPAD_GESTURES), seen_gestures - set(contract.TOUCHPAD_GESTURES)
-    assert len(seen_gestures) >= 17
+    assert seen_gestures == set(contract.TOUCHPAD_GESTURES), "every gesture has its row"
 
 
 def test_tokens_in_an_events_action_are_found():
@@ -184,13 +184,8 @@ def test_tokens_in_an_events_action_are_found():
     assert found == {"dir", "step", "repeat", "zone", "phase"}
 
 
-import pytest
-
-
-@pytest.mark.xfail(strict=True, reason="touchpad.md at CAR-TER 13bd6df92: the scrub row reads "
-                                       '{"gesture":"scrub",""delta":2,...} (a doubled quote). Fix it in the app\'s '
-                                       "doc; when a re-vendor brings the fix this passes: drop the mark.")
 def test_the_docs_event_rows_parse():
+    """Every payload in touchpad.md's event table is valid JSON (the scrub row once had a doubled quote)."""
     text = (DOCS / "touchpad.md").read_text()
     table = text[text.index("## What the hub receives"):text.index("### One gesture owns a touch")]
     for payload in re.findall(r"`(\{\"gesture\".*?\})`", table):

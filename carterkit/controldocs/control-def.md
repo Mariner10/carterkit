@@ -291,7 +291,7 @@ Every control — regardless of type — shares the same base fields. A control 
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `type` | string | Control type. One of: `button`, `toggle`, `slider`, `stepper`, `segmentedControl`, `picker`, `datePicker`, `textInput`, `colorPicker`, `label`, `image`, `gauge`, `sparkline`, `progressRing`, `map`, `graph`, `chart`, `pieChart`, `heatmap`, `radar`, `boxPlot`, `gantt`, `sankey`, `treemap`, `chord`, `chat`, `list`, `statusLight`, `logConsole`, `divider`, `spacer`, `webView`, `joystick`, `qrCode`, `camera`, `airplay`, `video` |
+| `type` | string | Control type. One of: `button`, `toggle`, `slider`, `label`, `textInput`, `stepper`, `segmentedControl`, `colorPicker`, `image`, `gauge`, `sparkline`, `progressRing`, `map`, `picker`, `datePicker`, `graph`, `chat`, `list`, `statusLight`, `logConsole`, `divider`, `spacer`, `webView`, `joystick`, `qrCode`, `carousel`, `flipCard`, `accordion`, `cardList`, `camera`, `chart`, `pieChart`, `heatmap`, `radar`, `boxPlot`, `gantt`, `sankey`, `treemap`, `chord`, `sortboard`, `compass`, `pinboard`, `canvas`, `symbol`, `statTile`, `keyValue`, `airplay`, `video`, `model3d`, `touchpad` |
 | `id` | string | Unique identifier. Used for value storage, sync targeting, and visibility references. Any non-empty string unique among the layout's controls and groups; see [[layout-config#Identity]] |
 | `position` | [row, col] | Zero-indexed grid cell placement |
 

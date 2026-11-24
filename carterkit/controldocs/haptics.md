@@ -33,9 +33,9 @@ Tactile feedback on control interactions.
 "haptic": "heavy"
 ```
 
-The [[touchpad|touch pad]] has its own, finer set (a click on a small thud per step, a swell that lands for a long press, a key click for a zone), chosen with its `haptics` setting rather than this field.
+The [[touchpad|touch pad]] has its own, finer set (a click on a small thud per step, a swell that lands for a long press, a key click for a zone), chosen with its `haptics` setting rather than this field. A [[slider]] in the `wheel` style has its own too: a thud under a click per step, shaped by `wheelClick` and `wheelWeight`.
 
-Defaults: [[button]] = medium, [[toggle]] = light, [[stepper]] = light, [[segmented]] = selection
+Defaults: [[button]] = medium, [[toggle]] = a firm click (`rigid`), [[stepper]] = light, [[segmented]], [[picker]] and [[date-picker]] = selection
 
 ## Examples
 

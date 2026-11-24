@@ -19,7 +19,7 @@ io:
     type: json
     says: the gesture you made and its details, as one small object
     example: {"gesture": "swipe", "dir": "left", "step": 2, "speed": 640}
-    also: Taps and steps send at once; move, scroll, scrub, pinch and twist send at most once per send rate, with the travel in between added up
+    also: Taps and steps send at once; move, drag, scroll, scrub, pinch and twist send at most once per send rate, with the travel in between added up
     since: next
   - emits: tap
     when: tap
@@ -511,7 +511,7 @@ Every gesture goes to the control's `action` as one compact JSON string in `{{va
 | `move` | `{"gesture":"move","dx":3.5,"dy":-1,"speed":210}` | Pointer: travel since the last event | none |
 | `moveEnd` | `{"gesture":"moveEnd","vx":120,"vy":-40}` | Pointer: the finger lifts; the velocity lets a hub coast | none |
 | `drag` | `{"gesture":"drag","x":0.42,"y":0.5,"dx":12,"dy":-3,"phase":"changed"}` | Pointer: a long press that then moves. `began` when it starts to move, `changed` with the travel since the last event, `ended` when the finger lifts (no `longPressEnd` follows) | a pull that comes free when it starts; a soft landing when it ends |
-| `scrub` | `{"gesture":"scrub",""delta":2,"total":7,"fine":1}` | Scrub: signed steps since the last event; `fine` drops towards 0 as the finger slides away from its line | a light tick, lighter and crisper the finer the scrub |
+| `scrub` | `{"gesture":"scrub","delta":2,"total":7,"fine":1}` | Scrub: signed steps since the last event; `fine` drops towards 0 as the finger slides away from its line | a light tick, lighter and crisper the finer the scrub |
 | `scrubEnd` | `{"gesture":"scrubEnd","total":7}` | Scrub: the finger lifts | none |
 
 At `haptics: "light"` only the taps (zone and multi-finger taps too), the long press, the start of a drag and the edge bump play. Haptics are spaced at least 30 ms apart (45 ms for ticks), and ticks less than 90 ms apart soften, so a fast ring or scrub purrs instead of buzzing. Several steps recognised in the same instant play once. On a device without the Taptic Engine's fine control each one falls back to a standard impact of similar strength.
