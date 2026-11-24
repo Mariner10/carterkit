@@ -514,6 +514,13 @@ class HubAudio:
             server.library, server.order, server.cursor = lib, list(range(len(lib.tracks))), 0
         return server
 
+    async def _audio_stop(self) -> None:
+        """Hub.close(): the hub's own player stops with the hub (no sound left behind)."""
+        server = self.__dict__.get("_audio_server")
+        if server is not None and server.player is not None:
+            server._loaded = None
+            await server.player.stop()
+
 
 # ─── live streams ────────────────────────────────────────────────────────────
 class LiveFeed:
@@ -553,10 +560,3 @@ class LiveFeed:
             size += len(data)
             seq += 1
         return out
-
-    async def _audio_stop(self) -> None:
-        """Hub.close(): the hub's own player stops with the hub (no sound left behind)."""
-        server = self.__dict__.get("_audio_server")
-        if server is not None and server.player is not None:
-            server._loaded = None
-            await server.player.stop()
