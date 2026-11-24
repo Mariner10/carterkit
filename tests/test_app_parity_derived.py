@@ -25,7 +25,7 @@ def test_the_io_vocabulary_is_the_vendored_schemas():
 
 
 def test_a_word_ahead_of_the_vendored_schema_is_accepted_until_the_schema_has_it():
-    # `scalar` (aif-kh645.173) came with the re-vendor at 934491a3d, so the ahead list is empty again. A word the
+    # `scalar` (aif-kh645.173) came with the re-vendor at 786ff8c4a, so the ahead list is empty again. A word the
     # app's schema gains before the next re-vendor goes on it; when a re-vendor brings it, this fails: drop it.
     types = DEFS["ioEmit"]["properties"]["type"]["enum"]
     assert "scalar" in catalog.IO_TYPES
