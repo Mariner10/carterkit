@@ -487,6 +487,11 @@ def _cmd_drive(args) -> int:
     return 0
 
 
+def _cmd_direct(args) -> int:
+    from . import direct_doctor
+    return direct_doctor.cmd(args)
+
+
 def _cmd_version(args) -> int:
     import carterkit
     print(carterkit.__version__)
@@ -704,6 +709,17 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--timeout", type=float, default=70.0)
     c.add_argument("--connection", help="pairing JSON of the Studio Session (default secrets/hub.json)")
     c.set_defaults(fn=_cmd_add_hub)
+
+    c = sub.add_parser("direct", help="the direct link: what this network allows (doctor) and "
+                                      "how often the link forms (stats)")
+    dsub = c.add_subparsers(dest="direct_cmd", required=True)
+    x = dsub.add_parser("doctor", help="check the fixed port, IPv6, the NAT and router port "
+                                       "forwarding; say which phone networks can reach this hub")
+    x.add_argument("--port", type=int, default=None, help="the sidecar's port (default 47816)")
+    x.add_argument("--json", action="store_true", help="print the raw report")
+    x = dsub.add_parser("stats", help="the hit rate of real sessions this hub has logged")
+    x.add_argument("--json", action="store_true", help="print the summary as JSON")
+    c.set_defaults(fn=_cmd_direct)
 
     c = sub.add_parser("version", help="print the carterkit version")
     c.set_defaults(fn=_cmd_version)
