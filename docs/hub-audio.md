@@ -6,6 +6,7 @@ in Control Center, on AirPods and over AirPlay. The app side is described in the
 (`carterkit doc audio`); the messages are in [hub-audio-wire.md](hub-audio-wire.md).
 
 ```python
+import asyncio
 from carterkit import Layout
 
 with Layout("Music", cols=4, rows=7) as ui:
@@ -15,9 +16,14 @@ with Layout("Music", cols=4, rows=7) as ui:
     ui.label("song", span=(1, 4), sync=[{"method": "player", "key": "title"}])
     ui.button("pp", label="Play", action={"method": "player", "verb": "toggle"})
 
-hub = ui.serve("secrets/hub.json", name="music")     # the name the audio block asks for
-hub.audio("~/Music/album")
-hub.run()
+async def main():
+    hub = ui.serve("secrets/hub.json", name="music")     # the name the audio block asks for
+    hub.audio("~/Music/album")
+    async with hub:                                      # connects and serves
+        await hub.push_layout()
+        await asyncio.Event().wait()                     # until Ctrl-C
+
+asyncio.run(main())
 ```
 
 A complete, runnable version: [`examples/music_folder.py`](../examples/music_folder.py)

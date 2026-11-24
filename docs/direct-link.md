@@ -40,11 +40,16 @@ without one is refused with `denied`, and handlers only ever see that bound peer
 ## Cameras: `hub.camera()`
 
 ```python
+import asyncio
 from carterkit import Hub
 
-hub = Hub(layout)
-hub.camera("printer", "rtsp://192.168.1.40/stream1", name="Printer")
-hub.run()
+async def main():
+    hub = Hub(layout)
+    hub.camera("printer", "rtsp://192.168.1.40/stream1", name="Printer")
+    async with hub:                       # connects, starts the sidecar
+        await asyncio.Event().wait()      # serve until Ctrl-C
+
+asyncio.run(main())
 ```
 
 `camera(id, url, name=None)` is synchronous and safe to call before the hub runs or
