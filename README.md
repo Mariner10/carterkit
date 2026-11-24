@@ -594,6 +594,7 @@ carterkit local describe ws://HOST:PORT   # read/seed the paired phone's local s
 carterkit relay --port 8765       # run the bundled MeshSocket relay (keyed, loopback)
 carterkit relay --lan --key s3cret  # let phones on the LAN join with that shared key
 carterkit pager install|uninstall|run   # approve Claude Code tool calls from the phone
+carterkit direct doctor|stats     # what this network allows for the direct link; its hit rate
 carterkit version                 # print the installed version
 carterkit --version               # same, as "carterkit <version>"
 ```
@@ -604,9 +605,26 @@ binds `127.0.0.1` unless you pass `--lan`. Running it open (no key) requires
 
 ## Direct link
 
-A peer-to-peer WebRTC link between the phone and your hub: cameras (`hub.camera()`)
-and request/reply data that bypass the relay. Setup, the ffmpeg note and networks that
-block direct paths: [docs/direct-link.md](docs/direct-link.md).
+A peer-to-peer WebRTC link between the phone and your hub: cameras (`hub.camera()`), audio
+and request/reply data that bypass the relay. The sidecar keeps one fixed port, asks the
+router to forward it (NAT-PMP, PCP, UPnP), uses IPv6 and ICE-TCP, and restarts ICE when the
+phone changes network. `carterkit direct doctor` says which phone networks can reach your
+hub; `carterkit direct stats` gives the hit rate of real sessions. Setup, the ffmpeg note and
+what happens where no direct path exists: [docs/direct-link.md](docs/direct-link.md).
+
+## Hub audio
+
+```python
+hub = ui.serve("secrets/hub.json", name="music")
+hub.audio("~/Music/album")        # or sources=[folder, file, {"url": "https://…"}]
+```
+
+`ui.audio("music")` writes the layout's audio block; the phone plays and shows it on the lock
+screen. Audio travels on the direct link or your own network, never through the Connect+
+relay. Where no direct path exists the phone is still a remote for the hub's own speakers
+(`"mode": "remote"`, through mpv or ffplay on the hub) and URL sources still play. Runnable:
+`python3 examples/music_folder.py ~/Music/album`. Guide: [docs/hub-audio.md](docs/hub-audio.md);
+the messages: [docs/hub-audio-wire.md](docs/hub-audio-wire.md).
 
 ## Hub history
 

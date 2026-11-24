@@ -9,9 +9,26 @@ the relay.
 It is optional. A hub with no `carter-direct` sidecar replies `no_sidecar` to an
 offer and everything else keeps working over the relay.
 
+## Install and start
+
+`pip install carterkit` installs the sidecar on Linux (x86_64, aarch64, armv7l), macOS (arm64,
+x86_64) and Windows (amd64): the platform wheel carries the `carter-direct` program. A hub
+starts it by itself the first time it runs and restarts it if it dies; there is nothing to
+launch. On another platform, or from a source checkout, build it with Go and point carterkit at
+it:
+
+```bash
+bash direct/scripts/check.sh                      # vet, test, build direct/build/carter-direct
+export CARTERKIT_DIRECT_BIN=$PWD/direct/build/carter-direct
+```
+
+`carterkit direct doctor` fails with a clear line when no sidecar is found.
+
 ## What you get
 
 - **Cameras.** `hub.camera(id, url)` offers an RTSP or HTTP stream as H.264 video.
+- **Audio.** `hub.audio(folder)` serves music to the app's player; the bytes ride the data
+  channel raw. See [hub-audio.md](hub-audio.md).
 - **Request/reply data.** The phone calls your normal `hub.on(...)` handlers over a
   data channel named `rpc` (reliable, ordered, messages up to 262144 bytes, at most
   32 requests in flight per session). A handler that returns a `data` value of
@@ -50,21 +67,78 @@ B-frames. A camera that already sends H.264 is repackaged without re-encoding wh
 ffmpeg can; anything else is encoded, with a hardware encoder if the machine has one and
 `libx264` otherwise. Hardware encoders run at 2 Mbit/s; `libx264` is capped at 2 Mbit/s.
 
-## Networks that block direct paths
+## Reaching the hub from anywhere, with no relay
 
-There is no TURN relay. The phone and the hub find each other through the public STUN
-servers `stun.cloudflare.com:3478` and `stun.l.google.com:19302` (override them with
-`iceServers` in config). This works on home Wi-Fi and most mobile networks. Some
-networks (corporate or hotel Wi-Fi, some carrier-grade NATs) block direct paths, and
-there the app shows:
+There is no TURN relay and no media ever goes through Connect+. The link forms when the phone
+and the hub can find a path to each other, and carterkit does several things to make that
+happen on more networks:
+
+- **One fixed port.** The sidecar listens on UDP port 47816 (IPv4 and IPv6) for every session,
+  and on TCP port 47816 for networks that drop UDP (ICE-TCP). Change it with
+  `hub.direct_options(port=...)`; `port=0` goes back to a new port per session.
+- **The router forwards that port.** The sidecar asks the router by NAT-PMP, then PCP, then UPnP,
+  renews the mapping, and removes it when the hub stops. A forwarded port makes the hub reachable
+  from a phone behind any NAT. Turn the asking off with `hub.direct_options(port_map=False)`;
+  forwarding UDP and TCP 47816 to the hub machine by hand does the same job.
+- **IPv6.** When the hub has a public IPv6 address the phone can reach it there with no NAT at
+  all, which is how most mobile networks work today.
+- **STUN.** `stun.cloudflare.com:3478` and `stun.l.google.com:19302` tell the sidecar how its
+  port looks from outside (override with `hub.direct_options(ice_servers=[...])`).
+- **ICE restart.** When the phone moves between Wi-Fi and cellular it sends a new offer for the
+  same session, and the sidecar renegotiates the live connection: the data channel and the video
+  keep going.
+
+The port only answers ICE checks that carry the credentials from the sealed offer and answer,
+and everything on it is DTLS between the paired phone and the hub.
+
+### What this network allows: `carterkit direct doctor`
+
+```text
+$ carterkit direct doctor
+Direct link on this network (carter-direct 1, port 47816)
+
+  UDP port 47816: open; TCP: open; public IPv6: no
+  NAT: easy (STUN servers see 203.0.113.9:47816, 203.0.113.9:47816)
+  Router forwards the port: yes, by upnp (203.0.113.9:47816)
+
+  Phone on the same Wi-Fi: yes
+  Phone on mobile data or another home Wi-Fi: yes
+  Phone behind a strict NAT (some carriers, hotel and office Wi-Fi): yes
+  Phone on a network that blocks UDP: yes
+```
+
+It opens the port, asks the STUN servers what they see, and asks the router for a one-minute
+mapping that it removes again. `--json` prints the raw report. NAT words: `open` (a public
+address or a forwarded port), `easy` (the same public port towards everyone: reachable once
+both sides have sent), `hard` (a new public port per destination: only a forwarded port or IPv6
+helps). If the router's own address is not public, the provider runs a second NAT and a forward
+on your router does not reach the internet; the doctor says so.
+
+### How often it works: `carterkit direct stats`
+
+The hub logs the outcome of every session (connected or failed, the candidate pair, the reason;
+no peer, address or SDP) to `~/.carter/direct/stats.jsonl`. `carterkit direct stats` prints the
+hit rate. Set `CARTERKIT_DIRECT_STATS=off` to log nothing, or to a path to log elsewhere.
+
+### What the phone is told
+
+`direct_hello` and every `direct_answer` carry what kind of network the hub is on, never its
+address: `{ "ipv6": false, "mapped": "upnp", "tcp": true, "nat": "open" }` (`net` in the hello,
+`hubNet` in the answer). `hub.direct_net` holds the sidecar's full report. A session that fails
+carries a reason in `hub.direct_sessions`: `checks_timed_out` (both sides had addresses and no
+pair worked) or `no_remote_candidates`.
+
+### When it still cannot connect
+
+A hub whose provider runs a second NAT with no IPv6, reached from a phone behind a strict NAT,
+or a network that only lets traffic out to known sites: no direct path exists. The app shows:
 
 > **Can't connect from this network**
-> This network blocks direct connections. It works on home Wi-Fi and most mobile
-> networks. Support for networks like this is coming.
 
-Everything that does not need the direct link keeps working over the relay. Candidates
-are gathered before the offer is sent (no trickle ICE): up to 2.0 s on the phone and
-1.5 s on the hub. Switching between Wi-Fi and cellular restarts ICE in the same session.
+Everything that needs no media path keeps working over the relay: values, buttons, titles, the
+queue, a small cover thumbnail. A music layout can still be a remote for the hub's own
+speakers, and URL sources still play ([hub-audio.md](hub-audio.md)). Candidates are gathered
+before the offer is sent (no trickle ICE): up to 2.0 s on the phone and 1.5 s on the hub.
 
 ## Lifecycle
 
