@@ -267,6 +267,7 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio):
     async def close(self) -> None:
         await self.surfaces.stop_live()
         await self._direct_stop()
+        await self._audio_stop()
         await self.client.close()
         if self._relay is not None:
             await self._relay.stop()

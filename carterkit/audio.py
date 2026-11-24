@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import ipaddress
+import time
 import wave
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -225,8 +226,17 @@ class AudioServer:
     """The queue and its state, and the handlers for `audio_command`, `audio_read` and
     `audio_live`. One queue shared by every phone: state changes are broadcast."""
 
-    def __init__(self, hub, library: Library):
+    def __init__(self, hub, library: Library, output="auto"):
         self.hub, self.library = hub, library
+        # Hub-side playback (the phone as a remote): a system player, or None when there is none.
+        if output == "auto":
+            from .audio_player import find_player
+            output = find_player()
+        self.player = output or None
+        self.output, self.volume = "phone", 1.0          # where sound comes out; hub volume 0-1
+        self.clock, self._since, self._loaded = time.monotonic, 0.0, None
+        if self.player is not None:
+            self.player.on_end = self._hub_track_ended
         self.order = list(range(len(library.tracks)))    # queue order (shuffle reorders it)
         self.cursor, self.state, self.position, self.rev = 0, "paused", 0.0, 0
         self.shuffle, self.repeat, self.liked = False, "off", {}
@@ -245,14 +255,29 @@ class AudioServer:
         return 0 if self.repeat == "all" else None
 
     def capabilities(self) -> list:
-        return list(VERBS)
+        return list(VERBS) + (["remote", "volume"] if self.player is not None else [])
+
+    def _on_hub(self) -> bool:
+        return self.output == "hub" and self.player is not None
+
+    def current_position(self) -> float:
+        """Seconds into the track. While the hub itself plays, the clock moves it on."""
+        if self._on_hub() and self.state == "playing" and self._loaded is not None:
+            return self.position + (self.clock() - self._since)
+        return self.position
 
     def audio_state(self) -> dict:
         cur = self._track()
         nxt = self._next_cursor()
         item = cur.item if cur else None
+        out = {"where": self.output if self.player is not None else "phone",
+               "available": self.player is not None,
+               "player": getattr(self.player, "name", None) if self.player is not None else None,
+               "volume": self.volume if self.player is not None else None}
         return {"msg_type": "audio_state", "rev": self.rev,
-                "state": self.state if item else "stopped", "position": self.position,
+                "state": self.state if item else "stopped",
+                "position": self.current_position(), "at": int(time.time() * 1000),
+                "output": out,
                 "item": item, "next": self._track(nxt).item if nxt is not None else None,
                 "capabilities": self.capabilities(), "shuffle": self.shuffle,
                 "repeat": self.repeat, "liked": self.liked.get(item["id"]) if item else None,
@@ -299,9 +324,15 @@ class AudioServer:
         """`audio_command`. Only `hello` has a reply (the current `audio_state`)."""
         verb, value = data.get("verb"), data.get("value")
         if verb == "hello":
+            if data.get("mode") == "remote" and self.player is not None and self.output != "hub":
+                self.output = "hub"         # a layout in mode: remote; nothing sounds until play
+                self.rev += 1
             await self._say("queue", self.queue())
             return self.audio_state()
         cur = self._track()
+        self.position = self.current_position()         # freeze the clock, then apply the verb
+        self._since = self.clock()
+        before = (cur.item["id"] if cur else None, self.state)
         if verb in ("play", "pause"):
             self.state = "playing" if verb == "play" else "paused"
         elif verb == "toggle":
@@ -337,10 +368,58 @@ class AudioServer:
             want = verb == "like"
             key = cur.item["id"]
             self.liked[key] = None if self.liked.get(key) is want else want
+        elif verb == "volume":
+            self.volume = min(1.0, max(0.0, _num(value, self.volume)))
+        elif verb in ("mode", "output", "remote", "listen"):
+            want_hub = verb == "remote" or value in ("remote", "hub")
+            if want_hub and self.player is None:
+                return None                 # no player on this hub: the state already says so
+            if not want_hub and self.output == "hub" and self.state == "playing":
+                self.state = "paused"       # the hub goes quiet; the phone decides when it plays
+            self.output = "hub" if want_hub else "phone"
         else:
             return None
+        await self._drive_player(verb, before)
         await self.changed()
         return None
+
+    async def _drive_player(self, verb: str, before: tuple) -> None:
+        """Make the hub's own player match the state. Only when the output is the hub: with the
+        output on the phone the hub makes no sound, whatever the commands are."""
+        p = self.player
+        if p is None:
+            return
+        cur = self._track()
+        cur_id = cur.item["id"] if cur else None
+        if self.output != "hub" or cur is None or self.state == "stopped":
+            if self._loaded is not None or (verb in ("mode", "output", "listen") and before[1] == "playing"):
+                await p.stop()
+            self._loaded = None
+            return
+        if self.state == "paused":
+            if self._loaded == cur_id:
+                if before[1] == "playing":
+                    await p.pause()
+                elif verb in ("seek", "skip"):
+                    await p.seek(self.position)
+            elif self._loaded is not None:  # paused on another track: load it on the next play
+                await p.stop()
+                self._loaded = None
+            return
+        if self._loaded != cur_id or verb in ("next", "previous", "advanced"):
+            await p.play(cur.url or cur.path, self.position, self.volume)
+            self._loaded = cur_id
+        elif before[1] != "playing":
+            await p.resume()
+        elif verb in ("seek", "skip"):
+            await p.seek(self.position)
+        elif verb == "volume":
+            await p.set_volume(self.volume)
+
+    async def _hub_track_ended(self) -> None:
+        """The hub's player reached the end of the track: move on, as a phone's `advanced` does."""
+        if self._on_hub() and self.state == "playing":
+            await self.command({"verb": "advanced"})
 
     def _set_shuffle(self, on: bool) -> None:
         import random
@@ -416,13 +495,18 @@ def _int(v, default: int) -> int:
 class HubAudio:
     """Mixin for Hub: `audio()`."""
 
-    def audio(self, folder=None, *, library: Library | None = None) -> AudioServer:
+    def audio(self, folder=None, *, library: Library | None = None,
+              output="auto") -> AudioServer:
         """Serve a folder of audio files to the app's player (the layout's `audio` block names
-        this hub). Sync; safe before the hub runs. Returns the server (queue, state)."""
+        this hub). Sync; safe before the hub runs. Returns the server (queue, state).
+
+        `output`: the hub's own sound output, for the phone as a remote. "auto" uses mpv or
+        ffplay when the machine has one (see carterkit.audio_player); None turns it off. The hub
+        plays nothing by itself: only after a phone selects it (`mode: remote`)."""
         lib = library if library is not None else Library.from_folder(folder)
         server = self.__dict__.get("_audio_server")
         if server is None:
-            server = self._audio_server = AudioServer(self, lib)
+            server = self._audio_server = AudioServer(self, lib, output)
             self.on("audio_command", lambda d: server.command(d))
             self.on("audio_read", lambda d: server.read(d))
             self.on("audio_live", lambda d: server.live(d))
@@ -469,3 +553,10 @@ class LiveFeed:
             size += len(data)
             seq += 1
         return out
+
+    async def _audio_stop(self) -> None:
+        """Hub.close(): the hub's own player stops with the hub (no sound left behind)."""
+        server = self.__dict__.get("_audio_server")
+        if server is not None and server.player is not None:
+            server._loaded = None
+            await server.player.stop()
