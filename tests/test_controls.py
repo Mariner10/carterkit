@@ -53,3 +53,34 @@ def test_built_controls_validate_clean():
     b.add_control(build.button(id="go", label="Go"))
     errs = [f for f in carterkit.validate_layout(b.layout) if f["severity"] == "error"]
     assert errs == [], errs
+
+
+# kit-newctl, aif-8jdd6.2: a field its doc files under a group (`group: pinboardConfig`) is read by the app only
+# inside that object. Passed as a plain keyword it was written at the top level, where the app ignores it: a pin
+# board built with items=[...] showed no items, and validate_layout said nothing.
+def test_a_grouped_field_passed_flat_lands_in_its_group():
+    pin = build.pinboard(id="plan", surfaceAspect=2.0, paletteLabel="Devices", items=[{"id": "lamp", "label": "Lamp"}])
+    assert pin["pinboardConfig"] == {"surfaceAspect": 2.0, "paletteLabel": "Devices",
+                                     "items": [{"id": "lamp", "label": "Lamp"}]}
+    assert not {"surfaceAspect", "paletteLabel", "items"} & set(pin)
+    assert pin["type"] == "pinboard" and pin["id"] == "plan"
+
+
+def test_the_group_object_given_whole_wins_over_a_flat_keyword():
+    pin = build.pinboard(id="plan", surfaceAspect=2.0, pinboardConfig={"surfaceAspect": 1.6, "hidePalette": True})
+    assert pin["pinboardConfig"] == {"surfaceAspect": 1.6, "hidePalette": True}
+    assert "surfaceAspect" not in pin
+
+
+def test_top_level_fields_and_unknown_props_stay_where_they_are():
+    pin = build.pinboard(id="plan", label="Home", controlHeight=560, somethingNew=1)
+    assert pin["label"] == "Home" and pin["controlHeight"] == 560 and pin["somethingNew"] == 1
+    assert "pinboardConfig" not in pin
+
+
+def test_the_layout_builder_folds_grouped_fields_too():
+    from carterkit import Layout
+    ui = Layout("t")
+    ui.sortboard("board", columns=3, items=[{"id": "a", "label": "A"}])
+    board = ui.layout["tabs"][0]["children"][0]
+    assert board["sortboardConfig"]["columns"] == 3 and "columns" not in board

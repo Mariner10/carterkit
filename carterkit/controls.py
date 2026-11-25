@@ -53,7 +53,31 @@ def control(type: str, *, id: str, position=None, span=None, **props) -> dict:
         out["position"] = list(position)
     if span is not None:
         out["span"] = list(span)
-    out.update(props)
+    out.update(_grouped(spec, props))
+    return out
+
+
+def _grouped(spec: dict, props: dict) -> dict:
+    """`props` with each field its doc files under a group moved into that object.
+
+    The app reads a grouped field (`group: pinboardConfig` in the doc) only inside its object; written at the top
+    level it is ignored without a word. So `build.pinboard(items=[...])` writes `pinboardConfig.items`. The group
+    object given whole wins over a flat keyword of the same name; a field of an array element (`group:
+    data.series`) and a name the doc does not know stay where they are.
+    """
+    top = {f["name"] for f in spec.get("fields", []) if not f.get("group")}
+    group_of = {f["name"]: f["group"] for f in spec.get("fields", [])
+                if f.get("group") and "." not in f["group"] and f["name"] not in top}
+    out: dict = {}
+    folded: dict[str, dict] = {}
+    for key, val in props.items():
+        group = group_of.get(key)
+        if group is None or (group in props and not isinstance(props[group], dict)):
+            out[key] = val
+        else:
+            folded.setdefault(group, {})[key] = val
+    for group, fields in folded.items():
+        out[group] = {**fields, **(props.get(group) or {})}
     return out
 
 

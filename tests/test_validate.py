@@ -719,3 +719,19 @@ def test_player_action_and_sync_need_known_names():
     findings = validate.validate_layout(layout, CAT)
     assert any(f["kind"] == "bad_action" and f["severity"] == "error" for f in findings)
     assert any(f["kind"] == "bad_sync" for f in findings)
+
+
+# kit-newctl, aif-8jdd6.2: a grouped field written at the top level of a control is ignored by the app (it reads
+# `pinboardConfig.items`, never `items`), and the lint said nothing: the board came up empty with a clean report.
+def test_a_grouped_field_at_the_top_level_is_flagged():
+    layout = _layout([{"type": "pinboard", "id": "plan", "position": [0, 0], "span": [4, 4],
+                       "items": [{"id": "lamp", "label": "Lamp"}], "surfaceAspect": 2}])
+    findings = [f for f in validate.validate_layout(layout, CAT) if f["kind"] == "misplaced_field"]
+    assert len(findings) == 2 and all(f["severity"] == "warn" for f in findings)
+    assert any("items" in f["detail"] and "pinboardConfig" in f["detail"] for f in findings)
+
+
+def test_a_grouped_field_inside_its_group_is_clean():
+    layout = _layout([{"type": "pinboard", "id": "plan", "position": [0, 0], "span": [4, 4],
+                       "pinboardConfig": {"items": [{"id": "lamp", "label": "Lamp"}], "surfaceAspect": 2}}])
+    assert [f for f in validate.validate_layout(layout, CAT) if f["kind"] == "misplaced_field"] == []
