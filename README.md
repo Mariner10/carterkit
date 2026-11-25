@@ -227,6 +227,8 @@ Author the rest of the app's surface from Python too:
 
 ```python
 ui.publisher("heading", interval=0.25)                     # stream a sensor to a hub/server
+ui.background("sensors.device", hub="home", event="vitals",  # keep sending while the app is behind
+              interval=60)                                   # (background.md; the person allows it once)
 ui.alert(event="broadcast", value_path="temp", operator="gt", value=30,
          title="Too hot", body="Greenhouse over 30°C")     # relay-watcher push rule
 ui.glance(hero="temp", slots=["fan"], live_activity=True)  # widgets / island / Control Center
