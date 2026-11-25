@@ -84,3 +84,54 @@ def test_the_layout_builder_folds_grouped_fields_too():
     ui.sortboard("board", columns=3, items=[{"id": "a", "label": "A"}])
     board = ui.layout["tabs"][0]["children"][0]
     assert board["sortboardConfig"]["columns"] == 3 and "columns" not in board
+
+
+# kit-hub, aif-ztou6 (kit-lead's job 3, re-vendored at CAR-TER 8d97a6f07): proven against the vendored docs
+# for every kind, not only the pin and sort boards. Each field a doc files under a group object
+# (`group: pinboardConfig`) is decoded by the app only inside that object (CAR-TER PinboardConfig.swift
+# and SortboardConfig.swift hold items, events, background, zones, columns and the palette fields; the
+# control itself has none of them), so both builders must write it there.
+def _grouped_fields():
+    """(kind, field, group, a value the builder accepts) for every grouped doc field."""
+    from carterkit.controls import _catalog
+    for kind, spec in sorted(_catalog().items()):
+        top = {f["name"] for f in spec.get("fields", []) if not f.get("group")}
+        for f in spec.get("fields", []):
+            group = f.get("group")
+            if group and "." not in group and f["name"] not in top and f["name"] != group:
+                yield kind, f["name"], group, (f["values"][0] if f.get("values") else "SENTINEL")
+
+
+def test_every_grouped_doc_field_lands_in_its_group_from_both_builders():
+    from carterkit import Layout
+    from carterkit.controls import control
+    fields = list(_grouped_fields())
+    kinds = {k for k, _, _, _ in fields}
+    assert {"pinboard", "sortboard"} <= kinds and len(fields) > 20
+    wrong = []
+    for kind, name, group, value in fields:
+        made = control(kind, id="c", **{name: value})
+        if made.get(group, {}).get(name) != value or name in made:
+            wrong.append(f"build {kind}.{name}")
+    for kind in sorted({"pinboard", "sortboard"}):
+        given = {n: v for k, n, _, v in fields if k == kind}
+        ui = Layout("t", cols=4, rows=8)
+        getattr(ui, kind)("c", **given)
+        made = ui.layout["tabs"][0]["children"][0]
+        group = f"{kind}Config"
+        for n, v in given.items():
+            if made.get(group, {}).get(n) != v or n in made:
+                wrong.append(f"ui {kind}.{n}")
+    assert not wrong, wrong
+
+
+def test_pin_and_sort_board_groups_match_the_app_models():
+    """The fields the app's config models decode (CAR-TER 8d97a6f07); a re-vendor that moves one fails here."""
+    want = {"pinboard": {"items", "background", "surfaceAspect", "searchable", "paletteLabel", "hidePalette", "events"},
+            "sortboard": {"items", "zones", "searchable", "paletteLabel", "hidePalette", "columns", "events"}}
+    got: dict = {}
+    for kind, name, group, _ in _grouped_fields():
+        if kind in want:
+            assert group == f"{kind}Config", (kind, name, group)
+            got.setdefault(kind, set()).add(name)
+    assert got == want
