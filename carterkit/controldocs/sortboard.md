@@ -232,7 +232,9 @@ the tokens are sent as a flat object.
 | `place` | An item is dropped into a zone | `{ "item", "from", "to", "index" }` |
 | `layout` | The board settles after a drop | `{ "zones": { zoneId: [itemId…] }, "changed": {…} }` |
 
-`from`/`to` are zone ids; the reserved id `"palette"` is the option area.
+`from`/`to` are zone ids; the reserved id `"palette"` is the option area. An item filed under a zone id the board
+does not have (in its own `zone`, or in a state the hub sends) is shown in the option area, and item ids the
+board does not have are ignored.
 
 ## Accessibility
 

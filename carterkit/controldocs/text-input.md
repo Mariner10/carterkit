@@ -285,7 +285,7 @@ Keyboard behaviour, tuned for command entry:
 
 ### Device name field
 
-Shows a pre-filled value (`defaultValue`), an icon and a placeholder; pressing return broadcasts the typed text through `{{value}}`.
+Shows `defaultValue`, an icon and a placeholder: the field starts filled in, and pressing return sends the typed text. The action carries it as `{{value}}`.
 
 ```json
 {

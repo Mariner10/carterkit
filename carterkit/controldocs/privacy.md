@@ -43,7 +43,7 @@ The app does **not** send a user ID, device ID, advertising ID, push token, acco
 
 If you purchase **Connect+** and connect through our hosted relay (`connect.carterbeaudoin.net`) to receive push notifications, our relay stores the minimum needed to deliver those notifications:
 
-- An **anonymous account identifier** that scopes your data and is not linked to your name or email.
+- An **account identifier** made from your App Store purchase (a one-way hash of its transaction number) that scopes your data. It identifies your subscription, not you: it is not linked to your name or email.
 - Your device's **Apple Push Notification token**, so alerts can be delivered to your device.
 - The **alert rules** you configure (the conditions that trigger a notification).
 
@@ -64,7 +64,7 @@ When you share a layout as a Room or join one, the layout and its control change
 
 ## Direct link (hub video and audio)
 
-A video control or hub audio can use a direct link: the stream goes straight between your hub and your phone, encrypted, and not through our servers. To find a path between them, your phone and your hub ask a public STUN server (Cloudflare's or Google's) for their own network address, so that server sees your IP address. The link is set up through your Room.
+A video control or hub audio uses a direct link, or your own local network: the stream goes straight between your hub and your phone, encrypted, and not through our servers. Video and audio never pass through the Connect+ relay; only small messages (what is playing, play and pause, a small cover thumbnail) do, handled like every other message of your layout. To find a path between them, your phone and your hub ask a public STUN server (Cloudflare's or Google's) for their own network address, so that server sees your IP address. The link is set up through your Room.
 
 ## Feedback
 
@@ -77,7 +77,7 @@ If you send feedback from the app, we receive your message, the app and iOS vers
 
 ## Data retention and deletion
 
-- Local data is removed when you delete the app from your device.
+- Local data is removed when you delete the app from your device, except the small items the app keeps in the iOS Keychain on that device (sign-in credentials and the secrets your layouts use): iOS can keep those after the app is deleted, and they are never copied to iCloud. A backup copy you saved somewhere else (Save a copy) stays where you saved it.
 - Your AI connector copy stays until you delete it (Delete my cloud copy on the AI page in Settings); deleting it disconnects every AI. Wireframe links expire after 7 days and the service log after 90 days.
 - Connect+ data (account identifier, push token, alert rules) is retained while your subscription is active and removed within a reasonable period after you cancel and stop using the relay. To request deletion, contact us at the address below.
 

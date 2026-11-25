@@ -7,7 +7,7 @@ depth: complete
 fields:
   - name: liveActivity
     type: bool
-    description: Glance field. Start a Live Activity while the layout is connected (default false; the island is prime space, so it is opt-in). live.activity.start can start it instead
+    description: Glance field. Start a Live Activity while the layout is connected (default false; the island is prime space, so it is opt-in). live.activity.start chooses when it starts, once this is true
     summary: Turn on the Dynamic Island
     does: Starts a Live Activity in the Dynamic Island and Lock Screen while the layout is connected; off by default.
   - name: compactLeading
@@ -69,11 +69,12 @@ fields:
     step: 1
   - name: live.activity.priority
     type: enum
+    deprecated: next
     values: [immediate, opportunistic]
-    description: Push priority; immediate is budgeted by iOS
-    summary: How urgently updates are pushed
-    does: Chooses whether relay pushes ask iOS to deliver immediately or when convenient.
-    valueHelp: {"immediate": "delivered right away but counted against an iOS budget", "opportunistic": "delivered when iOS finds it convenient, which can lag"}
+    description: Not shipped. Read and ignored
+    summary: Not used
+    does: Nothing yet; it is read and ignored.
+    valueHelp: {"immediate": "accepted and ignored", "opportunistic": "accepted and ignored"}
   - name: live.activity.start
     type: enum
     values: [onConnect, remote, never]
@@ -88,7 +89,7 @@ fields:
     description: How widgets refresh (see [[widgets]])
     summary: How widgets update
     does: Chooses how home screen widgets get fresh data.
-    valueHelp: {"push": "the relay pushes widgets when data changes", "pull": "widgets fetch new data on a timer", "app": "widgets only change when the app updates them"}
+    valueHelp: {"push": "the relay pushes widgets when data changes (iOS 26; earlier iOS refreshes when the app or hub updates them)", "pull": "widgets fetch new data on a timer", "app": "widgets only change when the app updates them"}
   - name: live.widgets.pullEvery
     type: number
     description: Seconds between widget pulls in pull mode (floor 300)
@@ -117,7 +118,7 @@ fields:
     description: Also wake the app with a silent push on relay updates; heavily throttled by iOS, off by default
     summary: Also wake the app quietly
     does: When on, relay updates also send a silent push that wakes the app in the background; iOS throttles it heavily.
-constraints: {"surface":"live-activity","requires":"liveActivity true, or live.activity.start other than never","limits":{"stateBytesPerUpdate":4096,"maxSessionHours":8,"expandedBottomMaxRows":2},"island":{"compactLeading":{"maxTiles":1},"compactTrailing":{"maxTiles":1},"minimal":{"maxTiles":1},"expanded":{"leading":{"maxTiles":1},"trailing":{"maxTiles":1},"center":{"maxTiles":1},"bottom":{"maxRows":2,"maxTiles":null}},"regionAcceptsScene":["expanded.leading","expanded.trailing","expanded.center","expanded.bottom"],"keyline":["accent","#RRGGBB","none"],"interactiveTiles":["toggle","button","step"],"interactiveFits":"about two in expanded.bottom","allowedTiles":["value","gauge","ring","bar","light","sparkline","text","icon","spacer","timer","freshness","toggle","button","step","open"],"compactRecommendedTiles":["value","gauge","ring","light","icon","text","timer","freshness"],"motion":["numericText roll","symbol effect on change","add/remove transition","self-ticking timer and ring"]},"liveness":{"tiers":["realtime","fresh","periodic","manual"],"defaultTier":"fresh","floors":{"activityCadenceSeconds":1,"activityRemoteCadenceSeconds":2,"widgetReloadSpacingSeconds":60,"widgetPullEverySeconds":300,"staleSeconds":30},"activity":{"start":["onConnect","remote","never"],"priority":["immediate","opportunistic"],"staleDefaultSeconds":120},"widgetsRefresh":["push","pull","app"],"controlsRefresh":["push","app"],"tierTable":{"realtime":{"activity":"1 s in app, 2 s remote, immediate","widgets":"pushed on change, at least 60 s apart","controls":"pushed on change","cost":"burns Live Activity and widget budgets"},"fresh":{"activity":"1 s in app, 5 s remote, immediate","widgets":"pushed on change, at least 5 min apart","controls":"pushed on change","cost":"safe indefinitely"},"periodic":{"activity":"1 s in app, 30 s remote, opportunistic","widgets":"pulled every pullEvery (15 min)","controls":"pulled on system reload","cost":"near zero"},"manual":{"activity":"app-driven only","widgets":"app-driven only","controls":"app-driven only","cost":"the v1 behaviour"}}}}
+constraints: {"surface":"live-activity","requires":"liveActivity true","limits":{"stateBytesPerUpdate":4096,"maxSessionHours":8,"expandedBottomMaxRows":2},"island":{"compactLeading":{"maxTiles":1},"compactTrailing":{"maxTiles":1},"minimal":{"maxTiles":1},"expanded":{"leading":{"maxTiles":1},"trailing":{"maxTiles":1},"center":{"maxTiles":1},"bottom":{"maxRows":2,"maxTiles":null}},"regionAcceptsScene":["expanded.leading","expanded.trailing","expanded.center","expanded.bottom"],"keyline":["accent","#RRGGBB","none"],"interactiveTiles":["toggle","button","step"],"interactiveFits":"about two in expanded.bottom","allowedTiles":["value","gauge","ring","bar","light","sparkline","text","icon","spacer","timer","freshness","toggle","button","step","open"],"compactRecommendedTiles":["value","gauge","ring","light","icon","text","timer","freshness"],"motion":["numericText roll","symbol effect on change","add/remove transition","self-ticking timer and ring"]},"liveness":{"tiers":["realtime","fresh","periodic","manual"],"defaultTier":"fresh","floors":{"activityCadenceSeconds":1,"activityRemoteCadenceSeconds":2,"widgetReloadSpacingSeconds":60,"widgetPullEverySeconds":300,"staleSeconds":30},"activity":{"start":["onConnect","remote","never"],"priority":["immediate","opportunistic"],"staleDefaultSeconds":120},"widgetsRefresh":["push","pull","app"],"controlsRefresh":["push","app"],"tierTable":{"realtime":{"activity":"1 s in app, 2 s remote, immediate","widgets":"pushed on change, at least 60 s apart","controls":"pushed on change","cost":"burns Live Activity and widget budgets"},"fresh":{"activity":"1 s in app, 5 s remote, immediate","widgets":"pushed on change, at least 5 min apart","controls":"pushed on change","cost":"safe indefinitely"},"periodic":{"activity":"1 s in app, 30 s remote, opportunistic","widgets":"pulled every pullEvery (15 min)","controls":"pulled on system reload","cost":"near zero"},"manual":{"activity":"app-driven only","widgets":"app-driven only","controls":"app-driven only","cost":"the v1 behaviour"}}}}
 ---
 
 The **Live Activity** is the glance block's most visible surface: the Dynamic Island
@@ -133,10 +134,10 @@ app is closed or force-quit.
 
 | Region | Takes | Default |
 |---|---|---|
-| `compactLeading` | exactly one tile | layout icon, bounces on update |
-| `compactTrailing` | exactly one tile | hero value, ring or dot |
-| `minimal` | exactly one tile | freshness ring around the connection dot |
-| `expanded.leading` / `.trailing` / `.center` | one tile (a scene is accepted but the sides are narrow) | icon + title / freshness / the LIVE session clock |
+| `compactLeading` | exactly one tile | layout icon |
+| `compactTrailing` | exactly one tile | hero value or ring |
+| `minimal` | exactly one tile | freshness ring around the layout icon |
+| `expanded.leading` / `.trailing` / `.center` | one tile (a scene is accepted but the sides are narrow) | icon + title / freshness / empty |
 | `expanded.bottom` | a scene | hero + slot chips + hero sparkline + two controls |
 
 The compact regions are a few points wide (the trailing one about 56 pt): use a
@@ -147,6 +148,14 @@ clips. Interactive tiles fit about two in the bottom region.
 Hard limits from iOS: 4 KB of state per update, 8 hours maximum per session, and the
 user can turn Live Activities off per app. Custom `withAnimation` is ignored; use the
 tile `effect` and `transition` fields and the self-ticking `timer` and `ring`.
+
+After 8 hours iOS ends the activity and CAR-TER does not start another on its own: the
+island and banner go away until the layout next connects (or the hub starts one).
+
+## Not shipped
+
+- `live.activity.priority` (immediate / opportunistic) and `live.backgroundSilentPush` are read
+  and ignored.
 
 ## Liveness
 
@@ -223,7 +232,7 @@ A hub starts the activity by push-to-start; cadence is set explicitly.
   "liveActivity": true,
   "live": {
     "tier": "realtime",
-    "activity": { "cadence": 1, "remoteCadence": 2, "stale": 60, "priority": "immediate", "start": "remote" },
+    "activity": { "cadence": 1, "remoteCadence": 2, "stale": 60, "start": "remote" },
     "background": { "silentPush": false }
   },
   "island": {

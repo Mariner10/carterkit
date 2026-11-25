@@ -126,7 +126,7 @@ colorSlots:
     default: primary
     since: "2.0.1"
     summary: The color of the card symbols
-    does: Colors the symbol a card shows when it has no live example; until the layout picks a color it follows the primary role.
+    does: Colors the symbol each card shows; until the layout picks a color it follows the primary role.
   - slot: text
     default: neutral
     since: "2.0.1"
@@ -137,9 +137,9 @@ colorSlots:
 Cards run on the shared list engine ([[list]]); Table and Cards are two entries over one engine. Feed them `{nodes}` (the docs browser adapter), static rows, a store, or hub pages (`paging`, `@hub.pages`).
 
 A searchable, scrollable browser that renders the same node data as the [[graph]]
-control as a list of cards grouped by category. Each card shows a live example of
-the control on the left with its name and summary; tapping a card opens the
-control's documentation. Reads the same synced `GraphData` value as `graph` and
+control as a list of cards grouped by category. Each card shows the node's
+symbol with its name and summary (no live example of the control is drawn); tapping a card opens the
+control's documentation, or sends the list's own action when it has one. Reads the same synced `GraphData` value as `graph` and
 uses only the `nodes` (edges are ignored).
 
 ## Fields

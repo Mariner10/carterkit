@@ -33,7 +33,7 @@ states:
     says: Scanning, the camera picture with a LIVE chip, the torch and stop buttons and the last thing it read.
   - state: denied
     by: {"phase": "denied"}
-    says: The app may not use the camera, so the control says so and points to Settings.
+    says: The app may not use the camera, so the control says so with an Open Settings button; where Screen Time or a profile forbids the camera it says Camera access is restricted on this device, with no button.
     shows: Camera access is off. Enable it in Settings to scan.
   - state: unavailable
     by: {"phase": "unavailable"}
@@ -244,7 +244,7 @@ A live camera cell **(Pro)** that scans QR codes, barcodes, and printed text the
 
 ## Privacy model
 
-The camera **never starts on its own**. It renders as a "Tap to Start" card; only a tap on the control opens the viewfinder, a red **LIVE** chip shows the whole time it runs, and it stops automatically the moment the app leaves the foreground or the control scrolls off screen. A pushed or synced layout cannot turn the camera on remotely.
+The camera **never starts on its own**. It renders as a "Tap to Start" card; only a tap on the control opens the viewfinder, a red **LIVE** chip shows the whole time it runs, and it stops automatically the moment the app leaves the foreground, the control scrolls off screen or another layout is shown; the torch goes off with it. A pushed or synced layout cannot turn the camera on remotely.
 
 ## Relevant Fields
 Inherits all [[shared-properties]]. Key fields:
@@ -278,6 +278,7 @@ The control's stored value is the last scanned string, so [[visibility]] conditi
 ## Examples
 
 ### Live QR intake — the moment a code is seen, it's on the mesh
+The camera reads QR codes and barcodes as they appear and sends each one to your hub at once.
 ```json
 {
   "type": "camera",
@@ -298,6 +299,7 @@ The control's stored value is the last scanned string, so [[visibility]] conditi
 ```
 
 ### Live text capture (OCR), send only what the user taps
+The camera reads printed text live, highlights what it finds, and sends a line to your hub only when you tap it.
 ```json
 {
   "type": "camera",
@@ -317,6 +319,7 @@ The control's stored value is the last scanned string, so [[visibility]] conditi
 ```
 
 ### Snapshot to a hub dashboard
+Each snapshot the camera takes is sent to your hub as a photo a dashboard there can show.
 ```json
 {
   "type": "camera",

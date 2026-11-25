@@ -2265,8 +2265,8 @@ class ScopeControls:
         wheelEnds: Literal['stop', 'soft', 'wrap'] | None = None,
         wheelFace: Literal['ridges', 'numbers', 'both'] | None = None,
         wheelTravel: _Num | None = None,
-        wheelNumberStyle: Literal['printed', 'engraved', 'lit'] | None = None,
         wheelFinish: Literal['ribbed', 'knurled', 'glass'] | None = None,
+        wheelNumberStyle: Literal['printed', 'engraved', 'lit'] | None = None,
         wheelIndex: Literal['notch', 'line', 'window'] | None = None,
         wheelWidth: _Num | None = None,
         wheelSpacing: _Num | None = None,
@@ -2284,7 +2284,7 @@ class ScopeControls:
             max (number, default 100): Maximum value. Does: Sets the value at the right end (or arc end) of the slider, in the slider's own units.
             step (number, default 1): Detent spacing measured from min; zero or negative allows continuous values. Does: Makes the handle snap to values spaced this far apart from the lowest value; 0 or less slides smoothly.
             continuous (bool, default true): Send actions while dragging; false previews locally and sends once on release. Does: On, the new value is sent throughout the drag; off, it is sent once when you lift your finger.
-            hideValue (bool, default false): Hide numeric readouts in every slider style; keep the label and interaction. Does: Removes the number readout from the header and the radial center; the title and dragging still work.
+            hideValue (bool, default false): Hide the value readout in every slider style; keep the label and interaction (a wheel keeps the numbers printed on its face, which wheelFace sets). Does: Removes the number readout from the header and the radial center; the title and dragging still work.
             label (string): Header label. Does: Writes this text in the header above the slider.
             defaultValue (number): Initial value. Does: Places the handle at this value (within lowest to highest) when the layout first appears.
             tint (color, default #667eea): Track fill color. Does: Colors the filled portion of the track or arc with this color.
@@ -2306,8 +2306,8 @@ class ScopeControls:
             wheelEnds (enum, default stop): What a wheel does at its lowest and highest value. Does: Stops the wheel dead with one bump, lets it stretch a little and spring back, or lets it turn endlessly so the highest value meets the lowest. Values: stop = a hard stop with one firm bump, soft = stretches past the end, then springs back, wrap = endless; turning past the highest value comes round to the lowest.
             wheelFace (enum, default both): What is on the wheel's surface. Does: Covers the wheel in ridges, prints its values on a plain drum that rolls toward you, or prints the values on the ridged surface itself. Values: ridges = a ridged wheel with no numbers, numbers = a plain drum of values that grow as they reach the middle and fade as they turn away, both = the values printed on the ridged wheel, rolling with it.
             wheelTravel (number): Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel). Does: Sets how many points of dragging take a smooth wheel from its lowest to its highest value, from 60 to 4000; on a stepped wheel set the line spacing instead.
-            wheelNumberStyle (enum, default printed): How the numbers on a wheel are made. Does: Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing. Values: printed = flat, high-contrast paint in the text color, engraved = cut into the surface, dark on a pale wheel and pale on a dark one, lit = glowing in the fill color, brightest at the mark.
             wheelFinish (enum, default ribbed): The surface of a wheel. Does: Gives the wheel straight ribs, a cross-cut diamond knurl, or a smooth glass bar with hairline marks and a glowing step. Values: ribbed = straight ribs across the wheel, knurled = a cross-cut diamond grip, glass = a smooth glass bar with hairline marks; the current step glows.
+            wheelNumberStyle (enum, default printed): How the numbers on a wheel are made. Does: Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing. Values: printed = flat, high-contrast paint in the text color, engraved = cut into the surface, dark on a pale wheel and pale on a dark one, lit = glowing in the fill color, brightest at the mark.
             wheelIndex (enum, default notch): The mark a wheel's value is read at. Does: Marks the middle of the wheel, where its value is read, with a notch on each side, a line across it, or a framed window. Values: notch = a small notch either side of the wheel, line = a thin line in from both rims, broken around the number, window = a framed window that shows the value.
             wheelWidth (number): How wide the wheel is across its travel, from 24 to 120 points; left out, it takes what the cell allows, up to 72. Does: Sets the wheel's width across its travel from 24 to 120 points, never wider than its cell.
             wheelSpacing (number): Points between adjacent steps of a wheel at its middle, from 4 to 80; times the number of steps, this is how far you drag to cross the range. Does: Sets the distance between the wheel's lines from 4 to 80 points: wider means fewer lines on screen and more finger travel for each step.
@@ -2318,7 +2318,7 @@ class ScopeControls:
         Example:
             ui.slider('seek', position=[0, 0], label='Playback', min=0, max=300, step=1, style='scrubber', formatValue='time', continuous=False)
         """
-        return self._ctl("slider", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, wheelClick=wheelClick, wheelMagnet=wheelMagnet, wheelWeight=wheelWeight, wheelEnds=wheelEnds, wheelFace=wheelFace, wheelTravel=wheelTravel, wheelNumberStyle=wheelNumberStyle, wheelFinish=wheelFinish, wheelIndex=wheelIndex, wheelWidth=wheelWidth, wheelSpacing=wheelSpacing, wheelFine=wheelFine, wheelFineStep=wheelFineStep, confirm=confirm), props)
+        return self._ctl("slider", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, wheelClick=wheelClick, wheelMagnet=wheelMagnet, wheelWeight=wheelWeight, wheelEnds=wheelEnds, wheelFace=wheelFace, wheelTravel=wheelTravel, wheelFinish=wheelFinish, wheelNumberStyle=wheelNumberStyle, wheelIndex=wheelIndex, wheelWidth=wheelWidth, wheelSpacing=wheelSpacing, wheelFine=wheelFine, wheelFineStep=wheelFineStep, confirm=confirm), props)
 
     def sortboard(
         self, id: str | None = None, *,
@@ -3008,6 +3008,7 @@ class ScopeControls:
         fallback: Any = None,
         label: _Str | None = None,
         source: _Str | None = None,
+        hub: _Str | None = None,
         fit: Literal['fill', 'fit'] | None = None,
         hideLabel: _Bool | None = None,
         **props: Any,
@@ -3018,13 +3019,14 @@ class ScopeControls:
         Fields:
             label (string): Header label. Does: Shows this text above the video in the label font size (8-24 pt, default 12); with no label no header row appears.
             source (string): The hub's camera id to show (its direct_hello video id). Does: Names the hub camera to play, by the id the hub advertises. Left empty it shows the hub's first camera. While the phone connects it says Connecting; a camera that is off or unknown shows Camera unavailable.
+            hub (string): The hub whose camera this shows (its target_name). Left empty, the layout's audio hub, else the only hub on the channel. Does: Names the hub to call for the picture. Left empty it uses the layout's audio hub, else the one hub on the channel; with several hubs and none named it asks Which hub?.
             fit (enum, default fill): How the picture fills its cell: fill or fit. Does: Fill scales the picture to cover the cell and crops what overflows; fit keeps the whole picture visible with empty bars. Values: fill = the picture covers the whole cell, cropping the edges, fit = the whole picture shows, with bars where the shapes differ.
             hideLabel (bool, default false): Hide the header label. Does: On hides the title row above the video even when a label is set; off shows it.
 
         Example:
             ui.video('door', position=[0, 0], span=[4, 3], label='Front door', source='door')
         """
-        return self._ctl("video", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, source=source, fit=fit, hideLabel=hideLabel), props)
+        return self._ctl("video", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, source=source, hub=hub, fit=fit, hideLabel=hideLabel), props)
 
     def web_view(
         self, id: str | None = None, *,
@@ -4870,8 +4872,8 @@ class BuildControls:
         wheelEnds: Literal['stop', 'soft', 'wrap'] | None = None,
         wheelFace: Literal['ridges', 'numbers', 'both'] | None = None,
         wheelTravel: _Num | None = None,
-        wheelNumberStyle: Literal['printed', 'engraved', 'lit'] | None = None,
         wheelFinish: Literal['ribbed', 'knurled', 'glass'] | None = None,
+        wheelNumberStyle: Literal['printed', 'engraved', 'lit'] | None = None,
         wheelIndex: Literal['notch', 'line', 'window'] | None = None,
         wheelWidth: _Num | None = None,
         wheelSpacing: _Num | None = None,
@@ -4889,7 +4891,7 @@ class BuildControls:
             max (number, default 100): Maximum value. Does: Sets the value at the right end (or arc end) of the slider, in the slider's own units.
             step (number, default 1): Detent spacing measured from min; zero or negative allows continuous values. Does: Makes the handle snap to values spaced this far apart from the lowest value; 0 or less slides smoothly.
             continuous (bool, default true): Send actions while dragging; false previews locally and sends once on release. Does: On, the new value is sent throughout the drag; off, it is sent once when you lift your finger.
-            hideValue (bool, default false): Hide numeric readouts in every slider style; keep the label and interaction. Does: Removes the number readout from the header and the radial center; the title and dragging still work.
+            hideValue (bool, default false): Hide the value readout in every slider style; keep the label and interaction (a wheel keeps the numbers printed on its face, which wheelFace sets). Does: Removes the number readout from the header and the radial center; the title and dragging still work.
             label (string): Header label. Does: Writes this text in the header above the slider.
             defaultValue (number): Initial value. Does: Places the handle at this value (within lowest to highest) when the layout first appears.
             tint (color, default #667eea): Track fill color. Does: Colors the filled portion of the track or arc with this color.
@@ -4911,8 +4913,8 @@ class BuildControls:
             wheelEnds (enum, default stop): What a wheel does at its lowest and highest value. Does: Stops the wheel dead with one bump, lets it stretch a little and spring back, or lets it turn endlessly so the highest value meets the lowest. Values: stop = a hard stop with one firm bump, soft = stretches past the end, then springs back, wrap = endless; turning past the highest value comes round to the lowest.
             wheelFace (enum, default both): What is on the wheel's surface. Does: Covers the wheel in ridges, prints its values on a plain drum that rolls toward you, or prints the values on the ridged surface itself. Values: ridges = a ridged wheel with no numbers, numbers = a plain drum of values that grow as they reach the middle and fade as they turn away, both = the values printed on the ridged wheel, rolling with it.
             wheelTravel (number): Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel). Does: Sets how many points of dragging take a smooth wheel from its lowest to its highest value, from 60 to 4000; on a stepped wheel set the line spacing instead.
-            wheelNumberStyle (enum, default printed): How the numbers on a wheel are made. Does: Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing. Values: printed = flat, high-contrast paint in the text color, engraved = cut into the surface, dark on a pale wheel and pale on a dark one, lit = glowing in the fill color, brightest at the mark.
             wheelFinish (enum, default ribbed): The surface of a wheel. Does: Gives the wheel straight ribs, a cross-cut diamond knurl, or a smooth glass bar with hairline marks and a glowing step. Values: ribbed = straight ribs across the wheel, knurled = a cross-cut diamond grip, glass = a smooth glass bar with hairline marks; the current step glows.
+            wheelNumberStyle (enum, default printed): How the numbers on a wheel are made. Does: Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing. Values: printed = flat, high-contrast paint in the text color, engraved = cut into the surface, dark on a pale wheel and pale on a dark one, lit = glowing in the fill color, brightest at the mark.
             wheelIndex (enum, default notch): The mark a wheel's value is read at. Does: Marks the middle of the wheel, where its value is read, with a notch on each side, a line across it, or a framed window. Values: notch = a small notch either side of the wheel, line = a thin line in from both rims, broken around the number, window = a framed window that shows the value.
             wheelWidth (number): How wide the wheel is across its travel, from 24 to 120 points; left out, it takes what the cell allows, up to 72. Does: Sets the wheel's width across its travel from 24 to 120 points, never wider than its cell.
             wheelSpacing (number): Points between adjacent steps of a wheel at its middle, from 4 to 80; times the number of steps, this is how far you drag to cross the range. Does: Sets the distance between the wheel's lines from 4 to 80 points: wider means fewer lines on screen and more finger travel for each step.
@@ -4923,7 +4925,7 @@ class BuildControls:
         Example:
             ui.slider('seek', position=[0, 0], label='Playback', min=0, max=300, step=1, style='scrubber', formatValue='time', continuous=False)
         """
-        return self._ctl("slider", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, wheelClick=wheelClick, wheelMagnet=wheelMagnet, wheelWeight=wheelWeight, wheelEnds=wheelEnds, wheelFace=wheelFace, wheelTravel=wheelTravel, wheelNumberStyle=wheelNumberStyle, wheelFinish=wheelFinish, wheelIndex=wheelIndex, wheelWidth=wheelWidth, wheelSpacing=wheelSpacing, wheelFine=wheelFine, wheelFineStep=wheelFineStep, confirm=confirm), props)
+        return self._ctl("slider", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, wheelClick=wheelClick, wheelMagnet=wheelMagnet, wheelWeight=wheelWeight, wheelEnds=wheelEnds, wheelFace=wheelFace, wheelTravel=wheelTravel, wheelFinish=wheelFinish, wheelNumberStyle=wheelNumberStyle, wheelIndex=wheelIndex, wheelWidth=wheelWidth, wheelSpacing=wheelSpacing, wheelFine=wheelFine, wheelFineStep=wheelFineStep, confirm=confirm), props)
 
     def sortboard(
         self, *,
@@ -5471,6 +5473,7 @@ class BuildControls:
         span: Sequence[int] | None = None,
         label: _Str | None = None,
         source: _Str | None = None,
+        hub: _Str | None = None,
         fit: Literal['fill', 'fit'] | None = None,
         hideLabel: _Bool | None = None,
         **props: Any,
@@ -5481,13 +5484,14 @@ class BuildControls:
         Fields:
             label (string): Header label. Does: Shows this text above the video in the label font size (8-24 pt, default 12); with no label no header row appears.
             source (string): The hub's camera id to show (its direct_hello video id). Does: Names the hub camera to play, by the id the hub advertises. Left empty it shows the hub's first camera. While the phone connects it says Connecting; a camera that is off or unknown shows Camera unavailable.
+            hub (string): The hub whose camera this shows (its target_name). Left empty, the layout's audio hub, else the only hub on the channel. Does: Names the hub to call for the picture. Left empty it uses the layout's audio hub, else the one hub on the channel; with several hubs and none named it asks Which hub?.
             fit (enum, default fill): How the picture fills its cell: fill or fit. Does: Fill scales the picture to cover the cell and crops what overflows; fit keeps the whole picture visible with empty bars. Values: fill = the picture covers the whole cell, cropping the edges, fit = the whole picture shows, with bars where the shapes differ.
             hideLabel (bool, default false): Hide the header label. Does: On hides the title row above the video even when a label is set; off shows it.
 
         Example:
             ui.video('door', position=[0, 0], span=[4, 3], label='Front door', source='door')
         """
-        return self._ctl("video", dict(id=id, position=position, span=span, label=label, source=source, fit=fit, hideLabel=hideLabel), props)
+        return self._ctl("video", dict(id=id, position=position, span=span, label=label, source=source, hub=hub, fit=fit, hideLabel=hideLabel), props)
 
     def web_view(
         self, *,

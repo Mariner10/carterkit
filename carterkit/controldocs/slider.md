@@ -95,7 +95,7 @@ fields:
     title: Hide the number
     type: bool
     default: false
-    description: Hide numeric readouts in every slider style; keep the label and interaction
+    description: Hide the value readout in every slider style; keep the label and interaction (a wheel keeps the numbers printed on its face, which wheelFace sets)
     summary: Takes the number off the slider
     does: "Removes the number readout from the header and the radial center; the title and dragging still work."
   - name: label
@@ -347,20 +347,6 @@ fields:
     summary: How far you drag to cross the whole range
     does: "Sets how many points of dragging take a smooth wheel from its lowest to its highest value, from 60 to 4000; on a stepped wheel set the line spacing instead."
     since: next
-  - name: wheelNumberStyle
-    title: Wheel numbers
-    tab: style
-    styles: [wheel]
-    type: enum
-    values: [printed, engraved, lit]
-    default: printed
-    description: How the numbers on a wheel are made
-    summary: Painted, engraved or glowing numbers
-    does: "Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing."
-    valueHelp: {"printed": "flat, high-contrast paint in the text color", "engraved": "cut into the surface, dark on a pale wheel and pale on a dark one", "lit": "glowing in the fill color, brightest at the mark"}
-    valueTitles: {"printed": "Printed", "engraved": "Engraved", "lit": "Lit"}
-    valueSymbols: {"printed": "textformat", "engraved": "square.and.pencil", "lit": "lightbulb.fill"}
-    since: next
   - name: wheelFinish
     title: Wheel finish
     tab: style
@@ -374,6 +360,20 @@ fields:
     valueHelp: {"ribbed": "straight ribs across the wheel", "knurled": "a cross-cut diamond grip", "glass": "a smooth glass bar with hairline marks; the current step glows"}
     valueTitles: {"ribbed": "Ribbed", "knurled": "Knurled", "glass": "Glass"}
     valueSymbols: {"ribbed": "line.3.horizontal", "knurled": "circle.grid.3x3.fill", "glass": "capsule"}
+    since: next
+  - name: wheelNumberStyle
+    title: Wheel numbers
+    tab: style
+    styles: [wheel]
+    type: enum
+    values: [printed, engraved, lit]
+    default: printed
+    description: How the numbers on a wheel are made
+    summary: Painted, engraved or glowing numbers
+    does: "Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing."
+    valueHelp: {"printed": "flat, high-contrast paint in the text color", "engraved": "cut into the surface, dark on a pale wheel and pale on a dark one", "lit": "glowing in the fill color, brightest at the mark"}
+    valueTitles: {"printed": "Printed", "engraved": "Engraved", "lit": "Lit"}
+    valueSymbols: {"printed": "textformat", "engraved": "square.and.pencil", "lit": "lightbulb.fill"}
     since: next
   - name: wheelIndex
     title: Wheel mark
@@ -628,7 +628,7 @@ A thumbwheel seen from its edge, like the volume wheel on the side of a radio: a
 - `orientation: "vertical"` stands the wheel up so it rolls toward and away from you; it fits a 1-column cell 3 or more rows tall. Flat, it takes a 2-row cell with its title above, and fills a taller cell: the wheel grows up to `wheelWidth` (96 points without one) and sits centred.
 
 #### Fine dialing
-While dragging, slide your finger away from the wheel, sideways off an upright wheel or up or down off a flat one, and the wheel zooms in: its lines spread apart, the lines and numbers it had skipped fill in between, and each point of drag turns it less, down to a fifth. Slide back and it zooms out. Nothing happens within 36 points of the wheel, so ordinary dragging never triggers it; from there the zoom grows smoothly to 5x over the next 150 points.
+While dragging, slide your finger away from the wheel, sideways off an upright wheel or up or down off a flat one, and the wheel zooms in: its lines spread apart, the lines and numbers it had skipped fill in between, and each point of drag turns it less, down to a fifth. Slide back and it zooms out. Nothing happens within 36 points of the wheel, so ordinary dragging never triggers it; from there the zoom grows smoothly to 5x over the next 150 points. While zoomed in, a quiet caption at the wheel's leading end names the zoom ("fine ×4"; "×4" on an upright wheel); `hideValue: true` takes it off.
 
 With `wheelFineStep` (say `0.1` under `step: 1`) fine dialing also reaches finer values: the fine steps appear between the main lines as hairlines with their own numbers, each one is a light, tight tick while the main steps keep their full thud, and letting go while zoomed in rests the wheel on the nearest fine step and sends its value. Let go on the wheel itself and it rests on a main step as usual. A wheel left on a fine value keeps it until it is turned onto a main step. `wheelFineStep` must divide `step` a whole number of times, and the range must be a whole number of steps. `wheelFine: false` turns fine dialing off.
 
@@ -855,7 +855,7 @@ Shows `theme` overrides: a tall track, a large square-ish handle with no shadow,
 ## Behavior
 - With `continuous: true` (default), all styles send actions as the dragged value changes, plus one final action on release. Repeated movement within the same detent does not send extra change actions.
 - With `continuous: false`, the thumb and local value preview throughout the drag, but only release sends an action. Cancellation or removal restores the starting value without sending an action, unless a newer remote value has replaced the preview. VoiceOver adjustments remain immediate.
-- `hideValue: true` hides header and radial readouts while retaining the label and spoken value.
+- `hideValue: true` hides the value readout (the header's, the radial dial's and the vertical slider's) while retaining the label and spoken value. On a wheel the numbers printed on the face are the face, not the readout: they stay, and `wheelFace: "ridges"` takes them off.
 - Positive `step` snaps relative to `min`; `step <= 0` is continuous. Values always stay within the range, and both endpoints are reachable even when the span is not a multiple of `step`.
 - Reversed bounds are sorted; equal bounds produce a fixed value. Incoming values outside the range are clamped for display without writing back during rendering.
 - All styles animate remote changes. Radial fill and thumb move together along the arc; dragging follows the finger immediately. Reduce Motion disables travel animation. Arc sweep clamps to 1–360° and thickness to 1–40 pt.

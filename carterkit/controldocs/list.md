@@ -821,7 +821,7 @@ Shows templated rows drawn as separate cards that each grow into a full-screen p
 ```
 
 ### Card grid catalogue
-Shows `itemLayout: "grid"` on a paged, searchable list with card rows. Intended effect: a catalogue of any size scrolls as a grid of cards, 2 to a line on a phone and 3 on an iPad, each card an icon over a name and a detail line; the hub sends 40 cards at a time as you scroll, typing in the `gallery-search` text input searches on the hub, and tapping a card sends its id.
+Shows `itemLayout: "grid"`: a paged, searchable list drawn as a grid of cards. Intended effect: a catalogue of any size scrolls as a grid of cards, 2 to a line on a phone and 3 on an iPad, each card an icon over a name and a detail line; the hub sends 40 cards at a time as you scroll, typing in the `gallery-search` text input searches on the hub, and tapping a card sends its id.
 ```json
 {
   "type": "list",
@@ -903,7 +903,7 @@ Shows dot-path column keys reading nested feed data. Intended effect: the last h
 `valuePath` picks the row array out of the document; each column key then reaches
 into that row.
 ### Last-time look with starting rows
-Shows the Last time look (`formatValue: "relative:day"`) together with seed rows, a custom empty message and a hidden title. Intended effect: rows appear at once with dates like "4 days ago", and show "Nothing watered yet" if the data is cleared. The days count back from today, so on a phone these fixed dates read further back as time passes.
+Shows the Last time look, `formatValue: "relative:day"`: dates read as days ago, with starting rows, its own empty message and no title. Intended effect: rows appear at once with dates like "4 days ago", and show "Nothing watered yet" if the data is cleared. The days count back from today, so on a phone these fixed dates read further back as time passes.
 ```json
 {
   "type": "list",

@@ -186,6 +186,8 @@ the last-toggled index.
 | `stepInterval` | number | `0.12` | Seconds per intermediate step |
 | `chevronRotation` | number | `90` | Chevron rotation° when expanded |
 
+With Reduce Motion on, a section opens and closes at once: no expand, no cascade through the sections between.
+
 ## Examples
 
 ### Single-open settings, synced

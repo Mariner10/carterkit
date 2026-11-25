@@ -16,9 +16,9 @@ io:
     when: tap
     title: When you tap a row
     type: json
-    says: the tapped row's raw value
-    tokens: {"key": "the row's key, dot path included", "value": "the row's raw value"}
-    example: 1
+    says: the tapped row's value as text
+    tokens: {"key": "the row's key, dot path included", "value": "the row's value as text (41, true); null for an empty, object or list value"}
+    example: "41"
     also: Only when an action is set; with no action the table is read-only
     since: "2.0.1"
   - receives: items
@@ -87,7 +87,7 @@ fields:
   - name: hideEmpty
     edit: part
     depth: hold
-    title: Hide empty
+    title: Hide empty rows
     type: bool
     default: true
     description: Skip rows whose value is null or an empty string
@@ -288,7 +288,7 @@ Rows scroll **inside** the control, so the cell never overflows — but a table 
 
 ## Tapping a row
 
-Give the control an `action` and every row becomes a button, substituting `{{key}}` (the row's key, dot path and all) and `{{value}}` (its raw value). That turns a health table into a drill-down. With no `action` the table is read-only and VoiceOver reads it as text rather than as controls.
+Give the control an `action` and every row becomes a button, substituting `{{key}}` (the row's key, dot path and all) and `{{value}}` (its value as text: `41`, `true`; null for an empty, object or list value). That turns a health table into a drill-down. With no `action` the table is read-only and VoiceOver reads it as text rather than as controls.
 
 ## Examples
 
@@ -423,7 +423,7 @@ Shows the readings straight on the page with no header and no card surface, for 
 ```
 
 ### Feed that pins its own order
-Shows how an array of key and value pairs keeps the feed's order; the value `[{ "key": "b", "value": 2 }, { "key": "a", "value": 1 }]` prints b before a.
+Shows how a feed that sends its readings as a list keeps its own order: b prints before a because the feed sent it first. The value here is `[{ "key": "b", "value": 2 }, { "key": "a", "value": 1 }]`.
 ```json
 {
   "type": "keyValue",

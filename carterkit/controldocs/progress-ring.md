@@ -354,7 +354,7 @@ Demonstrates `progressStyle: "bar"` (the Bar look): a horizontal bar with the ti
 ```
 
 ### Dial look
-The Dial look turns this control into a gauge (`type: "gauge"`, `gaugeStyle: "half"`), so it is not a Progress Ring any more; see [[gauge]] for its fields and examples.
+The Dial look turns this control into a half-circle gauge, so it is not a Progress Ring any more. It is written `type: "gauge"`, `gaugeStyle: "half"`; see [[gauge]] for its fields and examples.
 
 ### Color zones
 Demonstrates `colorByValue`: the ring turns red, amber or green depending on which zone the battery level falls in, overriding `tint`.
@@ -383,7 +383,7 @@ Demonstrates `hideValue: true` (the Quiet look): the center number disappears an
 ```
 
 ### Glow, line ends and thickness
-Demonstrates `glowRadius: 12` adding a soft halo, `lineCap: "butt"` cutting the ring ends flat and `arcThickness: 16` making a heavier stroke.
+Demonstrates `glowRadius: 12`, `lineCap: "butt"` and `arcThickness: 16`: a soft halo, ring ends cut flat and a heavier stroke.
 ```json
 {
   "type": "progressRing",
@@ -398,7 +398,7 @@ Demonstrates `glowRadius: 12` adding a soft halo, `lineCap: "butt"` cutting the 
 ```
 
 ### Bar roundness and motion
-Demonstrates `barCornerRadius: 0` squaring the bar's corners and `animation: "bouncy"` making the fill overshoot and settle on each change.
+Demonstrates `barCornerRadius: 0` and `animation: "bouncy"`: a bar with square corners whose fill overshoots and settles on each change.
 ```json
 {
   "type": "progressRing",

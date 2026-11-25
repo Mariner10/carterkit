@@ -353,6 +353,7 @@ Note: `boxStyle: "violin"` needs raw `samples` for the density body; with only
 ## Examples
 
 ### Latency by region (tap to inspect)
+Each region shows as a box of latency readings, and a tap sends that box's summary to your hub.
 ```json
 {
   "type": "boxPlot",
@@ -368,6 +369,7 @@ Note: `boxStyle: "violin"` needs raw `samples` for the density body; with only
 ```
 
 ### Violin comparison
+Two groups, A and B, are drawn as smooth violin shapes of their readings, with the average marked on each.
 ```json
 {
   "type": "boxPlot",

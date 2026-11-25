@@ -172,6 +172,8 @@ until the half-way point, so it never renders mirrored. Customize via `container
 | `stepInterval` | number | `0.12` | Seconds between chained flips |
 | `flipPerspective` | number | `0.5` | 3D perspective amount |
 
+With Reduce Motion on, the face changes without the turn. A flip that is interrupted (the card scrolls away, or the value changes back mid-turn) always comes to rest face-on.
+
 ## Examples
 
 ### Status front / actions back

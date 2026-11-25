@@ -118,7 +118,7 @@ fields:
     depth: hold
     under: controlHeight
     title: Max zoom
-    min: 0.5
+    min: 1
     max: 4
     step: 0.1
     type: number
@@ -223,6 +223,8 @@ frames the push omits fall back to the item's configured spot.
 
 ### Freeform status board
 
+A CPU gauge and a temperature trace update from your hub, and a Rig Power switch sends on or off back to it.
+
 ```json
 {
   "type": "canvas",
@@ -250,6 +252,8 @@ frames the push omits fall back to the item's configured spot.
 ```
 
 ### Editable, server-seeded board
+
+A feed log sits across the top with a locked Arm button below; cards can be dragged on a grid, and each drop is sent to your hub.
 
 ```json
 {

@@ -635,7 +635,7 @@ Or simply a string (the raw markdown), in which case the node's `label` is used 
 ## Examples
 
 ### Full configuration
-Demonstrates every graphConfig group together: styled nodes, curved lines, tuned physics, zoom limits and group colors fed by live data.
+Demonstrates every `graphConfig` group together: styled nodes, curved lines, tuned physics, zoom limits and group colors fed by live data.
 ```json
 {
   "type": "graph",

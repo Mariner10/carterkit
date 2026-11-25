@@ -52,7 +52,7 @@ constraints: {"surface":"widgets","sceneColumnsMax":12,"familyNames":["systemSma
 ---
 
 A **widget** is a scene (rows of tiles) the user places on the Home Screen, Lock
-Screen, StandBy or CarPlay through the **CAR-TER Scene** widget. Declare them in
+Screen or StandBy through the **Layout Scene** widget. Declare them in
 `glance.widgets[]`. This page is the reference for the widget block; the tile
 vocabulary lives in [[glance]], the other surfaces in [[live-activity]],
 [[lock-screen]] and [[control-center]].

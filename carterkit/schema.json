@@ -534,7 +534,7 @@
               },
               "normalize": {
                 "x-carter-type": "bool",
-                "description": "Apply each item's gain (dB) so tracks play at the same loudness"
+                "description": "Apply each item's gain (dB) so tracks play at the same loudness. Accepted, not applied yet"
               }
             }
           }
@@ -3129,7 +3129,7 @@
             "properties": {
               "liveActivity": {
                 "x-carter-type": "bool",
-                "description": "Glance field. Start a Live Activity while the layout is connected (default false; the island is prime space, so it is opt-in). live.activity.start can start it instead"
+                "description": "Glance field. Start a Live Activity while the layout is connected (default false; the island is prime space, so it is opt-in). live.activity.start chooses when it starts, once this is true"
               },
               "compactLeading": {
                 "x-carter-type": "object",
@@ -3175,7 +3175,7 @@
               },
               "live.activity.priority": {
                 "x-carter-type": "enum",
-                "description": "Push priority; immediate is budgeted by iOS",
+                "description": "Not shipped. Read and ignored",
                 "examples": [
                   "immediate",
                   "opportunistic"
@@ -6626,7 +6626,7 @@
               },
               "hideValue": {
                 "x-carter-type": "bool",
-                "description": "Hide numeric readouts in every slider style; keep the label and interaction"
+                "description": "Hide the value readout in every slider style; keep the label and interaction (a wheel keeps the numbers printed on its face, which wheelFace sets)"
               },
               "label": {
                 "x-carter-type": "string",
@@ -6746,15 +6746,6 @@
                 "x-carter-type": "number",
                 "description": "Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel)"
               },
-              "wheelNumberStyle": {
-                "x-carter-type": "enum",
-                "description": "How the numbers on a wheel are made",
-                "examples": [
-                  "printed",
-                  "engraved",
-                  "lit"
-                ]
-              },
               "wheelFinish": {
                 "x-carter-type": "enum",
                 "description": "The surface of a wheel",
@@ -6762,6 +6753,15 @@
                   "ribbed",
                   "knurled",
                   "glass"
+                ]
+              },
+              "wheelNumberStyle": {
+                "x-carter-type": "enum",
+                "description": "How the numbers on a wheel are made",
+                "examples": [
+                  "printed",
+                  "engraved",
+                  "lit"
                 ]
               },
               "wheelIndex": {
@@ -8901,6 +8901,10 @@
               "source": {
                 "x-carter-type": "string",
                 "description": "The hub's camera id to show (its direct_hello video id)"
+              },
+              "hub": {
+                "x-carter-type": "string",
+                "description": "The hub whose camera this shows (its target_name). Left empty, the layout's audio hub, else the only hub on the channel"
               },
               "fit": {
                 "x-carter-type": "enum",

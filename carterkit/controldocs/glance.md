@@ -236,7 +236,7 @@ Without an override, `systemSmall` renders the first row, `accessoryRectangular`
 renders the first row as values, `accessoryCircular` the first gauge/ring/value,
 and `accessoryInline` "label value" of the first bound tile.
 
-The user adds the **CAR-TER Scene** widget and picks a scene; the zero-config
+The user adds the **Layout Scene** widget and picks a scene; the zero-config
 **Layout Glance** (hero + slots) and **Control Value** (any single control) widgets
 remain for layouts that declare no `widgets`.
 

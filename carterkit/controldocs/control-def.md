@@ -520,7 +520,7 @@ for word (`shows`). A check finds every `shows` in the app's code, so a renamed 
 states:
   - state: denied
     by: {"phase": "denied"}
-    says: The app may not use the camera, so the control says so and points to Settings.
+    says: The app may not use the camera, so the control says so with an Open Settings button; where Screen Time or a profile forbids the camera it says Camera access is restricted on this device, with no button.
     shows: Camera access is off. Enable it in Settings to scan.
   - state: noModel
     by: {"set": {"model": ""}}

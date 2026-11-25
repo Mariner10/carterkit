@@ -385,6 +385,7 @@ what `"groupBy": "genre"` delivers) also reads: one slice per category, sized by
 ## Examples
 
 ### Donut with live total
+A ring splits the power draw by share, with the live total in its center and a legend, updating as your hub sends new numbers.
 ```json
 {
   "type": "pieChart",
@@ -399,6 +400,7 @@ what `"groupBy": "genre"` delivers) also reads: one slice per category, sized by
 ```
 
 ### Spin-to-select wheel (weighted raffle)
+A wheel of four names, one with double the odds, spins for 5 seconds; tapping a name sends it to your hub.
 ```json
 {
   "type": "pieChart",
@@ -416,6 +418,7 @@ what `"groupBy": "genre"` delivers) also reads: one slice per category, sized by
 ```
 
 ### Radial command menu
+A round menu of four icon slices, Movie, Focus, Party and Off; tapping one sends that scene's name to your hub.
 ```json
 {
   "type": "pieChart",

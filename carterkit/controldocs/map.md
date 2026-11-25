@@ -521,6 +521,7 @@ switches the map into this mode — ordinary payloads are unaffected.
 ## Examples
 
 ### Vehicle tracker
+A red pin moves to each new position your hub sends, and you can pan and zoom the street map yourself.
 ```json
 {
   "type": "map",
@@ -537,6 +538,7 @@ switches the map into this mode — ordinary payloads are unaffected.
 ```
 
 ### Static satellite view (non-interactive)
+A fixed satellite photo of one place with no labels, which cannot be panned or zoomed.
 ```json
 {
   "type": "map",
@@ -551,6 +553,7 @@ switches the map into this mode — ordinary payloads are unaffected.
 ```
 
 ### Fleet map with multiple markers and a ripple
+A dot for each vehicle sits on a street map with its route in its own color, moving as your hub sends positions.
 ```json
 {
   "type": "map",
@@ -568,6 +571,7 @@ The server broadcasts `{"msg_type":"fleet_positions","map":{"markers":[…],"pat
 see [[#Native payload]] for the marker shape.
 
 ### Live USGS earthquake feed (GeoJSON over HTTP, no server)
+The last hour's earthquakes are dots on a satellite map, bigger when stronger; magnitude 4 and up ripple red.
 ```json
 {
   "type": "map",
@@ -595,6 +599,7 @@ position becomes a marker, `properties.mag` scales it, `properties.place` labels
 and M4.0+ quakes ripple. No `valuePath` is needed — the whole document is the payload.
 
 ### Worldwide feed on the globe
+Each earthquake from the past day is a dot on a globe of the whole Earth, sized by magnitude and labeled with its place.
 ```json
 {
   "type": "map",
@@ -621,6 +626,7 @@ the camera at the data's centroid from ~42,000 km, which keeps every marker and
 both poles in frame at any spread.
 
 ### Route history with multiple paths
+Today's routes are lines on a street map, each in its own color, redrawn when your hub sends them.
 ```json
 {
   "type": "map",

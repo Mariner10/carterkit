@@ -301,6 +301,8 @@ All motion lives in the optional `containerAnimation` object:
 | `deckOffsetStep` | number | `14` | (deck) point offset per layer |
 | `deckRotation` | number | `0` | (deck) fan rotation° per layer |
 
+With Reduce Motion on, a page change is immediate: no slide, no riffle through the pages between. `autoAdvance` keeps turning the pages (without the slide), and stops while VoiceOver is on, so a page never leaves while it is being read.
+
 ## Examples
 
 ### Paged (the default) with a starting page

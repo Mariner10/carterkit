@@ -56,7 +56,7 @@ colorSlots:
 The `airplay` control is Apple's route picker, themed with the layout's colors and nothing
 else. Tap it and the system AirPlay sheet opens: HomePods, Apple TV, speakers, several rooms
 at once. It has no action and no data of its own; pair it with the [[audio]] block, whose
-`route` and `airplay` player readings show where the sound is going.
+`route` and `airplay` player readings show where the sound is going. AirPlay sends what the phone is playing, so it needs the phone to be playing: on a network where the phone cannot reach the hub's audio (see [[audio]]), there is nothing to send.
 
 ## Type
 `"airplay"`

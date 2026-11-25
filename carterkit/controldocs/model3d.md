@@ -305,7 +305,7 @@ Demonstrates `model`: an STL file fetched once, kept on the phone and shown lit 
 ```
 
 ### Turned by a hub's IMU
-Demonstrates a live pose: the hub broadcasts `{"pose": {"q": [x, y, z, w]}}` at 20 Hz and the model eases to each one every frame.
+Demonstrates a live `pose`: the hub sends how the model is turned 20 times a second and the model eases to each one. Each message is `{"pose": {"q": [x, y, z, w]}}`.
 ```json
 {
   "type": "model3d",
@@ -367,7 +367,7 @@ Demonstrates a point cloud: a PLY exported from a phone scanner app (Y-up, with 
 ```
 
 ### Live LiDAR sweep
-Demonstrates live `points` and `extent`: a hub with a spinning 2D LiDAR broadcasts each sweep as `{"scan": {"points": [x, y, 0, …]}}` in metres; the view stays 6 m out from the sensor and draws the points in green.
+Demonstrates live `points` and `extent`: a hub with a spinning 2D LiDAR sends each sweep in metres; the view stays 6 m out from the sensor and draws the points in green. Each message is `{"scan": {"points": [x, y, 0, …]}}`.
 ```json
 {
   "type": "model3d",
