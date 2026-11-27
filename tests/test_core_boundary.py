@@ -73,3 +73,15 @@ def test_every_public_name_still_resolves():
     assert callable(carterkit.controls) and isinstance(carterkit.controls(), dict)
     importlib.import_module("carterkit.controls")      # loading the submodule must not replace the function
     assert callable(carterkit.controls) and hasattr(sys.modules["carterkit.controls"], "build")
+
+
+def test_compiled_vocabulary_answers_like_the_bundled_docs():
+    """The phone gets one stored catalog; both catalogs it serves equal the computer's."""
+    from carterkit import _resources, catalog, controldocs_dir
+    data = _resources.compile_vocabulary()
+    assert "catalog" not in data
+    compiled = _resources.Compiled(data)
+    assert compiled.catalog(False) == catalog.build_catalog(controldocs_dir())
+    assert compiled.catalog(True) == catalog.build_catalog(controldocs_dir(), include_theme=True)
+    with pytest.raises(OSError):
+        compiled.text("nope.md")

@@ -69,6 +69,9 @@ def compile_vocabulary():
     from . import catalog as parser
     docs_dir = _docs_dir()
     plain = parser.build_catalog(docs_dir)
+    themed = parser.build_catalog(docs_dir, include_theme=True)
+    if _without_theme(themed) != plain:
+        raise ValueError("the themed catalog is no longer the plain one plus themeFields")
     docs = {}
     for ctype in plain:
         d = parser.resolve_doc(docs_dir, ctype) or {}
@@ -77,21 +80,38 @@ def compile_vocabulary():
     for name in TEXTS:
         with open(str(docs_dir) + "/" + name, encoding="utf-8") as f:
             texts[name] = f.read()
-    return {"vocabulary": 1, "catalog": plain,
-            "catalogTheme": parser.build_catalog(docs_dir, include_theme=True),
-            "docs": docs, "texts": texts}
+    # One catalog is stored: the themed one. The plain one is it without `themeFields`.
+    return {"vocabulary": 2, "catalogTheme": themed, "docs": docs, "texts": texts}
+
+
+def _without_theme(themed):
+    """The plain catalog from the themed one. Entries are shallow copies: the big parts
+    (fields, examples) are shared, so the second catalog costs little memory."""
+    plain = {}
+    for ctype in themed:
+        entry = themed[ctype]
+        if "themeFields" in entry:
+            entry = dict(entry)
+            del entry["themeFields"]
+        plain[ctype] = entry
+    return plain
 
 
 class Compiled:
     """A provider that answers from ``compile_vocabulary()`` output."""
 
     def __init__(self, data):
-        if data.get("vocabulary") != 1:
+        if data.get("vocabulary") != 2:
             raise ValueError("unknown vocabulary version")
         self._data = data
+        self._plain = None
 
     def catalog(self, include_theme):
-        return self._data["catalogTheme" if include_theme else "catalog"]
+        if include_theme:
+            return self._data["catalogTheme"]
+        if self._plain is None:
+            self._plain = _without_theme(self._data["catalogTheme"])
+        return self._plain
 
     def doc(self, control):
         return self._data["docs"].get(control)

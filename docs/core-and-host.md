@@ -58,7 +58,7 @@ The app runs the core on MicroPython, which is a smaller Python. Core code:
   Without it results differ (link query order, patch diffs). It makes lookups in very
   large dicts slower (a 2,000-key dict: about 4x); a proper ordered hash can replace it.
 - The control vocabulary, compiled on a computer by `_resources.compile_vocabulary()`
-  (about 880 KB of JSON today) and installed with `_resources.set_provider(...)`.
+  (about 600 KB of JSON today) and installed with `_resources.set_provider(...)`.
 - Unicode normalisation for non-ASCII object keys, through `unicodedata.set_host(...)`.
 
 ## Proving it
@@ -86,4 +86,7 @@ files or sockets, a memory limit).
   contains exactly `ENGINE_MODULES`.
 - The probe covers the main paths, not the whole test suite. More of the existing tests
   should move into it.
-- Memory and speed inside a phone-sized interpreter are not measured.
+- Memory and speed are measured on the Linux test engine only: with the core loaded from
+  source the engine holds about 2.1 MB (1.6 MB of it the control vocabulary) and a small
+  script runs in a 3 MB heap; loading takes about 0.2 s. Not measured on a phone. Loading
+  the vocabulary one control type at a time would cut most of the 1.6 MB.
