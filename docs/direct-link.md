@@ -171,6 +171,16 @@ URL sources still play ([hub-audio.md](hub-audio.md)), and at home on the same n
 everything works. Candidates are gathered before the offer is sent (no trickle ICE): up to
 2.0 s on the phone and 1.5 s on the hub.
 
+### A filter on the hub's own machine
+
+A per-app network filter on the machine that runs the hub (Little Snitch, a company socket
+filter) holds a new program's traffic until someone answers its prompt, and a hub started over
+ssh or as a service has nobody at the screen. The signs: the phone pairs and small things work,
+the hub answers the offer, and the link never connects (video says the hub could not be reached;
+at home audio still plays over the local connection). Allow `carter-direct` (and the Python that
+runs the hub) in that filter, incoming and outgoing, once. The sidecar keeps answering while a
+filter holds one of its sends: it gives each send 50 ms and drops the packet.
+
 ## Lifecycle
 
 - The link closes 30 s after the last lease.
