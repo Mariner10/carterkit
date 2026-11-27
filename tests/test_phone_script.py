@@ -237,3 +237,51 @@ def test_no_engine_is_a_clear_message(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(PhoneError, match="CARTERKIT_MICROPYTHON"):
         PhoneRun(write(tmp_path, "x = 1\n"))
+
+
+# ── the link contract, as a recorded session ─────────────────────────────────
+# tests/fixtures/link/counter.session.json is what the app's host must reproduce: given the
+# same script and the same incoming messages, these are the messages the script posts.
+SESSION_FILE = ROOT / "tests" / "fixtures" / "link" / "counter.session.json"
+SESSION_SCRIPT = ROOT / "examples" / "projects" / "counter" / "main.py"
+SESSION_USES = ["more", "more", "clear", "more"]
+
+
+def _transcript(posted):
+    """The posted messages without what differs by host (traces, the answered calls' ids)."""
+    out = []
+    for m in posted:
+        if m["t"] in ("print", "log"):
+            continue
+        m = dict(m)
+        m.pop("trace", None)
+        out.append(m)
+    return out
+
+
+def test_recorded_session_matches_on_both_engines(tmp_path):
+    source = SESSION_SCRIPT.read_text()
+
+    async def on_computer():
+        link = RecordingLink()
+        s = Session(source, link).start()
+        await s.finished.wait()
+        for n, cid in enumerate(SESSION_USES, 1):
+            frame, routed = s.hub.sent_by(cid)
+            await s.handle({"t": "event", "frame": frame, "id": n})
+        return _transcript(link.posted)
+
+    async def on_phone():
+        shutil.copy(SESSION_SCRIPT, tmp_path / "main.py")
+        async with PhoneRun(str(tmp_path / "main.py"), store_path=str(tmp_path / "s.json")) as r:
+            await settle(r, 1, "done")
+            for cid in SESSION_USES:
+                await r.use(cid)
+            return _transcript(r.messages)
+
+    computer, engine = run(on_computer()), run(on_phone())
+    assert engine == computer
+    recorded = {"script": "examples/projects/counter/main.py", "uses": SESSION_USES, "posted": computer}
+    if os.environ.get("CARTERKIT_WRITE_FIXTURES"):
+        SESSION_FILE.write_text(json.dumps(recorded, indent=1) + "\n")
+    assert json.loads(SESSION_FILE.read_text()) == recorded, "rerun with CARTERKIT_WRITE_FIXTURES=1 if this is intended"
