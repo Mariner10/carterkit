@@ -8,10 +8,13 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/webrtc/v4"
 )
+
+var rtpSeen atomic.Int64
 
 func main() {
 	sdpOut := flag.String("sdp-out", "", "file to write the offer SDP to (default stdout)")
@@ -20,13 +23,23 @@ func main() {
 	payload := flag.String("payload", "{}", "request payload, as JSON")
 	timeout := flag.Duration("timeout", 20*time.Second, "overall timeout")
 	video := flag.Int("video", 0, "receive video instead of sending a request: exit after this many RTP packets")
+	tcp := flag.Bool("tcp", false, "ICE over TCP only (a network that blocks UDP)")
+	repeat := flag.Int("repeat", 0, "send the request this many times, one after the other (an \"offset\" in the payload advances by its \"length\"), and print bytes and seconds; with -video, video is counted meanwhile")
+	afterRTP := flag.Int("after-rtp", 0, "with -repeat and -video: send the first request only after this many RTP packets, and keep the offset fixed, so big replies and video share the link")
 	flag.Parse()
 
-	pc, err := webrtc.NewPeerConnection(webrtc.Configuration{})
+	se := webrtc.SettingEngine{}
+	if *tcp {
+		se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeTCP4})
+	}
+	pc, err := webrtc.NewAPI(webrtc.WithSettingEngine(se)).NewPeerConnection(webrtc.Configuration{})
 	must(err)
 	dc, err := pc.CreateDataChannel("rpc", nil)
 	must(err)
 	done := make(chan struct{})
+	var pl map[string]any
+	var send func()
+	sent, got, start := 0, 0, time.Now()
 	if *video > 0 {
 		_, err := pc.AddTransceiverFromKind(webrtc.RTPCodecTypeVideo,
 			webrtc.RTPTransceiverInit{Direction: webrtc.RTPTransceiverDirectionRecvonly})
@@ -37,7 +50,13 @@ func main() {
 				if _, _, err := t.ReadRTP(); err != nil {
 					return
 				}
-				if n++; n == *video {
+				n++
+				rtpSeen.Store(int64(n))
+				if *repeat > 0 && n == *afterRTP {
+					start = time.Now()
+					send()
+				}
+				if n == *video && *repeat == 0 {
 					fmt.Printf("rtp=%d codec=%s\n", n, t.Codec().MimeType)
 					close(done)
 					return
@@ -45,7 +64,25 @@ func main() {
 			}
 		})
 	}
+	send = func() {
+		if off, ok := pl["offset"].(float64); ok && sent > 0 && *afterRTP == 0 {
+			l, _ := pl["length"].(float64)
+			pl["offset"] = off + l
+		}
+		sent++
+		h, _ := json.Marshal(map[string]any{"id": fmt.Sprintf("t%d", sent), "type": *typ, "payload": pl})
+		msg := binary.BigEndian.AppendUint32(nil, uint32(len(h)))
+		must(dc.Send(append(msg, h...)))
+	}
 	dc.OnOpen(func() {
+		if *repeat > 0 {
+			must(json.Unmarshal([]byte(*payload), &pl))
+			if *afterRTP == 0 {
+				start = time.Now()
+				send()
+			}
+			return
+		}
 		if *video > 0 {
 			return
 		}
@@ -60,6 +97,16 @@ func main() {
 	})
 	dc.OnMessage(func(m webrtc.DataChannelMessage) {
 		n := binary.BigEndian.Uint32(m.Data)
+		if *repeat > 0 {
+			got += len(m.Data) - 4 - int(n)
+			if sent < *repeat {
+				send()
+				return
+			}
+			fmt.Printf("replies=%d body=%d seconds=%.2f rtp=%d last=%.120s\n", sent, got, time.Since(start).Seconds(), rtpSeen.Load(), m.Data[4:4+n])
+			close(done)
+			return
+		}
 		fmt.Printf("%s\nbody=%d\n", m.Data[4:4+n], len(m.Data)-4-int(n))
 		close(done)
 	})
