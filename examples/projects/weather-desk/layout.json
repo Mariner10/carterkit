@@ -1,0 +1,182 @@
+{
+  "name": "Weather Desk",
+  "id": "weather-desk",
+  "version": 1,
+  "accentColor": "#4a90d9",
+  "sources": {
+    "db": {
+      "type": "local",
+      "namespace": "weather-desk",
+      "collections": {
+        "stations": {
+          "fields": {
+            "name": "string",
+            "city": "string",
+            "temp": "number",
+            "windy": "bool"
+          }
+        },
+        "readings": {
+          "fields": {
+            "station": "string",
+            "temp": "number",
+            "humidity": "integer"
+          }
+        }
+      }
+    },
+    "weather": {
+      "type": "http",
+      "baseURL": "https://api.weather.example.com",
+      "headers": {
+        "X-Api-Key": "{{secret:weather_key}}"
+      },
+      "interval": 600
+    }
+  },
+  "secrets": [
+    {
+      "name": "weather_key",
+      "label": "Weather API key",
+      "kind": "apiKey"
+    }
+  ],
+  "tabs": [
+    {
+      "id": "desk",
+      "title": "Desk",
+      "icon": "cloud.sun",
+      "grid": {
+        "columns": 4,
+        "rows": 6
+      },
+      "children": [
+        {
+          "type": "gauge",
+          "id": "temp",
+          "position": [
+            0,
+            0
+          ],
+          "span": [
+            2,
+            2
+          ],
+          "label": "Temperature",
+          "min": -20,
+          "max": 45,
+          "unit": "C",
+          "sync": [
+            {
+              "method": "http",
+              "source": "weather",
+              "path": "/v1/now",
+              "valuePath": "temp"
+            }
+          ]
+        },
+        {
+          "type": "label",
+          "id": "summary",
+          "position": [
+            0,
+            2
+          ],
+          "span": [
+            1,
+            2
+          ],
+          "label": "Now",
+          "text": "Waiting for the forecast",
+          "sync": [
+            {
+              "method": "http",
+              "source": "weather",
+              "path": "/v1/now",
+              "valuePath": "summary"
+            }
+          ]
+        },
+        {
+          "type": "sparkline",
+          "id": "trend",
+          "position": [
+            2,
+            0
+          ],
+          "span": [
+            2,
+            4
+          ],
+          "label": "Last readings",
+          "sparklinePoints": 24,
+          "sparklineFill": true,
+          "sync": [
+            {
+              "method": "local",
+              "collection": "readings",
+              "orderBy": "createdAt",
+              "limit": 24,
+              "valuePath": "last.temp"
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "id": "stations",
+          "position": [
+            4,
+            0
+          ],
+          "span": [
+            2,
+            4
+          ],
+          "label": "Stations",
+          "listColumns": [
+            {
+              "key": "name",
+              "label": "Station"
+            },
+            {
+              "key": "city",
+              "label": "City"
+            },
+            {
+              "key": "temp",
+              "label": "Temp"
+            }
+          ],
+          "sync": [
+            {
+              "method": "local",
+              "collection": "stations",
+              "orderBy": "name",
+              "limit": 50
+            }
+          ]
+        },
+        {
+          "type": "button",
+          "id": "refresh",
+          "position": [
+            1,
+            2
+          ],
+          "span": [
+            1,
+            2
+          ],
+          "label": "Refresh",
+          "icon": "arrow.clockwise",
+          "action": {
+            "method": "http",
+            "source": "weather",
+            "path": "/v1/refresh",
+            "httpMethod": "POST"
+          }
+        }
+      ]
+    }
+  ]
+}

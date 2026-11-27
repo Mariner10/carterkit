@@ -481,7 +481,7 @@ def _check_integrity(entries, by, listed):
             raise BundleError("the package lacks '%s'" % path)
 
 
-def _check_sections(entries, sections):
+def _check_sections(entries, sections, known=()):
     for path, _ in entries:
         top = path.split('/', 1)[0]
         if top in BUILT_IN or path in BUILT_IN:
@@ -489,7 +489,7 @@ def _check_sections(entries, sections):
         if '/' not in path or top not in sections:
             raise BundleError("entry '%s' belongs to no declared section" % path)
     for name, s in sections.items():
-        if s.get('required') and name not in KNOWN_SECTIONS:
+        if s.get('required') and name not in KNOWN_SECTIONS and name not in known:
             raise BundleError("needs a newer app for its '%s' section" % name)
         cap = SECTION_CAPS.get(name)
         if cap and sum(len(b) for p, b in entries if p.startswith(name + '/')) > cap:
@@ -513,8 +513,10 @@ def _read_keyart(manifest, entries):
     return keyart
 
 
-def read_bundle(data):
-    """The app's reader rules. -> dict(manifest, layout, keyart, entries, assets, data, history, sections, comment)."""
+def read_bundle(data, known=()):
+    """The app's reader rules. -> dict(manifest, layout, keyart, entries, assets, data, history, sections, comment).
+    `known`: more section names this reader understands, so a `required` one of them does not refuse the file
+    (carterkit's own tools pass the project sections; the default is the phone's rule)."""
     if len(data) > MAX_PACKAGE:
         raise BundleError('bundle is %d bytes' % len(data))
     entries, comment = read_zip(data)
@@ -527,7 +529,7 @@ def read_bundle(data):
     if len(layout) > MAX_LAYOUT:
         raise BundleError('layout is %d bytes' % len(layout))
     sections = manifest.get('sections') or {}
-    _check_sections(entries, sections)
+    _check_sections(entries, sections, known)
     keyart = _read_keyart(manifest, entries)
     assets = []
     for path, blob in entries:
@@ -548,9 +550,9 @@ def read_bundle(data):
                 sections=secs, comment=comment)
 
 
-def summary(data):
+def summary(data, known=()):
     """The facts `carterkit inspect` prints about a bundle."""
-    b = read_bundle(data)
+    b = read_bundle(data, known)
     m = b['manifest']
     info = m.get('bundle') or {}
     secs = {}
