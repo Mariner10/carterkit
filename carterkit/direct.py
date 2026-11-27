@@ -199,7 +199,7 @@ class HubDirect:
     def _dx(self):
         st = self.__dict__.get("_dx_state")
         if st is None:
-            st = self._dx_state = {"cameras": {}, "status": {}, "sessions": {}, "pending": {},
+            st = self._dx_state = {"cameras": {}, "status": {}, "sessions": {}, "pending": {}, "offering": {},
                                    "sidecar": None, "ice": list(DEFAULT_ICE), "tasks": set(),
                                    "net": {}, "opts": {"udp_port": DEFAULT_PORT, "tcp": True}}
         return st
@@ -327,6 +327,25 @@ class HubDirect:
         bound = st["sessions"].get(session)
         if bound is not None and bound["peer"] != peer:
             return err("denied")
+        # One offer at a time per session: the sidecar's answers carry only the session id, so
+        # a second offer sent before the first is answered would get the first one's answer.
+        turn = st["offering"].setdefault(session, [asyncio.Lock(), 0])     # [lock, offers using it]
+        turn[1] += 1
+        try:
+            async with turn[0]:
+                return await self._dx_offer_one(st, session, peer, data, want, err)
+        finally:
+            turn[1] -= 1
+            if not turn[1]:
+                st["offering"].pop(session, None)
+
+    async def _dx_offer_one(self, st, session, peer, data, want, err):
+        sc = st["sidecar"]
+        if sc is None:
+            return err("no_sidecar")
+        bound = st["sessions"].get(session)
+        if bound is not None and bound["peer"] != peer:
+            return err("denied")
         # A second offer for a live session is an ICE restart (the phone changed network): the
         # sidecar renegotiates the same connection, so the session keeps its state here too.
         restart = bound is not None and bound["state"] not in ("closed",)
@@ -364,7 +383,7 @@ class HubDirect:
         peer = data.get(RELAY_SENDER_KEY)
         if s is None or not isinstance(peer, str) or s["peer"] != peer:
             return {"error": "denied"} if s is not None else {"ok": True}
-        s["state"] = "closed"
+        st["sessions"].pop(session, None)       # over: every dial is a new id, none is kept
         if st["sidecar"] is not None:
             await st["sidecar"].send({"op": "close", "session": session})
         return {"ok": True}
@@ -388,6 +407,8 @@ class HubDirect:
                         s[key] = h[key]
                 if s["state"] in ("connected", "failed"):
                     record_stat(h.get("session"), s, self._dx_hub_net())
+                elif s["state"] == "closed":    # the sidecar dropped it (it failed and stayed so)
+                    st["sessions"].pop(h.get("session"), None)
         elif op == "net":
             st["net"] = {k: v for k, v in h.items() if k != "op"}
         elif op == "camera_status":

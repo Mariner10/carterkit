@@ -182,3 +182,43 @@ def test_sidecar_stop_closes_stdin_before_killing(fake_bin):
         await hub._direct_stop()
         assert [e["h"]["op"] for e in _logs(fake_bin)][-1] == "eof"
     asyncio.run(go())
+
+
+def test_two_offers_in_flight_for_one_session_each_get_their_own_answer(fake_bin):
+    """The phone flaps between networks and sends a second (restart) offer before the first is
+    answered. Each offer gets the answer made for it: the phone applies an answer to the offer
+    it belongs to, anything else breaks a working link."""
+    async def go():
+        hub = _hub()
+        await hub._direct_start()
+        try:
+            a, b = await asyncio.wait_for(asyncio.gather(
+                _offer(hub, sdp="offer-A"), _offer(hub, sdp="offer-B", restart=True)), 5)
+            assert (a.get("sdp"), b.get("sdp")) == ("answer-to-offer-A", "answer-to-offer-B"), (a, b)
+            offers = [e["h"] for e in _logs(fake_bin) if e["h"]["op"] == "offer"]
+            assert [o["restart"] for o in offers] == [False, True]      # the second renegotiates
+        finally:
+            await hub._direct_stop()
+    asyncio.run(go())
+
+
+def test_a_session_that_is_over_leaves_the_table(fake_bin):
+    """Every dial is a new session id. One that closed (the phone said so, or the sidecar
+    dropped it after it failed) is forgotten, or a hub that runs for months keeps them all."""
+    async def go():
+        hub = _hub()
+        await hub._direct_start()
+        try:
+            for sid in ("s1", "s2"):
+                await _offer(hub, session=sid)
+                await _until(lambda: hub.direct_sessions[sid]["state"] == "connected")
+            await hub.client.dispatch_request("direct_close", {"session": "s1"},
+                                              {"_relayFrom": "phone"}, sealed=False)
+            assert "s1" not in hub.direct_sessions
+            await _until(lambda: any(e["h"] == {"op": "close", "session": "s1"} for e in _logs(fake_bin)))
+            await hub._dx()["sidecar"].send({"op": "inject", "frame": {
+                "op": "session", "session": "s2", "state": "closed"}})
+            await _until(lambda: "s2" not in hub.direct_sessions)
+        finally:
+            await hub._direct_stop()
+    asyncio.run(go())

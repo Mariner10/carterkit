@@ -61,6 +61,7 @@ type Config struct {
 	ICEServers    []string      // STUN urls
 	GatherTimeout time.Duration // cap on ICE gathering (default 1.5 s)
 	MaxInflight   int           // per-session requests in flight (default 32)
+	FailedGrace   time.Duration // how long a failed session waits for an ICE restart before it is dropped (default 30 s)
 
 	tune func(*webrtc.SettingEngine) // tests: a virtual network, short ICE timeouts
 }
@@ -98,6 +99,9 @@ func New(cfg Config) *Manager {
 	}
 	if cfg.MaxInflight <= 0 {
 		cfg.MaxInflight = 32
+	}
+	if cfg.FailedGrace <= 0 {
+		cfg.FailedGrace = 30 * time.Second
 	}
 	return &Manager{cfg: cfg, sessions: map[string]*session{}}
 }
@@ -263,12 +267,28 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 		dc.OnMessage(func(msg webrtc.DataChannelMessage) { m.handle(s, msg.Data) })
 	})
 	pc.OnConnectionStateChange(func(st webrtc.PeerConnectionState) {
+		// A session replaced under the same id (a new offer the old connection could not
+		// renegotiate) says nothing more: the id now names the new session.
+		m.mu.Lock()
+		cur := m.sessions[sid]
+		m.mu.Unlock()
+		if cur != nil && cur != s {
+			return
+		}
 		switch st {
 		case webrtc.PeerConnectionStateConnected:
 			s.settle()
 			m.emit(State{Session: sid, State: "connected", Path: pathOf(pc), Pair: pairOf(pc)})
 		case webrtc.PeerConnectionStateFailed:
 			m.emit(State{Session: sid, State: "failed", Reason: failureReason(offerSDP)})
+			// The phone may still restart ICE (it changed network). If it has not by the end
+			// of the grace it is gone (app killed, out of reach) and will never send a close:
+			// drop the session, so its cameras are given back and their encoders can stop.
+			time.AfterFunc(cfg.FailedGrace, func() {
+				if pc.ConnectionState() == webrtc.PeerConnectionStateFailed {
+					m.drop(s)
+				}
+			})
 		case webrtc.PeerConnectionStateClosed:
 			m.emit(State{Session: sid, State: "closed"})
 		}
@@ -542,20 +562,25 @@ func (m *Manager) Reply(sid string, header map[string]any, body []byte) error {
 	if s == nil {
 		return fmt.Errorf("unknown session %q", sid)
 	}
-	out, err := encode(header, body)
-	if err != nil {
-		return err
-	}
-	if len(out) > MaxMessage {
-		return errors.New("reply too large")
-	}
+	// The request is answered from here on, whatever happens to the reply: its slot is free.
+	rt, _ := header["reply_to"].(string)
 	s.mu.Lock()
 	dc := s.dc
-	if rt, ok := header["reply_to"].(string); ok {
-		delete(s.inflight, rt)
-	}
+	delete(s.inflight, rt)
 	closed := s.closed
 	s.mu.Unlock()
+	out, err := encode(header, body)
+	if err == nil && len(out) > MaxMessage {
+		err = errors.New("reply too large")
+	}
+	if err != nil {
+		// Tell the phone, so it does not wait out its timeout for a reply that cannot come.
+		if small, e := encode(map[string]any{"reply_to": rt, "type": header["type"],
+			"payload": map[string]any{"error": "too_large"}}, nil); e == nil && dc != nil && !closed {
+			_ = dc.Send(small)
+		}
+		return err
+	}
 	if dc == nil || closed {
 		return errors.New("rpc channel not open")
 	}

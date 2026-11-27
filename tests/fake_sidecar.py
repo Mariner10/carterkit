@@ -31,7 +31,9 @@ while True:
             f.write(json.dumps({"h": h, "n": len(body), "pid": os.getpid()}) + "\n")
     op = h.get("op")
     if op == "offer":
-        send({"op": "answer", "session": h["session"], "sdp": "fake-answer-" + h["session"]})
+        sdp = h.get("sdp") or ""                       # an offer "offer-X" is answered "answer-to-offer-X"
+        send({"op": "answer", "session": h["session"],
+              "sdp": "answer-to-" + sdp if sdp.startswith("offer-") else "fake-answer-" + h["session"]})
         if not h["session"].startswith("never"):       # a session id "never…" stays unconnected
             send({"op": "session", "session": h["session"], "state": "connected", "path": "lan"})
     elif op == "inject":
