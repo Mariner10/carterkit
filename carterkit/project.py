@@ -1,0 +1,1119 @@
+"""Project folders: `carter.toml` + files -> a `.carter` v1 archive, and back.
+
+A project folder holds `carter.toml` (the project file), a layout (`layout.json`, or `layout.py`), and optional
+`main.py`/`script/`, `assets/`, `examples/`, `data/`, `demo/`, `locales/`, `server/` (or `hub/`), `keyart/`,
+`history/`, `info.json`, `info.generated.json`, `preview.png`, `README.md`. `tests/` is never packed.
+
+The `layout.py` contract: `python layout.py` (cwd = the project folder, 60 s limit, PYTHONDONTWRITEBYTECODE=1)
+prints the layout JSON object to stdout and exits 0. Anything else is an error finding.
+
+The build is deterministic: it never reads the clock (`created`/`updated` come from carter.toml) and walks files in
+sorted order, so the same folder always gives the same bytes. Archive writing and reading are `bundle.py`'s.
+
+`python -m carterkit.project` prints the JSON Schema for carter.toml (regenerates `project.schema.json`).
+"""
+from __future__ import annotations
+
+import csv
+import dataclasses
+import fnmatch
+import io
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+from typing import Any
+
+from . import bundle as _bundle
+
+try:
+    import tomllib as _toml
+except ImportError:  # Python 3.10
+    try:
+        import tomli as _toml  # type: ignore
+    except ImportError:
+        _toml = None
+
+
+class ProjectError(ValueError):
+    """One clear message."""
+
+
+ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+DOTTED = r"^[0-9]+(\.[0-9]+)*$"
+VALUE_LIKE = ("value", "default", "secret", "token", "password", "key", "example", "sample")
+DEFAULT_TIMESTAMP = "2000-01-01T00:00:00Z"
+PYTHON_TIMEOUT = 60
+
+# -- SPEC: the single table of sections and keys. Types: str, int, bool, str_list, str_map, scalar, {"enum": [...]},
+# {"array": {...keys}}. "shape": table (one), map (name -> table), the schema comes from this.
+
+_INCLUDE = {"type": "str_list"}
+SPEC: dict[str, dict] = {
+    "package": {"shape": "table", "required": True, "keys": {
+        "id": {"type": "str", "required": True, "pattern": ID_PATTERN},
+        "name": {"type": "str", "required": True},
+        "version": {"type": "str", "required": True},
+        "revision": {"type": "int", "minimum": 1, "default": 1},
+        "kind": {"type": {"enum": ["layout", "pack", "theme", "backup"]}, "default": "layout"},
+        "subtitle": {"type": "str"}, "author": {"type": "str"}, "licence": {"type": "str"},
+        "min_app": {"type": "str", "pattern": DOTTED}, "designed_for": {"type": "str", "pattern": DOTTED},
+        "created": {"type": "str"}, "updated": {"type": "str"}}},
+    "layout": {"shape": "table", "keys": {"file": {"type": "str"}, "pages": {"type": "str_list"}}},
+    "script": {"shape": "table", "keys": {
+        "entry": {"type": "str"}, "files": {"type": "str_list"}, "fetch_hosts": {"type": "str_list"},
+        "wake": {"type": "str_list"}, "store_kb": {"type": "int", "minimum": 0},
+        "required": {"type": "bool", "default": False}}},
+    "connections": {"shape": "map", "keys": {
+        "type": {"type": {"enum": ["hub", "http", "mqtt", "websocket"]}, "required": True},
+        "address": {"type": "str"}, "label": {"type": "str"}, "help": {"type": "str"},
+        "keys": {"type": "str_list"}}},
+    "keys": {"shape": "map", "keys": {
+        "label": {"type": "str", "required": True}, "help": {"type": "str"}, "connection": {"type": "str"}}},
+    "setup": {"shape": "table", "keys": {"questions": {"type": {"array": {
+        "id": {"type": "str", "required": True}, "label": {"type": "str", "required": True},
+        "kind": {"type": {"enum": ["text", "number", "choice", "toggle", "key"]}, "required": True},
+        "fills": {"type": "str", "required": True}, "options": {"type": "str_list"},
+        "default": {"type": "scalar"}}}}}},
+    "assets": {"shape": "table", "keys": {"include": _INCLUDE, "for": {"type": "str_map"}}},
+    "examples": {"shape": "table", "keys": {"include": _INCLUDE, "for": {"type": "str_map"}}},
+    "data": {"shape": "table", "keys": {"include": _INCLUDE, "for": {"type": "str_map"},
+                                        "timestamp": {"type": "str", "default": DEFAULT_TIMESTAMP}}},
+    "demo": {"shape": "table", "keys": {"include": _INCLUDE, "for": {"type": "str_map"},
+                                        "default": {"type": "str"}}},
+    "gallery": {"shape": "table", "keys": {"category": {"type": "str"}, "tags": {"type": "str_list"},
+                                           "description": {"type": "str"}, "cover": {"type": "str"}}},
+    "privacy": {"shape": "table", "keys": {"reads": {"type": "str_list"}, "sends": {"type": "str_list"},
+                                           "tracking": {"type": "bool", "default": False}}},
+    "glance": {"shape": "table", "keys": {"presets": {"type": {"array": {
+        "name": {"type": "str", "required": True},
+        "kind": {"type": {"enum": ["widget", "liveActivity"]}, "required": True},
+        "controls": {"type": "str_list"}, "size": {"type": "str"}}}}}},
+    "locales": {"shape": "table", "keys": {"default": {"type": "str"}, "include": _INCLUDE}},
+    "update": {"shape": "table", "keys": {
+        "rows": {"type": {"enum": ["keep", "replace", "merge"]}, "default": "keep"},
+        "layout_edits": {"type": {"enum": ["keep", "replace"]}, "default": "keep"},
+        "notes": {"type": "str"}}},
+}
+
+
+def _type_schema(spec: dict) -> dict:
+    t = spec["type"]
+    if t == "str":
+        out: dict = {"type": "string"}
+        if "pattern" in spec:
+            out["pattern"] = spec["pattern"]
+    elif t == "int":
+        out = {"type": "integer"}
+        if "minimum" in spec:
+            out["minimum"] = spec["minimum"]
+    elif t == "bool":
+        out = {"type": "boolean"}
+    elif t == "str_list":
+        out = {"type": "array", "items": {"type": "string"}}
+    elif t == "str_map":
+        out = {"type": "object", "additionalProperties": {"type": "string"}}
+    elif t == "scalar":
+        out = {"type": ["string", "integer", "number", "boolean"]}
+    elif "enum" in t:
+        out = {"enum": list(t["enum"])}
+    else:
+        out = {"type": "array", "items": _table_schema(t["array"])}
+    if "default" in spec:
+        out["default"] = spec["default"]
+    return out
+
+
+def _table_schema(keys: dict) -> dict:
+    out: dict = {"type": "object", "additionalProperties": False,
+                 "properties": {k: _type_schema(v) for k, v in keys.items()}}
+    required = [k for k, v in keys.items() if v.get("required")]
+    if required:
+        out["required"] = required
+    return out
+
+
+def json_schema() -> dict:
+    """JSON Schema (draft 2020-12) for carter.toml, generated from SPEC."""
+    props, required = {}, []
+    for name, sec in SPEC.items():
+        if sec["shape"] == "map":
+            props[name] = {"type": "object", "additionalProperties": _table_schema(sec["keys"])}
+        else:
+            props[name] = _table_schema(sec["keys"])
+        if sec.get("required"):
+            required.append(name)
+    return {"$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://carter.app/carter.toml.schema.json",
+            "title": "carter.toml", "type": "object", "additionalProperties": False,
+            "required": required, "properties": props}
+
+
+# -- reading and type-checking carter.toml ---------------------------------------------------------------------------
+
+def _type_name(v: Any) -> str:
+    return {str: "text", bool: "true/false", int: "a whole number", float: "a number", list: "a list",
+            dict: "a table"}.get(type(v), type(v).__name__)
+
+
+def _check_value(where: str, v: Any, spec: dict, out: list[str]) -> None:
+    t = spec["type"]
+    if t == "str":
+        if not isinstance(v, str):
+            out.append(f"{where}: needs text, has {_type_name(v)}")
+        elif "pattern" in spec and not re.match(spec["pattern"], v):
+            out.append(f"{where}: does not match {spec['pattern']}")
+    elif t == "int":
+        if isinstance(v, bool) or not isinstance(v, int):
+            out.append(f"{where}: needs a whole number, has {_type_name(v)}")
+        elif "minimum" in spec and v < spec["minimum"]:
+            out.append(f"{where}: at least {spec['minimum']}")
+    elif t == "bool":
+        if not isinstance(v, bool):
+            out.append(f"{where}: needs true or false, has {_type_name(v)}")
+    elif t == "str_list":
+        if not isinstance(v, list) or not all(isinstance(x, str) for x in v):
+            out.append(f"{where}: needs a list of text")
+    elif t == "str_map":
+        if not isinstance(v, dict) or not all(isinstance(x, str) for x in v.values()):
+            out.append(f"{where}: needs a table of text")
+    elif t == "scalar":
+        if isinstance(v, (list, dict)) or v is None:
+            out.append(f"{where}: needs text, a number or true/false")
+    elif "enum" in t:
+        if v not in t["enum"] or isinstance(v, bool):
+            out.append(f"{where}: is not one of {', '.join(t['enum'])}")
+    else:
+        if not isinstance(v, list) or not all(isinstance(x, dict) for x in v):
+            out.append(f"{where}: needs a list of tables ([[{where}]])")
+            return
+        for i, row in enumerate(v):
+            _check_table(f"{where}[{i}]", row, t["array"], out)
+
+
+def _check_table(where: str, doc: Any, keys: dict, out: list[str], is_keys_section: bool = False) -> None:
+    if not isinstance(doc, dict):
+        out.append(f"{where}: needs a table, has {_type_name(doc)}")
+        return
+    for k in sorted(doc):
+        if k not in keys:
+            if is_keys_section and k in VALUE_LIKE:
+                out.append(f"{where}.{k}: a key holds a name, a label and help only, never a value; "
+                           "the app asks for it at install")
+            else:
+                out.append(f"{where}.{k}: unknown key (known: {', '.join(keys)})")
+            continue
+        _check_value(f"{where}.{k}", doc[k], keys[k], out)
+    for k, spec in keys.items():
+        if spec.get("required") and k not in doc:
+            out.append(f"{where}.{k}: required")
+
+
+def toml_problems(doc: dict) -> list[str]:
+    """Every problem with a parsed carter.toml: unknown sections/keys, wrong types, missing required keys."""
+    out: list[str] = []
+    for name in sorted(doc):
+        if name not in SPEC:
+            out.append(f"{name}: unknown section (known: {', '.join(SPEC)})")
+    for name, sec in SPEC.items():
+        if name not in doc:
+            if sec.get("required"):
+                out.append(f"[{name}]: required")
+            continue
+        if sec["shape"] == "map":
+            if not isinstance(doc[name], dict):
+                out.append(f"{name}: needs a table of tables")
+                continue
+            for item in sorted(doc[name]):
+                _check_table(f"{name}.{item}", doc[name][item], sec["keys"], out, name == "keys")
+        else:
+            _check_table(name, doc[name], sec["keys"], out)
+    return out
+
+
+def _parse_toml(text: str) -> dict:
+    if _toml is None:
+        raise ProjectError("carter.toml needs Python 3.11+ or `pip install tomli`")
+    try:
+        return _toml.loads(text)
+    except ValueError as e:
+        raise ProjectError(f"carter.toml: {e}")
+
+
+# -- the folder ------------------------------------------------------------------------------------------------------
+
+@dataclasses.dataclass
+class Project:
+    root: str
+    toml: dict
+    layout: dict
+    layout_bytes: bytes
+    files: dict = dataclasses.field(default_factory=dict)   # section -> [(arcpath, bytes)]; assets: (name, bytes)
+    keyart: list = dataclasses.field(default_factory=list)  # [(record, bytes)]
+    notes: list = dataclasses.field(default_factory=list)   # findings found while reading the folder
+
+    def note(self, severity: str, where: str, detail: str) -> None:
+        self.notes.append({"severity": severity, "where": where, "detail": detail})
+
+    def section(self, name: str) -> dict:
+        return self.toml.get(name) or {}
+
+
+def _skip(name: str) -> bool:
+    return name.startswith(".") or name == "__pycache__"
+
+
+def _not_regular(rel: str, what: str = "a symlink") -> ProjectError:
+    return _fail([f"{rel}: {rel} is {what}; carterkit packs regular files only"])
+
+
+def _walk(base: str, check_base: bool = True) -> list[str]:
+    """Relative '/' paths of every file under `base`, sorted, hidden files and __pycache__ skipped. A symlinked
+    folder is listed as one path (so packing it is refused by _read), never silently skipped."""
+    out: list[str] = []
+    if check_base and os.path.islink(base):
+        raise _not_regular(os.path.basename(base))
+    if not os.path.isdir(base):
+        return out
+    for dirpath, dirs, files in os.walk(base):
+        linked = [d for d in dirs if not _skip(d) and os.path.islink(os.path.join(dirpath, d))]
+        dirs[:] = sorted(d for d in dirs if not _skip(d) and d not in linked)
+        for f in sorted(files + linked):
+            if not _skip(f):
+                out.append(os.path.relpath(os.path.join(dirpath, f), base).replace(os.sep, "/"))
+    return sorted(out)
+
+
+def _matches(rel: str, patterns: list[str] | None) -> bool:
+    if patterns is None:
+        return True
+    for p in patterns:
+        if fnmatch.fnmatchcase(rel, p) or (("**/" in p) and fnmatch.fnmatchcase(rel, p.replace("**/", ""))):
+            return True
+    return False
+
+
+def _read(root: str, rel: str) -> bytes:
+    path = os.path.join(root, rel)
+    try:
+        mode = os.lstat(path).st_mode
+    except OSError:
+        mode = stat.S_IFREG
+    if stat.S_ISLNK(mode):
+        raise _not_regular(rel)
+    if not stat.S_ISREG(mode):
+        raise _not_regular(rel, "not a regular file")
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
+def _toml_path(path: str) -> tuple[str, str]:
+    path = os.path.abspath(str(path))
+    if os.path.isdir(path):
+        return path, os.path.join(path, "carter.toml")
+    return os.path.dirname(path), path
+
+
+def _layout_json(obj: dict) -> bytes:
+    return (json.dumps(obj, indent=2, ensure_ascii=False) + "\n").encode()
+
+
+def _run_layout_py(root: str, rel: str) -> bytes:
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    try:
+        r = subprocess.run([sys.executable, os.path.join(root, rel)], cwd=root, env=env, capture_output=True,
+                           timeout=PYTHON_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise ProjectError(f"{rel}: took longer than {PYTHON_TIMEOUT} s")
+    except OSError as e:
+        raise ProjectError(f"{rel}: {e}")
+    if r.returncode != 0:
+        tail = r.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
+        raise ProjectError(f"{rel}: exited {r.returncode}: {tail[0]}")
+    return r.stdout
+
+
+def _parse_obj(raw: bytes, rel: str) -> dict:
+    try:
+        obj = _bundle.strict_loads(raw)
+    except ValueError as e:
+        raise ProjectError(f"{rel}: not JSON ({e})")
+    if not isinstance(obj, dict):
+        raise ProjectError(f"{rel}: not a JSON object")
+    return obj
+
+
+def _resolve_layout(root: str, toml: dict) -> tuple[dict, bytes]:
+    sec = toml.get("layout") or {}
+    rel = sec.get("file")
+    if rel is None:
+        rel = "layout.json" if os.path.isfile(os.path.join(root, "layout.json")) else "layout.py"
+    if not os.path.isfile(os.path.join(root, rel)):
+        raise ProjectError(f"layout: '{rel}' is missing (layout.json, or layout.py that prints it)")
+    raw = _run_layout_py(root, rel) if rel.endswith(".py") else _read(root, rel)
+    obj = _parse_obj(raw, rel)
+    pages = sec.get("pages") or []
+    if pages or rel.endswith(".py"):
+        obj = dict(obj)
+        tabs = list(obj.get("tabs") or [])
+        for p in pages:
+            if not os.path.isfile(os.path.join(root, p)):
+                raise ProjectError(f"layout.pages: '{p}' is missing")
+            tabs.append(_parse_obj(_read(root, p), p))
+        if pages:
+            obj["tabs"] = tabs
+        raw = _layout_json(obj)
+    return obj, raw
+
+
+def _collect(project: Project) -> None:
+    root, toml, files = project.root, project.toml, project.files
+    top = {name for name in os.listdir(root) if not _skip(name)} if os.path.isdir(root) else set()
+
+    def tree(folder: str, section: str, include=None, arc: str | None = None) -> None:
+        arc = arc or folder
+        for rel in _walk(os.path.join(root, folder)):
+            if _matches(rel, include):
+                files.setdefault(section, []).append((f"{arc}/{rel}", _read(root, f"{folder}/{rel}")))
+
+    # script: entry plus files (default script/**)
+    sc = toml.get("script")
+    entry = (sc or {}).get("entry")
+    if entry is None and os.path.isfile(os.path.join(root, "main.py")):
+        entry = "main.py"
+    if entry is not None or sc:
+        picked: dict[str, bytes] = {}
+        if entry is not None:
+            if os.path.isfile(os.path.join(root, entry)):
+                picked[entry] = _read(root, entry)
+            else:
+                project.note("error", "script.entry", f"'{entry}' is missing")
+        patterns = (sc or {}).get("files")
+        everything = [r for r in _walk(root, False) if r.split("/", 1)[0] not in ("tests", "dist")]
+        for rel in everything:
+            if _matches(rel, patterns if patterns is not None else ["script/**"]):
+                picked[rel] = _read(root, rel)
+        if picked:
+            files["script"] = [("script/" + rel, picked[rel]) for rel in sorted(picked)]
+    tree("examples", "examples", (toml.get("examples") or {}).get("include"))
+    tree("locales", "locales", (toml.get("locales") or {}).get("include"))
+    tree("server" if "server" in top else "hub", "server", None, "server")
+    tree("demo", "demo", (toml.get("demo") or {}).get("include"))
+    asset_inc = (toml.get("assets") or {}).get("include")
+    files["assets"] = [(rel, _read(root, "assets/" + rel)) for rel in _walk(os.path.join(root, "assets"))
+                       if _matches(rel, asset_inc)]
+    # key art and gallery art
+    records: list[dict] = []
+    ka = os.path.join(root, "keyart", "keyart.json")
+    if os.path.isfile(ka):
+        try:
+            records = _bundle.strict_loads(_read(root, "keyart/keyart.json"))
+            if not isinstance(records, list) or not all(isinstance(r, dict) and isinstance(r.get("path"), str)
+                                                        for r in records):
+                raise ValueError("a list of records with a path")
+        except ValueError as e:
+            project.note("error", "keyart/keyart.json", f"not a list of key art records ({e})")
+            records = []
+    real = set()
+    for r in records:
+        p = r["path"]
+        if not os.path.isfile(os.path.join(root, p)):
+            project.note("error", p, "key art record names a file that is missing")
+            continue
+        if r.get("layoutSha256") != _bundle.sha256(project.layout_bytes):
+            project.note("error", p, "key art is stale: it was drawn from another version of the layout")
+        real.add(p)
+        project.keyart.append((r, _read(root, p)))
+    for rel in _walk(os.path.join(root, "keyart")):
+        if rel != "keyart.json" and "keyart/" + rel not in real:
+            files.setdefault("gallery", []).append(("gallery/" + rel, _read(root, "keyart/" + rel)))
+    if os.path.isfile(os.path.join(root, "README.md")):
+        files.setdefault("gallery", []).insert(0, ("gallery/README.md", _read(root, "README.md")))
+    hist = _walk(os.path.join(root, "history"))
+    hist.sort(key=lambda r: (r != "index.json", r))
+    files["history"] = [("history/" + r, _read(root, "history/" + r)) for r in hist]
+    for name in ("info.json", "info.generated.json", "preview.png"):
+        if os.path.isfile(os.path.join(root, name)):
+            files.setdefault("root", []).append((name, _read(root, name)))
+
+
+# -- data ------------------------------------------------------------------------------------------------------------
+
+def _local_collections(layout: dict, fallback_ns: str) -> dict[str, tuple[str, Any]]:
+    """collection name -> (namespace, declaration) from the layout's `type: local` sources."""
+    out: dict[str, tuple[str, Any]] = {}
+    sources = layout.get("sources")
+    for name in sorted(sources) if isinstance(sources, dict) else []:
+        src = sources[name]
+        if isinstance(src, dict) and src.get("type") == "local" and isinstance(src.get("collections"), dict):
+            ns = src.get("namespace") if isinstance(src.get("namespace"), str) else fallback_ns
+            for cname in sorted(src["collections"]):
+                out.setdefault(cname, (ns, src["collections"][cname]))
+    return out
+
+
+_INT_CELL = re.compile(r"-?(0|[1-9][0-9]*)\Z")
+_FLOAT_CELL = re.compile(r"-?(0|[1-9][0-9]*)\.[0-9]+\Z")
+
+
+def _cast(v: str) -> Any:
+    """A number only when the whole cell is a plain decimal; true/false -> bool; anything else stays text."""
+    if _INT_CELL.match(v):
+        return int(v)
+    if _FLOAT_CELL.match(v):
+        f = float(v)
+        return f if abs(f) != float("inf") else v
+    return {"true": True, "false": False}.get(v.strip().lower(), v)
+
+
+def _csv_rows(raw: bytes) -> list[dict]:
+    rows = []
+    for rec in csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline="")):
+        rows.append({k: _cast(v) for k, v in rec.items() if k and v not in (None, "")})
+    return rows
+
+
+def _finish_row(row: Any, cname: str, n: int, stamp: str) -> dict:
+    if isinstance(row, dict) and isinstance(row.get("fields"), dict):
+        fields, meta = row["fields"], row
+    elif isinstance(row, dict):
+        fields = {k: v for k, v in row.items() if k not in ("id", "createdAt", "updatedAt")}
+        meta = row
+    else:
+        raise ProjectError(f"a row of '{cname}' is not an object")
+    rid = meta.get("id")
+    rid = rid if isinstance(rid, str) and rid else (str(rid) if isinstance(rid, int) else f"{cname}-{n}")
+    return {"id": rid, "createdAt": meta.get("createdAt") or stamp, "updatedAt": meta.get("updatedAt") or stamp,
+            "fields": fields}
+
+
+def _build_data(project: Project) -> None:
+    root = project.root
+    names = _walk(os.path.join(root, "data"))
+    if not names:
+        return
+    if "collections.json" in names:
+        if len(names) > 1:
+            project.note("error", "data", "data/collections.json is used as it is; remove the other files in data/")
+        project.files["data"] = [("data/collections.json", _read(root, "data/collections.json"))]
+        return
+    sec = project.section("data")
+    stamp = sec.get("timestamp") or DEFAULT_TIMESTAMP
+    remap = sec.get("for") or {}
+    layout_id = project.layout.get("id") if isinstance(project.layout.get("id"), str) else None
+    package_id = project.section("package")["id"]
+    known = _local_collections(project.layout, layout_id or package_id)
+    grouped: dict[str, list] = {}
+    for rel in names:
+        stem, _, ext = rel.rpartition(".")
+        if ext not in ("json", "csv") or "/" in rel:
+            project.note("warn", f"data/{rel}", "not a .json or .csv file; left out")
+            continue
+        cname = remap.get(rel, stem)
+        try:
+            raw = _read(root, "data/" + rel)
+            rows = _csv_rows(raw) if ext == "csv" else _bundle.strict_loads(raw)
+            if not isinstance(rows, list):
+                raise ProjectError("must be a list of rows")
+            grouped.setdefault(cname, []).extend(rows)
+        except (ValueError, UnicodeDecodeError, csv.Error, ProjectError) as e:
+            project.note("error", f"data/{rel}", str(e))
+    collections = []
+    for cname in sorted(grouped):
+        if cname not in known:
+            project.note("error", f"data.{cname}", "no `local` source in the layout declares this collection")
+            continue
+        ns, decl = known[cname]
+        try:
+            rows = [_finish_row(r, cname, i, stamp) for i, r in enumerate(grouped[cname], 1)]
+        except ProjectError as e:
+            project.note("error", f"data.{cname}", str(e))
+            continue
+        collections.append({"namespace": ns, "collection": cname, "declaration": decl, "rows": rows})
+    if collections:
+        doc = {"version": 1, "layoutId": layout_id or package_id, "collections": collections}
+        project.files["data"] = [("data/collections.json",
+                                  (json.dumps(doc, indent=2, ensure_ascii=False) + "\n").encode())]
+
+
+# -- load ------------------------------------------------------------------------------------------------------------
+
+def _fail(problems: list[str]) -> ProjectError:
+    err = ProjectError("; ".join(problems))
+    err.problems = problems  # type: ignore[attr-defined]
+    return err
+
+
+def load(path) -> Project:
+    """Read a project folder (or its carter.toml): type-check the file, resolve the layout, gather the files."""
+    root, tp = _toml_path(path)
+    if not os.path.isfile(tp):
+        raise ProjectError(f"{tp}: no carter.toml here")
+    try:
+        text = _read(os.path.dirname(tp), os.path.basename(tp)).decode("utf-8")
+    except UnicodeDecodeError:
+        raise ProjectError("carter.toml: not UTF-8 text")
+    doc = _parse_toml(text)
+    problems = toml_problems(doc)
+    if problems:
+        raise _fail(problems)
+    toml = {k: dict(v) if isinstance(v, dict) else v for k, v in doc.items()}
+    pkg = toml["package"]
+    for k, spec in SPEC["package"]["keys"].items():
+        if "default" in spec:
+            pkg.setdefault(k, spec["default"])
+    layout, raw = _resolve_layout(root, toml)
+    project = Project(root=root, toml=toml, layout=layout, layout_bytes=raw)
+    project.toml_text = text  # type: ignore[attr-defined]
+    _collect(project)
+    _build_data(project)
+    return project
+
+
+def default_output(project) -> str:
+    """dist/<id>-<version>.carter under the project dir. `project` is a Project or a path."""
+    if not isinstance(project, Project):
+        project = load(project)
+    pkg = project.toml["package"]
+    return os.path.join(project.root, "dist", f"{pkg['id']}-{pkg['version']}.carter")
+
+
+# -- names: snake_case <-> camelCase ---------------------------------------------------------------------------------
+
+def _camel(k: str) -> str:
+    head, *rest = k.split("_")
+    return head + "".join(w.capitalize() for w in rest)
+
+
+def _all_keys() -> set[str]:
+    out: set[str] = set()
+
+    def walk(keys: dict) -> None:
+        out.update(keys)
+        for spec in keys.values():
+            if isinstance(spec["type"], dict) and "array" in spec["type"]:
+                walk(spec["type"]["array"])
+    for sec in SPEC.values():
+        walk(sec["keys"])
+    return out
+
+
+_SNAKE = {_camel(k): k for k in _all_keys() if _camel(k) != k}
+
+
+def _camel_table(t: dict) -> dict:
+    return {_camel(k): v for k, v in t.items()}
+
+
+def _snake_table(t: dict) -> dict:
+    return {_SNAKE.get(k, k): v for k, v in t.items()}
+
+
+def control_types(layout: dict) -> list[str]:
+    """Sorted control types: every dict with a str "type" under each tab's "children"."""
+    found: set[str] = set()
+
+    def walk(o: Any) -> None:
+        if isinstance(o, dict):
+            if isinstance(o.get("type"), str):
+                found.add(o["type"])
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    for tab in layout.get("tabs") or []:
+        if isinstance(tab, dict):
+            walk(tab.get("children"))
+    return sorted(found)
+
+
+def control_ids(layout: dict) -> set[str]:
+    found: set[str] = set()
+
+    def walk(o: Any) -> None:
+        if isinstance(o, dict):
+            if isinstance(o.get("id"), str):
+                found.add(o["id"])
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    for tab in layout.get("tabs") or []:
+        if isinstance(tab, dict):
+            walk(tab.get("children"))
+    return found
+
+
+def _project_block(project: Project) -> dict:
+    toml = project.toml
+    block: dict = {"format": 1, "kind": toml["package"]["kind"]}
+    sc = toml.get("script")
+    entry = (sc or {}).get("entry") or ("main.py" if any(p == "script/main.py" for p, _ in project.files.get("script", []))
+                                         else None)
+    script = dict(sc or {})
+    if entry:
+        script["entry"] = entry
+    if script:
+        block["script"] = _camel_table(script)
+    for name in ("connections", "keys"):
+        if toml.get(name):
+            block[name] = {n: _camel_table(t) for n, t in sorted(toml[name].items())}
+    if (toml.get("setup") or {}).get("questions"):
+        block["setup"] = {"questions": [_camel_table(q) for q in toml["setup"]["questions"]]}
+    if (toml.get("glance") or {}).get("presets"):
+        block["glance"] = {"presets": [_camel_table(p) for p in toml["glance"]["presets"]]}
+    for name in ("gallery", "privacy", "locales", "update"):
+        if toml.get(name):
+            block[name] = _camel_table(toml[name])
+    for name in ("assets", "examples", "data", "demo"):
+        sec = {k: v for k, v in (toml.get(name) or {}).items() if k in ("for", "default")}
+        if sec:
+            block[name] = sec
+    return block
+
+
+# -- the archive -----------------------------------------------------------------------------------------------------
+
+SECTIONS = ("script", "examples", "locales", "server", "demo", "gallery")
+
+
+def _json_entry(project: Project, name: str) -> Any:
+    for p, b in project.files.get("root", []):
+        if p == name:
+            if name.endswith(".png"):
+                return b
+            return _parse_obj(b, name)
+    return None
+
+
+def _assemble(project: Project) -> dict:
+    """The keyword arguments of bundle.write_bundle for this project."""
+    import carterkit
+    toml, layout = project.toml, project.layout
+    pkg = toml["package"]
+    requires: dict = {"controls": control_types(layout)}
+    feats = (layout.get("requires") or {}).get("features") if isinstance(layout.get("requires"), dict) else None
+    if isinstance(feats, list) and all(isinstance(f, str) for f in feats):
+        requires["features"] = feats
+    info = {"id": pkg["id"], "revision": pkg["revision"], "title": pkg["name"], "subtitle": pkg.get("subtitle"),
+            "version": pkg["version"], "author": {"name": pkg["author"]} if pkg.get("author") else None,
+            "licence": pkg.get("licence"), "created": pkg.get("created"), "updated": pkg.get("updated"),
+            "provenance": {"tool": "carterkit " + carterkit.__version__}, "requires": requires}
+    app = {k: v for k, v in (("minimum", pkg.get("min_app")), ("designedFor", pkg.get("designed_for"))) if v}
+    sections = {}
+    for name in SECTIONS:
+        entries = dict(project.files.get(name) or [])
+        if entries:
+            sections[name] = {"version": 1, "entries": entries}
+            if name == "script" and project.section("script").get("required"):
+                sections[name]["required"] = True
+    data = project.files.get("data")
+    return dict(layout=project.layout_bytes, bundle={k: v for k, v in info.items() if v is not None},
+                app=app or None, keyart=project.keyart, info=_json_entry(project, "info.json"),
+                info_generated=_json_entry(project, "info.generated.json"),
+                preview=_json_entry(project, "preview.png"), data=data[0][1] if data else None,
+                assets=project.files.get("assets") or [], history=project.files.get("history") or [],
+                sections=sections, extra={"project": _project_block(project)})
+
+
+SECRET_PATTERNS = [
+    ("AWS access key", r"AKIA[0-9A-Z]{16}"), ("GitHub token", r"gh[pousr]_[A-Za-z0-9]{30,}"),
+    ("GitHub fine-grained token", r"github_pat_\w{30,}"), ("Slack token", r"xox[abposr]-[A-Za-z0-9-]{10,}"),
+    ("private key", r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    ("API secret key", r"(?<![A-Za-z0-9_])sk-[A-Za-z0-9_-]{20,}"),
+    ("Google API key", r"AIza[0-9A-Za-z_-]{35}"), ("Stripe live key", r"sk_live_[0-9a-zA-Z]{20,}"),
+    ("JSON web token", r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}"),
+]
+_SECRET_RES = [(n, re.compile(p)) for n, p in SECRET_PATTERNS]
+
+
+def _host(s: str) -> str:
+    from urllib.parse import urlparse
+    s = s.strip()
+    if "://" in s:
+        return (urlparse(s).hostname or "").lower()
+    return s.split("/")[0].rsplit("@", 1)[-1].split(":")[0].lower()
+
+
+def _shown_host(h: str) -> str:
+    """A host name to print: only a plain short host name, never anything that could be a pasted value."""
+    h = _host(h)
+    return f"'{h}'" if re.fullmatch(r"[a-z0-9.-]{1,80}", h) and not any(rx.search(h) for _, rx in _SECRET_RES) else "(hidden)"
+
+
+def _split_problem(p: str) -> tuple[str, str]:
+    where, _, detail = p.partition(": ")
+    return (where, detail) if detail else ("carter.toml", p)
+
+
+def _add(out: list, severity: str, where: str, detail: str, **extra) -> None:
+    out.append({"severity": severity, "where": where, "detail": detail, **extra})
+
+
+def _check_semantics(project: Project, out: list) -> None:
+    toml = project.toml
+    conns, keys = toml.get("connections") or {}, toml.get("keys") or {}
+    ids = control_ids(project.layout)
+    if "." not in toml["package"]["id"]:
+        _add(out, "warn", "package.id", "a reverse-DNS id (net.example.my-layout) avoids clashes")
+    for n, c in sorted(conns.items()):
+        for k in c.get("keys") or []:
+            if k not in keys:
+                _add(out, "error", f"connections.{n}.keys", "a key name that is not declared in [keys]")
+    for n, k in sorted(keys.items()):
+        if k.get("connection") and k["connection"] not in conns:
+            _add(out, "error", f"keys.{n}.connection", "the connection is not declared in [connections]")
+    for i, q in enumerate((toml.get("setup") or {}).get("questions") or []):
+        w, fills = f"setup.questions[{i}]", q["fills"]
+        m = re.match(r"^connections\.([^.]+)\.address$", fills)
+        k = re.match(r"^keys\.([^.]+)$", fills)
+        c = re.match(r"^layout:([^.]+)\.(.+)$", fills)
+        if m:
+            ok = m.group(1) in conns
+        elif k:
+            ok = k.group(1) in keys
+        elif c:
+            ok = c.group(1) in ids
+        else:
+            _add(out, "error", w + ".fills", "fills is not connections.<n>.address, keys.<n> or layout:<id>.<field>")
+            continue
+        if not ok:
+            _add(out, "error", w + ".fills", "fills names something that does not exist")
+        if (q["kind"] == "key" or k) and "default" in q:
+            _add(out, "error", w + ".default", "a question that fills a key has no default (the app asks at install)")
+        if q["kind"] == "key" and not k:
+            _add(out, "error", w + ".fills", "a key question fills keys.<n>")
+        if q["kind"] == "choice" and not q.get("options"):
+            _add(out, "warn", w + ".options", "a choice question lists its options")
+    for name in ("assets", "examples", "demo"):
+        for f, cid in sorted((toml.get(name) or {}).get("for", {}).items()):
+            if cid not in ids:
+                _add(out, "warn", f"{name}.for.{f}", "no control with that id in the layout")
+    cover = (toml.get("gallery") or {}).get("cover")
+    if cover and not os.path.isfile(os.path.join(project.root, "keyart", cover.removeprefix("keyart/"))):
+        _add(out, "error", "gallery.cover", "the cover is not a file in keyart/")
+    # privacy
+    fetch = (toml.get("script") or {}).get("fetch_hosts") or []
+    addrs = [(n, c["address"]) for n, c in sorted(conns.items()) if c.get("address")]
+    if "privacy" in toml:
+        sends = {_host(s) for s in toml["privacy"].get("sends") or []}
+        for h in fetch:
+            if _host(h) not in sends:
+                _add(out, "error", "privacy.sends", f"script.fetch_hosts {_shown_host(h)} is not listed in [privacy].sends")
+        for n, a in addrs:
+            if _host(a) not in sends:
+                _add(out, "error", "privacy.sends", f"connections.{n}.address host {_shown_host(_host(a))} is not listed")
+    elif fetch or any(c.get("type") == "http" for c in conns.values()):
+        _add(out, "warn", "privacy", "the script fetches from the web or a connection uses http: add a [privacy] section")
+
+
+def _check_demo(project: Project, out: list) -> None:
+    from . import drive
+    for path, blob in project.files.get("demo", []):
+        if not path.endswith(".json"):
+            continue
+        try:
+            problems, warnings = drive.check(json.loads(blob), project.layout)
+        except ValueError as e:
+            problems, warnings = [f"not JSON ({e})"], []
+        for p in problems:
+            _add(out, "error", path, p)
+        for w in warnings:
+            _add(out, "warn", path, w)
+
+
+def _scan_secrets(project: Project, out: list, toml_text: str, archive: list | None = None) -> None:
+    """Every text file that would be packed, and every text entry of the finished archive (carter.json included),
+    is searched for secret patterns. A finding names the file and the kind, never the value."""
+    texts = [("carter.toml", toml_text.encode())]
+    if archive is not None:
+        texts += [(p, b) for p, b in archive if p != "mimetype"]
+    else:
+        texts.append(("layout.json", project.layout_bytes))
+        for name in ("root", "history", "data", "script", "examples", "locales", "server", "demo", "gallery"):
+            texts += project.files.get(name, [])
+    seen = set()
+    for path, blob in texts:
+        try:
+            text = blob.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        for kind, rx in _SECRET_RES:
+            if rx.search(text) and (path, kind) not in seen:
+                seen.add((path, kind))
+                _add(out, "error", f"secret:{path}", f"looks like a secret ({kind}); secrets never go in a project "
+                     "(declare a [keys.<name>] and the app asks for it at install)")
+
+
+def _check(path) -> tuple[list[dict], Project | None]:
+    out: list[dict] = []
+    try:
+        project = load(path)
+    except ProjectError as e:
+        for p in getattr(e, "problems", None) or [str(e)]:
+            where, detail = _split_problem(p)
+            _add(out, "error", where, detail)
+        return out, None
+    out.extend(project.notes)
+    import carterkit
+    for f in carterkit.validate_layout(project.layout):
+        sev = "error" if f.get("kind") == "embedded_secret" else f.get("severity", "warn")
+        _add(out, sev, "layout:" + str(f.get("where", "")), f.get("detail", ""), kind=f.get("kind"))
+    _check_semantics(project, out)
+    _check_demo(project, out)
+    archive = None
+    try:
+        archive = _bundle.read_zip(_assemble_and_write(project))[0]
+    except _bundle.BundleError as e:
+        _add(out, "error", "bundle", str(e))
+    except ProjectError as e:
+        where, detail = _split_problem(str(e))
+        _add(out, "error", where, detail)
+    _scan_secrets(project, out, project.toml_text, archive)  # type: ignore[attr-defined]
+    return out, project
+
+
+def _assemble_and_write(project: Project) -> bytes:
+    return _bundle.write_bundle(**_assemble(project))
+
+
+def check(path) -> list[dict]:
+    """Findings {severity: error|warn|info, where, detail}. Never raises for content problems."""
+    try:
+        return _check(path)[0]
+    except ProjectError as e:
+        return [{"severity": "error", "where": "project", "detail": str(e)}]
+
+
+def build_bytes(path) -> bytes:
+    findings, project = _check(path)
+    errors = [f for f in findings if f["severity"] == "error"]
+    if errors or project is None:
+        raise ProjectError("; ".join(f"{f['where']}: {f['detail']}" for f in errors))
+    return _assemble_and_write(project)
+
+
+def build(path, out: str | None = None) -> str:
+    """Check, refuse on any error finding, write the archive atomically, return its path."""
+    findings, project = _check(path)
+    errors = [f for f in findings if f["severity"] == "error"]
+    if errors or project is None:
+        raise ProjectError("; ".join(f"{f['where']}: {f['detail']}" for f in errors))
+    data = _assemble_and_write(project)
+    out = os.path.abspath(out or default_output(project))
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out), prefix=".carter-build-")
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp, out)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+    return out
+
+
+# -- to_toml ---------------------------------------------------------------------------------------------------------
+
+_ESCAPES = {'"': '\\"', "\\": "\\\\", "\b": "\\b", "\t": "\\t", "\n": "\\n", "\f": "\\f", "\r": "\\r"}
+
+
+def _tstr(v: str) -> str:
+    """A TOML basic string: every control character (and DEL) escaped; a lone surrogate cannot be written."""
+    out = ['"']
+    for ch in v:
+        o = ord(ch)
+        if 0xD800 <= o <= 0xDFFF:
+            raise ProjectError("carter.toml cannot hold text with a lone surrogate")
+        out.append(_ESCAPES.get(ch) or (f"\\u{o:04X}" if o < 0x20 or o == 0x7F else ch))
+    out.append('"')
+    return "".join(out)
+
+
+def _tkey(k: str) -> str:
+    return k if re.fullmatch(r"[A-Za-z0-9_-]+", k) else _tstr(k)
+
+
+def _tval(v: Any) -> str:
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, str):
+        return _tstr(v)
+    if isinstance(v, list):
+        return "[" + ", ".join(_tval(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{_tkey(k)} = {_tval(x)}" for k, x in v.items()) + "}"
+    raise ProjectError(f"carter.toml cannot hold {type(v).__name__}")
+
+
+def _is_aot(v: Any) -> bool:
+    return isinstance(v, list) and bool(v) and all(isinstance(x, dict) for x in v)
+
+
+def _emit(path: list[str], table: dict, out: list[str], array: bool = False) -> None:
+    scalars = {k: v for k, v in table.items() if not isinstance(v, dict) and not _is_aot(v)}
+    subs = {k: v for k, v in table.items() if isinstance(v, dict)}
+    arrays = {k: v for k, v in table.items() if _is_aot(v)}
+    if path and (array or scalars or not (subs or arrays)):
+        if out and out[-1] != "":
+            out.append("")
+        name = ".".join(_tkey(p) for p in path)
+        out.append(f"[[{name}]]" if array else f"[{name}]")
+    for k, v in scalars.items():
+        out.append(f"{_tkey(k)} = {_tval(v)}")
+    for k, v in subs.items():
+        _emit(path + [k], v, out)
+    for k, rows in arrays.items():
+        for row in rows:
+            _emit(path + [k], row, out, array=True)
+
+
+def to_toml(doc: dict) -> str:
+    """A minimal TOML writer for carter.toml: tables, arrays of tables, scalars and lists."""
+    out: list[str] = []
+    _emit([], doc, out)
+    return "\n".join(out) + "\n"
+
+
+# -- unpack ----------------------------------------------------------------------------------------------------------
+
+def _toml_from_manifest(m: dict) -> dict:
+    b, app, proj = m.get("bundle") or {}, m.get("app") or {}, dict(m.get("project") or {})
+    pkg = {"id": b.get("id") or m.get("layoutId") or "unpacked", "name": b.get("title") or m.get("layoutName") or "Unpacked",
+           "version": b.get("version") or str(b.get("revision", 1)), "revision": b.get("revision", 1),
+           "kind": proj.get("kind", "layout"), "subtitle": b.get("subtitle"),
+           "author": (b.get("author") or {}).get("name"), "licence": b.get("licence"),
+           "min_app": app.get("minimum"), "designed_for": app.get("designedFor"),
+           "created": b.get("created"), "updated": b.get("updated")}
+    doc: dict = {"package": {k: v for k, v in pkg.items() if v is not None}}
+    if proj.get("script"):
+        doc["script"] = _snake_table(proj["script"])
+    for name in ("connections", "keys"):
+        if proj.get(name):
+            doc[name] = {n: _snake_table(t) for n, t in proj[name].items()}
+    if proj.get("setup"):
+        doc["setup"] = {"questions": [_snake_table(q) for q in proj["setup"].get("questions", [])]}
+    if proj.get("glance"):
+        doc["glance"] = {"presets": [_snake_table(p) for p in proj["glance"].get("presets", [])]}
+    for name in ("gallery", "privacy", "locales", "update"):
+        if proj.get(name):
+            doc[name] = _snake_table(proj[name])
+    for name in ("assets", "examples", "data", "demo"):
+        if proj.get(name):
+            doc[name] = dict(proj[name])
+    return doc
+
+
+_ROOT_FILES = ("carter.toml", "layout.json", "README.md", "info.json", "info.generated.json", "preview.png")
+_ROOT_DIRS = ("data", "assets", "keyart", "history", "examples", "locales", "server", "demo")
+_CAUGHT = (_bundle.BundleError, ValueError, KeyError, TypeError, AttributeError, UnicodeError, RecursionError)
+
+
+def _target_ok(rel: str, script: bool = False) -> None:
+    parts = rel.split("/")
+    if not _bundle.is_safe_name(rel) or any(p.startswith(".") for p in parts):
+        raise ProjectError(f"entry '{rel}' would leave the project folder or be hidden")
+    if not (script or rel in _ROOT_FILES or (len(parts) > 1 and parts[0] in _ROOT_DIRS)):
+        raise ProjectError(f"entry '{rel}' is not a place a project keeps files")
+
+
+def _unpack_files(b: dict) -> tuple[dict, list]:
+    """Every file of the project folder (target -> bytes) and the skipped section names. Refuses clashes."""
+    files: dict[str, bytes] = {}
+
+    def put(target: str, blob: bytes, script: bool = False) -> None:
+        _target_ok(target, script)
+        if target in files:
+            raise ProjectError(f"two entries unpack to '{target}'")
+        files[target] = blob
+
+    put("layout.json", b["layout"])
+    for path, blob in b["entries"].items():
+        top = path.split("/", 1)[0]
+        if path in ("info.json", "info.generated.json", "preview.png", "data/collections.json") \
+                or (top in ("history", "assets") and "/" in path):
+            put(path, blob)
+    if b["keyart"]:
+        for record, still in b["keyart"]:
+            put(record["path"], still)
+        put("keyart/keyart.json", (json.dumps([r for r, _ in b["keyart"]], indent=2, ensure_ascii=False)
+                                   + "\n").encode())
+    skipped = []
+    for name, sec in sorted(b["sections"].items()):
+        if name not in SECTIONS:
+            skipped.append(name)
+            continue
+        for path, blob in sorted(sec["entries"].items()):
+            rel = path[len(name) + 1:]
+            if name == "script":
+                if rel.startswith(".") or rel in _ROOT_FILES or rel.split("/", 1)[0] in _ROOT_DIRS:
+                    raise ProjectError(f"script file '{rel}' would unpack over a project file")
+                put(rel, blob, True)
+                continue
+            elif name == "gallery":
+                target = "README.md" if rel == "README.md" else "keyart/" + rel
+            else:
+                target = path
+            put(target, blob)
+    for target in files:
+        parts = target.split("/")
+        for i in range(1, len(parts)):
+            if "/".join(parts[:i]) in files:
+                raise ProjectError(f"'{'/'.join(parts[:i])}' is both a file and a folder")
+    return files, skipped
+
+
+def _carter_toml(m: dict) -> bytes:
+    text = to_toml(_toml_from_manifest(m))
+    problems = toml_problems(_parse_toml(text))
+    if problems:
+        raise ProjectError("the archive's project fields make no valid carter.toml: " + "; ".join(problems))
+    return text.encode()
+
+
+def unpack(archive_path, dest) -> tuple[list[str], list[str]]:
+    """An archive -> a project folder. `dest` must not exist or be empty. Returns (files written (relative),
+    section names skipped because carterkit does not build them). The folder is built beside `dest` and renamed
+    into place, so a refusal leaves nothing behind."""
+    with open(archive_path, "rb") as fh:
+        raw = fh.read()
+    dest = os.path.abspath(str(dest))
+    if os.path.exists(dest) and (not os.path.isdir(dest) or os.listdir(dest)):
+        raise ProjectError(f"{dest} exists and is not empty")
+    try:
+        b = _bundle.read_bundle(raw, known=SECTIONS)   # carterkit understands its own sections, required or not
+        files, skipped = _unpack_files(b)
+        files["carter.toml"] = _carter_toml(b["manifest"])
+    except _CAUGHT as e:
+        raise ProjectError(f"{archive_path}: {e}")
+    parent = os.path.dirname(dest)
+    os.makedirs(parent, exist_ok=True)
+    tmp = tempfile.mkdtemp(dir=parent, prefix=".carter-unpack-")
+    try:
+        mask = os.umask(0)
+        os.umask(mask)
+        os.chmod(tmp, 0o777 & ~mask)
+        for rel in sorted(files):
+            target = os.path.join(tmp, rel)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with open(target, "wb") as fh:
+                fh.write(files[rel])
+        if os.path.isdir(dest):
+            os.rmdir(dest)
+        os.rename(tmp, dest)
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    return sorted(files), skipped
+
+
+if __name__ == "__main__":
+    print(json.dumps(json_schema(), indent=2))

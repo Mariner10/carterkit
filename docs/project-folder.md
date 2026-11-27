@@ -1,0 +1,275 @@
+# The project folder
+
+## What a project folder is
+
+A project folder is a normal folder you edit with any editor. It holds one layout plus its data,
+assets and notes. `carterkit build` turns it into one `.carter` archive. `carterkit unpack`
+turns an archive back into a folder. A complete example is `examples/projects/weather-desk/`.
+
+## Folder layout
+
+- `carter.toml`: the manifest. Required.
+- `layout.json`: the layout. Or `layout.py`, which prints the layout (see below).
+- `pages/`, or any extra JSON files named in `[layout].pages`: one tab object each.
+- `main.py`, `script/`: the script (carried, not run by 2.0.x).
+- `data/`: rows for local collections, as `<collection>.json`, `<collection>.csv`, or one `collections.json`.
+  A CSV cell becomes a number only when it is a plain decimal (`12`, `-3`, `1.50`); `true`/`false` become
+  booleans; everything else (`007`, `1_000`, `NaN`, `Inf`) stays text. JSON with NaN or Infinity is refused.
+- `assets/`: images and other files the layout uses.
+- `examples/`: sample values and images for each control.
+- `demo/`: control driver scripts (`*.json`) and recordings. Played as a preview.
+- `locales/`: translation files such as `en.json`, `fr.json`.
+- `server/` (or `hub/`): notes or files for the computer-side part.
+- `keyart/`: gallery art you made by hand. A `keyart/keyart.json` lists generated key art records.
+- `README.md`: becomes the info page (`gallery/README.md` in the archive).
+- `info.json`, `info.generated.json`, `preview.png`, `history/`: passed through when present.
+- `tests/`: your own tests. Never packed.
+- `dist/`: build output.
+
+Names starting with `.`, `__pycache__` and `.DS_Store` are skipped.
+
+## carter.toml
+
+Unknown sections and unknown keys are errors. Keys are snake_case.
+
+### [package] (required)
+
+- `id`: the package id, reverse DNS recommended. Pattern `^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`. Required.
+- `name`: the title. Required.
+- `version`: the display version. Required.
+- `revision`: whole number from 1. Default 1.
+- `kind`: `layout`, `pack`, `theme` or `backup`. Default `layout`.
+- `subtitle`, `author`, `licence` (SPDX id or `LicenseRef-...`).
+- `min_app`, `designed_for`: dotted app versions.
+- `created`, `updated`: ISO 8601 text. Never filled from the clock, so builds repeat exactly.
+
+```toml
+[package]
+id = "com.example.weather-desk"
+name = "Weather Desk"
+version = "1.0.0"
+revision = 1
+kind = "layout"
+min_app = "2.0.1"
+```
+
+### [layout]
+
+- `file`: the layout file. Default `layout.json`, else `layout.py`.
+- `pages`: extra JSON files, each one tab, appended to the layout's `tabs` in order.
+
+```toml
+[layout]
+file = "layout.json"
+pages = ["pages/history.json"]
+```
+
+### [script]
+
+- `entry`: the script. Default `main.py` if present.
+- `files`: globs to pack. Default the entry plus `script/**`.
+- `fetch_hosts`: hosts the script may fetch from.
+- `wake`: when the script wakes.
+- `store_kb`: store size in KB.
+- `required`: true if the package cannot work without a script. Default false.
+
+```toml
+[script]
+entry = "main.py"
+fetch_hosts = ["api.weather.example.com"]
+store_kb = 64
+required = false
+```
+
+### [connections.NAME]
+
+- `type`: `hub`, `http`, `mqtt` or `websocket`. Required.
+- `address`, `label`, `help`: text.
+- `keys`: names from `[keys]` this connection uses.
+
+```toml
+[connections.forecast]
+type = "http"
+address = "https://api.weather.example.com"
+keys = ["weather_key"]
+```
+
+### [keys.NAME]
+
+Only `label` (required), `help` and `connection`. Any other key is an error. A key never holds a value.
+
+```toml
+[keys.weather_key]
+label = "Weather API key"
+connection = "forecast"
+```
+
+### [[setup.questions]]
+
+Questions the app asks at install.
+
+- `id`, `label`: required text.
+- `kind`: `text`, `number`, `choice`, `toggle` or `key`. Required.
+- `fills`: what the answer sets: `connections.<n>.address`, `keys.<n>` or `layout:<control-id>.<field>`. The target must exist. Required.
+- `options`: list of text, for `choice`.
+- `default`: text, number or bool. Not allowed for `key`.
+
+```toml
+[[setup.questions]]
+id = "scale"
+label = "Gauge top value"
+kind = "number"
+fills = "layout:temp.max"
+default = 45
+```
+
+### [assets], [examples], [data], [demo]
+
+- `include`: globs relative to that folder. Default all files.
+- `for`: table mapping a file name to a control id (assets, examples, demo) or a collection name (data).
+- `[data].timestamp`: ISO 8601 time for rows without `createdAt`/`updatedAt`. Default `2000-01-01T00:00:00Z`.
+- `[demo].default`: the script that plays first.
+
+```toml
+[data]
+timestamp = "2026-01-01T00:00:00Z"
+
+[data.for]
+"stations.csv" = "stations"
+
+[demo]
+default = "tour.json"
+```
+
+### [gallery]
+
+- `category`, `description`: text.
+- `tags`: list of text.
+- `cover`: a file in `keyart/`.
+
+```toml
+[gallery]
+category = "Weather"
+tags = ["weather", "gauge"]
+cover = "cover.png"
+```
+
+### [privacy]
+
+- `reads`: what the package reads.
+- `sends`: every host it sends to. Every `fetch_hosts` host and every connection address host must be listed.
+- `tracking`: bool. Default false.
+
+```toml
+[privacy]
+reads = ["readings kept on the phone"]
+sends = ["api.weather.example.com"]
+tracking = false
+```
+
+### [[glance.presets]]
+
+- `name`: required.
+- `kind`: `widget` or `liveActivity`. Required.
+- `controls`: control ids.
+- `size`: text.
+
+```toml
+[[glance.presets]]
+name = "Temperature"
+kind = "widget"
+controls = ["temp"]
+```
+
+### [locales]
+
+- `default`: language code such as `en`.
+- `include`: globs.
+
+```toml
+[locales]
+default = "en"
+```
+
+### [update]
+
+- `rows`: `keep`, `replace` or `merge`. Default `keep`.
+- `layout_edits`: `keep` or `replace`. Default `keep`.
+- `notes`: text shown when updating.
+
+```toml
+[update]
+rows = "merge"
+layout_edits = "keep"
+```
+
+## Commands
+
+- `carterkit new <name> --project`: make a starter project folder.
+- `carterkit check [dir]`: list errors, warnings and info for the folder. Default the current folder.
+- `carterkit build [dir] [-o file]`: check, then write the archive. Default output is `dist/<id>-<version>.carter`.
+- `carterkit unpack <file> [dir]`: write an archive back out as a folder. The folder must not exist or must be empty.
+  It is built beside the target and renamed into place, so a refusal leaves nothing behind. Unpack never writes
+  a hidden path, two files to one place, or a file and a folder of the same name. A section carterkit does not
+  build is skipped, and the command prints `skipped section <name>/ (carterkit does not build it)`.
+- `carterkit inspect <file>`: print what an archive holds.
+
+Build refuses to run when `check` finds any error. The archive is written atomically and is
+byte-for-byte the same when the folder has not changed.
+
+## layout.py
+
+Use `layout.py` instead of `layout.json` when you want to generate the layout.
+The build runs `python layout.py` in the project folder. The script must print the layout JSON
+object to stdout and exit 0. It has 60 seconds. Any other result is an error.
+
+## Keys
+
+The manifest holds key names only. The app asks for each key at install and keeps it in the
+Keychain. In the layout, a key appears as `{{secret:name}}` and in the `secrets` array.
+Build refuses a layout with a literal credential (`embedded_secret`). It also refuses any packed
+text file that matches a secret pattern (AWS, GitHub, Slack, Google, Stripe and OpenAI style keys,
+private key blocks, JWTs). The scan covers every text entry of the finished archive, including
+`carter.json`, `info.json`, `history/` and key art records. A setup question that fills `keys.<name>` may
+not have a `default`. Findings name the kind, never the value.
+A symlink or other non-regular file in a packed folder is an error, never skipped.
+
+## What a 2.0.x app does with each part
+
+| Part | 2.0.x app |
+|---|---|
+| Layout | used |
+| `data/` | used |
+| `assets/` | used |
+| Key art | used |
+| `script/`, `examples/`, `locales/`, `server/`, `demo/`, `gallery/` | carried, ignored, opaque |
+| Manifest `project` block | carried, ignored, opaque |
+| `[script] required = true` | the app refuses: "needs a newer app" |
+| `min_app` above the app's version | an update banner shows, the package still opens |
+
+## How fields map to carter.json
+
+- `[package].id` becomes `bundle.id`.
+- `version` becomes `bundle.version`.
+- `revision` becomes `bundle.revision`.
+- `min_app` becomes `app.minimum`; `designed_for` becomes `app.designedFor`.
+- `name`, `subtitle`, `author`, `licence`, `created`, `updated` go to the matching `bundle` fields.
+- The build computes `requires` (control types and features), `size`, `provenance` and the `sha256` values. You never write them.
+- The other sections go into the manifest `project` block, with keys in camelCase (`fetch_hosts` becomes `fetchHosts`, `layout_edits` becomes `layoutEdits`, `store_kb` becomes `storeKb`).
+
+## Limits
+
+- 4096 entries in an archive.
+- 64 MB in total.
+- Layout: 2 MB.
+- Data: 16 MB, 32 collections, 64 fields per collection.
+- Asset name: 128 bytes. The type is checked by extension and by the file's first bytes:
+  - images (png, jpg, jpeg, heic, webp, gif): 8 MB each, at most 8192 px a side;
+  - 3D models (usdz, glb): 32 MB each;
+  - sounds (m4a, mp3, wav, caf): 16 MB each;
+  - fonts (ttf, otf): 4 MB each (carried, not loaded by the app yet).
+- The `demo/` folder: 1 MB.
+
+## Signing
+
+Signing is not part of this. There is no `sign` command yet.

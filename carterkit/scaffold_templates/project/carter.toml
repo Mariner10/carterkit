@@ -1,0 +1,16 @@
+# A CAR-TER project: this file describes the package, the folder holds its files.
+# Full reference: docs/project-folder.md
+
+[package]
+id = "local.__ID__"
+name = "__NAME__"
+version = "0.1.0"
+
+# [layout]
+# file = "layout.json"
+
+# [keys.weather]
+# summary = "API key for the weather service"
+
+# [privacy]
+# sends = ["api.example.com"]
