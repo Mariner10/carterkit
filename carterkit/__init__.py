@@ -21,51 +21,181 @@ Quick map:
     and ``@ctrl.on`` derived from the very sync/action bindings you authored
   - ``CarterClient`` / ``notify_http`` — the lower-level client: connect, push, alerts
 """
-from importlib.resources import files
-from pathlib import Path
+from typing import TYPE_CHECKING
 
-from . import catalog, grid, codegen, infer, theming, tune, dynamic, contract
-from .contract import extract_contract
-from .sections import to_inline, to_sectioned, is_sectioned
-from .buffer import LayoutBuffer, BufferError
-from .validate import validate_layout as _validate_layout, format_findings, device_support_findings
-from .client import (CarterClient, notify_http, CarterNotifyError,
-                     device_refresh_http, CarterDeviceRevoked, CommandDedupe)
-from . import ambient
-from .direct import HubDirect
-from . import history
-from .ambient import (CarterAmbientError, apple_date, slot, content_state,
-                      activity_attributes, canonical_layout_id,
-                      live_activity_register, live_activity_deregister,
-                      live_activity_push, mesh_broadcast, glance_update,
-                      surfaces_register_token, surfaces_deregister_token,
-                      surfaces_get_state, surfaces_put_state, surfaces_publish)
-from . import glance
-from .glance import (tile, scene, widget, island, live,
-                     cc_toggle, cc_button, cc_cycle, cc_step, cc_set)
-from .relay import LocalRelay, port_in_use, lan_ip
-from . import bind
-from . import derive
-from .controls import build, control
-from .layout import Layout, Fragment, Control, Condition, CompoundCondition
-from .connection import Connection
-from .hub import Hub, HubError
-from .notifications import notification_action, Target, Button
-from . import localdata
-from .localdata import LocalDataError, LocalChangeEvent, parse_local_event
-from .surfaces import LayoutSurfaces
-from . import canonical
-from .canonical import canonical_json, content_digest
-from . import patch
-from .forms import form, rules as form_rules
-from .bind import expand_block
-from .patch import PatchError
+# Nothing below is imported until it is first used. ``import carterkit`` therefore costs
+# almost nothing, a script that only builds a layout never loads the hub or the network
+# stack, and the layout-building half of the package can be loaded by the phone engine
+# (MicroPython), which has no asyncio hub, sockets or files. See docs/core-and-host.md.
+if TYPE_CHECKING:                                     # what editors and type checkers see
+    from . import catalog, grid, codegen, infer, theming, tune, dynamic, contract
+    from .contract import extract_contract
+    from .sections import to_inline, to_sectioned, is_sectioned
+    from .buffer import LayoutBuffer, BufferError
+    from .validate import validate_layout as _validate_layout, format_findings, device_support_findings
+    from .client import (CarterClient, notify_http, CarterNotifyError,
+                         device_refresh_http, CarterDeviceRevoked, CommandDedupe)
+    from . import ambient
+    from .direct import HubDirect
+    from . import history
+    from .ambient import (CarterAmbientError, apple_date, slot, content_state,
+                          activity_attributes, canonical_layout_id,
+                          live_activity_register, live_activity_deregister,
+                          live_activity_push, mesh_broadcast, glance_update,
+                          surfaces_register_token, surfaces_deregister_token,
+                          surfaces_get_state, surfaces_put_state, surfaces_publish)
+    from . import glance
+    from .glance import (tile, scene, widget, island, live,
+                         cc_toggle, cc_button, cc_cycle, cc_step, cc_set)
+    from .relay import LocalRelay, port_in_use, lan_ip
+    from . import bind
+    from . import derive
+    from .controls import build, control
+    from .layout import Layout, Fragment, Control, Condition, CompoundCondition
+    from .connection import Connection
+    from .hub import Hub, HubError
+    from .notifications import notification_action, Target, Button
+    from . import localdata
+    from .localdata import LocalDataError, LocalChangeEvent, parse_local_event
+    from .surfaces import LayoutSurfaces
+    from . import canonical
+    from .canonical import canonical_json, content_digest
+    from . import patch
+    from .forms import form, rules as form_rules
+    from .bind import expand_block
+    from .patch import PatchError
 
-try:
-    from importlib.metadata import PackageNotFoundError, version as _pkg_version
-    __version__ = _pkg_version("carterkit")          # single source of truth: pyproject
-except (ImportError, PackageNotFoundError):            # source tree without an install
-    __version__ = "0+unknown"
+
+# The one eager import. The package exports a FUNCTION named `controls` (below) and also has
+# a submodule of that name; Python points `carterkit.controls` at the submodule the first time
+# it loads, which would replace the function. Loading it here, before the `def`, keeps the
+# function on top for good.
+from . import controls as _controls_module  # noqa: E402,F401
+
+#: Submodules reachable as ``carterkit.<name>`` without an import statement.
+_SUBMODULES = frozenset((
+    "ambient",
+    "bind",
+    "canonical",
+    "catalog",
+    "codegen",
+    "contract",
+    "derive",
+    "dynamic",
+    "glance",
+    "grid",
+    "history",
+    "infer",
+    "localdata",
+    "patch",
+    "theming",
+    "tune",
+))
+
+#: Public name -> (submodule, attribute there).
+_LAZY = {
+    "extract_contract": ("contract", "extract_contract"),
+    "to_inline": ("sections", "to_inline"),
+    "to_sectioned": ("sections", "to_sectioned"),
+    "is_sectioned": ("sections", "is_sectioned"),
+    "LayoutBuffer": ("buffer", "LayoutBuffer"),
+    "BufferError": ("buffer", "BufferError"),
+    "format_findings": ("validate", "format_findings"),
+    "device_support_findings": ("validate", "device_support_findings"),
+    "CarterClient": ("client", "CarterClient"),
+    "notify_http": ("client", "notify_http"),
+    "CarterNotifyError": ("client", "CarterNotifyError"),
+    "device_refresh_http": ("client", "device_refresh_http"),
+    "CarterDeviceRevoked": ("client", "CarterDeviceRevoked"),
+    "CommandDedupe": ("client", "CommandDedupe"),
+    "HubDirect": ("direct", "HubDirect"),
+    "CarterAmbientError": ("ambient", "CarterAmbientError"),
+    "apple_date": ("ambient", "apple_date"),
+    "slot": ("ambient", "slot"),
+    "content_state": ("ambient", "content_state"),
+    "activity_attributes": ("ambient", "activity_attributes"),
+    "canonical_layout_id": ("ambient", "canonical_layout_id"),
+    "live_activity_register": ("ambient", "live_activity_register"),
+    "live_activity_deregister": ("ambient", "live_activity_deregister"),
+    "live_activity_push": ("ambient", "live_activity_push"),
+    "mesh_broadcast": ("ambient", "mesh_broadcast"),
+    "glance_update": ("ambient", "glance_update"),
+    "surfaces_register_token": ("ambient", "surfaces_register_token"),
+    "surfaces_deregister_token": ("ambient", "surfaces_deregister_token"),
+    "surfaces_get_state": ("ambient", "surfaces_get_state"),
+    "surfaces_put_state": ("ambient", "surfaces_put_state"),
+    "surfaces_publish": ("ambient", "surfaces_publish"),
+    "tile": ("glance", "tile"),
+    "scene": ("glance", "scene"),
+    "widget": ("glance", "widget"),
+    "island": ("glance", "island"),
+    "live": ("glance", "live"),
+    "cc_toggle": ("glance", "cc_toggle"),
+    "cc_button": ("glance", "cc_button"),
+    "cc_cycle": ("glance", "cc_cycle"),
+    "cc_step": ("glance", "cc_step"),
+    "cc_set": ("glance", "cc_set"),
+    "LocalRelay": ("relay", "LocalRelay"),
+    "port_in_use": ("relay", "port_in_use"),
+    "lan_ip": ("relay", "lan_ip"),
+    "build": ("controls", "build"),
+    "control": ("controls", "control"),
+    "Layout": ("layout", "Layout"),
+    "Fragment": ("layout", "Fragment"),
+    "Control": ("layout", "Control"),
+    "Condition": ("layout", "Condition"),
+    "CompoundCondition": ("layout", "CompoundCondition"),
+    "Connection": ("connection", "Connection"),
+    "Hub": ("hub", "Hub"),
+    "HubError": ("hub", "HubError"),
+    "notification_action": ("notifications", "notification_action"),
+    "Target": ("notifications", "Target"),
+    "Button": ("notifications", "Button"),
+    "LocalDataError": ("localdata", "LocalDataError"),
+    "LocalChangeEvent": ("localdata", "LocalChangeEvent"),
+    "parse_local_event": ("localdata", "parse_local_event"),
+    "LayoutSurfaces": ("surfaces", "LayoutSurfaces"),
+    "canonical_json": ("canonical", "canonical_json"),
+    "content_digest": ("canonical", "content_digest"),
+    "form": ("forms", "form"),
+    "form_rules": ("forms", "rules"),
+    "expand_block": ("bind", "expand_block"),
+    "PatchError": ("patch", "PatchError"),
+}
+
+
+def _load(module: str):
+    return __import__(__name__ + "." + module, None, None, (module,))
+
+
+def __getattr__(name: str):
+    if name in _SUBMODULES:
+        value = _load(name)
+    elif name in _LAZY:
+        module, attr = _LAZY[name]
+        value = getattr(_load(module), attr)
+    elif name == "__version__":
+        value = _version()
+    else:
+        raise AttributeError("module 'carterkit' has no attribute " + repr(name))
+    globals()[name] = value
+    return value
+
+
+def __dir__():
+    return sorted(set(globals()) | set(__all__))
+
+
+def _version() -> str:
+    try:
+        from importlib.metadata import PackageNotFoundError, version
+    except ImportError:                                # the phone engine: no package metadata
+        return "0+unknown"
+    try:
+        return version("carterkit")                    # single source of truth: pyproject
+    except PackageNotFoundError:                       # source tree without an install
+        return "0+unknown"
+
 
 #: The layout/wire protocol version carterkit emits and understands. The JSON
 #: contract — not this Python API — is the real compatibility boundary across the
@@ -73,19 +203,21 @@ except (ImportError, PackageNotFoundError):            # source tree without an 
 PROTOCOL_VERSION = 1
 
 
-def controldocs_dir() -> Path:
+def controldocs_dir() -> "Path":
     """Filesystem path to the bundled ControlDocs markdown (the source of truth)."""
+    from importlib.resources import files
+    from pathlib import Path
     return Path(str(files(__package__ or "carterkit") / "controldocs"))
 
 
 def controls(types=None, include_theme: bool = False) -> dict:
     """Machine-readable schema for every placeable control, keyed by layout ``type``."""
-    return catalog.build_catalog(controldocs_dir(), types=types, include_theme=include_theme)
+    return _load("catalog").build_catalog(controldocs_dir(), types=types, include_theme=include_theme)
 
 
 def doc(control: str):
     """Full parsed doc (fields, themeFields, body, examples) for a control type or node_id."""
-    return catalog.resolve_doc(controldocs_dir(), control)
+    return _load("catalog").resolve_doc(controldocs_dir(), control)
 
 
 def doc_markdown(control: str):
@@ -96,22 +228,22 @@ def doc_markdown(control: str):
 
 def examples(control: str):
     """Documented example snippets for a control: ``[{"name", "json"}, ...]``."""
-    return catalog.get_examples(controldocs_dir(), control)
+    return _load("catalog").get_examples(controldocs_dir(), control)
 
 
-def validate_layout(layout: dict, catalog_: dict | None = None, target_app: str | None = None) -> list:
+def validate_layout(layout: dict, catalog_: "dict | None" = None, target_app: "str | None" = None) -> list:
     """Lint a layout (schema + grid). Defaults to the bundled control catalog.
     `target_app` (e.g. "1.2.4") is the oldest app to warn for; the layout's `requires.app`
     wins over it, and with neither the kit uses `validate.DEFAULT_TARGET_APP` (see
     validate.target_app_findings)."""
-    return _validate_layout(layout, catalog_ if catalog_ is not None else controls(include_theme=True),
+    return _load("validate").validate_layout(layout, catalog_ if catalog_ is not None else controls(include_theme=True),
                             target_app=target_app)
 
 
-def lint_dynamic_traffic(layout: dict, observed, catalog_: dict | None = None) -> list:
+def lint_dynamic_traffic(layout: dict, observed, catalog_: "dict | None" = None) -> list:
     """Lint a layout's `dynamic=` groups against observed broadcast payloads. Returns
     `validate`-style findings (see `dynamic.lint_dynamic_traffic`)."""
-    return dynamic.lint_dynamic_traffic(layout, observed, catalog=catalog_)
+    return _load("dynamic").lint_dynamic_traffic(layout, observed, catalog=catalog_)
 
 
 __all__ = [

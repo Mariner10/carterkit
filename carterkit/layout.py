@@ -51,7 +51,8 @@ import json
 from typing import TYPE_CHECKING
 
 from . import bind as _bind
-from . import controls as _controls
+# By name, not `from . import controls`: the package also exports a function called `controls`.
+from .controls import _resolve_type as _controls__resolve_type, control as _controls_control
 from . import grid as _grid
 from . import validate as _validate
 from .buffer import LayoutBuffer, BufferError
@@ -203,7 +204,7 @@ def _fallback_spec(fb, label=None, _hops: int = 0) -> dict:
     out = {k: v for k, v in fb.items() if k not in ("id", "position", "span")}
     t = out.get("type")
     if t != "group":
-        resolved = _controls._resolve_type(t) if isinstance(t, str) else None
+        resolved = _controls__resolve_type(t) if isinstance(t, str) else None
         if resolved is None:
             raise ValueError(f"fallback type {t!r} is not a known control type")
         out["type"] = resolved
@@ -289,7 +290,7 @@ class _GridScope(ScopeControls):
         if fallback is not None:
             props["fallback"] = _fallback_spec(fallback, props.get("label"))
         cid = self._owner._unique_id(id or ctype)
-        ctrl = _controls.control(ctype, id=cid, **props)   # validates type + enums
+        ctrl = _controls_control(ctype, id=cid, **props)   # validates type + enums
         self._place(ctrl, position, span)
         self._children.append(ctrl)
         return Control(self, ctrl)
@@ -378,7 +379,7 @@ class _GridScope(ScopeControls):
     def __getattr__(self, name: str):
         if name.startswith("_"):
             raise AttributeError(name)
-        ctype = _controls._resolve_type(name)
+        ctype = _controls__resolve_type(name)
         if ctype is None:
             raise AttributeError(f"no control type {name!r}")
 

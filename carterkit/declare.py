@@ -35,7 +35,6 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from . import controls as _controls
 from .layout import Layout
 
 
