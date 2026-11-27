@@ -473,3 +473,19 @@ def test_computer_only_calls_are_not_on_the_link_hub():
     for name in ("confirm_sync", "toast_sync", "haptic_sync", "customize_store", "with_overlay"):
         assert not hasattr(hub, name), name
     assert not hasattr(hub.progress("x"), "update_sync") and not hasattr(hub.log("l"), "handler")
+
+
+def test_a_call_nobody_answers_ends_with_an_error():
+    """The app must answer every call; a script still never waits forever."""
+    class Silent(RecordingLink):
+        def post(self, message):
+            self.posted.append(message)
+
+    async def go():
+        hub = LinkHub(make_ui(), Silent())
+        hub.call_timeout = 0.05
+        for call in (hub.store.get("a"), hub.fetch("https://api.example.com/", timeout=0.01), hub.haptic("light")):
+            with pytest.raises(HubError, match="no answer"):
+                await call
+        assert hub._calls == {}
+    run(go())

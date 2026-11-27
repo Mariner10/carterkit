@@ -187,14 +187,24 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
     def _hub_routed(self, msg_type: str, fn) -> None:
         self._routed[msg_type] = fn
 
-    async def _hub_call(self, op: str, args: dict) -> dict:
+    #: Seconds a script waits for the outside to answer a call before it gets a HubError.
+    #: A fetch waits its own timeout plus this much.
+    call_timeout = 10.0
+
+    async def _hub_call(self, op: str, args: dict, timeout: float | None = None) -> dict:
+        if timeout is None:
+            timeout = self.call_timeout
+            if op == "fetch":
+                timeout += float(args.get("timeout") or 0)
         self._next_call += 1
         call_id = self._next_call
         slot = [asyncio.Event(), None]
         self._calls[call_id] = slot
         self.link.post({"t": "call", "id": call_id, "op": op, "args": args})
         try:
-            await slot[0].wait()
+            await asyncio.wait_for(slot[0].wait(), timeout)
+        except asyncio.TimeoutError:
+            raise HubError(f"{op}: no answer in {timeout:g} s")
         finally:
             self._calls.pop(call_id, None)
         reply = slot[1] or {}
@@ -203,8 +213,8 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
         result = reply.get("result")
         return result if isinstance(result, dict) else {}
 
-    async def _hub_route(self, verb: str, payload: dict, timeout: float = 10.0) -> dict:
-        return await self._hub_call("route", {"type": verb, "payload": payload})
+    async def _hub_route(self, verb: str, payload: dict, timeout: float | None = None) -> dict:
+        return await self._hub_call("route", {"type": verb, "payload": payload}, timeout)
 
     async def notify(self, title, body, **options):
         """Show a notification for this layout. The person must have allowed it."""
