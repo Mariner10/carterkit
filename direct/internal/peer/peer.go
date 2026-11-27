@@ -22,6 +22,10 @@ const MaxMessage = 262144
 // ErrUnknownCamera is returned when an offer wants a camera that is not registered.
 var ErrUnknownCamera = errors.New("unknown_camera")
 
+// ErrCameraUnavailable is returned by Cameras.Track for a camera that is registered but cannot
+// start now (it needs ffmpeg and there is none). The link still forms: see Answer.
+var ErrCameraUnavailable = errors.New("camera_unavailable")
+
 // ErrNoRoute is returned when the hub has no address at all to offer (no network).
 var ErrNoRoute = errors.New("no_route")
 
@@ -29,6 +33,11 @@ var ErrNoRoute = errors.New("no_route")
 type Cameras interface {
 	Track(id string) (*webrtc.TrackLocalStaticRTP, func(), error)
 }
+
+// silentH264 is the codec of the placeholder track a camera that cannot start gets (the same
+// constrained-baseline H.264 the cameras send).
+var silentH264 = webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeH264, ClockRate: 90000,
+	SDPFmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"}
 
 // ErrorCode maps an Answer error to the IPC error code.
 func ErrorCode(err error) string {
@@ -273,12 +282,21 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 			return fail(ErrUnknownCamera)
 		}
 		track, release, err := cams.Track(id)
+		if errors.Is(err, ErrCameraUnavailable) {
+			// One camera that cannot start must not cost the phone the whole link (the rpc
+			// channel and the other cameras). Its video line still gets a track, a silent
+			// one: the phone maps video lines to cameras by their order in the request.
+			track, err = webrtc.NewTrackLocalStaticRTP(silentH264, id, id)
+			release = nil
+		}
 		if err != nil {
 			return fail(err)
 		}
-		s.mu.Lock()
-		s.releases = append(s.releases, release)
-		s.mu.Unlock()
+		if release != nil {
+			s.mu.Lock()
+			s.releases = append(s.releases, release)
+			s.mu.Unlock()
+		}
 		sender, err := pc.AddTrack(track)
 		if err != nil {
 			return fail(err)

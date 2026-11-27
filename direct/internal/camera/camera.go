@@ -2,7 +2,7 @@
 package camera
 
 import (
-	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -17,7 +17,7 @@ var StopDelay = 10 * time.Second
 // Errors returned by Track.
 var (
 	ErrUnknown     = peer.ErrUnknownCamera
-	ErrNeedsFFmpeg = errors.New("needs_ffmpeg")
+	ErrNeedsFFmpeg = fmt.Errorf("needs_ffmpeg: %w", peer.ErrCameraUnavailable)
 )
 
 // Status values.
