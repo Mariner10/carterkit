@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"net"
 	"net/netip"
@@ -61,12 +62,12 @@ func openNetOn(nw transport.Net, port int, wantTCP bool) (*Net, error) {
 		return nil, fmt.Errorf("udp port %d: %w", port, err)
 	}
 	n := &Net{Port: c4.LocalAddr().(*net.UDPAddr).Port, extras: map[string]Extra{}, nw: nw}
-	n.udp4 = &tapConn{PacketConn: c4, waiting: map[[12]byte]chan netip.AddrPort{},
+	n.udp4 = &tapConn{PacketConn: guard(c4), waiting: map[[12]byte]chan netip.AddrPort{},
 		raw: map[[12]byte]chan []byte{}}
 	dual := &dualMux{v4: ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: n.udp4, Net: nw})}
 	if c6, err := nw.ListenUDP("udp6", &net.UDPAddr{IP: net.IPv6unspecified, Port: n.Port}); err == nil {
-		n.udp6 = c6
-		dual.v6 = ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: c6, Net: nw})
+		n.udp6 = guard(c6)
+		dual.v6 = ice.NewUDPMuxDefault(ice.UDPMuxParams{UDPConn: n.udp6, Net: nw})
 	}
 	n.udpMux = dual
 	if wantTCP {
@@ -381,4 +382,27 @@ func (d *dualMux) Close() error {
 		}
 	}
 	return err
+}
+
+// sendGuard is how long one send on a fixed socket may take. A UDP send returns at once on a
+// healthy socket; it is only ever slow when the system parks it.
+const sendGuard = 50 * time.Millisecond
+
+// guardConn bounds every send on a fixed socket. Pion sends all of a session's ICE checks
+// from one loop, and that loop also serves the answer to an offer: a send that parks (macOS
+// does this on the IPv6 socket for some destinations: the write waits for a socket that never
+// turns writable) stopped the loop, and the hub never answered any phone. A packet that
+// cannot go out in time is dropped, as any network may drop it; ICE sends the next one.
+type guardConn struct{ net.PacketConn }
+
+func guard(c net.PacketConn) net.PacketConn { return guardConn{c} }
+
+func (g guardConn) WriteTo(p []byte, addr net.Addr) (int, error) {
+	_ = g.PacketConn.SetWriteDeadline(time.Now().Add(sendGuard))
+	n, err := g.PacketConn.WriteTo(p, addr)
+	var ne net.Error
+	if err != nil && errors.As(err, &ne) && ne.Timeout() {
+		return len(p), nil
+	}
+	return n, err
 }
