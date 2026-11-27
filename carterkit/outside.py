@@ -1,0 +1,202 @@
+"""What a script may ask of the outside, done on a computer: web requests and a store.
+
+:class:`carterkit.Hub` answers ``hub.fetch`` and ``hub.store`` with this module, and so
+does ``carterkit run --phone`` for a script running in the phone engine. In the CAR-TER app
+the same requests are answered by the app, under the same rules:
+
+* a request goes only to a host the script declared (when it declared any);
+* a redirect to another host is refused;
+* a package script cannot reach private or loopback addresses;
+* replies and stored values have a size limit;
+* a script never holds a secret. It writes ``{{secret:name}}`` in a header (or the
+  address) and the value is filled in here, only for the host that key belongs to.
+
+On a computer a secret's value comes from the environment (``CARTER_SECRET_<NAME>``) or a
+file ``secrets/<name>`` beside the script. In the app it comes from the Keychain.
+"""
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import json
+import os
+import re
+import socket
+import tempfile
+import urllib.error
+import urllib.request
+from urllib.parse import urlsplit
+
+from .hubcore import host_allowed
+
+#: The largest reply body a script is handed.
+MAX_REPLY_BYTES = 1024 * 1024
+#: The default size of one layout's store.
+DEFAULT_STORE_KB = 64
+
+
+class OutsideError(Exception):
+    """A request that was refused or failed."""
+
+
+def _is_private(host: str) -> bool:
+    try:
+        infos = socket.getaddrinfo(host, None)
+    except OSError as e:
+        raise OutsideError(f"cannot find {host}: {e}") from None
+    for info in infos:
+        addr = ipaddress.ip_address(info[4][0].split("%")[0])
+        if not addr.is_global:
+            return True
+    return False
+
+
+class _SameHost(urllib.request.HTTPRedirectHandler):
+    def __init__(self, host):
+        self.host = host
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if (urlsplit(newurl).hostname or "").lower() != self.host or not newurl.lower().startswith("http"):
+            raise OutsideError(f"redirect to another host refused ({urlsplit(newurl).hostname})")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_SECRET = re.compile(r"\{\{secret:([A-Za-z0-9_.-]+)\}\}")
+
+
+class Secrets:
+    """Values for ``{{secret:name}}``. ``hosts`` maps a name to the only host it may be
+    sent to (None or absent: any host the script may reach)."""
+
+    def __init__(self, root: str = ".", hosts: dict | None = None, values: dict | None = None):
+        self.root, self.hosts, self.values = root, dict(hosts or {}), dict(values or {})
+
+    def value(self, name: str, host: str) -> str:
+        only = self.hosts.get(name)
+        if only and only.lower() != host:
+            raise OutsideError(f"secret {name} belongs to {only}; it is not sent to {host}")
+        if name in self.values:
+            return str(self.values[name])
+        env = "CARTER_SECRET_" + re.sub(r"[^A-Za-z0-9]", "_", name).upper()
+        if os.environ.get(env):
+            return os.environ[env]
+        try:
+            with open(os.path.join(self.root, "secrets", name), encoding="utf-8") as f:
+                return f.read().strip()
+        except OSError:
+            raise OutsideError(f"secret {name} is not set: export {env}, or put the value in "
+                               f"secrets/{name}") from None
+
+    def fill(self, text: str, host: str) -> str:
+        return _SECRET.sub(lambda m: self.value(m.group(1), host), text)
+
+
+def _fetch(args: dict, fetch_hosts, allow_private: bool, secrets: Secrets | None = None) -> dict:
+    url = str(args.get("url") or "")
+    secrets = secrets or Secrets()
+    url = secrets.fill(url, (urlsplit(_SECRET.sub("x", url)).hostname or "").lower())
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme not in ("http", "https") or not host:
+        raise OutsideError(f"not an http(s) address: {url!r}")
+    if fetch_hosts is not None:
+        if not host_allowed(host, fetch_hosts):
+            raise OutsideError(f"{host} is not a declared host")
+        if not allow_private and _is_private(host):
+            raise OutsideError(f"{host} is a private address")
+    body = args.get("body")
+    req = urllib.request.Request(url, data=body.encode("utf-8") if isinstance(body, str) else None,
+                                 method=str(args.get("method") or "GET").upper())
+    for k, v in (args.get("headers") or {}).items():
+        req.add_header(str(k), secrets.fill(str(v), host))
+    opener = urllib.request.build_opener(_SameHost(host))
+    try:
+        timeout = min(float(args.get("timeout") or 10.0), 60.0)
+        try:
+            resp = opener.open(req, timeout=timeout)
+        except urllib.error.HTTPError as e:
+            resp = e
+        with resp:
+            raw = resp.read(MAX_REPLY_BYTES + 1)
+            if len(raw) > MAX_REPLY_BYTES:
+                raise OutsideError(f"reply is larger than {MAX_REPLY_BYTES} bytes")
+            return {"status": resp.status if hasattr(resp, "status") else resp.code,
+                    "headers": {k.lower(): v for k, v in resp.headers.items()},
+                    "text": raw.decode("utf-8", "replace")}
+    except OutsideError:
+        raise
+    except (OSError, ValueError) as e:
+        raise OutsideError(str(getattr(e, "reason", e))) from None
+
+
+def default_store_path(layout) -> str:
+    name = (layout or {}).get("id") or (layout or {}).get("name") or "layout"
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", str(name)).strip("-.") or "layout"
+    return os.path.join(".carterkit", "store", slug + ".json")
+
+
+class FileStore:
+    """A JSON file of keys and values, with a total size limit."""
+
+    def __init__(self, path: str, max_kb: int = DEFAULT_STORE_KB):
+        self.path = str(path)
+        self.max_bytes = int(max_kb) * 1024
+
+    def _read(self) -> dict:
+        try:
+            with open(self.path, encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            return {}
+        except (OSError, ValueError) as e:
+            raise OutsideError(f"store {self.path} is unreadable: {e}") from None
+        return data if isinstance(data, dict) else {}
+
+    def _write(self, data: dict) -> None:
+        text = json.dumps(data)
+        if len(text.encode("utf-8")) > self.max_bytes:
+            raise OutsideError(f"the store is full ({self.max_bytes // 1024} KB)")
+        folder = os.path.dirname(self.path) or "."
+        os.makedirs(folder, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=folder, prefix=".store-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(text)
+            os.replace(tmp, self.path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    def call(self, op: str, args: dict) -> dict:
+        key = str(args.get("key") or "")
+        if op == "store.keys":
+            return {"keys": sorted(self._read())}
+        if not key or len(key) > 128:
+            raise OutsideError("a store key is 1 to 128 characters")
+        data = self._read()
+        if op == "store.get":
+            return {"value": data.get(key)}
+        if op == "store.set":
+            data[key] = args.get("value")
+        elif op == "store.delete":
+            data.pop(key, None)
+        else:
+            raise OutsideError(f"unknown request {op}")
+        self._write(data)
+        return {}
+
+
+async def call(op: str, args: dict, *, store: FileStore | None = None, fetch_hosts=None,
+               allow_private: bool = False, secrets: Secrets | None = None) -> dict:
+    """Answer one ``call`` message. Raises :class:`OutsideError`."""
+    args = args if isinstance(args, dict) else {}
+    if op == "fetch":
+        return await asyncio.to_thread(_fetch, args, fetch_hosts, allow_private, secrets)
+    if op.startswith("store."):
+        if store is None:
+            raise OutsideError("no store")
+        return store.call(op, args)
+    raise OutsideError(f"unknown request {op}")

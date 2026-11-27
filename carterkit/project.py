@@ -321,11 +321,35 @@ def _layout_json(obj: dict) -> bytes:
     return (json.dumps(obj, indent=2, ensure_ascii=False) + "\n").encode()
 
 
-def _run_layout_py(root: str, rel: str) -> bytes:
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+#: Run in a child process: load a Python file and print the layout it defines. A file that
+#: defines a ``Layout`` (a script, or a layout.py) gives that layout; a layout.py that prints
+#: JSON itself still works.
+_LAYOUT_OF = """
+import io, json, sys
+path, as_main = sys.argv[1], sys.argv[2] == "1"
+sys.argv = [path]
+sys.path.insert(0, ".")
+from carterkit.script import find_layout
+out, real = io.StringIO(), sys.stdout
+ns = {"__name__": "__main__" if as_main else "carter_script", "__file__": path}
+sys.stdout = out
+try:
+    with open(path, encoding="utf-8") as f:
+        exec(compile(f.read(), path, "exec"), ns)
+finally:
+    sys.stdout = real
+ui = find_layout(ns)
+sys.stdout.write(json.dumps(ui.layout) if ui is not None else out.getvalue())
+"""
+
+
+def _run_layout_py(root: str, rel: str, as_main: bool = True) -> bytes:
+    kit = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
+               PYTHONPATH=os.pathsep.join(x for x in (kit, os.environ.get("PYTHONPATH")) if x))
     try:
-        r = subprocess.run([sys.executable, os.path.join(root, rel)], cwd=root, env=env, capture_output=True,
-                           timeout=PYTHON_TIMEOUT)
+        r = subprocess.run([sys.executable, "-c", _LAYOUT_OF, rel, "1" if as_main else "0"], cwd=root, env=env,
+                           capture_output=True, timeout=PYTHON_TIMEOUT)
     except subprocess.TimeoutExpired:
         raise ProjectError(f"{rel}: took longer than {PYTHON_TIMEOUT} s")
     except OSError as e:
@@ -333,6 +357,8 @@ def _run_layout_py(root: str, rel: str) -> bytes:
     if r.returncode != 0:
         tail = r.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
         raise ProjectError(f"{rel}: exited {r.returncode}: {tail[0]}")
+    if not r.stdout.strip():
+        raise ProjectError(f"{rel}: defines no Layout and prints no layout JSON")
     return r.stdout
 
 
@@ -349,11 +375,19 @@ def _parse_obj(raw: bytes, rel: str) -> dict:
 def _resolve_layout(root: str, toml: dict) -> tuple[dict, bytes]:
     sec = toml.get("layout") or {}
     rel = sec.get("file")
+    entry = (toml.get("script") or {}).get("entry") or "main.py"
     if rel is None:
-        rel = "layout.json" if os.path.isfile(os.path.join(root, "layout.json")) else "layout.py"
+        for rel in ("layout.json", "layout.py", entry):
+            if os.path.isfile(os.path.join(root, rel)):
+                break
+        else:
+            rel = "layout.json"
     if not os.path.isfile(os.path.join(root, rel)):
-        raise ProjectError(f"layout: '{rel}' is missing (layout.json, or layout.py that prints it)")
-    raw = _run_layout_py(root, rel) if rel.endswith(".py") else _read(root, rel)
+        raise ProjectError(f"layout: '{rel}' is missing (layout.json, a layout.py, or a script that "
+                           "defines a Layout)")
+    # The script is loaded the way the app loads it (not as __main__), so its
+    # `if __name__ == "__main__":` block does not run during a build.
+    raw = _run_layout_py(root, rel, as_main=rel != entry) if rel.endswith(".py") else _read(root, rel)
     obj = _parse_obj(raw, rel)
     pages = sec.get("pages") or []
     if pages or rel.endswith(".py"):
@@ -797,6 +831,19 @@ def _check_semantics(project: Project, out: list) -> None:
     cover = (toml.get("gallery") or {}).get("cover")
     if cover and not os.path.isfile(os.path.join(project.root, "keyart", cover.removeprefix("keyart/"))):
         _add(out, "error", "gallery.cover", "the cover is not a file in keyart/")
+    # script: only modules the app's engine has, or the package's own files
+    scripts = {rel[len("script/"):]: blob for rel, blob in project.files.get("script", []) if rel.endswith(".py")}
+    if scripts:
+        from .phone import import_problems
+        own = {rel.split("/")[0].removesuffix(".py") for rel in scripts}
+        for rel, blob in sorted(scripts.items()):
+            for line, mod in import_problems(blob.decode("utf-8", "replace"), rel, own):
+                if mod is None:
+                    _add(out, "error", f"script:{rel}", f"line {line}: does not parse as Python")
+                else:
+                    _add(out, "error", f"script:{rel}", f"line {line}: imports '{mod}', which the app's "
+                         "engine does not have (carterkit, asyncio, json, math, random, re, time and "
+                         "the script's own files are available)")
     # privacy
     fetch = (toml.get("script") or {}).get("fetch_hosts") or []
     addrs = [(n, c["address"]) for n, c in sorted(conns.items()) if c.get("address")]

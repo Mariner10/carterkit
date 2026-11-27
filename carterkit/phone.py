@@ -1,0 +1,397 @@
+"""Run a script on a computer inside the same engine the CAR-TER app uses.
+
+``carterkit run --phone main.py`` (or a project folder) starts the MicroPython engine with
+carterkit's core, runs the script against its layout, and plays the outside: it prints
+every frame the script sends, answers ``hub.fetch`` and ``hub.store`` under a package's
+rules, and can send the script what a control would send. A script that runs here runs in
+the app; one that needs a module the engine lacks fails here first.
+
+The engine is a MicroPython binary: ``CARTERKIT_MICROPYTHON=<path>``, or ``micropython`` on
+PATH. ``scripts/phone_engine/build-test-engine.sh`` in the carterkit repository builds it.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import shutil
+import tempfile
+
+from . import outside
+from .hubcore import HubCore, HubError
+
+PKG = os.path.dirname(os.path.abspath(__file__))
+
+
+class PhoneError(Exception):
+    """The engine is missing, or the script could not be started in it."""
+
+
+def find_engine() -> str | None:
+    """The MicroPython binary to use, or None."""
+    return os.environ.get("CARTERKIT_MICROPYTHON") or shutil.which("micropython")
+
+
+def vocabulary_file() -> str:
+    """The compiled control vocabulary as a file the engine reads (built once per version)."""
+    from . import _resources, _version
+    folder = os.path.join(tempfile.gettempdir(), "carterkit-phone")
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, f"vocabulary-{_version()}-{int(os.path.getmtime(PKG))}.json")
+    if not os.path.isfile(path):
+        fd, tmp = tempfile.mkstemp(dir=folder)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(_resources.compile_vocabulary(), f, separators=(",", ":"))
+        os.replace(tmp, path)
+    return path
+
+
+def target(path: str) -> dict:
+    """What to run for ``path``: a script file, or a project folder with ``carter.toml``.
+    Returns ``{script, layout, fetch_hosts, store_kb, root}``."""
+    if os.path.isdir(path):
+        from . import project
+        proj = project.load(path)
+        sc = proj.toml.get("script") or {}
+        entry = sc.get("entry") or "main.py"
+        script = os.path.join(proj.root, entry)
+        if not os.path.isfile(script):
+            raise PhoneError(f"{path}: no script ({entry})")
+        layout, _ = project._resolve_layout(proj.root, proj.toml)
+        # a key goes only to the host of the connection it belongs to
+        conns = proj.toml.get("connections") or {}
+        key_hosts = {}
+        for name, key in (proj.toml.get("keys") or {}).items():
+            address = (conns.get((key or {}).get("connection") or "") or {}).get("address")
+            if address:
+                from urllib.parse import urlsplit
+                key_hosts[name] = urlsplit(address).hostname
+        return {"script": script, "layout": layout, "fetch_hosts": list(sc.get("fetch_hosts") or []),
+                "store_kb": int(sc.get("store_kb") or outside.DEFAULT_STORE_KB), "root": proj.root,
+                "key_hosts": key_hosts}
+    if not os.path.isfile(path):
+        raise PhoneError(f"{path}: no such file")
+    return {"script": os.path.abspath(path), "layout": None, "fetch_hosts": None,
+            "store_kb": outside.DEFAULT_STORE_KB, "root": os.path.dirname(os.path.abspath(path)),
+            "key_hosts": {}}
+
+
+def import_problems(source: str, name: str, own=()) -> list:
+    """Imports in a script that the app's engine cannot satisfy: ``[(line, module)]``.
+    ``own`` names the script's own modules. A file that does not parse gives ``[(line, None)]``."""
+    import ast
+    from ._core import ENGINE_MODULES
+    try:
+        tree = ast.parse(source, name)
+    except SyntaxError as e:
+        return [(e.lineno or 0, None)]
+    out = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            names = [node.module]
+        else:
+            continue
+        for mod in names:
+            top = mod.split(".")[0]
+            if top not in ENGINE_MODULES and top not in own:
+                out.append((node.lineno, top))
+    return sorted(set(out))
+
+
+def own_modules(root: str) -> list:
+    """The modules a script can import from its own folder (``util.py``, ``parts/``)."""
+    out = []
+    for name in sorted(os.listdir(root)):
+        full = os.path.join(root, name)
+        if name.endswith(".py") and os.path.isfile(full):
+            out.append(name[:-3])
+        elif os.path.isdir(full) and name.isidentifier():
+            out.append(name)
+    return out
+
+
+class _Index(HubCore):
+    """Just enough hub to work out what a control sends (``sent_by``)."""
+
+    def __init__(self, layout):
+        self._init_core(layout)
+
+
+class PhoneRun:
+    """One script running in the engine. Use as ``async with PhoneRun(path) as run:``.
+
+    ``run.layout`` is the layout it announced; ``run.messages`` everything it posted;
+    ``run.frames()`` the frames it sent to the layout; ``run.errors`` what went wrong."""
+
+    def __init__(self, path: str, *, engine: str | None = None, heap: str = "16M",
+                 store_path: str | None = None, fetch_hosts=None, allow_private: bool = False,
+                 on_message=None, secrets: dict | None = None):
+        self.engine = engine or find_engine()
+        if not self.engine:
+            raise PhoneError("no MicroPython engine: set CARTERKIT_MICROPYTHON to the binary "
+                             "(scripts/phone_engine/build-test-engine.sh builds it)")
+        self.target = target(path)
+        if fetch_hosts is not None:
+            self.target["fetch_hosts"] = list(fetch_hosts)
+        self.heap = heap
+        self.allow_private = allow_private
+        self.on_message = on_message
+        self.store = outside.FileStore(
+            store_path or os.path.join(self.target["root"], ".carterkit", "store", "phone.json"),
+            self.target["store_kb"])
+        self.secrets = outside.Secrets(self.target["root"], self.target["key_hosts"], secrets)
+        self.messages: list[dict] = []
+        self.layout: dict | None = None
+        self.stderr = ""
+        self.returncode: int | None = None
+        self._proc = None
+        self._reader = None
+        self._ready = asyncio.Event()
+        self._results: dict = {}
+        self._next = 0
+        self._tmp = None
+
+    # ─── lifecycle ───────────────────────────────────────────────────────────
+    async def start(self, timeout: float = 30.0) -> "PhoneRun":
+        script = self.target["script"]
+        with open(script, encoding="utf-8") as f:
+            missing = [(line, mod) for line, mod in
+                       import_problems(f.read(), script, own_modules(self.target["root"])) if mod]
+        if missing:
+            line, mod = missing[0]
+            raise PhoneError(f"{os.path.basename(script)} line {line}: no module named '{mod}' in the "
+                             "CAR-TER app's engine")
+        self._tmp = tempfile.mkdtemp(prefix="carterkit-run-")
+        options = os.path.join(self._tmp, "options.json")
+        with open(options, "w", encoding="utf-8") as f:
+            json.dump({"layout": self.target["layout"], "fetch_hosts": self.target["fetch_hosts"],
+                       "name": os.path.basename(self.target["script"])}, f)
+        phone = os.path.join(PKG, "_phone")
+        # The engine sees carterkit, the stand-ins and the script's own folder: nothing
+        # else that happens to be installed beside carterkit on this computer.
+        lib = os.path.join(self._tmp, "lib")
+        os.mkdir(lib)
+        os.symlink(PKG, os.path.join(lib, "carterkit"))
+        env = dict(os.environ, MICROPYPATH=os.pathsep.join([".frozen", phone, lib, self.target["root"]]))
+        self._proc = await asyncio.create_subprocess_exec(
+            self.engine, "-X", "heapsize=" + self.heap, os.path.join(phone, "_stdio.py"),
+            vocabulary_file(), self.target["script"], options,
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE, env=env, limit=8 * 1024 * 1024)
+        self._reader = asyncio.create_task(self._read())
+        try:
+            await asyncio.wait_for(self._ready.wait(), timeout)
+        except asyncio.TimeoutError:
+            await self.stop()
+            raise PhoneError("the engine did not start the script in time\n" + self.stderr[-2000:]) from None
+        if self.layout is None:
+            await self.stop()
+            raise PhoneError(self.errors[-1]["text"] + "\n" + (self.errors[-1].get("trace") or "")
+                             if self.errors else "the engine stopped before the script started\n"
+                             + self.stderr[-2000:])
+        return self
+
+    async def _read(self) -> None:
+        proc = self._proc
+        while True:
+            line = await proc.stdout.readline()
+            if not line:
+                break
+            try:
+                message = json.loads(line)
+            except ValueError:
+                message = {"t": "print", "text": line.decode("utf-8", "replace").rstrip("\n")}
+            if not isinstance(message, dict) or "t" not in message:
+                message = {"t": "print", "text": line.decode("utf-8", "replace").rstrip("\n")}
+            await self._take(message)
+        self.stderr += (await proc.stderr.read()).decode("utf-8", "replace")
+        self.returncode = await proc.wait()
+        if self.returncode not in (0, None) and self.stderr.strip() and not self.errors:
+            await self._take({"t": "error", "where": "engine", "text": self.stderr.strip().splitlines()[-1],
+                              "trace": self.stderr})
+        self._ready.set()
+
+    async def _take(self, message: dict) -> None:
+        self.messages.append(message)
+        t = message["t"]
+        if t == "layout":
+            self.layout = message.get("layout")
+            self._ready.set()
+        elif t == "error" and self.layout is None:
+            self._ready.set()
+        elif t == "call":
+            asyncio.create_task(self._answer(message))
+        elif t == "result":
+            slot = self._results.get(message.get("id"))
+            if slot is not None:
+                slot[1] = message.get("value")
+                slot[0].set()
+        if self.on_message is not None:
+            self.on_message(message)
+
+    async def _answer(self, call: dict) -> None:
+        try:
+            result = await outside.call(call.get("op") or "", call.get("args") or {}, store=self.store,
+                                        fetch_hosts=self.target["fetch_hosts"],
+                                        allow_private=self.allow_private, secrets=self.secrets)
+            reply = {"t": "reply", "id": call.get("id"), "result": result}
+        except outside.OutsideError as e:
+            reply = {"t": "reply", "id": call.get("id"), "error": str(e)}
+        await self._send(reply)
+
+    async def _send(self, message: dict) -> None:
+        proc = self._proc
+        if proc is None or proc.returncode is not None:
+            return
+        try:
+            proc.stdin.write(json.dumps(message).encode("utf-8") + b"\n")
+            await proc.stdin.drain()
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    async def stop(self) -> None:
+        proc = self._proc
+        if proc is not None and proc.returncode is None:
+            await self._send({"t": "stop"})
+            try:
+                proc.stdin.close()
+            except Exception:
+                pass
+            try:
+                await asyncio.wait_for(proc.wait(), 5.0)
+            except asyncio.TimeoutError:
+                proc.kill()
+        if self._reader is not None:
+            try:
+                await asyncio.wait_for(self._reader, 5.0)
+            except (asyncio.TimeoutError, asyncio.CancelledError):
+                pass
+        if self._tmp:
+            shutil.rmtree(self._tmp, ignore_errors=True)
+            self._tmp = None
+
+    async def __aenter__(self) -> "PhoneRun":
+        return await self.start()
+
+    async def __aexit__(self, *exc) -> bool:
+        await self.stop()
+        return False
+
+    # ─── what it said ────────────────────────────────────────────────────────
+    def of(self, t: str) -> list:
+        return [m for m in self.messages if m.get("t") == t]
+
+    def frames(self, msg_type: str | None = None) -> list:
+        out = [m["frame"] for m in self.of("frame")]
+        return [f for f in out if msg_type is None or f.get("msg_type") == msg_type]
+
+    @property
+    def errors(self) -> list:
+        return self.of("error")
+
+    @property
+    def finished(self) -> bool:
+        return bool(self.of("done")) or self.returncode is not None
+
+    # ─── what the phone does to it ───────────────────────────────────────────
+    async def event(self, frame: dict, *, routed: str | None = None, wait: bool = True,
+                    timeout: float = 10.0):
+        """Deliver a frame as a control would. With ``wait`` it returns once the handler
+        has finished, with the handler's return value."""
+        message: dict = {"t": "event", "frame": frame}
+        if routed:
+            message["routed"] = routed
+        if not wait:
+            await self._send(message)
+            return None
+        self._next += 1
+        message["id"] = self._next
+        slot = [asyncio.Event(), None]
+        self._results[self._next] = slot
+        seen = len(self.errors)
+        await self._send(message)
+        waiter = asyncio.ensure_future(slot[0].wait())
+        try:
+            loop = asyncio.get_running_loop()
+            end = loop.time() + timeout
+            while not waiter.done() and loop.time() < end:
+                if len(self.errors) > seen or self.returncode is not None:
+                    break
+                await asyncio.wait([waiter], timeout=0.02)
+        finally:
+            waiter.cancel()
+            self._results.pop(message["id"], None)
+        return slot[1]
+
+    async def use(self, control_id: str, value=None, **kw):
+        """Use a control: send what its action binding sends (``value`` fills ``{{value}}``)."""
+        if self.layout is None:
+            raise PhoneError("not started")
+        try:
+            frame, routed = _Index(self.layout).sent_by(control_id, value)
+        except HubError as e:
+            raise PhoneError(str(e)) from None
+        return await self.event(frame, routed=routed, **kw)
+
+
+async def run_cli(path: str, *, seconds: float | None = None, use: list | None = None,
+                  heap: str = "16M", out=print) -> int:
+    """``carterkit run --phone``: run, print what the script does, return an exit code."""
+    def show(m: dict) -> None:
+        t = m["t"]
+        if t == "frame":
+            out("frame   " + json.dumps(m["frame"], ensure_ascii=False))
+        elif t == "notify":
+            out(f"notify  {m.get('title')}: {m.get('body')}")
+        elif t == "call":
+            a = m.get("args") or {}
+            out(f"call    {m.get('op')} {a.get('url') or a.get('key') or ''}".rstrip())
+        elif t == "log":
+            out(f"log     {m.get('level')}: {m.get('text')}")
+        elif t == "print":
+            out("print   " + m.get("text", ""))
+        elif t == "error":
+            out(f"error   in {m.get('where')}: {m.get('text')}")
+            if m.get("trace"):
+                out(m["trace"].rstrip())
+        elif t == "done":
+            out("done    run() returned")
+
+    try:
+        run = PhoneRun(path, heap=heap, on_message=show)
+        await run.start()
+    except (PhoneError, ValueError) as e:
+        out(f"carterkit run: {e}")
+        return 2
+    try:
+        from .hubcore import index_controls
+        out(f"layout  {run.layout.get('name')!r}, {len(index_controls(run.layout))} control(s); "
+            f"engine heap {heap}")
+        for spec in use or []:
+            cid, _, raw = spec.partition("=")
+            try:
+                value = json.loads(raw) if raw else None
+            except ValueError:
+                value = raw
+            await asyncio.sleep(0.2)
+            out(f"use     {cid}" + (f" = {value!r}" if raw else ""))
+            try:
+                await run.use(cid, value)
+            except PhoneError as e:
+                out(f"carterkit run: {e}")
+                return 2
+        loop = asyncio.get_running_loop()
+        end = None if seconds is None else loop.time() + seconds
+        while run.returncode is None and not (seconds is None and run.of("done")):
+            if end is not None and loop.time() >= end:
+                break
+            await asyncio.sleep(0.05)
+        if seconds is not None and run.of("done"):
+            await asyncio.sleep(0)
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        pass
+    finally:
+        await run.stop()
+    return 1 if run.errors else 0

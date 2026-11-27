@@ -36,3 +36,23 @@ def is_ascii(text):
 def is_whole(number):
     """``float.is_integer()``; MicroPython's float has no methods."""
     return number == number // 1 and number not in (float("inf"), float("-inf"))
+
+
+def is_awaitable(value):
+    """True for what an ``async def`` call returns (and anything else awaitable).
+
+    MicroPython's asyncio has no ``iscoroutine``; its coroutines are generators.
+    """
+    return hasattr(value, "__await__") or (hasattr(value, "send") and hasattr(value, "throw"))
+
+
+def format_error(error):
+    """The traceback of ``error`` as text, on either engine."""
+    import sys
+    if hasattr(sys, "print_exception"):          # MicroPython
+        import io
+        out = io.StringIO()
+        sys.print_exception(error, out)
+        return out.getvalue()
+    import traceback
+    return "".join(traceback.format_exception(type(error), error, error.__traceback__))

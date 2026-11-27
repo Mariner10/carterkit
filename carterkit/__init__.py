@@ -53,7 +53,10 @@ if TYPE_CHECKING:                                     # what editors and type ch
     from .controls import build, control
     from .layout import Layout, Fragment, Control, Condition, CompoundCondition
     from .connection import Connection
-    from .hub import Hub, HubError
+    from .hub import Hub
+    from .hubcore import HubError
+    from .link import Link, LinkHub, RecordingLink
+    from .script import Script, ScriptError, Session
     from .notifications import notification_action, Target, Button
     from . import localdata
     from .localdata import LocalDataError, LocalChangeEvent, parse_local_event
@@ -147,7 +150,9 @@ _LAZY = {
     "CompoundCondition": ("layout", "CompoundCondition"),
     "Connection": ("connection", "Connection"),
     "Hub": ("hub", "Hub"),
-    "HubError": ("hub", "HubError"),
+    "HubError": ("hubcore", "HubError"),
+    "Link": ("link", "Link"), "LinkHub": ("link", "LinkHub"), "RecordingLink": ("link", "RecordingLink"),
+    "Script": ("script", "Script"), "ScriptError": ("script", "ScriptError"), "Session": ("script", "Session"),
     "notification_action": ("notifications", "notification_action"),
     "Target": ("notifications", "Target"),
     "Button": ("notifications", "Button"),
@@ -275,6 +280,7 @@ __all__ = [
     "lint_dynamic_traffic", "format_findings", "device_support_findings", "controldocs_dir",
     "build", "control", "bind", "derive", "Layout", "Fragment", "Control", "Condition", "CompoundCondition",
     "Connection", "Hub", "HubError", "HubDirect", "history",
+    "Link", "LinkHub", "RecordingLink", "Script", "ScriptError", "Session",
     "catalog", "grid", "codegen", "infer", "theming", "tune", "dynamic",
     "contract", "extract_contract", "to_inline", "to_sectioned", "is_sectioned",
     "localdata", "LocalDataError", "LocalChangeEvent", "parse_local_event",

@@ -11,9 +11,12 @@
       "grid": { "columns": 2, "rows": 2 },
       "children": [
         { "type": "label", "id": "hello", "position": [0, 0], "span": [2, 1],
-          "label": "Hello", "text": "Edit layout.json" },
+          "label": "Hello", "text": "Tap Go",
+          "sync": [{ "method": "meshsocket", "type": "listen", "event": "broadcast", "valuePath": "hello" }] },
         { "type": "button", "id": "go", "position": [0, 1], "span": [2, 1],
-          "label": "Go", "icon": "play.fill" }
+          "label": "Go", "icon": "play.fill",
+          "action": { "method": "meshsocket", "mode": "broadcast", "event": "broadcast_request",
+                      "payload": { "msg_type": "go", "value": "{{value}}" } } }
       ]
     }
   ]

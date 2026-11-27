@@ -19,7 +19,7 @@ pytestmark = pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set C
 
 
 def _phone(args, **kw):
-    env = dict(os.environ, MICROPYPATH=f"{ROOT / 'carterkit' / '_phone'}:{ROOT}")
+    env = dict(os.environ, MICROPYPATH=f".frozen:{ROOT / 'carterkit' / '_phone'}:{ROOT}")
     return subprocess.run([ENGINE, "-X", "heapsize=32M", *args], env=env, capture_output=True,
                           text=True, timeout=120, **kw)
 

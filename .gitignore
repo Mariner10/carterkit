@@ -13,3 +13,6 @@ dist/
 .pytest_cache/
 .venv/
 carterkit/bin/
+
+# per-project state written by carterkit (sessions, a script store)
+.carterkit/

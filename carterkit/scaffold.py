@@ -72,12 +72,12 @@ def scaffold(path: str, template: str | None = None) -> list[str]:
 
 
 #: The project-folder starter: (template file, destination)
-_PROJECT_FILES = (("carter.toml", "carter.toml"), ("layout.json", "layout.json"),
+_PROJECT_FILES = (("carter.toml", "carter.toml"), ("layout.json", "layout.json"), ("main.py", "main.py"),
                   ("README.md", "README.md"), ("gitignore", ".gitignore"))
 
 
 def scaffold_project(path: str) -> list[str]:
-    """Create a starter project folder (carter.toml + layout.json) at `path`; same refusals as
+    """Create a starter project folder (carter.toml, layout.json, main.py) at `path`; same refusals as
     scaffold(). Returns the files written (relative paths)."""
     if os.path.isdir(path) and os.listdir(path):
         raise FileExistsError(f"{path} exists and is not empty; pick a new name")

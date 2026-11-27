@@ -1,0 +1,239 @@
+"""Scripts run in the phone engine the way they run on a computer.
+
+Needs the MicroPython test engine (``CARTERKIT_MICROPYTHON``; see scripts/phone_engine/).
+"""
+import asyncio
+import http.server
+import json
+import os
+import shutil
+import threading
+from pathlib import Path
+
+import pytest
+
+from carterkit import RecordingLink, Session, cli, phone
+from carterkit.phone import PhoneError, PhoneRun
+
+ROOT = Path(__file__).resolve().parent.parent
+ENGINE = phone.find_engine()
+pytestmark = pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set CARTERKIT_MICROPYTHON)")
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def write(tmp_path, source, name="main.py"):
+    p = tmp_path / name
+    p.write_text(source)
+    return str(p)
+
+
+async def settle(r, n, kind="frame", timeout=10.0):
+    """Wait until the run has posted ``n`` messages of one kind."""
+    loop = asyncio.get_running_loop()
+    end = loop.time() + timeout
+    while len(r.of(kind)) < n and loop.time() < end and r.returncode is None:
+        await asyncio.sleep(0.01)
+    assert len(r.of(kind)) >= n, (r.messages[-5:], r.stderr[-2000:])
+
+
+SCRIPT = '''
+import asyncio
+from carterkit import Layout, HubError
+
+with Layout("Both", id="both", cols=4, rows=4) as ui:
+    gauge = ui.gauge("level", label="Level", min=0, max=100, listen="level")
+    text = ui.label("text", listen="text")
+    reset = ui.button("reset", label="Reset", send="reset")
+    dial = ui.slider("dial", min=0, max=10, send="dial")
+    with ui.group("deck", id="deck", dynamic="deck_fill"):
+        pass
+
+async def run(hub):
+    seen = await hub.store.get("seen", [])
+
+    @reset.on
+    async def on_reset(frame):
+        await gauge.push(0)
+        return {"ok": True}
+
+    @dial.on
+    async def on_dial(frame):
+        seen.append(frame["value"])
+        await hub.store.set("seen", seen)
+        await text.push("dial %s of %d" % (frame["value"], len(seen)))
+
+    for i in range(3):
+        await gauge.push(i * 1.5)
+        await asyncio.sleep(0)
+    await hub.fill("deck", [{"type": "label", "id": "d%d" % i, "text": "row %d" % i} for i in range(2)])
+    try:
+        await hub.push("nope", 1)
+    except HubError as e:
+        await text.push(str(e))
+    try:
+        await hub.push(reset, 1)
+    except HubError as e:
+        await text.push(str(e))
+'''
+
+
+def test_the_same_script_gives_the_same_frames_on_both_engines(tmp_path):
+    async def on_computer():
+        link = RecordingLink()
+        s = Session(SCRIPT, link).start()
+        await s.finished.wait()
+        for cid, value in (("reset", None), ("dial", 4), ("dial", 7)):
+            frame, routed = s.hub.sent_by(cid, value)
+            await s.handle({"t": "event", "frame": frame, "routed": routed, "id": 1})
+        return link.of("layout")[0]["layout"], link.frames(), link.stored, [m["value"] for m in link.of("result")]
+
+    async def on_phone():
+        async with PhoneRun(write(tmp_path, SCRIPT), store_path=str(tmp_path / "s.json")) as r:
+            await settle(r, 1, "done")
+            got = [await r.use("reset"), await r.use("dial", 4), await r.use("dial", 7)]
+            assert not r.errors, r.errors
+            return r.layout, r.frames(), json.loads((tmp_path / "s.json").read_text()), got
+
+    layout, frames, stored, results = run(on_computer())
+    p_layout, p_frames, p_stored, p_results = run(on_phone())
+    assert p_layout == layout
+    assert p_frames == frames and len(frames) == 9
+    assert p_stored == stored == {"seen": [4, 7]}
+    assert p_results == results == [None, None, None]
+
+
+def test_starter_script_and_examples_run_in_the_engine(tmp_path):
+    hello = (ROOT / "carterkit" / "scaffold_templates" / "hello.py").read_text()
+    hello = hello.replace("__NAME__", "Hello").replace("__ID__", "hello").replace("asyncio.sleep(2)", "asyncio.sleep(0.01)")
+    counter = tmp_path / "counter"
+    shutil.copytree(ROOT / "examples" / "projects" / "counter", counter)
+
+    async def go():
+        async with PhoneRun(write(tmp_path, hello)) as r:        # the file `carterkit new` writes
+            await settle(r, 3)
+            await r.use("reset")
+            assert {"level": 0} in r.frames() and not r.errors
+        async with PhoneRun(str(counter)) as r:                  # a project folder
+            await settle(r, 1)
+            await r.use("more")
+            await r.use("more")
+            assert r.frames()[-1] == {"count": "2"}
+        async with PhoneRun(str(counter)) as r:                  # the store is kept between runs
+            await settle(r, 1)
+            assert r.frames() == [{"count": "2"}]
+            await r.use("clear")
+            assert r.frames()[-1] == {"count": "0"}
+    run(go())
+
+
+def test_new_project_runs_in_the_engine(tmp_path, capsys):
+    root = str(tmp_path / "desk")
+    assert cli.main(["new", "--project", root]) == 0
+    assert cli.main(["check", root]) == 0
+    assert cli.main(["run", "--phone", root, "--use", "go", "--use", "go", "--seconds", "0.3"]) == 0
+    out = capsys.readouterr().out
+    assert 'frame   {"hello": "Tapped 0 times so far"}' in out and 'frame   {"hello": "Tapped 2 times"}' in out
+
+
+class _Api(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path == "/away":
+            self.send_response(302)
+            self.send_header("Location", "http://localhost:%d/v1/now" % self.server.server_port)
+            self.end_headers()
+            return
+        body = json.dumps({"temp": 21, "key": self.headers.get("X-Api-Key")}).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        pass
+
+
+FETCHER = '''
+from carterkit import HubError
+
+async def run(hub):
+    r = await hub.fetch("http://127.0.0.1:%(port)d/v1/now", headers={"X-Api-Key": "{{secret:weather_key}}"})
+    await hub.push("out", "%%d %%s %%s" %% (r.status, r.json()["temp"], r.json()["key"]))
+    for url in ("http://127.0.0.1:%(port)d/away", "https://elsewhere.example.org/x"):
+        try:
+            await hub.fetch(url)
+            await hub.push("out", "reached " + url)
+        except HubError as e:
+            await hub.push("out", "refused " + url.split("/")[-1])
+'''
+OUT_LAYOUT = {"name": "F", "id": "f", "version": 1, "tabs": [{"id": "t", "title": "T", "grid": {"columns": 2, "rows": 2},
+              "children": [{"type": "label", "id": "out", "position": [0, 0],
+                            "sync": [{"method": "meshsocket", "type": "listen", "event": "broadcast",
+                                      "valuePath": "out"}]}]}]}
+
+
+def test_fetch_follows_the_package_rules(tmp_path):
+    srv = http.server.HTTPServer(("127.0.0.1", 0), _Api)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    (tmp_path / "layout.json").write_text(json.dumps(OUT_LAYOUT))
+    (tmp_path / "main.py").write_text(FETCHER % {"port": srv.server_port})
+    (tmp_path / "carter.toml").write_text(
+        '[package]\nid = "com.example.f"\nname = "F"\nversion = "1.0.0"\n'
+        '[script]\nentry = "main.py"\nfetch_hosts = ["127.0.0.1"]\n'
+        '[connections.api]\ntype = "http"\naddress = "http://127.0.0.1:%d"\nkeys = ["weather_key"]\n'
+        '[keys.weather_key]\nlabel = "Key"\nconnection = "api"\n' % srv.server_port)
+
+    async def go(want="done", **kw):
+        async with PhoneRun(str(tmp_path), **kw) as r:
+            await settle(r, 1, want)
+            return [f["out"] for f in r.frames()], r.errors
+    try:
+        # declared host, key filled outside the script; a redirect to another host and an
+        # undeclared host are refused
+        assert run(go(allow_private=True, secrets={"weather_key": "k1"})) == (["200 21 k1", "refused away", "refused x"], [])
+        # the same package without leave to reach a private address: nothing gets through
+        frames, errors = run(go("error", secrets={"weather_key": "k1"}))
+        assert frames == [] and "private address" in errors[0]["text"]
+    finally:
+        srv.shutdown()
+
+
+def test_errors_come_back_with_the_script_line(tmp_path):
+    async def go():
+        bad = write(tmp_path, "from carterkit import Layout\nui = Layout('x')\nimport socket\n")
+        with pytest.raises(PhoneError, match="line 3: no module named 'socket' in the CAR-TER app's engine"):
+            await PhoneRun(bad).start()
+        sneaky = write(tmp_path, "from carterkit import Layout\nui = Layout('x')\n__import__('socket').socket()\n", "s.py")
+        with pytest.raises(PhoneError, match="no module named 'socket' in the CAR-TER app's engine"):
+            await PhoneRun(sneaky).start()
+        files = write(tmp_path, "from carterkit import Layout\nui = Layout('x')\nopen('/etc/passwd')\n", "f.py")
+        with pytest.raises(PhoneError, match="no files"):
+            await PhoneRun(files).start()
+        with pytest.raises(PhoneError, match="no layout"):
+            await PhoneRun(write(tmp_path, "x = 1\n", "b.py")).start()
+        src = "from carterkit import Layout\nui = Layout('x')\nasync def run(hub):\n    return 1 / 0\n"
+        async with PhoneRun(write(tmp_path, src, "c.py")) as r:
+            await settle(r, 1, "error")
+            assert r.errors[0]["where"] == "run" and "ZeroDivisionError" in r.errors[0]["text"]
+            assert "c.py" in r.errors[0]["trace"] and "line 4" in r.errors[0]["trace"]
+    run(go())
+
+
+def test_a_script_that_eats_memory_is_stopped_by_the_engine(tmp_path):
+    src = ("from carterkit import Layout\nui = Layout('x')\nasync def run(hub):\n"
+           "    big = []\n    while True:\n        big.append('x' * 10000)\n")
+
+    async def go():
+        async with PhoneRun(write(tmp_path, src), heap="12M") as r:
+            await settle(r, 1, "error", timeout=30)
+            assert "MemoryError" in r.errors[0]["text"]
+    run(go())
+
+
+def test_no_engine_is_a_clear_message(tmp_path, monkeypatch):
+    monkeypatch.delenv("CARTERKIT_MICROPYTHON", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(PhoneError, match="CARTERKIT_MICROPYTHON"):
+        PhoneRun(write(tmp_path, "x = 1\n"))

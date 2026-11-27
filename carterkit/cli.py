@@ -377,6 +377,20 @@ def _cmd_new(args) -> int:
     return 0
 
 
+def _cmd_run(args) -> int:
+    import asyncio
+    from . import phone
+    if not args.phone:
+        print("carterkit run: say --phone to run in the app's engine "
+              "(to serve a script to a real phone, use `python script.py` or `carterkit repl`)",
+              file=sys.stderr)
+        return 2
+    try:
+        return asyncio.run(phone.run_cli(args.path, seconds=args.seconds, use=args.use, heap=args.heap))
+    except KeyboardInterrupt:
+        return 0
+
+
 def _cmd_check(args) -> int:
     import os
     from . import project
@@ -754,6 +768,15 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--install", action="store_true",
                    help="keep the file's layout in the phone's layouts (default: linked, transient)")
     c.set_defaults(fn=_cmd_repl)
+
+    c = sub.add_parser("run", help="run a script (or a project folder) in the app's engine, on this computer")
+    c.add_argument("path", help="a script file, or a project folder with carter.toml")
+    c.add_argument("--phone", action="store_true", help="run in the MicroPython engine the app uses")
+    c.add_argument("--seconds", type=float, default=None, help="stop after this long (default: until run() returns or Ctrl-C)")
+    c.add_argument("--use", action="append", metavar="ID[=VALUE]",
+                   help="use a control after start, as a tap or a change would (repeatable)")
+    c.add_argument("--heap", default="16M", help="engine memory, e.g. 2M (default 16M)")
+    c.set_defaults(fn=_cmd_run)
 
     c = sub.add_parser("new", help="scaffold a starter project (hello.py, or a starter kit with "
                        "--template), secrets/, VS Code settings")

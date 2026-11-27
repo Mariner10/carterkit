@@ -30,16 +30,18 @@ PKG = Path(__file__).resolve().parent.parent / "carterkit"
 
 # Built into the phone engine.
 PHONE = {"json", "math", "re", "struct", "time", "random", "hashlib", "binascii", "collections",
-         "io", "builtins", "gc", "array", "errno"}
+         "io", "builtins", "gc", "array", "errno",
+         # the engine's own asyncio: sleep, create_task, Event, Lock, gather, wait_for.
+         # No Queue, no Future, no run_in_executor.
+         "asyncio"}
 # Absent from MicroPython, but small enough to carry as pure Python inside the runtime.
 SHIM = {"__future__", "typing", "copy", "functools", "dataclasses", "itertools", "enum", "base64",
         "string", "operator", "abc", "collections.abc", "contextlib", "textwrap", "keyword",
         # stand-ins the phone runtime carries (carterkit/_phone/): a subset, or a call to the host
-        "urllib.parse", "datetime", "unicodedata"}
-# Present on both, but a script on the phone gets the host's event loop, not its own.
-LOOP = {"asyncio"}
+        "urllib.parse", "datetime", "unicodedata", "logging"}
+LOOP = set()
 # Needs real work: no MicroPython equivalent and too big to stand in for casually.
-HARD = {"uuid", "secrets", "hmac", "logging"}
+HARD = {"uuid", "secrets", "hmac"}
 
 RE_FLAGS = {"I", "IGNORECASE", "M", "MULTILINE", "S", "DOTALL", "X", "VERBOSE", "A", "ASCII"}
 RE_MISSING_FUNCS = {"fullmatch", "findall", "finditer", "subn", "escape", "split"}

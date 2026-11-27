@@ -9,6 +9,10 @@ version = "0.1.0"
 # [layout]
 # file = "layout.json"
 
+[script]
+entry = "main.py"
+# fetch_hosts = ["api.example.com"]     # the only hosts hub.fetch may reach
+
 # [keys.weather]
 # summary = "API key for the weather service"
 

@@ -90,9 +90,9 @@
           "text": "Waiting for the forecast",
           "sync": [
             {
-              "method": "http",
-              "source": "weather",
-              "path": "/v1/now",
+              "method": "meshsocket",
+              "type": "listen",
+              "event": "broadcast",
               "valuePath": "summary"
             }
           ]

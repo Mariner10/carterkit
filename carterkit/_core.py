@@ -21,7 +21,7 @@ CORE = (
     "_compat", "_resources", "typed", "controls", "bind", "conditions", "forms", "sections",
     "grid", "derive", "local", "local_compute", "localdata", "contract", "links",
     "secrets_lint", "notifications", "glance", "palette", "buffer", "canonical", "patch",
-    "validate", "layout", "dynamic", "peer_caps",
+    "validate", "layout", "dynamic", "peer_caps", "hubcore", "link", "script",
 )
 
 #: Core by purpose, but still stopped by something the phone engine lacks. Each entry says
@@ -30,3 +30,19 @@ CORE_PENDING = {
     "declare": "uses a metaclass, which the phone engine does not support",
     "drive": "reads files with pathlib at import",
 }
+
+#: Every module a package script can import in the CAR-TER app. The engine built into the
+#: app contains these and nothing else: no files, no sockets, no threads, no processes.
+#: ``carterkit check`` refuses a script that imports anything else, and ``carterkit run
+#: --phone`` enforces the same list on the test engine (which, being a desktop build, has
+#: more).
+ENGINE_MODULES = frozenset((
+    # the engine's own
+    "array", "asyncio", "binascii", "builtins", "cmath", "collections", "errno", "gc", "hashlib",
+    "heapq", "io", "json", "math", "micropython", "random", "re", "struct", "sys", "time",
+    # the stand-ins in carterkit/_phone/
+    "__future__", "copy", "dataclasses", "datetime", "functools", "logging", "typing",
+    "unicodedata", "urllib",
+    # this package
+    "carterkit",
+))

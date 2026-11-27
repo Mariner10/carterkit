@@ -21,7 +21,7 @@ cd "$WORK/micropython"
 WARN="-Wno-error"
 make -C mpy-cross CC="$CC" CWARN="$WARN" >/dev/null
 make -C ports/unix CC="$CC" CWARN="$WARN" VARIANT=standard BUILD=build-carter \
-    CFLAGS_EXTRA="-DCARTER_ORDERED_DICT=1" FROZEN_MANIFEST= \
+    CFLAGS_EXTRA="-DCARTER_ORDERED_DICT=1" FROZEN_MANIFEST="$HERE/manifest.py" MPY_LIB_DIR="$HERE" \
     MICROPY_PY_FFI=0 MICROPY_PY_BTREE=0 MICROPY_PY_SSL=0 MICROPY_SSL_AXTLS=0 MICROPY_SSL_MBEDTLS=0 \
     MICROPY_PY_BLUETOOTH=0 MICROPY_USE_READLINE=0 MICROPY_PY_TERMIOS=0 >/dev/null
 echo "$WORK/micropython/ports/unix/build-carter/micropython"
