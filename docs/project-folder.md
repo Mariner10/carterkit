@@ -263,8 +263,12 @@ A symlink or other non-regular file in a packed folder is an error, never skippe
 - 64 MB in total.
 - Layout: 2 MB.
 - Data: 16 MB, 32 collections, 64 fields per collection.
-- Asset name: 128 bytes. Only the allowed asset types, each with its own size cap (the build reports a breach).
-- A demo script: 1 MB.
+- Asset name: 128 bytes. The type is checked by extension and by the file's first bytes:
+  - images (png, jpg, jpeg, heic, webp, gif): 8 MB each, at most 8192 px a side;
+  - 3D models (usdz, glb): 32 MB each;
+  - sounds (m4a, mp3, wav, caf): 16 MB each;
+  - fonts (ttf, otf): 4 MB each (carried, not loaded by the app yet).
+- The `demo/` folder: 1 MB.
 
 ## Signing
 
