@@ -386,7 +386,8 @@ def _cmd_run(args) -> int:
               file=sys.stderr)
         return 2
     try:
-        return asyncio.run(phone.run_cli(args.path, seconds=args.seconds, use=args.use, heap=args.heap))
+        return asyncio.run(phone.run_cli(args.path, seconds=args.seconds, use=args.use, heap=args.heap,
+                                             fetch_hosts=args.fetch_host, allow_private=args.allow_private))
     except KeyboardInterrupt:
         return 0
 
@@ -776,6 +777,10 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--use", action="append", metavar="ID[=VALUE]",
                    help="use a control after start, as a tap or a change would (repeatable)")
     c.add_argument("--heap", default="16M", help="engine memory, e.g. 2M (default 16M)")
+    c.add_argument("--fetch-host", action="append", metavar="HOST",
+                   help="a host hub.fetch may reach, replacing the project's list (repeatable)")
+    c.add_argument("--allow-private", action="store_true",
+                   help="let hub.fetch reach this computer and the local network (the app never does)")
     c.set_defaults(fn=_cmd_run)
 
     c = sub.add_parser("new", help="scaffold a starter project (hello.py, or a starter kit with "

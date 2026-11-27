@@ -17,6 +17,7 @@ file ``secrets/<name>`` beside the script. In the app it comes from the Keychain
 from __future__ import annotations
 
 import asyncio
+import http.client
 import ipaddress
 import json
 import os
@@ -51,17 +52,33 @@ def _is_private(host: str) -> bool:
     return False
 
 
-class _SameHost(urllib.request.HTTPRedirectHandler):
-    def __init__(self, host):
-        self.host = host
+def _origin(url: str) -> tuple:
+    """``(scheme, host, port)`` of an address; raises OutsideError for one that is not http(s)."""
+    try:
+        parts = urlsplit(url)
+        scheme, host = parts.scheme.lower(), (parts.hostname or "").lower().rstrip(".")
+        port = parts.port or (443 if scheme == "https" else 80)
+    except ValueError as e:
+        raise OutsideError(f"not an address: {url!r} ({e})") from None
+    if scheme not in ("http", "https") or not host:
+        raise OutsideError(f"not an http(s) address: {url!r}")
+    return scheme, host, port
+
+
+class _SameOrigin(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only to the same scheme, host and port. The headers (and any
+    secret in them) go with a redirect, so another port or a drop to http is another place."""
+
+    def __init__(self, origin):
+        self.origin = origin
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if (urlsplit(newurl).hostname or "").lower() != self.host or not newurl.lower().startswith("http"):
-            raise OutsideError(f"redirect to another host refused ({urlsplit(newurl).hostname})")
+        if _origin(newurl) != self.origin:
+            raise OutsideError("redirect to another address refused")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-_SECRET = re.compile(r"\{\{secret:([A-Za-z0-9_.-]+)\}\}")
+_SECRET = re.compile(r"\{\{secret:([A-Za-z0-9_][A-Za-z0-9_.-]*)\}\}")
 
 
 class Secrets:
@@ -94,22 +111,21 @@ class Secrets:
 def _fetch(args: dict, fetch_hosts, allow_private: bool, secrets: Secrets | None = None) -> dict:
     url = str(args.get("url") or "")
     secrets = secrets or Secrets()
-    url = secrets.fill(url, (urlsplit(_SECRET.sub("x", url)).hostname or "").lower())
-    parts = urlsplit(url)
-    host = (parts.hostname or "").lower()
-    if parts.scheme not in ("http", "https") or not host:
-        raise OutsideError(f"not an http(s) address: {url!r}")
-    if fetch_hosts is not None:
-        if not host_allowed(host, fetch_hosts):
-            raise OutsideError(f"{host} is not a declared host")
-        if not allow_private and _is_private(host):
-            raise OutsideError(f"{host} is a private address")
+    host = _origin(_SECRET.sub("x", url))[1]
+    url = secrets.fill(url, host)
+    origin = _origin(url)
+    if origin[1] != host:
+        raise OutsideError("a secret cannot change the address")
+    if fetch_hosts is not None and not host_allowed(host, fetch_hosts):
+        raise OutsideError(f"{host} is not a declared host")
+    if not allow_private and _is_private(host):
+        raise OutsideError(f"{host} is a private address")
     body = args.get("body")
     req = urllib.request.Request(url, data=body.encode("utf-8") if isinstance(body, str) else None,
                                  method=str(args.get("method") or "GET").upper())
     for k, v in (args.get("headers") or {}).items():
         req.add_header(str(k), secrets.fill(str(v), host))
-    opener = urllib.request.build_opener(_SameHost(host))
+    opener = urllib.request.build_opener(_SameOrigin(origin))
     try:
         timeout = min(float(args.get("timeout") or 10.0), 60.0)
         try:
@@ -125,8 +141,8 @@ def _fetch(args: dict, fetch_hosts, allow_private: bool, secrets: Secrets | None
                     "text": raw.decode("utf-8", "replace")}
     except OutsideError:
         raise
-    except (OSError, ValueError) as e:
-        raise OutsideError(str(getattr(e, "reason", e))) from None
+    except (OSError, ValueError, http.client.HTTPException) as e:
+        raise OutsideError(str(getattr(e, "reason", e)) or type(e).__name__) from None
 
 
 def default_store_path(layout) -> str:
@@ -194,7 +210,12 @@ async def call(op: str, args: dict, *, store: FileStore | None = None, fetch_hos
     """Answer one ``call`` message. Raises :class:`OutsideError`."""
     args = args if isinstance(args, dict) else {}
     if op == "fetch":
-        return await asyncio.to_thread(_fetch, args, fetch_hosts, allow_private, secrets)
+        try:
+            return await asyncio.to_thread(_fetch, args, fetch_hosts, allow_private, secrets)
+        except OutsideError:
+            raise
+        except Exception as e:                   # a caller always gets an answer
+            raise OutsideError(f"{type(e).__name__}: {e}") from None
     if op.startswith("store."):
         if store is None:
             raise OutsideError("no store")

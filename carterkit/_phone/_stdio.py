@@ -44,6 +44,15 @@ def _guard():
     for name in _NOT_IN_THE_APP:
         sys.modules[name] = _Absent(name)
     builtins.open = no_files
+    import io
+
+    class _MemoryIo:                             # io without io.open
+        StringIO = io.StringIO
+        BytesIO = io.BytesIO
+        IOBase = io.IOBase
+        open = no_files
+
+    sys.modules["io"] = _MemoryIo()
 
 
 def _fatal(link, where, e):

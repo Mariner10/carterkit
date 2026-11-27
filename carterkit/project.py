@@ -840,6 +840,9 @@ def _check_semantics(project: Project, out: list) -> None:
             for line, mod in import_problems(blob.decode("utf-8", "replace"), rel, own):
                 if mod is None:
                     _add(out, "error", f"script:{rel}", f"line {line}: does not parse as Python")
+                elif mod == "__import__":
+                    _add(out, "error", f"script:{rel}", f"line {line}: __import__ is not available to a "
+                         "package script; use import")
                 elif mod.startswith("carterkit."):
                     _add(out, "error", f"script:{rel}", f"line {line}: {mod} runs on a computer only; "
                          "a package script cannot use it")

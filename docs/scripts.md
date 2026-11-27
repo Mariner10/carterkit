@@ -80,7 +80,7 @@ script on your own computer:
   command line. Not `carterkit.declare` (its class style needs a Python feature the
   engine lacks): build with `Layout`.
 - **Web.** `hub.fetch` reaches only the hosts in `[script].fetch_hosts`. A redirect to
-  another host is refused. Private and loopback addresses are refused. A reply over 1 MB
+  another host, another port, or from https to http is refused. Private and loopback addresses are refused. A reply over 1 MB
   is refused.
 - **Keys.** A script never holds a key. Write `{{secret:name}}` in a header and the value
   is filled in outside the script, and only for the host of the connection that key
@@ -117,7 +117,14 @@ frame   {"count": "1"}
 ```
 
 `--use ID[=VALUE]` uses a control as a tap or a change would. `--heap 2M` runs with less
-memory. A script that imports something the engine lacks, raises, or runs out of memory
+memory. A bare script has declared no hosts, so `hub.fetch` is refused until you pass
+`--fetch-host api.example.com`; `--allow-private` lets it reach a server on this computer
+(the app never allows that).
+
+The test engine is a desktop build. carterkit takes sockets, files and this computer's
+environment away from it so a script behaves as it will in the app, but that is a check
+for honest scripts, not a wall. The wall is the app's own engine build, which does not
+contain those modules at all. A script that imports something the engine lacks, raises, or runs out of memory
 is reported with the script's own line number.
 
 The engine is a MicroPython binary. Set `CARTERKIT_MICROPYTHON` to it;

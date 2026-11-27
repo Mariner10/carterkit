@@ -73,7 +73,9 @@ def target(path: str) -> dict:
                 "key_hosts": key_hosts}
     if not os.path.isfile(path):
         raise PhoneError(f"{path}: no such file")
-    return {"script": os.path.abspath(path), "layout": None, "fetch_hosts": None,
+    # A bare script has declared no hosts, so, as in the app, it can fetch from none
+    # (pass fetch_hosts= or --fetch-host to try one).
+    return {"script": os.path.abspath(path), "layout": None, "fetch_hosts": [],
             "store_kb": outside.DEFAULT_STORE_KB, "root": os.path.dirname(os.path.abspath(path)),
             "key_hosts": {}}
 
@@ -102,11 +104,17 @@ def import_problems(source: str, name: str, own=()) -> list:
     def _is_module(part: str) -> bool:
         return os.path.isfile(os.path.join(PKG, part + ".py"))
 
+    def is_main_guard(test) -> bool:
+        """Exactly `__name__ == "__main__"`: nothing cleverer is trusted."""
+        return (isinstance(test, ast.Compare) and isinstance(test.left, ast.Name) and test.left.id == "__name__"
+                and len(test.ops) == 1 and isinstance(test.ops[0], ast.Eq)
+                and isinstance(test.comparators[0], ast.Constant) and test.comparators[0].value == "__main__")
+
     def nodes(node):
         """Every node, except what sits under `if __name__ == "__main__":` (the app never
         runs that block; it is where a script starts itself on a computer)."""
         for child in ast.iter_child_nodes(node):
-            if isinstance(child, ast.If) and "__main__" in ast.dump(child.test) and "__name__" in ast.dump(child.test):
+            if isinstance(child, ast.If) and is_main_guard(child.test):
                 for other in child.orelse:
                     yield other
                     yield from nodes(other)
@@ -120,6 +128,13 @@ def import_problems(source: str, name: str, own=()) -> list:
             names = [(a.name, None) for a in node.names]
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             names = [(node.module, a.name) for a in node.names]
+        elif isinstance(node, ast.Name) and node.id == "__import__":
+            out.append((node.lineno, "__import__"))
+            continue
+        elif (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "carterkit"
+              and not kit_part(node.attr)):
+            out.append((node.lineno, "carterkit." + node.attr))           # import carterkit; carterkit.Hub
+            continue
         else:
             continue
         for mod, attr in names:
@@ -205,6 +220,7 @@ class PhoneRun:
         if missing:
             line, mod = missing[0]
             what = (f"{mod} runs on a computer only" if mod.startswith("carterkit.")
+                    else "__import__ is not available to a package script; use import" if mod == "__import__"
                     else f"no module named '{mod}' in the CAR-TER app's engine")
             raise PhoneError(f"{os.path.basename(script)} line {line}: {what}")
         self._tmp = tempfile.mkdtemp(prefix="carterkit-run-")
@@ -218,7 +234,8 @@ class PhoneRun:
         lib = os.path.join(self._tmp, "lib")
         os.mkdir(lib)
         os.symlink(PKG, os.path.join(lib, "carterkit"))
-        env = dict(os.environ, MICROPYPATH=os.pathsep.join([".frozen", phone, lib, self.target["root"]]))
+        # The engine gets no environment of ours: secrets live there (CARTER_SECRET_*).
+        env = {"MICROPYPATH": os.pathsep.join([".frozen", phone, lib, self.target["root"]])}
         self._proc = await asyncio.create_subprocess_exec(
             self.engine, "-X", "heapsize=" + self.heap, os.path.join(phone, "_stdio.py"),
             vocabulary_file(), self.target["script"], options,
@@ -299,6 +316,8 @@ class PhoneRun:
             reply = {"t": "reply", "id": call.get("id"), "result": result}
         except outside.OutsideError as e:
             reply = {"t": "reply", "id": call.get("id"), "error": str(e)}
+        except Exception as e:                   # the script must always get an answer
+            reply = {"t": "reply", "id": call.get("id"), "error": f"{type(e).__name__}: {e}"}
         await self._send(reply)
 
     async def _send(self, message: dict) -> None:
@@ -402,7 +421,7 @@ class PhoneRun:
 
 
 async def run_cli(path: str, *, seconds: float | None = None, use: list | None = None,
-                  heap: str = "16M", out=print) -> int:
+                  heap: str = "16M", out=print, fetch_hosts=None, allow_private: bool = False) -> int:
     """``carterkit run --phone``: run, print what the script does, return an exit code."""
     def show(m: dict) -> None:
         t = m["t"]
@@ -428,7 +447,7 @@ async def run_cli(path: str, *, seconds: float | None = None, use: list | None =
             out("done    run() returned")
 
     try:
-        run = PhoneRun(path, heap=heap, on_message=show)
+        run = PhoneRun(path, heap=heap, on_message=show, fetch_hosts=fetch_hosts, allow_private=allow_private)
         await run.start()
     except (PhoneError, ValueError) as e:
         out(f"carterkit run: {e}")

@@ -334,7 +334,7 @@ def test_errors_come_back_with_the_script_line(tmp_path):
         with pytest.raises(PhoneError, match="line 3: no module named 'socket' in the CAR-TER app's engine"):
             await PhoneRun(bad).start()
         sneaky = write(tmp_path, "from carterkit import Layout\nui = Layout('x')\n__import__('socket').socket()\n", "s.py")
-        with pytest.raises(PhoneError, match="no module named 'socket' in the CAR-TER app's engine"):
+        with pytest.raises(PhoneError, match="__import__ is not available"):
             await PhoneRun(sneaky).start()
         files = write(tmp_path, "from carterkit import Layout\nui = Layout('x')\nopen('/etc/passwd')\n", "f.py")
         with pytest.raises(PhoneError, match="no files"):
@@ -413,3 +413,101 @@ def test_recorded_session_matches_on_both_engines(tmp_path):
     if os.environ.get("CARTERKIT_WRITE_FIXTURES"):
         SESSION_FILE.write_text(json.dumps(recorded, indent=1) + "\n")
     assert json.loads(SESSION_FILE.read_text()) == recorded, "rerun with CARTERKIT_WRITE_FIXTURES=1 if this is intended"
+
+
+# ── holes an independent review found (2026-11-27) ───────────────────────────
+def test_fetch_always_answers_and_keeps_to_one_address(tmp_path):
+    from carterkit import outside
+
+    class Other(http.server.BaseHTTPRequestHandler):
+        seen = []
+
+        def do_GET(self):
+            Other.seen.append(self.headers.get("X-Key"))
+            self.send_response(200)
+            self.send_header("Content-Length", "2")
+            self.end_headers()
+            self.wfile.write(b"{}")
+
+        def log_message(self, format, *args):
+            pass
+
+    other = http.server.HTTPServer(("127.0.0.1", 0), Other)
+
+    class Hop(_Api):
+        def do_GET(self):
+            self.send_response(302)
+            self.send_header("Location", "http://127.0.0.1:%d/x" % other.server_port)
+            self.end_headers()
+
+    hop = http.server.HTTPServer(("127.0.0.1", 0), Hop)
+    for srv in (other, hop):
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+    secrets = outside.Secrets(str(tmp_path), values={"k": "SECRET"})
+
+    def fetch(url, hosts=("127.0.0.1",), private=True):
+        return outside._fetch({"url": url, "headers": {"X-Key": "{{secret:k}}"}}, hosts, private, secrets)
+    try:
+        # the same host on another port is another address: the secret does not follow
+        with pytest.raises(outside.OutsideError, match="redirect"):
+            fetch("http://127.0.0.1:%d/a" % hop.server_port)
+        assert Other.seen == []
+        # malformed addresses are an error, never an exception that leaves the script waiting
+        for bad in ("http://127.0.0.1:abc/", "http://[::1/", "http:///x", "", "http://exa mple.com/"):
+            with pytest.raises(outside.OutsideError):
+                fetch(bad, hosts=None)
+        # private addresses are refused whether or not hosts were declared
+        with pytest.raises(outside.OutsideError, match="private"):
+            fetch("http://127.0.0.1:%d/x" % other.server_port, hosts=None, private=False)
+        assert fetch("http://127.0.0.1:%d/x" % other.server_port)["status"] == 200 and Other.seen == ["SECRET"]
+    finally:
+        other.shutdown()
+        hop.shutdown()
+
+
+def test_a_bare_script_cannot_fetch_or_see_this_computer(tmp_path, monkeypatch):
+    monkeypatch.setenv("CARTER_SECRET_X", "topsecret")
+    src = '''
+from carterkit import Layout, HubError
+import sys
+with Layout("B", id="b", cols=2, rows=2) as ui:
+    out = ui.label("out", listen="out")
+
+async def run(hub):
+    for i, url in enumerate(("https://example.com/", "http://127.0.0.1:abc/")):
+        try:
+            await hub.fetch(url)
+            await out.push("%d reached" % i)
+        except HubError:
+            await out.push("%d refused" % i)
+    for i, name in enumerate(("os", "socket", "io")):
+        try:
+            sys.modules.pop(name, None)
+            mod = __builtins__.__import__(name) if hasattr(__builtins__, "__import__") else None
+            env = mod.getenv("CARTER_SECRET_X") if name == "os" else mod.open("/etc/hostname")
+            await out.push("%s leaked %s" % (name, env))
+        except Exception as e:
+            await out.push("%s closed" % name)
+'''
+
+    async def go():
+        async with PhoneRun(write(tmp_path, src)) as r:
+            await settle(r, 1, "done")
+            got = [f["out"] for f in r.frames()]
+            assert got[:2] == ["0 refused", "1 refused"]
+            assert not any("topsecret" in g for g in got), got       # the engine has none of our environment
+            assert "io closed" in got
+            return got
+    run(go())
+
+
+def test_import_check_is_not_fooled():
+    from carterkit.phone import import_problems
+    for src in ('if __name__ != "__main__":\n    import socket\n',
+                'if __name__ == "__main__" or True:\n    import socket\n',
+                'if "x" == "__main__" and __name__:\n    import socket\n'):
+        assert import_problems(src, "m.py") == [(2, "socket")], src
+    assert import_problems('m = __import__("socket")\n', "m.py") == [(1, "__import__")]
+    assert import_problems("import importlib\n", "m.py") == [(1, "importlib")]
+    assert import_problems("import carterkit\nh = carterkit.Hub\nl = carterkit.Layout\n", "m.py") == [(2, "carterkit.Hub")]
+    assert import_problems('if __name__ == "__main__":\n    import socket\nelse:\n    import os\n', "m.py") == [(4, "os")]
