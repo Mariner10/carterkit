@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import re
+from ._compat import merged
 from pathlib import Path
 from typing import Optional
 
@@ -435,7 +436,7 @@ def _color_slots(front: list[str]) -> list[dict]:
             default = default.strip().strip("\"'")
         if not default:
             continue
-        out.append({**item, "slot": _version(item["slot"]), "default": default})
+        out.append(merged(item, {"slot": _version(item["slot"]), "default": default}))
     return out
 
 
@@ -794,7 +795,7 @@ SIMPLE_PROFILE = "simple"
 CONTROL_CHIP = "control"
 PROFILE_LISTS = ("categories", "chips", "fields", "hide", "binding", "add", "canvas")
 PROFILE_FLAGS = ("rows", "json")
-PROFILE_KEYS = ("name", "title", "extends", "petals", *PROFILE_LISTS, *PROFILE_FLAGS, *PIN_KEYS)
+PROFILE_KEYS = ("name", "title", "extends", "petals") + tuple(PROFILE_LISTS) + tuple(PROFILE_FLAGS) + tuple(PIN_KEYS)
 PROFILE_BINDING = ("emits", "receives", "ask", "feel", "wiring")
 PROFILE_CANVAS = ("place", "move", "resize", "delete", "pages")
 PROFILE_MAX_PETALS = 5
@@ -933,7 +934,7 @@ def profile_errors(profiles: list[dict], taxonomy: dict, docs: dict, common: Opt
     categories = {c["name"] for c in taxonomy["categories"]}
     chips = {c["name"] for c in taxonomy["chips"]} | {CONTROL_CHIP}
     paths = {typ: {e["path"] for e in _profile_entries(taxonomy, d, common)} for typ, d in docs.items()}
-    bare = {e["name"] for d in [*docs.values(), common or {}] for e in _profile_entries(taxonomy, d, None)
+    bare = {e["name"] for d in list(docs.values()) + [common or {}] for e in _profile_entries(taxonomy, d, None)
             if e["theme"] or not e["group"]}
     named = {p["name"]: p for p in profiles if p.get("name")}
     seen: set[str] = set()

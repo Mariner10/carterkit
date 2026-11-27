@@ -17,6 +17,7 @@ import re
 from typing import Optional
 
 from . import grid as gridmod
+from ._compat import merged
 
 DEFAULT_COLUMNS = 4
 DEFAULT_ROWS = 8
@@ -269,7 +270,7 @@ class LayoutBuffer:
         for ti, tab in enumerate(self.tabs):
             cols, rows = self._grid_dims(tab)
             for issue in gridmod.validate_placement(tab.get("children", []), cols, rows):
-                out.append({"tab": ti, **issue})
+                out.append(merged({"tab": ti}, issue))
         return out
 
     def summary(self, show_grids: bool = True) -> str:

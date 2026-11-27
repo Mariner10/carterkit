@@ -43,6 +43,7 @@ import re
 import unicodedata
 from typing import Any
 from urllib.parse import unquote
+from ._compat import hexdigest
 
 __all__ = [
     "canonical_json", "canonical_bytes", "loads", "DuplicateKeyError",
@@ -325,4 +326,4 @@ def content_digest(layout: dict | str | bytes) -> str:
     """``"sha256:<hex>"`` over the JCS bytes of :func:`digest_scope`. Accepts a
     parsed layout or its JSON text."""
     doc: Any = loads(layout) if isinstance(layout, (str, bytes, bytearray)) else layout
-    return DIGEST_PREFIX + hashlib.sha256(canonical_bytes(digest_scope(doc))).hexdigest()
+    return DIGEST_PREFIX + hexdigest(hashlib.sha256(canonical_bytes(digest_scope(doc))))

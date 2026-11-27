@@ -64,6 +64,7 @@ from typing import Any, Callable, Optional
 
 from . import canonical as _canonical
 from . import sections as _sections
+from ._compat import merged
 
 __all__ = [
     "PatchError", "PatchResult", "decode_op", "decode_batch", "apply", "diff",
@@ -230,7 +231,7 @@ def decode_op(obj) -> dict:
             control = value("child")
         if control is None:
             raise PatchError('add needs a "control"')
-        d: dict = {"op": "add", **p, "control": control}
+        d: dict = merged({"op": "add"}, p, {"control": control})
         return put(d, position=pair("position"), span=pair("span"), index=num("index"))
     if name == "remove":
         return {"op": "remove", "id": s("id")}
@@ -450,7 +451,7 @@ def _remint(value, taken: set, mint) -> Any:
             return v
         vis = v.get("visible")
         if isinstance(vis, dict) and isinstance(vis.get("when"), str) and vis["when"] in renamed:
-            v["visible"] = {**vis, "when": renamed[vis["when"]]}
+            v["visible"] = merged(vis, {"when": renamed[vis["when"]]})
         return _map_structural(v, remap)
 
     return remap(fresh(copy.deepcopy(value)))
@@ -465,7 +466,7 @@ def _renaming_references(doc, old: str, new: str):
         if isinstance(v, dict):
             vis = v.get("visible")
             if isinstance(vis, dict) and vis.get("when") == old:
-                v["visible"] = {**vis, "when": new}
+                v["visible"] = merged(vis, {"when": new})
             for k in list(v):
                 if k == "visible" or isinstance(v[k], str):
                     continue
@@ -686,7 +687,7 @@ class _NodeOps(_Engine):
             kids = self.children(container)
             del kids[i]
             self.set_children(kids, container)
-            self.undo.append([{"op": "add", **ref, "control": copy.deepcopy(d), "index": i}])
+            self.undo.append([merged({"op": "add"}, ref, {"control": copy.deepcopy(d), "index": i})])
         elif name == "duplicate":
             path, d = self.node(op["id"])
             container, _ = self.slot(path)
@@ -808,7 +809,7 @@ class _NodeOps(_Engine):
         j = min(max(0, len(dkids) if at is None else at), len(dkids))
         dkids.insert(j, d)
         self.set_children(dkids, dest)
-        self.undo.append([{"op": "move", "id": nid, **back, "index": i}] + _restore(nid, before, d))
+        self.undo.append([merged({"op": "move", "id": nid}, back, {"index": i})] + _restore(nid, before, d))
 
     def _rename_id(self, old, new):
         if not new or new.startswith("$"):

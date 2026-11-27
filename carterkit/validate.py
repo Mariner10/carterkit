@@ -33,6 +33,7 @@ from . import sections as sectionsmod
 from .bind import WIRE_VERBS, RELAY_SERVICE_VERBS
 from .conditions import check_condition, condition_refs, has_stale_leaf
 from .secrets_lint import is_placeholder_only, lint_secrets
+from ._compat import merged
 
 # Base/shared properties every control may carry (from the layout schema /
 # ChildDefinition), independent of its type. Type-specific fields come from the catalog.
@@ -2219,9 +2220,9 @@ SOFT_TAB_HEAVY = 150
 SOFT_TAB_VERY_HEAVY = 400
 SOFT_NESTING_DEPTH = 4
 SOFT_DOCUMENT_BYTES = 2 * 1024 * 1024
-_SOFT_WEIGHTS = {"group": 1, "map": 2, **{k: 3 for k in (
+_SOFT_WEIGHTS = merged({"group": 1, "map": 2}, {k: 3 for k in (
     "gauge", "chart", "sparkline", "pieChart", "heatmap", "treemap", "sankey", "radar",
-    "boxPlot", "gantt", "graph", "chord", "progressRing", "compass", "pulse")}}
+    "boxPlot", "gantt", "graph", "chord", "progressRing", "compass", "pulse")})
 
 
 def soft_tier_findings(layout: dict) -> list[dict]:

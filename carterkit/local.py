@@ -14,6 +14,7 @@ findings. Nothing here touches the catalog or the network.
 from __future__ import annotations
 
 import re
+from ._compat import merged
 from .local_compute import lint_computed
 
 # ── caps (spec §1 settled decisions; LocalQueryLimits / LocalSourceSchema in Swift) ──
@@ -81,7 +82,7 @@ def fields_for(schema: dict, name: str) -> dict | None:
     coll = (schema.get("collections") or {}).get(name)
     if coll is None:
         return None
-    return {**RESERVED_FIELDS, **coll}
+    return merged(RESERVED_FIELDS, coll)
 
 
 # ── source block ─────────────────────────────────────────────────────────────────
@@ -375,7 +376,7 @@ def _lint_views(views, out, schema):
                 break
             cur = schema["views"][cur].get("from")
         else:
-            fields = {**RESERVED_FIELDS, **colls[cur]}
+            fields = merged(RESERVED_FIELDS, colls[cur])
             stage = {k: vdef[k] for k in ("where", "orderBy", "limit") if k in vdef}
             out.extend((sev, f"view {vname}: {msg}") for sev, msg in lint_stage(stage, fields))
 
