@@ -24,6 +24,7 @@ class Target:
     layout's room (``notify`` in a room, ``encrypt`` left on; the phone checks the seal
     itself). Anything else asks first: an unsealed push, http, mqtt, a link or Shortcut,
     a message routed to another hub, and any press replayed from the app's inbox."""
+    _fields_ = ("control", "tab", "layout", "big", "press")       # field order, for the phone engine
     control: Optional[str] = None
     tab: Optional[Union[str, int]] = None
     layout: Optional[str] = None

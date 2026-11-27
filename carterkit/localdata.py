@@ -249,6 +249,7 @@ def reply_shape(reply: dict) -> str:
 class LocalChangeEvent:
     """A ``studio.event`` / ``event: local`` change notice: ids and the new total of a
     mirrored collection, never record fields. ``seq`` is per session and monotonic."""
+    _fields_ = ("namespace", "collection", "op", "ids", "total", "seq")       # field order, for the phone engine
     namespace: str
     collection: str
     op: str

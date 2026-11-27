@@ -21,10 +21,10 @@ import functools
 import json
 import math
 import re
-from pathlib import Path
 from typing import Any, Optional, TypeGuard
 from urllib.parse import urlsplit
 
+from . import _resources
 from . import derive as derivemod
 from . import grid as gridmod
 from . import local as localmod
@@ -33,7 +33,7 @@ from . import sections as sectionsmod
 from .bind import WIRE_VERBS, RELAY_SERVICE_VERBS
 from .conditions import check_condition, condition_refs, has_stale_leaf
 from .secrets_lint import is_placeholder_only, lint_secrets
-from ._compat import merged
+from ._compat import is_whole, merged
 
 # Base/shared properties every control may carry (from the layout schema /
 # ChildDefinition), independent of its type. Type-specific fields come from the catalog.
@@ -170,7 +170,7 @@ def _load_limits() -> dict:
     document-contract.md; unknown or missing rows keep their defaults."""
     limits = dict(_LIMIT_DEFAULTS)
     try:
-        text = (Path(__file__).parent / "controldocs" / "document-contract.md").read_text("utf-8")
+        text = _resources.text("document-contract.md")
     except OSError:
         return limits
     in_limits = False
@@ -188,7 +188,7 @@ def _load_limits() -> dict:
             value = float(cells[1])
         except ValueError:
             continue
-        limits[name] = int(value) if value.is_integer() else value
+        limits[name] = int(value) if is_whole(value) else value
     return limits
 
 
@@ -237,6 +237,10 @@ _WARN_URL_SCHEMES = {"http"}
 _URL_KEYS = {"url", "baseURL", "imageURL", "avatarURL", "src", "href", "validator"}
 
 
+#: Tests set this to see the traceback of a validator bug instead of an `internal_error` finding.
+RAISE_INTERNAL = False
+
+
 def validate_layout(layout: dict, catalog: dict, target_app: Optional[str] = None) -> list[dict]:
     """Validate a full layout against the catalog. `catalog` should be built with
     include_theme=True so per-control theme fields are recognized. Never raises:
@@ -267,6 +271,8 @@ def validate_layout(layout: dict, catalog: dict, target_app: Optional[str] = Non
     except RecursionError:
         return [_f("error", "too_deep", "root", f"groups/containers nest deeper than {MAX_DEPTH} levels — too deep to validate; the app refuses this")]
     except Exception as e:                        # pragma: no cover - last resort
+        if RAISE_INTERNAL:
+            raise
         return [_f("error", "internal_error", "root",
                    f"validator failed on this input ({type(e).__name__}: {e}); "
                    f"treat the layout as invalid")]
@@ -720,7 +726,7 @@ def _is_num(v) -> TypeGuard[float]:
 def _check_object_bounds(node: dict, path: str, findings: list) -> None:
     """Per-object device bounds the renderer would trap or spin on (LayoutSanitizer)."""
     if ".theme" not in path and not path.endswith("theme"):
-        for k in _TIMER_KEYS & node.keys():
+        for k in _TIMER_KEYS & set(node):
             v = node[k]
             if not (_is_num(v) and v == v):
                 continue
@@ -1347,8 +1353,7 @@ _EXPAND_ACTIONS = ("expand", "collapse", "toggleExpand")
 @functools.lru_cache(maxsize=1)
 def _player_keys() -> tuple:
     """The audio player's reading keys, from audio.md's `playerKeys` frontmatter."""
-    from . import controldocs_dir
-    text = (Path(controldocs_dir()) / "audio.md").read_text(encoding="utf-8")
+    text = _resources.text("audio.md")
     return tuple(re.findall(r"^\s*- \{ key: ([\w.]+)", text.split("commandSlots:")[0], re.M))
 # actions.md "Audio player": `{"method": "player", "verb": ...}` drives the layout's audio block.
 _PLAYER_VERBS = ("play", "pause", "toggle", "stop", "next", "previous", "seek", "skip",
@@ -1808,7 +1813,7 @@ def _validate_device_shape(layout, findings):
     if "version" in layout:
         v = layout["version"]
         whole = (isinstance(v, int) and not isinstance(v, bool)) or (
-            isinstance(v, float) and math.isfinite(v) and v.is_integer())
+            isinstance(v, float) and math.isfinite(v) and is_whole(v))
         non_finite = isinstance(v, float) and not math.isfinite(v)   # reported by _scan_tree
         if not whole and not non_finite:
             findings.append(_f("error", "bad_top_level", "root",
@@ -1915,14 +1920,14 @@ _METHOD_FEATURES = (
 
 #: The ControlDocs capabilities manifest (generated in CAR-TER, vendored by
 #: scripts/sync_controldocs.py; never hand-edited): capability id -> {"since": ...}.
-_CAPABILITIES_FILE = Path(__file__).with_name("controldocs") / "capabilities.json"
+_CAPABILITIES_FILE = "capabilities.json"
 
 
 @functools.lru_cache(maxsize=1)
 def capabilities_manifest() -> dict:
     """The vendored capabilities.json ({} when missing or unparseable)."""
     try:
-        data = json.loads(_CAPABILITIES_FILE.read_text(encoding="utf-8"))
+        data = json.loads(_resources.text(_CAPABILITIES_FILE))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
@@ -2149,9 +2154,7 @@ _IO_DOCS: dict = {}
 def _io_doc(ctype: str):
     """The bundled doc's parsed `io:` block for a control type (None without one)."""
     if ctype not in _IO_DOCS:
-        from carterkit import controldocs_dir
-        from . import catalog as catalog_mod
-        doc = catalog_mod.resolve_doc(controldocs_dir(), ctype)
+        doc = _resources.doc(ctype)
         _IO_DOCS[ctype] = (doc or {}).get("io")
     return _IO_DOCS[ctype]
 

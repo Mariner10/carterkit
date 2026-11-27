@@ -33,18 +33,21 @@ PHONE = {"json", "math", "re", "struct", "time", "random", "hashlib", "binascii"
          "io", "builtins", "gc", "array", "errno"}
 # Absent from MicroPython, but small enough to carry as pure Python inside the runtime.
 SHIM = {"__future__", "typing", "copy", "functools", "dataclasses", "itertools", "enum", "base64",
-        "string", "operator", "abc", "collections.abc", "contextlib", "textwrap", "keyword"}
+        "string", "operator", "abc", "collections.abc", "contextlib", "textwrap", "keyword",
+        # stand-ins the phone runtime carries (carterkit/_phone/): a subset, or a call to the host
+        "urllib.parse", "datetime", "unicodedata"}
 # Present on both, but a script on the phone gets the host's event loop, not its own.
 LOOP = {"asyncio"}
 # Needs real work: no MicroPython equivalent and too big to stand in for casually.
-HARD = {"unicodedata", "datetime", "uuid", "secrets", "hmac", "logging"}
+HARD = {"uuid", "secrets", "hmac", "logging"}
 
 RE_FLAGS = {"I", "IGNORECASE", "M", "MULTILINE", "S", "DOTALL", "X", "VERBOSE", "A", "ASCII"}
-RE_MISSING_FUNCS = {"fullmatch", "findall", "finditer", "subn", "escape"}
+RE_MISSING_FUNCS = {"fullmatch", "findall", "finditer", "subn", "escape", "split"}
 RE_BAD_PATTERN = (("(?P<", "named group"), ("(?i)", "inline flag"), ("(?=", "lookahead"),
                   ("(?!", "lookahead"), ("(?<", "lookbehind"))
-STR_MISSING = {"casefold", "title", "zfill", "ljust", "rjust", "partition", "rpartition",
-               "isidentifier", "expandtabs", "swapcase", "capitalize", "translate", "maketrans"}
+STR_MISSING = {"casefold", "title", "zfill", "ljust", "rjust", "isidentifier", "expandtabs",
+               "swapcase", "capitalize", "translate", "maketrans", "isalnum", "isdecimal",
+               "isnumeric", "removeprefix", "removesuffix"}
 MISSING_ATTRS = {("math", "hypot"), ("math", "prod"), ("math", "comb"), ("math", "dist"),
                  ("collections", "defaultdict"), ("collections", "Counter"),
                  ("collections", "ChainMap")}
@@ -87,7 +90,7 @@ def _stdlib_name(node: ast.AST) -> list[tuple[str, int]]:
 
 def classify(mod: str) -> str:
     top = mod.split(".")[0]
-    if mod in SHIM or top in SHIM:
+    if mod in SHIM or (top in SHIM and top != "urllib"):
         return "shim"
     if top in LOOP:
         return "loop"
@@ -121,7 +124,10 @@ class Scan(ast.NodeVisitor):
             self.add("posonly-args", node, node.name)
         self._scoped(node)
 
-    visit_AsyncFunctionDef = visit_FunctionDef
+    def visit_AsyncFunctionDef(self, node):
+        if node.args.posonlyargs:
+            self.add("posonly-args", node, node.name)
+        self._scoped(node)
 
     def visit_Lambda(self, node):
         self._scoped(node)
@@ -289,7 +295,7 @@ def verdicts(mods: dict[str, dict]) -> dict[str, dict]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--module", help="print every finding in one module")
     ap.add_argument("--strict", nargs="+", metavar="MODULE",

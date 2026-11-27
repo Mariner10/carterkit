@@ -20,3 +20,19 @@ def merged(*dicts):
 def hexdigest(h):
     """``h.hexdigest()`` for a hashlib object; MicroPython only has ``digest()``."""
     return "".join("%02x" % b for b in h.digest())
+
+
+def is_ascii(text):
+    """``text.isascii()``; MicroPython's str has no such method."""
+    try:
+        return text.isascii()
+    except AttributeError:
+        for ch in text:
+            if ord(ch) > 127:
+                return False
+        return True
+
+
+def is_whole(number):
+    """``float.is_integer()``; MicroPython's float has no methods."""
+    return number == number // 1 and number not in (float("inf"), float("-inf"))

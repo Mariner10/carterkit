@@ -43,7 +43,7 @@ import re
 import unicodedata
 from typing import Any
 from urllib.parse import unquote
-from ._compat import hexdigest
+from ._compat import hexdigest, is_ascii
 
 __all__ = [
     "canonical_json", "canonical_bytes", "loads", "DuplicateKeyError",
@@ -94,7 +94,7 @@ def _check_unique(keys) -> None:
     """Raise :class:`DuplicateKeyError` if two names are equal after NFC."""
     seen: set[str] = set()
     for key in keys:
-        norm = key if key.isascii() else unicodedata.normalize("NFC", key)
+        norm = key if is_ascii(key) else unicodedata.normalize("NFC", key)
         if norm in seen:
             raise DuplicateKeyError(key)
         seen.add(norm)

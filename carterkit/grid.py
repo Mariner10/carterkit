@@ -10,6 +10,7 @@ Children are plain dicts in layout JSON form: {"id","type","position","span",...
 from __future__ import annotations
 
 from typing import Optional
+from ._compat import is_whole
 
 
 #: Never enumerate more cells than this for one child — a hostile `span` must not
@@ -28,7 +29,7 @@ def as_int(v) -> Optional[int]:
         return v if -MAX_DIM <= v <= MAX_DIM else None
     if isinstance(v, float):
         return int(v) if v == v and v not in (float("inf"), float("-inf")) \
-            and v.is_integer() and -MAX_DIM <= v <= MAX_DIM else None
+            and is_whole(v) and -MAX_DIM <= v <= MAX_DIM else None
     return None
 
 

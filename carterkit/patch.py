@@ -64,7 +64,7 @@ from typing import Any, Callable, Optional
 
 from . import canonical as _canonical
 from . import sections as _sections
-from ._compat import merged
+from ._compat import is_whole, merged
 
 __all__ = [
     "PatchError", "PatchResult", "decode_op", "decode_batch", "apply", "diff",
@@ -94,6 +94,7 @@ class PatchError(ValueError):
 
 @dataclass
 class PatchResult:
+    _fields_ = ("document", "minted", "inverse")       # field order, for the phone engine
     document: Any
     minted: dict = field(default_factory=dict)
     inverse: list = field(default_factory=list)
@@ -113,14 +114,14 @@ def _same(a, b) -> bool:
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
         return float(a) == float(b)
     if isinstance(a, dict) and isinstance(b, dict):
-        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+        return len(a) == len(b) and all(k in b and _same(a[k], b[k]) for k in a)
     if isinstance(a, list) and isinstance(b, list):
         return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
     return type(a) is type(b) and a == b
 
 
 def _is_int(v) -> bool:
-    return (isinstance(v, int) and not isinstance(v, bool)) or (isinstance(v, float) and v.is_integer())
+    return (isinstance(v, int) and not isinstance(v, bool)) or (isinstance(v, float) and is_whole(v))
 
 
 def _str(v) -> Optional[str]:

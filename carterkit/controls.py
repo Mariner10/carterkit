@@ -13,16 +13,12 @@ Unknown control types and bad enum values raise; unknown props are allowed
 """
 from __future__ import annotations
 
-from functools import lru_cache
-
-from . import catalog
+from . import _resources
 from .typed import BuildControls
 
 
-@lru_cache(maxsize=1)
 def _catalog() -> dict:
-    from . import controldocs_dir
-    return catalog.build_catalog(controldocs_dir())
+    return _resources.catalog()
 
 
 def _resolve_type(name: str) -> str | None:
@@ -72,7 +68,7 @@ class _Controls(BuildControls):
         def make(*, id: str, position=None, span=None, **props) -> dict:
             return control(ctype, id=id, position=position, span=span, **props)
 
-        doc = catalog.resolve_doc(_catalog_dir(), ctype)
+        doc = _resources.doc(ctype)
         make.__name__ = ctype
         make.__qualname__ = f"controls.{ctype}"
         make.__doc__ = (doc or {}).get("body") or f"Build a {ctype} control."

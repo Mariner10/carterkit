@@ -9,19 +9,22 @@ through `**props` (forward-compatible, as at runtime).
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, Literal
 
+# Everything here is used only in annotations, which are never evaluated at run time
+# (`from __future__ import annotations`), so the phone engine never has to build them.
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from .layout import Control
 
-_Num = float
-_Bool = bool
-_Str = str
-_Arr = list[Any]
-_StrList = list[str]
-_Obj = dict[str, Any]
-_ObjList = list[dict[str, Any]]
+    _Num = float
+    _Bool = bool
+    _Str = str
+    _Arr = list[Any]
+    _StrList = list[str]
+    _Obj = dict[str, Any]
+    _ObjList = list[dict[str, Any]]
 
 class ScopeControls:
     """Typed control methods for a placeable scope; subclasses supply `_ctl`."""

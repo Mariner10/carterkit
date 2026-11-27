@@ -14,7 +14,7 @@ findings. Nothing here touches the catalog or the network.
 from __future__ import annotations
 
 import re
-from ._compat import merged
+from ._compat import is_whole, merged
 from .local_compute import lint_computed
 
 # ── caps (spec §1 settled decisions; LocalQueryLimits / LocalSourceSchema in Swift) ──
@@ -172,7 +172,7 @@ def _lint_collections(colls, out, schema):
             schema.setdefault("computed", {})[cname] = sorted(computed)
         defaults = cdef.get("defaults")
         if isinstance(defaults, dict):
-            for field in computed & defaults.keys():
+            for field in computed & set(defaults):
                 out.append(("error", f"collection {cname}: field {field} is computed, so it can't have a default"))
         schema["collections"][cname] = clean
         if cdef.get("singleton") is True:
@@ -277,7 +277,7 @@ def _lint_option_default(v, ftype, choices, multiple, rng, display, err):
         bad = False
     elif not _literal_matches(v, ftype) or token_name(v) is not None:
         bad = True
-    elif ftype == "integer" and isinstance(v, float) and not v.is_integer():
+    elif ftype == "integer" and isinstance(v, float) and not is_whole(v):
         bad = True
     elif ftype == "date" and not (isinstance(v, str) and _valid_date(v)):
         bad = True
@@ -327,7 +327,7 @@ def _lint_defaults(cname, cdef, fields, out):
             out.append(("error", f"collection {cname}.defaults.{fname}: a default is a literal, not a token"))
         elif v is not None and ftype != "json" and not _literal_matches(v, ftype):
             out.append(("error", f"collection {cname}.defaults.{fname}: {v!r} is not a {ftype}"))
-        elif ftype == "integer" and isinstance(v, float) and not v.is_integer():
+        elif ftype == "integer" and isinstance(v, float) and not is_whole(v):
             out.append(("error", f"collection {cname}.defaults.{fname}: {v!r} has a fraction; the field is integer"))
         elif ftype == "date" and isinstance(v, str) and not _valid_date(v):
             out.append(("error", f"collection {cname}.defaults.{fname}: {v!r} is not a valid date"))
@@ -782,7 +782,7 @@ def _lint_singleton_op(a, op, coll, schema, fields, singletons, out):
         out.append(("error", f"toggle needs a bool field; '{field}' is {ftype}"))
     elif op != "toggle" and ftype not in _NUMERIC:
         out.append(("error", f"{op} needs a number or integer field; '{field}' is {ftype}"))
-    elif op != "toggle" and ftype == "integer" and isinstance(by, float) and not by.is_integer():
+    elif op != "toggle" and ftype == "integer" and isinstance(by, float) and not is_whole(by):
         out.append(("error", f"{op}: by {by!r} has a fraction; '{field}' is integer"))
 
 
@@ -826,7 +826,7 @@ def _lint_set(s, fields, out):
                 out.append(("warn", f"set.{fname}: {{{{{tok}}}}} writes a date into a {ftype} field — the write is rejected"))
         elif v is not None and ftype != "json" and not _literal_matches(v, ftype):
             out.append(("error", f"set.{fname}: {v!r} is not a {ftype}; the store rejects, never coerces"))
-        elif ftype == "integer" and isinstance(v, float) and not v.is_integer():
+        elif ftype == "integer" and isinstance(v, float) and not is_whole(v):
             out.append(("error", f"set.{fname}: {v!r} has a fraction; the field is integer"))
         elif ftype == "date" and isinstance(v, str) and not _valid_date(v):
             out.append(("error", f"set.{fname}: {v!r} is not a valid date (YYYY-MM-DD or an ISO-8601 instant)"))

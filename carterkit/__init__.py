@@ -176,8 +176,15 @@ def __getattr__(name: str):
         value = getattr(_load(module), attr)
     elif name == "__version__":
         value = _version()
-    else:
+    elif name.startswith("__"):
         raise AttributeError("module 'carterkit' has no attribute " + repr(name))
+    else:
+        # Any other submodule, e.g. `from carterkit import local`. CPython finds those by
+        # itself; MicroPython asks here first.
+        try:
+            value = _load(name)
+        except ImportError:
+            raise AttributeError("module 'carterkit' has no attribute " + repr(name))
     globals()[name] = value
     return value
 
@@ -212,12 +219,14 @@ def controldocs_dir() -> "Path":
 
 def controls(types=None, include_theme: bool = False) -> dict:
     """Machine-readable schema for every placeable control, keyed by layout ``type``."""
+    if types is None:
+        return dict(_load("_resources").catalog(include_theme))
     return _load("catalog").build_catalog(controldocs_dir(), types=types, include_theme=include_theme)
 
 
 def doc(control: str):
     """Full parsed doc (fields, themeFields, body, examples) for a control type or node_id."""
-    return _load("catalog").resolve_doc(controldocs_dir(), control)
+    return _load("_resources").doc(control)
 
 
 def doc_markdown(control: str):
