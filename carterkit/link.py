@@ -82,11 +82,14 @@ class RecordingLink(Link):
         self.answer = answer
         self.stored = {}
         self.hub = None
+        self._tasks = set()
 
     def post(self, message: dict) -> None:
         self.posted.append(message)
         if message.get("t") == "call" and self.hub is not None:
-            asyncio.create_task(self._reply(message))
+            task = asyncio.create_task(self._reply(message))     # needs a running loop
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard) if hasattr(task, "add_done_callback") else None
 
     async def _reply(self, call: dict) -> None:
         reply = self._answer(call)
@@ -163,6 +166,9 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
         return self
 
     async def close(self) -> None:
+        for slot in list(self._calls.values()):      # nobody will answer now
+            slot[1] = {"error": "the script was stopped"}
+            slot[0].set()
         if self._layout_obj is not None and getattr(self._layout_obj, "_active_hub", None) is self:
             self._layout_obj._active_hub = None
 
@@ -245,7 +251,9 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
                 if is_awaitable(value):
                     value = await value
             else:
-                await self._dispatch(frame)
+                self._handled_value = None
+                if await self._dispatch(frame):
+                    value = self._handled_value
         except asyncio.CancelledError:
             raise
         except Exception as e:

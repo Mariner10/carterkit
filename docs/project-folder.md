@@ -229,6 +229,10 @@ The build takes the first of these that exists (or the file `[layout].file` name
 3. The script (`main.py`), when it defines a `Layout`. A project can be that one file plus
    `carter.toml`; `examples/projects/counter` is one.
 
+`check` and `build` run that Python on your computer, so only check a folder you trust
+when it has a `layout.py`. A script is first held to the script rules (no `os`, no sockets;
+see `docs/scripts.md`) and is not run if it breaks them.
+
 A Python file has 60 seconds and must exit 0. The script is loaded the way the app loads it,
 so its `if __name__ == "__main__":` block does not run during a build.
 

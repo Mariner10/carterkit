@@ -36,10 +36,17 @@ def find_engine() -> str | None:
 
 def vocabulary_file() -> str:
     """The compiled control vocabulary as a file the engine reads (built once per version)."""
-    from . import _resources, _version
-    folder = os.path.join(tempfile.gettempdir(), "carterkit-phone")
-    os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, f"vocabulary-{_version()}-{int(os.path.getmtime(PKG))}.json")
+    from . import _resources, _version, controldocs_dir
+    # a folder of our own (not one another user of this computer could have filled)
+    folder = os.path.join(tempfile.gettempdir(), f"carterkit-phone-{os.getuid() if hasattr(os, 'getuid') else 0}")
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    if hasattr(os, "getuid") and os.stat(folder).st_uid != os.getuid():
+        raise PhoneError(f"{folder} belongs to someone else")
+    docs = str(controldocs_dir())
+    sources = [os.path.join(docs, n) for n in os.listdir(docs)] + [
+        os.path.join(PKG, n) for n in ("catalog.py", "_resources.py")]
+    stamp = max(int(os.path.getmtime(p) * 1000) for p in sources)      # any edit rebuilds it
+    path = os.path.join(folder, f"vocabulary-{_version()}-{stamp}.json")
     if not os.path.isfile(path):
         fd, tmp = tempfile.mkstemp(dir=folder)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
@@ -70,7 +77,7 @@ def target(path: str) -> dict:
                 key_hosts[name] = urlsplit(address).hostname
         return {"script": script, "layout": layout, "fetch_hosts": list(sc.get("fetch_hosts") or []),
                 "store_kb": int(sc.get("store_kb") or outside.DEFAULT_STORE_KB), "root": proj.root,
-                "key_hosts": key_hosts}
+                "key_hosts": key_hosts, "keys": sorted(proj.toml.get("keys") or {})}
     if not os.path.isfile(path):
         raise PhoneError(f"{path}: no such file")
     # A bare script has declared no hosts, so, as in the app, it can fetch from none
@@ -78,6 +85,10 @@ def target(path: str) -> dict:
     return {"script": os.path.abspath(path), "layout": None, "fetch_hosts": [],
             "store_kb": outside.DEFAULT_STORE_KB, "root": os.path.dirname(os.path.abspath(path)),
             "key_hosts": {}}
+
+
+#: Built-ins a package script may not use: each can load code the checks never saw.
+_NOT_FOR_SCRIPTS = ("__import__", "exec", "eval", "compile")
 
 
 def import_problems(source: str, name: str, own=()) -> list:
@@ -128,8 +139,8 @@ def import_problems(source: str, name: str, own=()) -> list:
             names = [(a.name, None) for a in node.names]
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             names = [(node.module, a.name) for a in node.names]
-        elif isinstance(node, ast.Name) and node.id == "__import__":
-            out.append((node.lineno, "__import__"))
+        elif isinstance(node, ast.Name) and node.id in ("__import__", "exec", "eval", "compile"):
+            out.append((node.lineno, node.id))
             continue
         elif (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "carterkit"
               and not kit_part(node.attr)):
@@ -199,7 +210,9 @@ class PhoneRun:
         self.store = outside.FileStore(
             store_path or os.path.join(self.target["root"], ".carterkit", "store", "phone.json"),
             self.target["store_kb"])
-        self.secrets = outside.Secrets(self.target["root"], self.target["key_hosts"], secrets)
+        self.secrets = outside.Secrets(self.target["root"], self.target["key_hosts"], secrets,
+                                       declared=self.target.get("keys"))
+        self._tasks: set = set()
         self.messages: list[dict] = []
         self.layout: dict | None = None
         self.stderr = ""
@@ -220,9 +233,17 @@ class PhoneRun:
         if missing:
             line, mod = missing[0]
             what = (f"{mod} runs on a computer only" if mod.startswith("carterkit.")
-                    else "__import__ is not available to a package script; use import" if mod == "__import__"
+                    else f"{mod} is not available to a package script" if mod in _NOT_FOR_SCRIPTS
                     else f"no module named '{mod}' in the CAR-TER app's engine")
             raise PhoneError(f"{os.path.basename(script)} line {line}: {what}")
+        try:
+            return await self._start(timeout)
+        except BaseException:
+            await self.stop()                    # no engine or temp folder left behind
+            raise
+
+    async def _start(self, timeout: float) -> "PhoneRun":
+        script = self.target["script"]
         self._tmp = tempfile.mkdtemp(prefix="carterkit-run-")
         options = os.path.join(self._tmp, "options.json")
         with open(options, "w", encoding="utf-8") as f:
@@ -242,10 +263,10 @@ class PhoneRun:
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, env=env, limit=8 * 1024 * 1024)
         self._reader = asyncio.create_task(self._read())
+        self._errs = asyncio.create_task(self._read_stderr())
         try:
             await asyncio.wait_for(self._ready.wait(), timeout)
         except asyncio.TimeoutError:
-            await self.stop()
             raise PhoneError("the engine did not start the script in time\n" + self.stderr[-2000:]) from None
         if self.layout is None:
             await self.stop()
@@ -254,7 +275,27 @@ class PhoneRun:
                              + self.stderr[-2000:])
         return self
 
+    async def _read_stderr(self) -> None:
+        """Keep stderr drained while the script runs, so a noisy script cannot block."""
+        while True:
+            chunk = await self._proc.stderr.read(65536)
+            if not chunk:
+                break
+            if len(self.stderr) < 1024 * 1024:
+                self.stderr += chunk.decode("utf-8", "replace")
+
     async def _read(self) -> None:
+        try:
+            await self._read_messages()
+        except Exception as e:                   # e.g. one line longer than the pipe limit
+            self.messages.append({"t": "error", "where": "engine", "text": f"{type(e).__name__}: {e}"})
+            if self._proc.returncode is None:
+                self._proc.kill()
+            self.returncode = await self._proc.wait()
+        finally:
+            self._ready.set()
+
+    async def _read_messages(self) -> None:
         proc = self._proc
         while True:
             line = await proc.stdout.readline()
@@ -267,7 +308,8 @@ class PhoneRun:
             if not isinstance(message, dict) or "t" not in message:
                 message = {"t": "print", "text": line.decode("utf-8", "replace").rstrip("\n")}
             await self._take(message)
-        self.stderr += (await proc.stderr.read()).decode("utf-8", "replace")
+        if getattr(self, "_errs", None) is not None:
+            await self._errs
         self.returncode = await proc.wait()
         if self.returncode not in (0, None) and self.stderr.strip() and not self.errors:
             await self._take({"t": "error", "where": "engine", "text": self.stderr.strip().splitlines()[-1],
@@ -283,14 +325,19 @@ class PhoneRun:
         elif t == "error" and self.layout is None:
             self._ready.set()
         elif t == "call":
-            asyncio.create_task(self._answer(message))
+            task = asyncio.create_task(self._answer(message))
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
         elif t == "result":
             slot = self._results.get(message.get("id"))
             if slot is not None:
                 slot[1] = message.get("value")
                 slot[0].set()
         if self.on_message is not None:
-            self.on_message(message)
+            try:
+                self.on_message(message)
+            except Exception:                    # a watcher's bug must not stop the run
+                pass
 
     def _route_reply(self, kind, payload) -> dict:
         reply = None

@@ -93,6 +93,7 @@ script on your own computer:
   On a computer the value comes from `CARTER_SECRET_WEATHER_KEY` or the file
   `secrets/weather_key`. In the app it comes from the Keychain.
 - **Store.** `[script].store_kb` (default 64 KB) for the whole layout.
+- **Built-ins.** No `exec`, `eval`, `compile` or `__import__`.
 - **Python.** The engine is MicroPython. Ordinary scripts run unchanged. Not available:
   `match`, `{**a, "k": v}` and `[*a, x]` displays, class keyword arguments, and most of
   the standard library beyond the list above.

@@ -88,7 +88,7 @@ def test_a_script_runs_stores_and_answers():
         await s.handle({"t": "event", "frame": frame, "id": 7})
         await s.handle({"t": "event", "frame": frame})
         assert link.frames()[-1] == {"count": "2"} and link.stored == {"n": 2}
-        assert link.of("result") == [{"t": "result", "id": 7, "value": None}]
+        assert link.of("result") == [{"t": "result", "id": 7, "value": {"n": 1}}]
         await s.stop()
         again = Session(COUNTER, link).start()       # the store outlives the session
         await again.finished.wait()

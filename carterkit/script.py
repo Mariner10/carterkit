@@ -97,8 +97,8 @@ class Session:
         return self.hub.layout
 
     def start(self) -> "Session":
-        """Announce the layout and start ``run(hub)``. Handlers a script registers at
-        import (``@hub``-less ``@button.on``) are already armed."""
+        """Announce the layout and start ``run(hub)``. Handlers are registered inside
+        ``run`` (``@button.on`` needs the hub, which exists only from here on)."""
         self.link.post({"t": "layout", "layout": self.layout})
         if self.script.run is None:
             self.finished.set()

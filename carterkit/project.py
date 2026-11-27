@@ -345,7 +345,10 @@ sys.stdout.write(json.dumps(ui.layout) if ui is not None else out.getvalue())
 
 def _run_layout_py(root: str, rel: str, as_main: bool = True) -> bytes:
     kit = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1",
+    # The project's Python runs here, on this computer. It does not get the secrets kept
+    # in the environment for scripts (CARTER_SECRET_*).
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CARTER_SECRET_")}
+    env.update(PYTHONDONTWRITEBYTECODE="1",
                PYTHONPATH=os.pathsep.join(x for x in (kit, os.environ.get("PYTHONPATH")) if x))
     try:
         r = subprocess.run([sys.executable, "-c", _LAYOUT_OF, rel, "1" if as_main else "0"], cwd=root, env=env,
@@ -387,6 +390,15 @@ def _resolve_layout(root: str, toml: dict) -> tuple[dict, bytes]:
                            "defines a Layout)")
     # The script is loaded the way the app loads it (not as __main__), so its
     # `if __name__ == "__main__":` block does not run during a build.
+    if rel == entry and rel.endswith(".py"):
+        # A package script is only run for its layout once it passes the script rules
+        # (no os, no sockets...): a folder from someone else cannot use `check` to run more.
+        from .phone import import_problems, own_modules
+        bad = import_problems(_read(root, rel).decode("utf-8", "replace"), rel, own_modules(root))
+        if bad:
+            line, mod = bad[0]
+            raise ProjectError(f"{rel}: line {line}: " + ("does not parse as Python" if mod is None else
+                               f"uses '{mod}', which a package script cannot; nothing was run"))
     raw = _run_layout_py(root, rel, as_main=rel != entry) if rel.endswith(".py") else _read(root, rel)
     obj = _parse_obj(raw, rel)
     pages = sec.get("pages") or []
@@ -840,9 +852,8 @@ def _check_semantics(project: Project, out: list) -> None:
             for line, mod in import_problems(blob.decode("utf-8", "replace"), rel, own):
                 if mod is None:
                     _add(out, "error", f"script:{rel}", f"line {line}: does not parse as Python")
-                elif mod == "__import__":
-                    _add(out, "error", f"script:{rel}", f"line {line}: __import__ is not available to a "
-                         "package script; use import")
+                elif mod in ("__import__", "exec", "eval", "compile"):
+                    _add(out, "error", f"script:{rel}", f"line {line}: {mod} is not available to a package script")
                 elif mod.startswith("carterkit."):
                     _add(out, "error", f"script:{rel}", f"line {line}: {mod} runs on a computer only; "
                          "a package script cannot use it")

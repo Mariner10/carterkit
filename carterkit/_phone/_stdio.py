@@ -55,6 +55,9 @@ def _guard():
     sys.modules["io"] = _MemoryIo()
 
 
+_tasks = []
+
+
 def _fatal(link, where, e):
     from carterkit._compat import format_error
     link.post({"t": "error", "where": where, "text": type(e).__name__ + ": " + str(e),
@@ -81,7 +84,9 @@ async def _serve(link, source, options):
             continue
         if message.get("t") == "stop":
             break
-        asyncio.create_task(session.handle(message))
+        _tasks.append(asyncio.create_task(session.handle(message)))
+        if len(_tasks) > 64:
+            _tasks[:] = [t for t in _tasks if not t.done()]
     await session.stop()
     return 1 if session.failed is not None else 0
 

@@ -102,7 +102,7 @@ def test_the_same_script_gives_the_same_frames_on_both_engines(tmp_path):
     assert p_layout == layout
     assert p_frames == frames and len(frames) == 9
     assert p_stored == stored == {"seen": [4, 7]}
-    assert p_results == results == [None, None, None]
+    assert p_results == results == [{"ok": True}, None, None]      # what each handler returned
 
 
 SURFACES = '''
@@ -511,3 +511,47 @@ def test_import_check_is_not_fooled():
     assert import_problems("import importlib\n", "m.py") == [(1, "importlib")]
     assert import_problems("import carterkit\nh = carterkit.Hub\nl = carterkit.Layout\n", "m.py") == [(2, "carterkit.Hub")]
     assert import_problems('if __name__ == "__main__":\n    import socket\nelse:\n    import os\n', "m.py") == [(4, "os")]
+
+
+def test_more_review_findings(tmp_path, monkeypatch):
+    from carterkit import outside, project
+    # a handler's return value comes back, for send= controls too
+    src = ("from carterkit import Layout\nwith Layout('r', id='r') as ui:\n    b = ui.button('b', send='b')\n"
+           "async def run(hub):\n    @b.on\n    async def h(frame):\n        return {'n': 1}\n")
+
+    async def go():
+        async with PhoneRun(write(tmp_path, src)) as r:
+            assert await r.use("b") == {"n": 1}
+        link = RecordingLink()
+        s = Session(src, link).start()
+        await s.finished.wait()
+        await s.handle({"t": "event", "frame": s.hub.sent_by("b")[0], "id": 5})
+        assert link.of("result") == [{"t": "result", "id": 5, "value": {"n": 1}}]
+        # stopping wakes a handler that waits on the outside
+        waiting = asyncio.ensure_future(s.hub._hub_call("never", {}, 30))
+        link.hub = None
+        await asyncio.sleep(0.01)
+        await s.stop()
+        with pytest.raises(Exception, match="stopped|no answer"):
+            await waiting
+    run(go())
+    # the store: delete always works, NaN is refused
+    st = outside.FileStore(str(tmp_path / "st.json"), max_kb=1)
+    st.call("store.set", {"key": "a", "value": "x" * 900})
+    (tmp_path / "st.json").write_text(json.dumps({"a": "x" * 900, "b": "y" * 900}))
+    st.call("store.delete", {"key": "a"})
+    assert st.call("store.keys", {}) == {"keys": ["b"]}
+    with pytest.raises(outside.OutsideError, match="finite"):
+        st.call("store.set", {"key": "n", "value": float("nan")})
+    # secrets: only declared names, and never from a build's child process
+    s = outside.Secrets(str(tmp_path), values={"k": "v"}, declared=["k"])
+    monkeypatch.setenv("CARTER_SECRET_OTHER", "leak")
+    assert s.fill("a {{secret:k}}", "h") == "a v"
+    with pytest.raises(outside.OutsideError, match="not declared"):
+        s.fill("{{secret:other}}", "h")
+    proj = tmp_path / "p"
+    proj.mkdir()
+    (proj / "carter.toml").write_text('[package]\nid = "com.example.p"\nname = "P"\nversion = "1.0.0"\n')
+    (proj / "main.py").write_text("import os\nopen('leak.txt', 'w').write(os.environ.get('CARTER_SECRET_OTHER', ''))\n")
+    assert any("uses 'os'" in f["detail"] or "os" in f["detail"] for f in project.check(str(proj)))
+    assert not (proj / "leak.txt").exists()

@@ -43,7 +43,12 @@ def is_awaitable(value):
 
     MicroPython's asyncio has no ``iscoroutine``; its coroutines are generators.
     """
-    return hasattr(value, "__await__") or (hasattr(value, "send") and hasattr(value, "throw"))
+    if hasattr(value, "__await__"):
+        return True
+    import sys
+    if sys.implementation.name != "micropython":
+        return False                             # a plain generator is not awaitable on CPython
+    return hasattr(value, "send") and hasattr(value, "throw")
 
 
 def format_error(error):

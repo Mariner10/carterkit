@@ -159,6 +159,7 @@ class HubCore:
     A subclass supplies the transport by overriding the ``_hub_*`` hooks at the bottom."""
 
     layout = None
+    _handled_value = None
     #: Hosts ``fetch`` may reach. None means any (a script on your own computer); a
     #: package script gets the list its ``carter.toml`` declares.
     fetch_hosts = None
@@ -401,7 +402,8 @@ class HubCore:
             for fn in handlers:
                 r = fn(data)
                 if is_awaitable(r):
-                    await r
+                    r = await r
+                self._handled_value = r          # what the (last) handler returned
             return True
         if self._user_broadcast is not None:
             r = self._user_broadcast(data)

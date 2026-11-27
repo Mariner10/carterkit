@@ -8,6 +8,8 @@ the same requests are answered by the app, under the same rules:
 * a redirect to another host is refused;
 * a package script cannot reach private or loopback addresses;
 * replies and stored values have a size limit;
+* the address is checked before the request; a name that resolves differently a moment
+  later (DNS rebinding) is not defended against here. The app pins the address;
 * a script never holds a secret. It writes ``{{secret:name}}`` in a header (or the
   address) and the value is filled in here, only for the host that key belongs to.
 
@@ -85,10 +87,15 @@ class Secrets:
     """Values for ``{{secret:name}}``. ``hosts`` maps a name to the only host it may be
     sent to (None or absent: any host the script may reach)."""
 
-    def __init__(self, root: str = ".", hosts: dict | None = None, values: dict | None = None):
+    def __init__(self, root: str = ".", hosts: dict | None = None, values: dict | None = None,
+                 declared=None):
         self.root, self.hosts, self.values = root, dict(hosts or {}), dict(values or {})
+        #: The key names a package declared ([keys]); None: any name (your own script).
+        self.declared = None if declared is None else set(declared)
 
     def value(self, name: str, host: str) -> str:
+        if self.declared is not None and name not in self.declared:
+            raise OutsideError(f"secret {name} is not declared in [keys]")
         only = self.hosts.get(name)
         if only and only.lower() != host:
             raise OutsideError(f"secret {name} belongs to {only}; it is not sent to {host}")
@@ -121,6 +128,8 @@ def _fetch(args: dict, fetch_hosts, allow_private: bool, secrets: Secrets | None
     if not allow_private and _is_private(host):
         raise OutsideError(f"{host} is a private address")
     body = args.get("body")
+    if isinstance(body, str):
+        body = secrets.fill(body, host)
     req = urllib.request.Request(url, data=body.encode("utf-8") if isinstance(body, str) else None,
                                  method=str(args.get("method") or "GET").upper())
     for k, v in (args.get("headers") or {}).items():
@@ -168,9 +177,12 @@ class FileStore:
             raise OutsideError(f"store {self.path} is unreadable: {e}") from None
         return data if isinstance(data, dict) else {}
 
-    def _write(self, data: dict) -> None:
-        text = json.dumps(data)
-        if len(text.encode("utf-8")) > self.max_bytes:
+    def _write(self, data: dict, shrinking: bool = False) -> None:
+        try:
+            text = json.dumps(data, allow_nan=False)
+        except ValueError:
+            raise OutsideError("a stored number must be finite (no NaN or infinity)") from None
+        if len(text.encode("utf-8")) > self.max_bytes and not shrinking:
             raise OutsideError(f"the store is full ({self.max_bytes // 1024} KB)")
         folder = os.path.dirname(self.path) or "."
         os.makedirs(folder, exist_ok=True)
@@ -201,7 +213,7 @@ class FileStore:
             data.pop(key, None)
         else:
             raise OutsideError(f"unknown request {op}")
-        self._write(data)
+        self._write(data, shrinking=op == "store.delete")
         return {}
 
 
