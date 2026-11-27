@@ -69,3 +69,31 @@ def test_new_flags_and_refusal(tmp_path, capsys):
     (tmp_path / "full").mkdir()
     (tmp_path / "full" / "f").write_text("x")
     assert cli.main(["new", str(tmp_path / "full"), "--project"]) == 1
+
+
+def test_unpack_reports_skipped_sections(tmp_path, capsys):
+    from carterkit import bundle
+    arc = tmp_path / "s.carter"
+    arc.write_bytes(bundle.write_bundle(b'{"id":"x","name":"X"}', bundle={"id": "a.b", "title": "T", "version": "1"},
+                                        extra={"project": {"format": 1, "kind": "layout"}},
+                                        sections={"mystery": {"version": 1, "entries": {"mystery/a": b"x"}}}))
+    assert cli.main(["unpack", str(arc), str(tmp_path / "o")]) == 0
+    assert "skipped section mystery/ (carterkit does not build it)" in capsys.readouterr().out
+    assert not os.path.exists(tmp_path / "o" / "mystery")
+
+
+def test_inspect_and_unpack_hostile_manifest_exit_1(tmp_path, capsys):
+    from carterkit import bundle
+    good = bundle.write_bundle(b'{"id":"x","name":"X"}', bundle={"id": "a.b", "title": "T"},
+                               extra={"project": {"format": 1, "kind": "layout"}})
+    entries, _ = bundle.read_zip(good)
+    by = dict(entries)
+    m = json.loads(by["carter.json"])
+    m["project"]["script"] = "x"
+    m["bundle"]["author"] = "nope"
+    by["carter.json"] = json.dumps(m).encode()
+    bad = tmp_path / "bad.carter"
+    bad.write_bytes(bundle.write_zip([(k, by[k]) for k, _ in entries]))
+    assert cli.main(["inspect", str(bad)]) == 1
+    assert cli.main(["unpack", str(bad), str(tmp_path / "o")]) == 1
+    assert "Traceback" not in capsys.readouterr().err

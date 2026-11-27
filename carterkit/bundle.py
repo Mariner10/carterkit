@@ -80,6 +80,8 @@ def sha256(data):
 def is_safe_name(name):
     if not name or name.startswith('/') or '\\' in name or len(name.encode()) > 1024:
         return False
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in name):
+        return False
     return not any(part in ('', '.', '..') for part in name.split('/'))
 
 
@@ -194,8 +196,27 @@ def replace_comment(data, comment):
 
 # -- checks: key art, assets, data ----------------------------------------------------------------------------------
 
+def _no_constant(name):
+    raise ValueError('%s is not a finite number' % name)
+
+
+def _finite_float(text):
+    value = float(text)
+    if value != value or abs(value) == float('inf'):
+        raise ValueError('%s is not a finite number' % text)
+    return value
+
+
+def strict_loads(data):
+    """json.loads that refuses NaN, Infinity and numbers too big for a float (the phone's decoders do)."""
+    return json.loads(data, parse_constant=_no_constant, parse_float=_finite_float)
+
+
 def _json(obj):
-    return (json.dumps(obj, indent=2, ensure_ascii=False) + '\n').encode()
+    try:
+        return (json.dumps(obj, indent=2, ensure_ascii=False, allow_nan=False) + '\n').encode()
+    except (ValueError, UnicodeEncodeError) as e:
+        raise BundleError('cannot write JSON: %s' % e)
 
 
 def check_still(path, data):
@@ -335,8 +356,8 @@ def check_data(data):
     if len(data) > MAX_DATA:
         raise BundleError('data/collections.json is %d bytes' % len(data))
     try:
-        doc = json.loads(data)
-    except ValueError:
+        doc = strict_loads(data)
+    except (ValueError, RecursionError):
         doc = None
     if not isinstance(doc, dict) or not isinstance(doc.get('collections'), list):
         raise BundleError('unreadable data/collections.json')
@@ -397,8 +418,8 @@ def _layout_doc(layout):
     if len(layout) > MAX_LAYOUT:
         raise BundleError('layout is %d bytes' % len(layout))
     try:
-        doc = json.loads(layout)
-    except ValueError:
+        doc = strict_loads(layout)
+    except (ValueError, RecursionError):
         doc = None
     if not isinstance(doc, dict):
         raise BundleError('layout is not a JSON object')
@@ -434,6 +455,7 @@ def write_bundle(layout, *, bundle=None, app=None, keyart=(), info=None, info_ge
         body.append((path, blob))
     body += _asset_body(assets)
     body += _section_body(sections or {}, declared)
+    _check_json_entries(dict(body))
     manifest = dict(extra or {})
     manifest.update({'format': 'carter-package', 'formatVersion': 1, 'minReader': 1,
                      'entries': {p: sha256(d) for p, d in body}, 'sections': declared})
@@ -447,6 +469,9 @@ def write_bundle(layout, *, bundle=None, app=None, keyart=(), info=None, info_ge
         manifest['app'] = app
     if keyart:
         manifest['keyart'] = [r for r, _ in keyart]
+    if not _manifest_ok(manifest):
+        raise BundleError('the manifest would be unreadable by the app: check the bundle fields and key art records '
+                          '(path, device, scheme, renderVersion are text; canvas and pixels are whole numbers)')
     out = write_zip([('mimetype', MIMETYPE), ('carter.json', _json(manifest))] + body)
     if len(out) > MAX_PACKAGE:
         raise BundleError('bundle is %d bytes' % len(out))
@@ -455,21 +480,113 @@ def write_bundle(layout, *, bundle=None, app=None, keyart=(), info=None, info_ge
 
 # -- the bundle: read -----------------------------------------------------------------------------------------------
 
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _is_str_list(v):
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+
+def _is_str_map(v):
+    return isinstance(v, dict) and all(isinstance(k, str) and isinstance(x, str) for k, x in v.items())
+
+
+def _fields_ok(d, kinds):
+    """`d` is a dict whose present fields have these kinds: str, int, bool, strs (list), strmap, int_list."""
+    if not isinstance(d, dict):
+        return False
+    tests = {'str': lambda v: isinstance(v, str), 'int': _is_int, 'bool': lambda v: isinstance(v, bool),
+             'strs': _is_str_list, 'strmap': _is_str_map,
+             'ints': lambda v: isinstance(v, list) and all(_is_int(x) for x in v)}
+    return all(k not in d or tests[kind](d[k]) for k, kind in kinds.items())
+
+
+def _bundle_block_ok(b):
+    kinds = {'id': 'str', 'title': 'str', 'subtitle': 'str', 'licence': 'str', 'created': 'str', 'updated': 'str',
+             'revision': 'int', 'provenance': 'strmap'}
+    if not _fields_ok(b, kinds):
+        return False
+    if 'author' in b and not _fields_ok(b['author'], {'name': 'str', 'keyId': 'str'}):
+        return False
+    if 'requires' in b and not _fields_ok(b['requires'], {'controls': 'strs', 'features': 'strs', 'pro': 'bool'}):
+        return False
+    return 'size' not in b or _fields_ok(b['size'], {'entries': 'int', 'bytes': 'int'})
+
+
+def _manifest_ok(m):
+    if not isinstance(m.get('format'), str) or not _fields_ok(m, {'formatVersion': 'int', 'minReader': 'int',
+                                                                     'layoutId': 'str', 'layoutName': 'str'}):
+        return False
+    if 'entries' in m and not _is_str_map(m['entries']):
+        return False
+    if 'sections' in m:
+        sec = m['sections']
+        if not isinstance(sec, dict) or not all(isinstance(v, dict) and _is_int(v.get('version'))
+                                                and ('required' not in v or isinstance(v['required'], bool))
+                                                for v in sec.values()):
+            return False
+    if 'keyart' in m:
+        ka = m['keyart']
+        kinds = {'path': 'str', 'device': 'str', 'scheme': 'str', 'renderVersion': 'str', 'canvas': 'ints',
+                 'pixels': 'ints', 'appCommit': 'str', 'layoutSha256': 'str'}
+        if not isinstance(ka, list) or not all(_fields_ok(r, kinds) and all(
+                k in r for k in ('path', 'device', 'scheme', 'renderVersion')) for r in ka):
+            return False
+    if 'bundle' in m and not _bundle_block_ok(m['bundle']):
+        return False
+    return 'app' not in m or _fields_ok(m['app'], {'designedFor': 'str', 'minimum': 'str', 'commit': 'str'})
+
+
 def _manifest(entries, by):
     if not entries or entries[0] != ('mimetype', MIMETYPE):
         raise BundleError('the first entry is not the .carter mimetype')
     if 'carter.json' not in by:
         raise BundleError("the package lacks 'carter.json'")
     try:
-        manifest = json.loads(by['carter.json'])
-    except ValueError:
+        manifest = strict_loads(by['carter.json'])
+    except (ValueError, RecursionError):
         raise BundleError('unreadable manifest')
-    if not isinstance(manifest, dict) or manifest.get('format') != 'carter-package':
+    if not isinstance(manifest, dict) or manifest.get('format') != 'carter-package' or not _manifest_ok(manifest):
         raise BundleError('unreadable manifest')
-    minimum = manifest.get('minReader', 1)
-    if not isinstance(minimum, int) or minimum > 1:
+    if manifest.get('minReader', 1) > 1:
         raise BundleError('made by a newer app')
     return manifest
+
+
+def _check_json_entries(by):
+    """info*.json are objects, history/index.json lists its files (as LayoutPackage.read)."""
+    for name in ('info.json', 'info.generated.json'):
+        if name in by:
+            try:
+                ok = isinstance(strict_loads(by[name]), dict)
+            except (ValueError, RecursionError):
+                ok = False
+            if not ok:
+                raise BundleError("'%s' is not a JSON object" % name)
+    if 'history/index.json' in by:
+        try:
+            index = strict_loads(by['history/index.json'])
+        except (ValueError, RecursionError):
+            index = None
+        if not isinstance(index, list) or not all(
+                isinstance(r, dict) and isinstance(r.get('file'), str) and 'version' in r
+                and 'history/' + r['file'] in by for r in index):
+            raise BundleError("'history/index.json' is not a list of history entries that exist")
+
+
+def _check_names(entries):
+    """Swift compares strings canonically: two names equal after NFC are one entry."""
+    try:
+        import unicodedata
+    except ImportError:
+        return
+    seen = set()
+    for path, _ in entries:
+        norm = unicodedata.normalize('NFC', path)
+        if norm in seen:
+            raise BundleError("entry '%s' appears twice" % path)
+        seen.add(norm)
 
 
 def _check_integrity(entries, by, listed):
@@ -520,14 +637,15 @@ def read_bundle(data, known=()):
     if len(data) > MAX_PACKAGE:
         raise BundleError('bundle is %d bytes' % len(data))
     entries, comment = read_zip(data)
+    _check_names(entries)
     by = dict(entries)
     manifest = _manifest(entries, by)
     _check_integrity(entries, by, manifest.get('entries') or {})
     layout = by.get('layout.json')
     if layout is None:
         raise BundleError("the package lacks 'layout.json'")
-    if len(layout) > MAX_LAYOUT:
-        raise BundleError('layout is %d bytes' % len(layout))
+    _layout_doc(layout)
+    _check_json_entries(by)
     sections = manifest.get('sections') or {}
     _check_sections(entries, sections, known)
     keyart = _read_keyart(manifest, entries)

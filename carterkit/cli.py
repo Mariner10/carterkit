@@ -416,10 +416,12 @@ def _cmd_unpack(args) -> int:
         base = os.path.basename(args.file)
         dest = base[:-len(".carter")] if base.endswith(".carter") else base + ".d"
     try:
-        written = project.unpack(args.file, dest)
+        written, skipped = project.unpack(args.file, dest)
     except (project.ProjectError, OSError) as e:
         print(f"carterkit unpack: {e}", file=sys.stderr)
         return 1
+    for name in skipped:
+        print(f"skipped section {name}/ (carterkit does not build it)")
     print(f"unpacked {args.file} -> {dest}/ ({len(written)} files)")
     return 0
 
@@ -430,7 +432,8 @@ def _cmd_inspect(args) -> int:
         with open(args.file, "rb") as fh:
             data = fh.read()
         s = bundle.summary(data, known=project.SECTIONS)
-    except (bundle.BundleError, OSError) as e:
+    except (bundle.BundleError, OSError, ValueError, KeyError, TypeError, AttributeError, UnicodeError,
+            RecursionError) as e:
         print(f"carterkit inspect: {args.file}: {e}", file=sys.stderr)
         return 1
     if args.json:

@@ -481,3 +481,97 @@ def test_summary():
     assert s['sections'] == {'demo': {'version': 1, 'required': False, 'files': 2, 'bytes': 4}}
     assert s['seal'] == 'unsealed' and s['bytes'] == len(full()) and s['entries'] == 14
     assert cb.summary(fixture('python-sealed.carter'))['seal'] == 'sealed'
+
+
+# -- hostile input (aif-r7532.2) ------------------------------------------------------------------------------------
+
+def remanifest(data, mutate):
+    entries, _ = cb.read_zip(data)
+    by = dict(entries)
+    m = json.loads(by['carter.json'])
+    mutate(m)
+    by['carter.json'] = json.dumps(m).encode()
+    return cb.write_zip([(k, by[k]) for k, _ in entries])
+
+
+def reentry(data, name, blob):
+    """The bundle with `name` replaced (or added) and the manifest hash fixed up."""
+    entries, _ = cb.read_zip(data)
+    by = dict(entries)
+    by[name] = blob
+    m = json.loads(by['carter.json'])
+    m['entries'][name] = cb.sha256(blob)
+    by['carter.json'] = json.dumps(m).encode()
+    order = [k for k, _ in entries] + ([name] if name not in dict(entries) else [])
+    return cb.write_zip([(k, by[k]) for k in order])
+
+
+@pytest.mark.parametrize('mutate', [
+    lambda m: m.update(entries=[1]), lambda m: m.update(entries={'a': 1}), lambda m: m.update(sections=[]),
+    lambda m: m.update(sections={'x': 'y'}), lambda m: m.update(sections={'x': {'version': True}}),
+    lambda m: m.update(sections={'x': {'version': 1, 'required': 1}}), lambda m: m.update(keyart={'a': 1}),
+    lambda m: m.update(keyart=[1]), lambda m: m.update(keyart=[{'path': ['x']}]),
+    lambda m: m['keyart'][0].update(canvas=['a']), lambda m: m['keyart'][0].update(pixels=5),
+    lambda m: m.update(minReader=None), lambda m: m.update(minReader=True), lambda m: m.update(formatVersion='1'),
+    lambda m: m.update(format=5), lambda m: m.update(layoutId=3), lambda m: m.update(bundle=[]),
+    lambda m: m['bundle'].update(author='x'), lambda m: m['bundle'].update(id=5),
+    lambda m: m['bundle'].update(revision='3'), lambda m: m['bundle'].update(revision=True),
+    lambda m: m['bundle'].update(provenance={'a': 1}), lambda m: m['bundle'].update(requires={'pro': 'y'}),
+    lambda m: m['bundle'].update(requires={'controls': [1]}), lambda m: m['bundle'].update(size={'bytes': 'x'}),
+    lambda m: m.update(app=[]), lambda m: m['app'].update(minimum=2),
+])
+def test_manifest_types_the_phone_would_reject(mutate):
+    with pytest.raises(cb.BundleError, match='unreadable manifest'):
+        cb.read_bundle(remanifest(bundle(), mutate))
+
+
+def test_manifest_unknown_keys_are_allowed():
+    cb.read_bundle(remanifest(bundle(), lambda m: m.update(whatever={'x': [1]})))
+
+
+def test_nan_and_infinity_refused():
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(b'{"id":"a","name":"A","x":NaN}')
+    data = b'{"version":1,"collections":[{"namespace":"n","collection":"c","declaration":{"fields":{}},"rows":' \
+           b'[{"id":"1","createdAt":"a","updatedAt":"b","fields":{"x":Infinity}}]}]}'
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, data=data)
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, info={'x': float('nan')})
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, data=data.replace(b'Infinity', b'1e999'))
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(reentry(cb.write_bundle(LAYOUT), 'layout.json', b'{"id":"a","name":"A","x":-Infinity}'))
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(reentry(cb.write_bundle(LAYOUT), 'info.json', b'{"x":NaN}'))
+
+
+def test_info_must_be_an_object():
+    for name in ('info.json', 'info.generated.json'):
+        with pytest.raises(cb.BundleError):
+            cb.read_bundle(reentry(cb.write_bundle(LAYOUT), name, b'"str"'))
+
+
+def test_history_index_must_list_existing_files():
+    for index in (b'not json', b'{}', b'[1]', b'[{"file": 3, "version": 1}]', b'[{"file": "a.json"}]',
+                  b'[{"file": "a.json", "version": 1}]'):
+        with pytest.raises(cb.BundleError):
+            cb.write_bundle(LAYOUT, history=[('history/index.json', index)])
+        with pytest.raises(cb.BundleError):
+            cb.read_bundle(reentry(cb.write_bundle(LAYOUT), 'history/index.json', index))
+    good = cb.write_bundle(LAYOUT, history=[('history/index.json', b'[{"file": "a.json", "version": 1}]'),
+                                            ('history/a.json', b'{}')])
+    assert cb.read_bundle(good)['history']
+
+
+def test_names_equal_after_nfc_are_duplicates():
+    nfc, nfd = 'assets/é.png', 'assets/é.png'
+    with pytest.raises(cb.BundleError, match='twice'):
+        cb.read_bundle(cb.write_zip([('mimetype', cb.MIMETYPE), ('x', b''), (nfc, b''), (nfd, b'')]))
+
+
+def test_control_characters_are_unsafe_names():
+    for bad in ('a\x00b', 'a\nb', 'a\x1fb', 'a\x7fb'):
+        assert not cb.is_safe_name(bad)
+        assert not cb.is_safe_name('assets/' + bad)
+    assert cb.is_safe_name('assets/ok name é.png')

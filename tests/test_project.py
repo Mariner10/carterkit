@@ -192,7 +192,8 @@ def test_round_trip(tmp_path):
     arc = tmp_path / "a.carter"
     arc.write_bytes(first)
     dest = str(tmp_path / "unpacked")
-    written = project.unpack(str(arc), dest)
+    written, skipped = project.unpack(str(arc), dest)
+    assert skipped == []
     assert "carter.toml" in written and "layout.json" in written and "main.py" in written
     assert "README.md" in written and "keyart/cover.png" in written
     assert project.build_bytes(dest) == first
@@ -368,7 +369,7 @@ def test_privacy_mismatch_and_warning(tmp_path):
 
 def test_setup_fills_missing_target(tmp_path):
     toml = MIN_TOML + '[[setup.questions]]\nid = "q"\nlabel = "Q"\nkind = "key"\nfills = "keys.ghost"\n'
-    assert any("ghost" in f["detail"] for f in errors(make(tmp_path, toml)))
+    assert any(f["where"] == "setup.questions[0].fills" for f in errors(make(tmp_path, toml)))
     toml2 = MIN_TOML + '[[setup.questions]]\nid = "q"\nlabel = "Q"\nkind = "text"\nfills = "layout:nope.label"\n'
     assert errors(make(tmp_path / "b", toml2))
 
@@ -380,7 +381,8 @@ def test_gallery_cover_must_exist(tmp_path):
 def test_stale_and_current_key_art(tmp_path):
     lay = json.dumps(layout())
     sha = bundle.sha256(lay.encode())
-    rec = {"path": "keyart/phone-dark.png", "device": "phone", "scheme": "dark", "layoutSha256": sha}
+    rec = {"path": "keyart/phone-dark.png", "device": "phone", "scheme": "dark",
+           "renderVersion": "showcase-6", "layoutSha256": sha}
     files = {"keyart/phone-dark.png": png(), "keyart/keyart.json": json.dumps([rec])}
     root = make(tmp_path, files=files)
     assert errors(root) == []
@@ -458,3 +460,180 @@ def test_unpack_refuses_escaping_entries(tmp_path, monkeypatch):
     monkeypatch.setattr(bundle, "read_bundle", evil)
     with pytest.raises(ProjectError):
         project.unpack(str(arc), str(tmp_path / "out"))
+
+
+# -- hostile archives and secrets (aif-r7532.2) ----------------------------------------------------------------------
+
+LAY = json.dumps({"id": "x", "name": "X", "tabs": []}).encode()
+SK = "sk-" + "a1B2c3D4e5F6g7H8i9J0k1L2"
+
+
+def hostile(tmp_path, sections=None, extra=None, name="h.carter", **kw):
+    arc = tmp_path / name
+    arc.write_bytes(bundle.write_bundle(LAY, sections=sections, extra=extra or {"project": {"format": 1, "kind": "layout"}},
+                                        bundle={"id": "a.b", "title": "T", "version": "1"}, **kw))
+    return str(arc), str(tmp_path / "out")
+
+
+def sec(**entries):
+    name = next(iter(entries)).split("/", 1)[0]
+    return {name: {"version": 1, "entries": entries}}
+
+
+def test_unpack_refuses_hidden_and_foreign_targets(tmp_path):
+    cases = [sec(**{"script/layout.json": b"x"}), sec(**{"script/carter.toml": b"x"}), sec(**{"script/.hidden": b"x"}),
+             sec(**{"script/assets/x.py": b"x"}), sec(**{"locales/.hidden": b"x"}), sec(**{"demo/a/.b": b"x"})]
+    for i, s in enumerate(cases):
+        (tmp_path / str(i)).mkdir()
+        arc, out = hostile(tmp_path / str(i), s)
+        with pytest.raises(ProjectError):
+            project.unpack(arc, out)
+        assert not os.path.exists(out)
+
+
+def test_unpack_skips_sections_carterkit_does_not_build(tmp_path):
+    s = {}
+    for n in (".git", "carter.toml", "unknownthing"):
+        s.update(sec(**{n + "/config": b"x"}))
+    arc, out = hostile(tmp_path, s)
+    written, skipped = project.unpack(arc, out)
+    assert sorted(skipped) == [".git", "carter.toml", "unknownthing"]
+    assert written == ["carter.toml", "layout.json"] and not os.path.exists(os.path.join(out, ".git"))
+
+
+def test_unpack_refuses_clashes_and_leaves_nothing(tmp_path):
+    arc, out = hostile(tmp_path, sec(**{"locales/a": b"x", "locales/a/b": b"y"}))
+    with pytest.raises(ProjectError, match="file and a folder"):
+        project.unpack(arc, out)
+    assert not os.path.exists(out) and os.listdir(str(tmp_path)) == ["h.carter"]
+    s = sec(**{"gallery/keyart.json": b"EVIL"})
+    arc, out = hostile(tmp_path, s, keyart=[({"path": "keyart/a.png", "device": "p", "scheme": "d",
+                                              "renderVersion": "1"}, png())], name="k.carter")
+    with pytest.raises(ProjectError, match="two entries"):
+        project.unpack(arc, out)
+    arc, out = hostile(tmp_path, {**sec(**{"script/main.py": b"x"}), **sec(**{"gallery/README.md": b"a"})},
+                       name="r.carter")
+    project.unpack(arc, out)
+
+
+def test_unpack_script_cannot_overwrite_the_readme(tmp_path):
+    s = {**sec(**{"script/README.md": b"x"}), **sec(**{"gallery/README.md": b"a"})}
+    arc, out = hostile(tmp_path, s)
+    with pytest.raises(ProjectError):
+        project.unpack(arc, out)
+
+
+def test_unpack_hostile_manifest_is_a_project_error(tmp_path):
+    arc, out = hostile(tmp_path)
+    entries, _ = bundle.read_zip(open(arc, "rb").read())
+    by = dict(entries)
+    for mutate in (lambda m: m.update(entries=[1]), lambda m: m.update(sections={"x": "y"}),
+                   lambda m: m["project"].update(script="x"), lambda m: m["project"].update(keys={"a": "b"}),
+                   lambda m: m["project"].update(setup=[1]), lambda m: m["project"].update(kind="evil"),
+                   lambda m: m["project"].update(connections=[1]), lambda m: m.update(project=[1]),
+                   lambda m: m["bundle"].update(id=5), lambda m: m["bundle"].update(title="\ud800")):
+        m = json.loads(by["carter.json"])
+        mutate(m)
+        by2 = dict(by, **{"carter.json": json.dumps(m).encode()})
+        bad = tmp_path / "bad.carter"
+        bad.write_bytes(bundle.write_zip([(k, by2[k]) for k, _ in entries]))
+        with pytest.raises(ProjectError):
+            project.unpack(str(bad), str(tmp_path / "o2"))
+        assert not os.path.exists(str(tmp_path / "o2"))
+
+
+def test_unpack_invalid_toml_names_the_field(tmp_path):
+    arc, out = hostile(tmp_path, extra={"project": {"format": 1, "kind": "evil"}})
+    with pytest.raises(ProjectError, match=r"package\.kind"):
+        project.unpack(arc, out)
+
+
+def test_secrets_anywhere_in_the_archive_refuse(tmp_path):
+    png_ = png()
+    cases = {"history/x.json": {"history/index.json": "[]", "history/x.json": json.dumps({"k": SK})},
+             "info.json": {"info.json": json.dumps({"n": SK})},
+             "info.generated.json": {"info.generated.json": json.dumps({"n": SK})},
+             "keyart/keyart.json": {"keyart/a.png": png_, "keyart/keyart.json": json.dumps(
+                 [{"path": "keyart/a.png", "device": "p", "scheme": "d", "renderVersion": "1", "note": SK}])}}
+    for i, (where, files) in enumerate(cases.items()):
+        root = make(tmp_path / str(i), files=files)
+        found = [f for f in errors(root) if f["where"].startswith("secret:")]
+        assert found, where
+        assert all(SK not in json.dumps(f) for f in project.check(root))
+        with pytest.raises(ProjectError) as e:
+            project.build_bytes(root)
+        assert SK not in str(e.value)
+
+
+def test_secret_in_the_project_block_refuses(tmp_path):
+    toml = MIN_TOML + f'[privacy]\nreads = ["{SK}"]\n'
+    root = make(tmp_path, toml)
+    assert any(f["where"] == "secret:carter.json" for f in errors(root))
+    assert SK not in json.dumps(project.check(root))
+
+
+def test_key_question_default_refused_without_echo(tmp_path):
+    toml = MIN_TOML + ('[keys.k]\nlabel = "K"\n[[setup.questions]]\nid = "q"\nlabel = "Q"\nkind = "text"\n'
+                       'fills = "keys.k"\ndefault = "hunter2-realpassword"\n')
+    found = errors(make(tmp_path, toml))
+    assert any(f["where"] == "setup.questions[0].default" for f in found)
+    assert "hunter2" not in json.dumps(project.check(make(tmp_path / "b", toml)))
+
+
+def test_errors_never_echo_values(tmp_path):
+    toml = MIN_TOML.replace('"net.example.demo"', f'"{SK}!"') + (
+        f'[[setup.questions]]\nid = "q"\nlabel = "Q"\nkind = "{SK}"\nfills = "{SK}"\n')
+    assert SK not in json.dumps(project.check(make(tmp_path, toml)))
+    with pytest.raises(ProjectError) as e:
+        project.load(make(tmp_path / "b", toml))
+    assert SK not in str(e.value) and "carter.toml" not in SK
+
+
+def test_csv_cast_is_exact():
+    cast = project._cast
+    assert cast("12") == 12 and isinstance(cast("12"), int) and cast("-0") == 0 and cast("0") == 0
+    assert cast("1.50") == 1.5 and isinstance(cast("1.50"), float) and cast("-2.0") == -2.0
+    assert cast("TRUE") is True and cast("false") is False
+    for text in ("007", "1_000", "Inf", "NaN", "nan", "infinity", "1e5", ".5", "5.", "+3", " 4", "0x10", "1" * 400 + ".5"):
+        assert cast(text) == text
+
+
+def test_nan_in_project_json_is_an_error(tmp_path):
+    root = make(tmp_path, files={"info.json": '{"x": NaN}'})
+    assert errors(root)
+    with pytest.raises(ProjectError):
+        project.build_bytes(root)
+
+
+def test_symlinks_are_errors_not_skipped(tmp_path):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("TOPSECRET")
+    (tmp_path / "dir").mkdir()
+    root = make(tmp_path / "p", files={"assets/ok.png": png(), "main.py": "x=1\n"})
+    os.symlink(str(outside), os.path.join(root, "assets", "s.png"))
+    os.symlink(str(outside), os.path.join(root, "script.txt"))
+    found = [f for f in project.check(root) if f["severity"] == "error"]
+    assert any("is a symlink; carterkit packs regular files only" in f["detail"] and "s.png" in f["where"]
+               for f in found)
+    with pytest.raises(ProjectError):
+        project.build_bytes(root)
+    root2 = make(tmp_path / "q", files={"assets/ok.png": png()})
+    os.symlink(str(tmp_path / "dir"), os.path.join(root2, "assets", "linked"))
+    assert any("symlink" in f["detail"] for f in errors(root2))
+    root3 = make(tmp_path / "r")
+    os.symlink(str(tmp_path / "dir"), os.path.join(root3, "examples"))
+    assert any("symlink" in f["detail"] for f in errors(root3))
+    root4 = make(tmp_path / "s", files={"assets/ok.png": png()})
+    os.symlink(str(outside), os.path.join(root4, "assets", ".hidden"))   # hidden files stay skipped
+    assert errors(root4) == []
+
+
+def test_to_toml_escapes_and_refuses():
+    for text in ("a\x7fb", "a\x00b", "tab\there", "\x1f", "q\"\\", "  é 😀"):
+        assert tomllib.loads(project.to_toml({"package": {"name": text}}))["package"]["name"] == text
+    with pytest.raises(ProjectError):
+        project.to_toml({"package": {"name": "\ud800"}})
+    with pytest.raises(ProjectError):
+        project.to_toml({"package": {"a\ud800": 1}})
+    assert tomllib.loads(project.to_toml({"connections": {"a\n": {"type": "hub"}}}))["connections"]["a\n"]
+    assert project._tkey("abc\n") != "abc\n"

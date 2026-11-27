@@ -13,6 +13,8 @@ turns an archive back into a folder. A complete example is `examples/projects/we
 - `pages/`, or any extra JSON files named in `[layout].pages`: one tab object each.
 - `main.py`, `script/`: the script (carried, not run by 2.0.x).
 - `data/`: rows for local collections, as `<collection>.json`, `<collection>.csv`, or one `collections.json`.
+  A CSV cell becomes a number only when it is a plain decimal (`12`, `-3`, `1.50`); `true`/`false` become
+  booleans; everything else (`007`, `1_000`, `NaN`, `Inf`) stays text. JSON with NaN or Infinity is refused.
 - `assets/`: images and other files the layout uses.
 - `examples/`: sample values and images for each control.
 - `demo/`: control driver scripts (`*.json`) and recordings. Played as a preview.
@@ -207,6 +209,9 @@ layout_edits = "keep"
 - `carterkit check [dir]`: list errors, warnings and info for the folder. Default the current folder.
 - `carterkit build [dir] [-o file]`: check, then write the archive. Default output is `dist/<id>-<version>.carter`.
 - `carterkit unpack <file> [dir]`: write an archive back out as a folder. The folder must not exist or must be empty.
+  It is built beside the target and renamed into place, so a refusal leaves nothing behind. Unpack never writes
+  a hidden path, two files to one place, or a file and a folder of the same name. A section carterkit does not
+  build is skipped, and the command prints `skipped section <name>/ (carterkit does not build it)`.
 - `carterkit inspect <file>`: print what an archive holds.
 
 Build refuses to run when `check` finds any error. The archive is written atomically and is
@@ -224,7 +229,10 @@ The manifest holds key names only. The app asks for each key at install and keep
 Keychain. In the layout, a key appears as `{{secret:name}}` and in the `secrets` array.
 Build refuses a layout with a literal credential (`embedded_secret`). It also refuses any packed
 text file that matches a secret pattern (AWS, GitHub, Slack, Google, Stripe and OpenAI style keys,
-private key blocks, JWTs). Findings name the kind, never the value.
+private key blocks, JWTs). The scan covers every text entry of the finished archive, including
+`carter.json`, `info.json`, `history/` and key art records. A setup question that fills `keys.<name>` may
+not have a `default`. Findings name the kind, never the value.
+A symlink or other non-regular file in a packed folder is an error, never skipped.
 
 ## What a 2.0.x app does with each part
 
