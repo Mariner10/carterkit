@@ -23,7 +23,7 @@ HARD_RULES = {"dict-unpack", "star-display", "posonly-args", "match", "async-com
 
 
 def test_core_lists_name_real_modules_once():
-    names = list(_core.CORE) + list(_core.CORE_PENDING)
+    names = list(_core.CORE) + list(_core.COMPUTER_ONLY)
     assert len(names) == len(set(names))
     assert not [n for n in names if n not in MODULES]
 

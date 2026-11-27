@@ -24,11 +24,13 @@ CORE = (
     "validate", "layout", "dynamic", "peer_caps", "hubcore", "link", "script",
 )
 
-#: Core by purpose, but still stopped by something the phone engine lacks. Each entry says
-#: what; the list only ever shrinks.
-CORE_PENDING = {
-    "declare": "uses a metaclass, which the phone engine does not support",
-    "drive": "reads files with pathlib at import",
+#: Modules for writing a layout on a computer that cannot run in the app, and why. A
+#: package ships what they produce (a layout, a checked demo script), not the module.
+#: ``carterkit check`` refuses a package script that imports one.
+COMPUTER_ONLY = {
+    "declare": "the class style (`class Main(Tab, icon=...)`) needs class keyword arguments, "
+               "which the app's engine does not have; ship the layout it builds, or use Layout",
+    "drive": "checks and compiles demo scripts when a package is built; the app plays the result",
 }
 
 #: Every module a package script can import in the CAR-TER app. The engine built into the

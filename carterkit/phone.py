@@ -78,25 +78,56 @@ def target(path: str) -> dict:
 
 def import_problems(source: str, name: str, own=()) -> list:
     """Imports in a script that the app's engine cannot satisfy: ``[(line, module)]``.
-    ``own`` names the script's own modules. A file that does not parse gives ``[(line, None)]``."""
+    That is a module the engine lacks (``socket``) or a part of carterkit that only runs
+    on a computer (``carterkit.relay``, ``carterkit.Hub``). ``own`` names the script's own
+    modules. A file that does not parse gives ``[(line, None)]``."""
     import ast
-    from ._core import ENGINE_MODULES
+    import carterkit
+    from ._core import CORE, ENGINE_MODULES
     try:
         tree = ast.parse(source, name)
     except SyntaxError as e:
         return [(e.lineno or 0, None)]
+
+    def kit_part(part: str) -> bool:
+        """Is ``carterkit.<part>`` (a submodule or a public name) available in the app?"""
+        if part in CORE:
+            return True
+        if part in carterkit._LAZY:
+            return carterkit._LAZY[part][0] in CORE
+        return part not in carterkit._SUBMODULES and hasattr(carterkit, part) and not _is_module(part)
+
+    def _is_module(part: str) -> bool:
+        return os.path.isfile(os.path.join(PKG, part + ".py"))
+
+    def nodes(node):
+        """Every node, except what sits under `if __name__ == "__main__":` (the app never
+        runs that block; it is where a script starts itself on a computer)."""
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.If) and "__main__" in ast.dump(child.test) and "__name__" in ast.dump(child.test):
+                for other in child.orelse:
+                    yield other
+                    yield from nodes(other)
+                continue
+            yield child
+            yield from nodes(child)
+
     out = []
-    for node in ast.walk(tree):
+    for node in nodes(tree):
         if isinstance(node, ast.Import):
-            names = [a.name for a in node.names]
+            names = [(a.name, None) for a in node.names]
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            names = [node.module]
+            names = [(node.module, a.name) for a in node.names]
         else:
             continue
-        for mod in names:
-            top = mod.split(".")[0]
-            if top not in ENGINE_MODULES and top not in own:
-                out.append((node.lineno, top))
+        for mod, attr in names:
+            parts = mod.split(".")
+            if parts[0] == "carterkit":
+                part = parts[1] if len(parts) > 1 else attr
+                if part and part != "*" and not kit_part(part):
+                    out.append((node.lineno, "carterkit." + part))
+            elif parts[0] not in ENGINE_MODULES and parts[0] not in own:
+                out.append((node.lineno, parts[0]))
     return sorted(set(out))
 
 
@@ -161,8 +192,9 @@ class PhoneRun:
                        import_problems(f.read(), script, own_modules(self.target["root"])) if mod]
         if missing:
             line, mod = missing[0]
-            raise PhoneError(f"{os.path.basename(script)} line {line}: no module named '{mod}' in the "
-                             "CAR-TER app's engine")
+            what = (f"{mod} runs on a computer only" if mod.startswith("carterkit.")
+                    else f"no module named '{mod}' in the CAR-TER app's engine")
+            raise PhoneError(f"{os.path.basename(script)} line {line}: {what}")
         self._tmp = tempfile.mkdtemp(prefix="carterkit-run-")
         options = os.path.join(self._tmp, "options.json")
         with open(options, "w", encoding="utf-8") as f:

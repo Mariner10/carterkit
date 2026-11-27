@@ -63,6 +63,29 @@ error prints one line and keeps the last good version running.
 **Hubs -> Add Hub** and save the JSON it shows as `secrets/hub.json`; `hello.py` and
 `carterkit repl` pick it up.
 
+## A project folder and a `.carter` package
+
+A layout, its script and everything that travels with it (assets, example photos, demo
+data, starting rows, translations) live in one folder described by `carter.toml`, and
+build into one `.carter` file:
+
+```bash
+carterkit new desk --project      # carter.toml, layout.json, main.py
+carterkit check desk              # what would stop a build
+carterkit run --phone desk --use go   # run the script in the engine the app uses
+carterkit build desk              # dist/<id>-<version>.carter
+```
+
+A package names the keys it needs and never contains one. The folder and every section of
+`carter.toml`: [docs/project-folder.md](docs/project-folder.md). Writing the script, what
+it may do on someone else's phone, and how to test it: [docs/scripts.md](docs/scripts.md).
+Two examples: `examples/projects/counter` (one file) and `examples/projects/weather-desk`
+(every section). The CAR-TER app opens these packages as layouts today; it does not run
+their scripts yet.
+
+carterkit is one package for both places. The part a script uses runs unchanged on a
+computer and in the app: [docs/core-and-host.md](docs/core-and-host.md).
+
 ## Starter kits
 
 Seven small, complete projects to start from: each is a `layout.json` (clean under
@@ -553,6 +576,10 @@ app's notification inbox keeps them; a callback button pressed there reaches
 carterkit new demo                # scaffold a starter project (hello.py, secrets/, VS Code settings)
 carterkit new demo -t remote      # scaffold a starter kit (layout.json + hub.py; --list names them)
 carterkit repl hello.py           # live prompt with the hub connected, controls bound by id
+carterkit new desk --project      # scaffold a project folder (carter.toml, layout.json, main.py)
+carterkit check|build DIR         # check a project folder; build it into a .carter package
+carterkit inspect|unpack FILE     # show what a .carter holds; turn it back into a folder
+carterkit run --phone PATH        # run a script or project in the app's engine (--use ID[=VALUE])
 carterkit catalog                 # list every control type
 carterkit doc gauge               # print a control's documentation
 carterkit examples button         # list a control's examples (--name to print one)

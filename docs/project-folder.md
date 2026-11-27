@@ -66,9 +66,12 @@ pages = ["pages/history.json"]
 
 ### [script]
 
+The script is the layout's behaviour; `docs/scripts.md` is its guide. `carterkit run --phone .`
+runs it on this computer in the engine the app will use.
+
 - `entry`: the script. Default `main.py` if present.
 - `files`: globs to pack. Default the entry plus `script/**`.
-- `fetch_hosts`: hosts the script may fetch from.
+- `fetch_hosts`: the only hosts `hub.fetch` may reach. `*.example.com` covers every name under one.
 - `wake`: when the script wakes.
 - `store_kb`: store size in KB.
 - `required`: true if the package cannot work without a script. Default false.
@@ -217,11 +220,20 @@ layout_edits = "keep"
 Build refuses to run when `check` finds any error. The archive is written atomically and is
 byte-for-byte the same when the folder has not changed.
 
-## layout.py
+## Where the layout comes from
 
-Use `layout.py` instead of `layout.json` when you want to generate the layout.
-The build runs `python layout.py` in the project folder. The script must print the layout JSON
-object to stdout and exit 0. It has 60 seconds. Any other result is an error.
+The build takes the first of these that exists (or the file `[layout].file` names):
+
+1. `layout.json`.
+2. `layout.py`: a Python file that defines a `Layout`, or prints the layout JSON object.
+3. The script (`main.py`), when it defines a `Layout`. A project can be that one file plus
+   `carter.toml`; `examples/projects/counter` is one.
+
+A Python file has 60 seconds and must exit 0. The script is loaded the way the app loads it,
+so its `if __name__ == "__main__":` block does not run during a build.
+
+`carterkit check` also reads every packed `.py` file and refuses an import the app's engine
+cannot satisfy (see `docs/scripts.md`).
 
 ## Keys
 

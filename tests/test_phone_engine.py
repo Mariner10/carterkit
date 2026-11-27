@@ -64,8 +64,12 @@ def test_core_answers_match_between_engines(tmp_path):
     assert len(want) == len(got) and len(want) > 60
 
 
-def test_pending_modules_really_are_blocked():
-    """When one starts loading, move it from CORE_PENDING to CORE."""
+def test_computer_only_modules_are_refused_in_a_package_script():
+    """`declare` and `drive` cannot run in the app; a script that imports one is told so."""
     from carterkit import _core
-    now_loading = [m for m in _core.CORE_PENDING if _phone(["-c", f"import carterkit.{m}"]).returncode == 0]
-    assert not now_loading, f"these load on the phone engine now; move them to CORE: {now_loading}"
+    from carterkit.phone import import_problems
+    assert set(_core.COMPUTER_ONLY) == {"declare", "drive"} and not set(_core.COMPUTER_ONLY) & set(_core.CORE)
+    src = ("from carterkit.declare import Screen\nfrom carterkit import drive, Layout, Hub\n"
+           "import carterkit.relay\nfrom carterkit.layout import Layout\nfrom carterkit import HubError, bind\n")
+    assert import_problems(src, "main.py") == [(1, "carterkit.declare"), (2, "carterkit.Hub"), (2, "carterkit.drive"),
+                                               (3, "carterkit.relay")]

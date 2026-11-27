@@ -16,10 +16,19 @@ script that only builds a layout never loads the hub or the network code.
 
 `carterkit/_core.py` lists the core modules. Today that is the layout builder and typed
 controls, the validator, derive, conditions, forms, local data, bindings, glance, patches,
-canonical JSON and notification targets. Everything else is host.
+canonical JSON, notification targets, and the script side of a hub (`hubcore`, `link`,
+`script`). Everything else is host.
 
-Two modules are core by purpose but not there yet (`CORE_PENDING` says why): `declare`
-needs a metaclass, and `drive` reads files when imported.
+Two authoring modules cannot run in the app (`COMPUTER_ONLY` says why): `declare`, whose
+class style needs class keyword arguments, and `drive`, which checks demo scripts at
+build time. A package ships what they produce.
+
+## One hub, two transports
+
+`carterkit/hubcore.py` holds what a script calls: `push`, `on`, `fill`, `fetch`, `store`.
+`carterkit.Hub` (computer) sends frames through a relay or the direct link.
+`carterkit.link.LinkHub` (in the app, under `carterkit run --phone`, in tests) passes them
+to the layout as messages. A script cannot tell which one it has. See `docs/scripts.md`.
 
 ## Rules for core code
 
@@ -66,9 +75,15 @@ It needs a MicroPython binary:
 Without one the test is skipped, so a difference between the engines can go unseen. The
 release gate should always have the binary.
 
+`tests/test_phone_script.py` runs whole scripts the same way: one script, both engines, the
+same frames, store and results. It also covers the package rules (declared hosts, no
+files or sockets, a memory limit).
+
 ## Not done yet
 
-- The engine has only been run on Linux. The iOS build and the app-side host are not built.
+- The engine has only been run on Linux. The iOS build and the app-side host are not built:
+  the app must answer the link's messages (`carterkit/link.py`) and build an engine that
+  contains exactly `ENGINE_MODULES`.
 - The probe covers the main paths, not the whole test suite. More of the existing tests
   should move into it.
 - Memory and speed inside a phone-sized interpreter are not measured.
