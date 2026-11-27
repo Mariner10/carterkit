@@ -14,7 +14,11 @@ From the script to the outside (``link.post``):
 layout     ``layout``: the layout document the script drives
 frame      ``frame``: one frame for the layout, exactly what a relay would carry
 notify     ``title``, ``body``, ``options``
-call       ``id``, ``op`` (``fetch``, ``store.get``, ``store.set``, ...), ``args``
+call       ``id``, ``op``, ``args``. Ops: ``fetch``, ``store.get``, ``store.set``,
+           ``store.delete``, ``store.keys``, and ``route`` (args ``type``, ``payload``):
+           hand one routed message to the app, as a relay would (``prompt``, ``sheet``,
+           ``progress``, ``toast``, ``haptic``, ``log``); the reply's ``result`` is the
+           app's answer to it, for example ``{"ok": true}``
 result     ``id``, ``value``: what a handler returned for an event that had an ``id``
 log        ``level``, ``name``, ``text``
 error      ``where``, ``text``, ``trace``
@@ -27,12 +31,17 @@ From the outside to the script (``hub.handle``):
 ``t``      rest of the message
 =========  ==========================================================================
 event      ``frame``: what a control sent; ``routed`` when it was a routed message;
-           ``id`` when the sender wants the handler's return value
+           ``id`` when the sender wants the handler's return value. The app's own
+           broadcasts arrive the same way (``prompt_reply``, ``progress_reply``,
+           ``toast_reply``, ``sheet_closed``)
 reply      ``id`` and ``result`` (or ``error``): the answer to a ``call``
 =========  ==========================================================================
 
 :class:`LinkHub` has the same ``push``, ``on``, ``fill``, ``fetch`` and ``store`` as
-:class:`carterkit.Hub`; both get them from :mod:`carterkit.hubcore`.
+:class:`carterkit.Hub`; both get them from :mod:`carterkit.hubcore`. It also has the same
+``confirm``, ``pages``, ``open_sheet`` / ``close_sheet``, ``progress``, ``toast``,
+``haptic`` and ``log``, from :mod:`carterkit.hubcore_extras` and
+:mod:`carterkit.hubcore_surfaces`.
 """
 from __future__ import annotations
 
@@ -40,6 +49,8 @@ import asyncio
 
 from ._compat import format_error, is_awaitable
 from .hubcore import HubCore, HubError
+from .hubcore_extras import CoreExtras
+from .hubcore_surfaces import CoreSurfaces
 
 
 class Link:
@@ -49,21 +60,41 @@ class Link:
         raise NotImplementedError
 
 
+def prompt_answer(args: dict, reply: dict, answer):
+    """The ``prompt_reply`` frame a stand-in for the app sends after a ``route`` call, or
+    None: the call was not a ``prompt``, the prompt was refused, or ``answer`` is None.
+    ``answer`` is the choice the person makes (``"confirm"``, ``"cancel"``)."""
+    if args.get("type") != "prompt" or answer is None or (reply or {}).get("ok") is False:
+        return None
+    return {"msg_type": "prompt_reply", "id": (args.get("payload") or {}).get("id"), "choice": answer}
+
+
 class RecordingLink(Link):
     """A link that keeps what was posted and answers calls from a table: for tests and
-    dry runs. ``answers`` maps an op (``"fetch"``) to a reply dict or a function of the
-    args. The store ops work out of the box, kept in ``stored``."""
+    dry runs. ``answers`` maps an op (``"fetch"``, ``"route"``) to a reply dict or a
+    function of the args. The store ops work out of the box, kept in ``stored``. So does
+    ``route``: every routed message is accepted with ``{"ok": True}``, and a ``confirm``
+    prompt is then answered with ``answer`` (None: nobody answers)."""
 
-    def __init__(self, answers: dict | None = None):
+    def __init__(self, answers: dict | None = None, *, answer="confirm"):
         self.posted = []
         self.answers = dict(answers or {})
+        self.answer = answer
         self.stored = {}
         self.hub = None
 
     def post(self, message: dict) -> None:
         self.posted.append(message)
         if message.get("t") == "call" and self.hub is not None:
-            asyncio.create_task(self.hub.handle(self._answer(message)))
+            asyncio.create_task(self._reply(message))
+
+    async def _reply(self, call: dict) -> None:
+        reply = self._answer(call)
+        await self.hub.handle(reply)
+        if call.get("op") == "route":
+            frame = prompt_answer(call.get("args") or {}, reply.get("result"), self.answer)
+            if frame is not None:
+                await self.hub.handle({"t": "event", "frame": frame})
 
     def _answer(self, call: dict) -> dict:
         op, args = call.get("op"), call.get("args") or {}
@@ -81,6 +112,8 @@ class RecordingLink(Link):
                 result = {}
             elif op == "store.keys":
                 result = {"keys": sorted(self.stored)}
+            elif op == "route":
+                result = {"ok": True}
             else:
                 return {"t": "reply", "id": call.get("id"), "error": "no answer for " + str(op)}
         except Exception as e:
@@ -96,8 +129,13 @@ class RecordingLink(Link):
         out = [m["frame"] for m in self.of("frame")]
         return [f for f in out if msg_type is None or f.get("msg_type") == msg_type]
 
+    def routed(self, kind: str) -> list:
+        """The payloads of routed messages of one ``type`` (``prompt``, ``toast``...)."""
+        return [m["args"]["payload"] for m in self.of("call")
+                if m.get("op") == "route" and m["args"].get("type") == kind]
 
-class LinkHub(HubCore):
+
+class LinkHub(CoreExtras, CoreSurfaces, HubCore):
     """The hub a script gets when it runs beside its layout.
 
     ``layout`` is a :class:`carterkit.Layout` or a layout dict; ``link`` is the outside.
@@ -164,6 +202,9 @@ class LinkHub(HubCore):
             raise HubError(f"{op}: {reply['error']}")
         result = reply.get("result")
         return result if isinstance(result, dict) else {}
+
+    async def _hub_route(self, verb: str, payload: dict, timeout: float = 10.0) -> dict:
+        return await self._hub_call("route", {"type": verb, "payload": payload})
 
     async def notify(self, title, body, **options):
         """Show a notification for this layout. The person must have allowed it."""

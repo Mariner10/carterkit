@@ -105,6 +105,134 @@ def test_the_same_script_gives_the_same_frames_on_both_engines(tmp_path):
     assert p_results == results == [None, None, None]
 
 
+SURFACES = '''
+import asyncio
+from carterkit import Layout, HubError
+
+with Layout("Surfaces", id="surfaces", cols=2, rows=2) as ui:
+    text = ui.label("text", listen="text")
+    with ui.group("deck", id="deck"):
+        pass
+
+async def run(hub):
+    hub.progress_min_interval = 0.05
+    choice = await hub.confirm("Remove it?", "This cannot be undone", confirm_label="Remove", destructive=True)
+    await text.push("chose " + choice)
+    reply = await hub.toast("Removed", style="success", action=("Undo", "reply"), id="undo",
+                            on_action=lambda frame: text.push("undo " + frame["choice"]))
+    await text.push("toast " + str(reply.get("ok")))
+    await text.push("played " + str(await hub.haptic("success")))
+    try:
+        await hub.haptic("buzz")
+    except HubError as e:
+        await text.push(str(e))
+    async with hub.progress("Copying", total=4, unit="items", cancellable=True, id="copy") as task:
+        for n in range(1, 5):
+            await task.update(done=n, detail="file %d" % n)
+        await asyncio.sleep(0.15)
+        await task.update(step=(2, 2, "Checking"))
+        while not task.cancelled:
+            await asyncio.sleep(0.01)
+        await task.cancelled_ok("Stopped")
+    other = await hub.progress("Second", value=0.5, id="second")
+    await other.finish("Done", haptic="success")
+    sheet = await hub.open_sheet(group_id="deck", id="sheet-1")
+    await text.push("closed " + str(await hub.close_sheet(sheet)))
+'''
+CANCEL = {"msg_type": "progress_reply", "id": "copy", "choice": "cancel"}
+TAPPED = {"msg_type": "toast_reply", "id": "undo", "choice": "action"}
+
+
+def test_confirm_toast_haptic_and_progress_are_the_same_on_both_engines(tmp_path):
+    def answer(kind, payload):
+        return {"ok": True, "played": True} if kind == "haptic" else None
+
+    def routes(calls):
+        out = []
+        for c in calls:
+            assert c["op"] == "route"
+            payload = dict(c["args"]["payload"])
+            if c["args"]["type"] == "prompt":
+                assert len(payload.pop("id")) == 16                 # random on both
+            out.append((c["args"]["type"], payload))
+        return out
+
+    async def on_computer():
+        link = RecordingLink({"route": lambda args: answer(args["type"], args["payload"]) or {"ok": True}})
+        s = Session(SURFACES, link, name="main.py").start()
+        while len(link.routed("progress")) < 3:
+            await asyncio.sleep(0.01)
+        await s.handle({"t": "event", "frame": TAPPED})
+        await s.handle({"t": "event", "frame": CANCEL})
+        await s.finished.wait()
+        assert s.failed is None
+        return routes(link.of("call")), link.frames()
+
+    async def on_phone():
+        async with PhoneRun(write(tmp_path, SURFACES), route=answer) as r:
+            await settle(r, 5, "call")                              # prompt, toast, 2 haptics... then the task
+            while len(r.routed("progress")) < 3 and r.returncode is None:
+                await asyncio.sleep(0.01)
+            await r.event(TAPPED)
+            await r.event(CANCEL)
+            await settle(r, 1, "done")
+            assert not r.errors, r.errors
+            return routes(r.of("call")), r.frames()
+
+    calls, frames = run(on_computer())
+    p_calls, p_frames = run(on_phone())
+    assert p_calls == calls and p_frames == frames
+    assert [kind for kind, _ in calls] == ["prompt", "toast", "haptic", "progress", "progress", "progress",
+                                           "progress", "progress", "progress", "sheet", "sheet"]
+    progress = [p for kind, p in calls if kind == "progress"]
+    assert progress[0] == {"id": "copy", "title": "Copying", "unit": "items", "total": 4, "cancel": {},
+                           "hub": "main.py", "from": "main.py"}
+    assert progress[1]["done"] == 4 and progress[1]["detail"] == "file 4"       # four updates, one frame
+    assert progress[3]["state"] == "cancelled" and progress[5]["state"] == "done"
+    assert frames == [{"text": "chose confirm"}, {"text": "toast True"}, {"text": "played True"},
+                      {"text": "pattern must be one of selection, light, medium, heavy, success, warning, error, "
+                               "got 'buzz'"},
+                      {"text": "undo action"}, {"text": "closed True"}]
+
+
+def test_the_test_outside_can_refuse_and_cancel(tmp_path):
+    source = '''
+from carterkit import Layout, HubError
+
+with Layout("Ask", id="ask", cols=2, rows=2) as ui:
+    text = ui.label("text", listen="text")
+
+async def run(hub):
+    await text.push(await hub.confirm("Sure?"))
+    try:
+        await hub.toast("Hello")
+    except HubError as e:
+        await text.push(str(e))
+'''
+    async def go(**kw):
+        async with PhoneRun(write(tmp_path, source), **kw) as r:
+            await settle(r, 1, "done")
+            return [f["text"] for f in r.frames()]
+    assert run(go(answer="cancel", route={"toast": {"ok": False, "reason": "off"}})) == [
+        "cancel", "the app refused the toast: off"]
+    assert run(go(route={"prompt": {"ok": False, "reason": "busy"}})) == ["busy"]
+
+
+def test_run_phone_prints_what_a_script_routes(tmp_path, capsys):
+    path = write(tmp_path, '''
+from carterkit import Layout
+
+with Layout("Say", id="say", cols=2, rows=2) as ui:
+    ui.label("text", listen="text")
+
+async def run(hub):
+    await hub.toast("Saved", id="t1")
+''')
+    assert cli.main(["run", "--phone", path]) == 0
+    out = capsys.readouterr().out
+    assert 'route   toast {"id": "t1", "title": "Saved", "hub": "main.py", "from": "main.py"}' in out
+
+
 def test_starter_script_and_examples_run_in_the_engine(tmp_path):
     hello = (ROOT / "carterkit" / "scaffold_templates" / "hello.py").read_text()
     hello = hello.replace("__NAME__", "Hello").replace("__ID__", "hello").replace("asyncio.sleep(2)", "asyncio.sleep(0.01)")

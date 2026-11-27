@@ -21,7 +21,8 @@ CORE = (
     "_compat", "_resources", "typed", "controls", "bind", "conditions", "forms", "sections",
     "grid", "derive", "local", "local_compute", "localdata", "contract", "links",
     "secrets_lint", "notifications", "glance", "palette", "buffer", "canonical", "patch",
-    "validate", "layout", "dynamic", "peer_caps", "hubcore", "link", "script",
+    "validate", "layout", "dynamic", "peer_caps", "hubcore", "hubcore_extras",
+    "hubcore_surfaces", "link", "script",
 )
 
 #: Modules for writing a layout on a computer that cannot run in the app, and why. A

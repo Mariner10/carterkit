@@ -25,10 +25,18 @@ build time. A package ships what they produce.
 
 ## One hub, two transports
 
-`carterkit/hubcore.py` holds what a script calls: `push`, `on`, `fill`, `fetch`, `store`.
-`carterkit.Hub` (computer) sends frames through a relay or the direct link.
-`carterkit.link.LinkHub` (in the app, under `carterkit run --phone`, in tests) passes them
-to the layout as messages. A script cannot tell which one it has. See `docs/scripts.md`.
+A script's hub is core. `hubcore` (push, on, fill, fetch, store), `hubcore_extras`
+(`confirm`, `pages`, `open_sheet`, `close_sheet`) and `hubcore_surfaces` (`progress`,
+`toast`, `haptic`, `log`) are one implementation that both hubs inherit: `carterkit.Hub` on
+a computer and `carterkit.link.LinkHub` beside the layout (in the app, under
+`carterkit run --phone`, in tests). They differ in a few hooks, for example `_hub_route`,
+"hand this message to the app and give me its reply": the computer's hub sends it through
+the relay, the script's hub posts a `route` call on its link. A script cannot tell which
+hub it has. See `docs/scripts.md`.
+
+What stays on the computer's hub only (`hub_extras`, `hub_surfaces`): the `*_sync` calls
+for other threads, `LogStream.handler()` for Python's `logging`, the resend on reconnect,
+and the customization store.
 
 ## Rules for core code
 
@@ -36,6 +44,9 @@ The app runs the core on MicroPython, which is a smaller Python. Core code:
 
 - does not use `{**a, "k": v}`, `[*a, x]`, `match`, or positional-only `/` arguments.
   `carterkit._compat` has `merged`, `hexdigest`, `is_ascii` and `is_whole` for the common cases;
+- does not use `uuid`, `inspect`, `time.monotonic`, `asyncio.Future`, `loop.call_later` or
+  `self.__dict__`: `_compat` has `random_hex`, `is_awaitable`, `monotonic`, `awaiting` and
+  `cancel_task`; wait on an `asyncio.Event` and keep the result beside it;
 - imports, at the top of the file, only other core modules, modules MicroPython has, and
   the stand-ins in `carterkit/_phone/`;
 - reads the control vocabulary through `carterkit._resources`, never from a file;

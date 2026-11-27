@@ -43,6 +43,12 @@ await log.close()
 | `toast_sync`, `haptic_sync`, `Progress.update_sync` | | For code on another thread, like `confirm_sync` |
 | `hub.resend_surfaces()` | | What a reconnect runs; callable by hand |
 
+A script inside a `.carter` package has the same calls with the same payloads (they are
+one implementation, `carterkit/hubcore_surfaces.py`), except the three rows that need a
+computer: `LogStream.handler()`, the `*_sync` calls, and the automatic resend on reconnect
+(`hub.resend_surfaces()` itself is there). `carterkit run --phone` prints each one as a
+`route` line.
+
 `HubError` is raised when the app refuses outright (`not-hub`, `invalid`, `off`), when no device
 is on the channel, or for a bad argument before anything is sent. `busy`, `ended` and
 `played: false` are returns, not errors.

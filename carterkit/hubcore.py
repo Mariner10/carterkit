@@ -428,6 +428,12 @@ class HubCore:
         """Ask the outside for something (``fetch``, ``store.get``...) and return its reply."""
         raise HubError(f"this hub cannot do '{op}'")
 
+    async def _hub_route(self, verb: str, payload: dict, timeout: float = 10.0) -> dict:
+        """Route one message of type ``verb`` to the device and return its reply (``{}``
+        when it sent none). This carries ``confirm``, sheets, progress, toasts, haptics
+        and the log (:mod:`carterkit.hubcore_extras`, :mod:`carterkit.hubcore_surfaces`)."""
+        raise HubError(f"this hub cannot route '{verb}'")
+
     async def _hub_reserved(self, data: dict):
         """Frames the hub itself consumes. Return None to let handlers see ``data``."""
         return None

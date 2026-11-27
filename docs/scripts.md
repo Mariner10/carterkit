@@ -58,6 +58,10 @@ These calls are the same on a computer and in the app. They come from one file,
 | `await hub.fetch(url, method=, headers=, json=, body=, timeout=)` | one web request; returns `status`, `ok`, `headers`, `text`, `json()` |
 | `await hub.store.get(key, default)` / `set` / `delete` / `keys()` | a small store kept for this layout |
 | `await hub.notify(title, body)` | a notification for this layout |
+| `await hub.confirm(title, message)` | asks the person; returns `confirm`, `cancel`, `timeout` or `busy` |
+| `await hub.toast(title, message)` / `await hub.haptic(pattern)` | a short message; a tap you can feel |
+| `async with hub.progress(title) as task:` | a task the app shows, with `update`, `finish`, `fail` and cancel |
+| `await hub.open_sheet(...)` / `close_sheet(id)` / `hub.pages(list)` / `hub.log(id)` | a sheet, paged lists, a live log (see `docs/hub-surfaces.md`) |
 | `hub.on_broadcast(fn)` | every frame no handler took |
 
 An identical push is skipped (pass `force=True` to send it anyway).

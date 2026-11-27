@@ -240,3 +240,236 @@ def test_computer_hub_has_fetch_and_store(tmp_path, monkeypatch):
         run(go())
     finally:
         srv.shutdown()
+
+
+# ─── confirm, sheets, pages, progress, toast, haptic, log: the same calls as on a computer ───
+def link_hub(answers=None, **kw):
+    link = RecordingLink(answers, **kw)
+    return link, LinkHub(make_ui(), link, name="kit")
+
+
+@pytest.mark.parametrize("choice", ["confirm", "cancel"])
+def test_confirm_returns_what_the_person_chose(choice):
+    async def go():
+        link, hub = link_hub(answer=choice)
+        got = await hub.confirm("Remove?", "Later", confirm_label="Remove", destructive=True)
+        assert link.of("call")[0]["op"] == "route" and link.of("call")[0]["args"]["type"] == "prompt"
+        return got, link.routed("prompt")[0]
+    got, p = run(go())
+    assert got == choice and len(p.pop("id")) == 16
+    assert p == {"title": "Remove?", "message": "Later", "hub": "kit", "from": "kit", "timeoutS": 60,
+                 "confirm": {"label": "Remove", "role": "destructive"}, "cancel": {"label": "Cancel"}}
+
+
+def test_confirm_busy_refused_and_timeout(monkeypatch):
+    async def ask(reply=None, **kw):
+        link, hub = link_hub({"route": reply} if reply else None, **kw)
+        try:
+            return await hub.confirm("t", timeout_s=1)
+        finally:
+            assert not hub._prompt_waiters
+    assert run(ask({"ok": False, "reason": "busy"})) == "busy"
+    with pytest.raises(HubError, match="refused the prompt: not-hub"):
+        run(ask({"ok": False, "reason": "not-hub"}))
+
+    def no_app(args):
+        raise ValueError("no app")
+    with pytest.raises(HubError, match="route: no app"):          # the outside could not route it
+        run(ask(no_app))
+
+    real = asyncio.wait_for
+
+    async def quick(waiting, t):
+        assert t == 5 + 5                      # timeout_s clamped to 5, plus grace
+        return await real(waiting, 0.05)
+    monkeypatch.setattr(asyncio, "wait_for", quick)
+    assert run(ask(answer=None)) == "timeout"
+
+
+def test_toast_and_its_action_reply():
+    async def go():
+        link, hub = link_hub({"route": {"ok": True, "queued": 1}})
+        tapped = []
+        assert await hub.toast("Saved", "All of it", style="success", haptic="success") == {"ok": True, "queued": 1}
+        await hub.toast("Undo?", action=("Undo", "reply"), on_action=tapped.append, id="t1")
+        await hub.handle({"t": "event", "frame": {"msg_type": "toast_reply", "id": "t1", "choice": "shown"}})
+        await hub.handle({"t": "event", "frame": {"msg_type": "toast_reply", "id": "t1", "choice": "action"}})
+        with pytest.raises(HubError, match="style must be one of"):
+            await hub.toast("x", style="loud")
+        return link.routed("toast"), tapped
+    toasts, tapped = run(go())
+    assert toasts == [
+        {"title": "Saved", "message": "All of it", "style": "success", "haptic": "success", "hub": "kit", "from": "kit"},
+        {"id": "t1", "title": "Undo?", "action": {"label": "Undo", "reply": True}, "hub": "kit", "from": "kit"}]
+    assert tapped == [{"msg_type": "toast_reply", "id": "t1", "choice": "action"}]
+
+
+def test_haptic():
+    async def go():
+        link, hub = link_hub({"route": lambda args: {"ok": True, "played": args["payload"]["pattern"] == "light"}})
+        got = [await hub.haptic("light"), await hub.haptic("heavy")]
+        with pytest.raises(HubError):
+            await hub.haptic("buzz")
+        return got, link.routed("haptic")
+    got, sent = run(go())
+    assert got == [True, False]
+    assert sent == [{"pattern": "light", "hub": "kit", "from": "kit"}, {"pattern": "heavy", "hub": "kit", "from": "kit"}]
+
+
+def test_progress_task_opens_coalesces_and_finishes():
+    async def go():
+        link, hub = link_hub()
+        hub.progress_min_interval = 0.05
+        async with hub.progress("Copying", total=10, unit="items", id="p1") as task:
+            for n in range(1, 6):
+                assert await task.update(done=n) is None          # inside the gap: held back
+            await asyncio.sleep(0.12)
+            await task.finish("Copied", haptic="success")
+        assert not hub._surfaces_live["progress"]
+        return link.routed("progress")
+    first, middle, last = run(go())
+    assert first == {"id": "p1", "title": "Copying", "unit": "items", "total": 10, "hub": "kit", "from": "kit"}
+    assert middle["done"] == 5 and "state" not in middle          # five updates, one frame, the newest
+    assert last["state"] == "done" and last["result"] == {"message": "Copied", "haptic": "success"}
+
+
+def test_progress_task_the_person_cancels():
+    async def go():
+        link, hub = link_hub()
+        task = await hub.progress("Copying", cancellable=True, id="p2")
+        told = []
+        task.on_cancel(lambda t: told.append(t.id))
+        await hub.handle({"t": "event", "frame": {"msg_type": "progress_reply", "id": "p2", "choice": "cancel",
+                                                  "to": "someone else"}})
+        assert not task.cancelled
+        await hub.handle({"t": "event", "frame": {"msg_type": "progress_reply", "id": "p2", "choice": "cancel",
+                                                  "to": "kit"}})
+        assert task.cancelled and told == ["p2"]
+        await task.cancelled_ok("Stopped")
+        assert task.ended and await task.update(done=1) is None
+        return link.routed("progress")
+    first, last = run(go())
+    assert first["cancel"] == {} and last["state"] == "cancelled" and last["result"] == {"message": "Stopped"}
+
+
+def test_progress_the_app_ended_or_turned_away():
+    async def go():
+        link, hub = link_hub({"route": {"ok": False, "reason": "ended"}})
+        task = await hub.progress("Gone", id="p3")
+        link2, hub2 = link_hub({"route": {"ok": False, "reason": "off"}})
+        with pytest.raises(HubError, match="refused the progress: off"):
+            await hub2.progress("Off", id="p4")
+        return task
+    assert run(go()).ended
+
+
+def test_sheets_open_and_close():
+    async def go():
+        link, hub = link_hub({"route": lambda args: {"ok": True, "closed": True} if args["payload"].get("close")
+                              else {"ok": True}})
+        closed = []
+        hub.on("sheet_closed", closed.append)
+        sid = await hub.open_sheet(group_id="deck", title="Deck", style="sheet")
+        own = await hub.open_sheet(group={"grid": {"columns": 1}, "children": []}, id="mine")
+        assert await hub.close_sheet(sid) is True
+        await hub.handle({"t": "event", "frame": {"msg_type": "sheet_closed", "id": sid, "reason": "hub"}})
+        with pytest.raises(HubError, match="exactly one"):
+            await hub.open_sheet()
+        return sid, own, link.routed("sheet"), closed
+    sid, own, sheets, closed = run(go())
+    assert len(sid) == 16 and own == "mine"
+    assert sheets == [
+        {"id": sid, "groupId": "deck", "title": "Deck", "style": "sheet", "from": "kit"},
+        {"id": "mine", "group": {"type": "group", "grid": {"columns": 1}, "children": []}, "from": "kit"},
+        {"id": sid, "close": True, "from": "kit"}]
+    assert closed == [{"msg_type": "sheet_closed", "id": sid, "reason": "hub"}]
+
+    async def refused():
+        link, hub = link_hub({"route": {"ok": False, "reason": "busy"}})
+        await hub.open_sheet(group_id="deck")
+    with pytest.raises(HubError, match="refused the sheet: busy"):
+        run(refused())
+
+
+def paged_ui():
+    with Layout("L", id="l", cols=2, rows=2) as ui:
+        ui.list("catalogue", paging={
+            "pageSize": 2, "replyType": "catalogue_page",
+            "request": {"event": "broadcast_request",
+                        "payload": {"msg_type": "catalogue_more", "offset": "{{offset}}", "limit": "{{limit}}",
+                                    "query": "{{query}}", "req": "{{req}}"}}})
+    return ui
+
+
+def test_pages_answers_a_paged_list():
+    rows = ["a", "b", "c"]
+
+    async def go():
+        link = RecordingLink()
+        hub = LinkHub(paged_ui(), link, name="kit")
+
+        @hub.pages("catalogue")
+        async def page(offset, limit, cursor, query):
+            return rows[offset:offset + limit], None, len(rows)
+        for offset in (0, 2):
+            await hub.handle({"t": "event", "frame": {"msg_type": "catalogue_more", "offset": offset, "limit": 2,
+                                                      "query": "", "req": "r%d" % offset}})
+        return link.frames("catalogue_page")
+    one, two = run(go())
+    assert one == {"msg_type": "catalogue_page", "req": "r0", "items": ["a", "b"], "offset": 0, "query": "",
+                   "total": 3, "more": True}
+    assert two["items"] == ["c"] and two["more"] is False and two["req"] == "r2"
+
+
+def test_surfaces_send_the_same_payloads_as_the_computer_hub():
+    """One body, two hubs: what is routed to the app is the same, message for message."""
+    async def body(hub):
+        hub.progress_min_interval = 0.05
+        assert await hub.confirm("Remove?", "Later", destructive=True, timeout_s=30) == "confirm"
+        await hub.toast("Saved", style="success", duration_s=3, action=("Show", {"log": "build"}), id="t1")
+        await hub.haptic("success")
+        stream = hub.log("build", title="Build")
+        async with hub.progress("Building", total=3, unit="items", step=(1, 2, "Compile"), cancellable=True,
+                                ask="Stop?", log=stream, id="p1") as task:
+            await task.update(done=1)
+            await task.update(done=2, detail="Linking")
+            await asyncio.sleep(0.1)
+            await stream.info("compiled")
+            await stream.close()
+            await task.pause()
+            await task.finish("Built")
+        sid = await hub.open_sheet(group_id="deck", title="Deck", id="s1")
+        await hub.close_sheet(sid)
+
+    def plain(routed):
+        out = {}
+        for kind in ("prompt", "toast", "haptic", "progress", "log", "sheet"):
+            out[kind] = routed(kind)
+            for payload in out[kind]:
+                if kind == "prompt":
+                    assert len(payload.pop("id")) == 16            # random on both
+                for line in payload.get("lines") or []:
+                    assert line.pop("at") > 0                      # the time it was written
+        return out
+
+    async def on_link():
+        link, hub = link_hub()
+        await body(hub)
+        assert [c["op"] for c in link.of("call")] == ["route"] * len(link.of("call"))
+        return plain(link.routed)
+
+    async def on_computer():
+        fake = FakeHub(make_ui(), name="kit")
+        await body(fake.hub)
+        return plain(fake.routed)
+
+    linked, computer = run(on_link()), run(on_computer())
+    assert linked == computer
+    assert [len(linked[k]) for k in ("prompt", "toast", "haptic", "progress", "log", "sheet")] == [1, 1, 1, 4, 2, 2]
+
+
+def test_computer_only_calls_are_not_on_the_link_hub():
+    link, hub = link_hub()
+    for name in ("confirm_sync", "toast_sync", "haptic_sync", "customize_store", "with_overlay"):
+        assert not hasattr(hub, name), name
+    assert not hasattr(hub.progress("x"), "update_sync") and not hasattr(hub.log("l"), "handler")
