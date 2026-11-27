@@ -3,7 +3,8 @@
 ``carterkit run --phone main.py`` (or a project folder) starts the MicroPython engine with
 carterkit's core, runs the script against its layout, and plays the outside: it prints
 every frame the script sends, answers ``hub.fetch`` and ``hub.store`` under a package's
-rules, and can send the script what a control would send. A script that runs here runs in
+rules, accepts what the script routes to the app (``hub.confirm``, ``hub.toast``,
+``hub.progress``...), and can send the script what a control would send. A script that runs here runs in
 the app; one that needs a module the engine lacks fails here first.
 
 The engine is a MicroPython binary: ``CARTERKIT_MICROPYTHON=<path>``, or ``micropython`` on
@@ -19,6 +20,7 @@ import tempfile
 
 from . import outside
 from .hubcore import HubCore, HubError
+from .link import prompt_answer
 
 PKG = os.path.dirname(os.path.abspath(__file__))
 
@@ -123,11 +125,19 @@ class PhoneRun:
     """One script running in the engine. Use as ``async with PhoneRun(path) as run:``.
 
     ``run.layout`` is the layout it announced; ``run.messages`` everything it posted;
-    ``run.frames()`` the frames it sent to the layout; ``run.errors`` what went wrong."""
+    ``run.frames()`` the frames it sent to the layout; ``run.routed(type)`` the payloads
+    it routed to the app; ``run.errors`` what went wrong.
+
+    There is no app here, so routed messages (``hub.confirm``, ``hub.toast``,
+    ``hub.progress``, sheets...) are answered by this class. By default every one is
+    accepted with ``{"ok": True}``. ``route`` changes the reply: a dict ``{type: reply}``,
+    or a function ``(type, payload) -> reply`` (None: the default). ``answer`` is what the
+    person chooses on a ``hub.confirm`` prompt (``"confirm"``, ``"cancel"``; None: nobody
+    answers and the script's confirm times out)."""
 
     def __init__(self, path: str, *, engine: str | None = None, heap: str = "16M",
                  store_path: str | None = None, fetch_hosts=None, allow_private: bool = False,
-                 on_message=None, secrets: dict | None = None):
+                 on_message=None, secrets: dict | None = None, route=None, answer="confirm"):
         self.engine = engine or find_engine()
         if not self.engine:
             raise PhoneError("no MicroPython engine: set CARTERKIT_MICROPYTHON to the binary "
@@ -138,6 +148,8 @@ class PhoneRun:
         self.heap = heap
         self.allow_private = allow_private
         self.on_message = on_message
+        self.route = route
+        self.answer = answer
         self.store = outside.FileStore(
             store_path or os.path.join(self.target["root"], ".carterkit", "store", "phone.json"),
             self.target["store_kb"])
@@ -231,7 +243,23 @@ class PhoneRun:
         if self.on_message is not None:
             self.on_message(message)
 
+    def _route_reply(self, kind, payload) -> dict:
+        reply = None
+        if callable(self.route):
+            reply = self.route(kind, payload)
+        elif self.route:
+            reply = self.route.get(kind)
+        return {"ok": True} if reply is None else reply
+
     async def _answer(self, call: dict) -> None:
+        if call.get("op") == "route":
+            args = call.get("args") or {}
+            reply = self._route_reply(args.get("type"), args.get("payload"))
+            await self._send({"t": "reply", "id": call.get("id"), "result": reply})
+            frame = prompt_answer(args, reply, self.answer)
+            if frame is not None:
+                await self._send({"t": "event", "frame": frame})
+            return
         try:
             result = await outside.call(call.get("op") or "", call.get("args") or {}, store=self.store,
                                         fetch_hosts=self.target["fetch_hosts"],
@@ -286,6 +314,11 @@ class PhoneRun:
     def frames(self, msg_type: str | None = None) -> list:
         out = [m["frame"] for m in self.of("frame")]
         return [f for f in out if msg_type is None or f.get("msg_type") == msg_type]
+
+    def routed(self, kind: str) -> list:
+        """The payloads of routed messages of one ``type`` (``prompt``, ``toast``...)."""
+        return [m["args"]["payload"] for m in self.of("call")
+                if m.get("op") == "route" and m["args"].get("type") == kind]
 
     @property
     def errors(self) -> list:
@@ -345,6 +378,9 @@ async def run_cli(path: str, *, seconds: float | None = None, use: list | None =
             out("frame   " + json.dumps(m["frame"], ensure_ascii=False))
         elif t == "notify":
             out(f"notify  {m.get('title')}: {m.get('body')}")
+        elif t == "call" and m.get("op") == "route":
+            a = m.get("args") or {}
+            out(f"route   {a.get('type')} " + json.dumps(a.get("payload"), ensure_ascii=False))
         elif t == "call":
             a = m.get("args") or {}
             out(f"call    {m.get('op')} {a.get('url') or a.get('key') or ''}".rstrip())

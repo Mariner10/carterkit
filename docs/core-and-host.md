@@ -18,6 +18,16 @@ script that only builds a layout never loads the hub or the network code.
 controls, the validator, derive, conditions, forms, local data, bindings, glance, patches,
 canonical JSON and notification targets. Everything else is host.
 
+A script's hub is core too. `hubcore` (push, on, fill, fetch, store), `hubcore_extras`
+(`confirm`, `pages`, `open_sheet`, `close_sheet`) and `hubcore_surfaces` (`progress`,
+`toast`, `haptic`, `log`) are one implementation that both hubs inherit: `carterkit.Hub` on
+a computer and `carterkit.link.LinkHub` beside the layout. They differ in one hook each,
+for example `_hub_route`, "hand this message to the app and give me its reply": the
+computer's hub sends it through the relay, the script's hub posts a `route` call on its
+link. What stays on the computer's hub only (`hub_extras`, `hub_surfaces`): the `*_sync`
+calls for other threads, `LogStream.handler()` for Python's `logging`, the resend on
+reconnect, and the customization store.
+
 Two modules are core by purpose but not there yet (`CORE_PENDING` says why): `declare`
 needs a metaclass, and `drive` reads files when imported.
 
@@ -27,6 +37,9 @@ The app runs the core on MicroPython, which is a smaller Python. Core code:
 
 - does not use `{**a, "k": v}`, `[*a, x]`, `match`, or positional-only `/` arguments.
   `carterkit._compat` has `merged`, `hexdigest`, `is_ascii` and `is_whole` for the common cases;
+- does not use `uuid`, `inspect`, `time.monotonic`, `asyncio.Future`, `loop.call_later` or
+  `self.__dict__`: `_compat` has `random_hex`, `is_awaitable`, `monotonic`, `awaiting` and
+  `cancel_task`; wait on an `asyncio.Event` and keep the result beside it;
 - imports, at the top of the file, only other core modules, modules MicroPython has, and
   the stand-ins in `carterkit/_phone/`;
 - reads the control vocabulary through `carterkit._resources`, never from a file;

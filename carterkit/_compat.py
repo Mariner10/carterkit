@@ -56,3 +56,57 @@ def format_error(error):
         return out.getvalue()
     import traceback
     return "".join(traceback.format_exception(type(error), error, error.__traceback__))
+
+
+def random_hex(length):
+    """``length`` random hex characters, for ids (``uuid.uuid4().hex[:length]`` where
+    ``uuid`` exists; MicroPython has only ``random``)."""
+    try:
+        import uuid
+        text = ""
+        while len(text) < length:
+            text += uuid.uuid4().hex
+    except ImportError:
+        import random
+        text = ""
+        while len(text) < length:
+            text += "%08x" % random.getrandbits(32)
+    return text[:length]
+
+
+_ticks = [None, 0.0]        # the last ticks_ms() read, and the seconds counted so far
+
+
+def monotonic():
+    """Seconds on a clock that never goes back (``time.monotonic()``; MicroPython has only
+    a millisecond counter that wraps, so its steps are added up)."""
+    import time
+    if hasattr(time, "monotonic"):
+        return time.monotonic()
+    now = time.ticks_ms()
+    if _ticks[0] is not None:
+        _ticks[1] += time.ticks_diff(now, _ticks[0]) / 1000
+    _ticks[0] = now
+    return _ticks[1]
+
+
+def awaiting(coroutine):
+    """What ``__await__`` returns to make an object awaitable as ``coroutine``. On
+    MicroPython a coroutine is its own iterator and the class also needs
+    ``__iter__ = __await__``."""
+    start = getattr(coroutine, "__await__", None)
+    return start() if start is not None else coroutine
+
+
+def cancel_task(task):
+    """Cancel an asyncio task, unless it is None or the task now running (MicroPython
+    refuses that; a task that stops itself just returns)."""
+    import asyncio
+    if task is None:
+        return
+    try:
+        if task is asyncio.current_task():
+            return
+    except RuntimeError:                         # CPython, outside a running loop
+        pass
+    task.cancel()

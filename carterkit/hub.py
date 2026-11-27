@@ -438,6 +438,15 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubCore):
         except outside.OutsideError as e:
             raise HubError(f"{op}: {e}") from None
 
+    async def _hub_route(self, verb: str, payload: dict, timeout: float = 10.0) -> dict:
+        peer = await self._first_peer()
+        if not peer:
+            raise HubError("no device on the channel — have the phone connect first")
+        res = await self.client._sock.request(
+            "route_msg", {"target_id": peer.get("id"), "type": verb, "payload": payload},
+            timeout=timeout)
+        return res if isinstance(res, dict) else {}
+
     async def _hub_reserved(self, data: dict):
         if data.get("msg_type") == "customize_save":
             return await self._on_customize_save(data)
