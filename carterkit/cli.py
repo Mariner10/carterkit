@@ -358,13 +358,107 @@ def _cmd_new(args) -> int:
     if not args.name:
         print("carterkit new: give a directory name (or --list for the starter kits)", file=sys.stderr)
         return 2
+    if args.project and args.template:
+        print("carterkit new: --project and --template do not combine", file=sys.stderr)
+        return 2
     try:
-        scaffold.scaffold(args.name, template=args.template)
+        if args.project:
+            scaffold.scaffold_project(args.name)
+        else:
+            scaffold.scaffold(args.name, template=args.template)
     except (FileExistsError, ValueError) as e:
         print(f"carterkit new: {e}", file=sys.stderr)
         return 1
+    if args.project:
+        print(f"created {args.name}/  -> cd {args.name} && carterkit check && carterkit build")
+        return 0
     entry = "hub.py" if args.template else "hello.py"
     print(f"created {args.name}/  -> cd {args.name} && python {entry}  (then scan the QR with the app)")
+    return 0
+
+
+def _cmd_check(args) -> int:
+    import os
+    from . import project
+    if not os.path.isfile(os.path.join(args.dir, "carter.toml")) and not (
+            os.path.isfile(args.dir) and args.dir.endswith(".toml")):
+        print(f"carterkit check: no carter.toml in {args.dir}", file=sys.stderr)
+        return 2
+    findings = project.check(args.dir)
+    for f in findings:
+        print(f"{f['severity']}  {f['where']}: {f['detail']}")
+    errors = sum(f["severity"] == "error" for f in findings)
+    warns = sum(f["severity"] == "warn" for f in findings)
+    if errors:
+        print(f"{errors} error(s)")
+        return 1
+    print(f"ok: {args.dir} builds" + (f" ({warns} warnings)" if warns else ""))
+    return 0
+
+
+def _cmd_build(args) -> int:
+    import os
+    from . import project
+    try:
+        out = project.build(args.dir, out=args.output)
+    except project.ProjectError as e:
+        print(f"carterkit build: {e}", file=sys.stderr)
+        return 1
+    print(f"built {out} ({os.path.getsize(out)} bytes)")
+    return 0
+
+
+def _cmd_unpack(args) -> int:
+    import os
+    from . import project
+    dest = args.dir
+    if dest is None:
+        base = os.path.basename(args.file)
+        dest = base[:-len(".carter")] if base.endswith(".carter") else base + ".d"
+    try:
+        written = project.unpack(args.file, dest)
+    except (project.ProjectError, OSError) as e:
+        print(f"carterkit unpack: {e}", file=sys.stderr)
+        return 1
+    print(f"unpacked {args.file} -> {dest}/ ({len(written)} files)")
+    return 0
+
+
+def _cmd_inspect(args) -> int:
+    from . import bundle, project
+    try:
+        with open(args.file, "rb") as fh:
+            data = fh.read()
+        s = bundle.summary(data, known=project.SECTIONS)
+    except (bundle.BundleError, OSError) as e:
+        print(f"carterkit inspect: {args.file}: {e}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(json.dumps(s, indent=2))
+        return 0
+    app = s.get("app") or {}
+    print(f"id:         {s['id']}")
+    print(f"title:      {s['title']}")
+    print(f"version:    {s['version']} (revision {s['revision']})")
+    print(f"layout:     {s['layoutId']} ({s['layoutName']})")
+    print(f"entries:    {s['entries']}, {s['bytes']} bytes")
+    print(f"minReader:  {s['minReader']}")
+    if app.get("minimum") or app.get("designedFor"):
+        print(f"app:        minimum {app.get('minimum') or '-'}, designed for {app.get('designedFor') or '-'}")
+    else:
+        print("app:        any (no minimum set)")
+    if s["sections"]:
+        print("sections:")
+        for n, sec in s["sections"].items():
+            print(f"  {n}  v{sec['version']}  {'required' if sec['required'] else 'optional'}  "
+                  f"{sec['files']} files, {sec['bytes']} bytes")
+    else:
+        print("sections:   none")
+    print(f"assets:     {s['assets']}")
+    print(f"data:       {'yes' if s['data'] else 'no'}")
+    print(f"key art:    {s['keyart']}")
+    print("seal:       " + ("sealed (not verified here)" if s["seal"] == "sealed" else "unsealed"))
+    print("integrity: ok")
     return 0
 
 
@@ -663,8 +757,29 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("name", nargs="?", help="directory to create (must not exist or be empty)")
     c.add_argument("--template", "-t", metavar="KIT", default=None,
                    help="a starter kit: layout.json + hub.py + README (see --list)")
+    c.add_argument("--project", action="store_true",
+                   help="a project folder (carter.toml + layout.json) that builds into a .carter file")
     c.add_argument("--list", action="store_true", help="list the starter kits")
     c.set_defaults(fn=_cmd_new)
+
+    c = sub.add_parser("check", help="check a project folder (carter.toml); exit 1 on errors")
+    c.add_argument("dir", nargs="?", default=".", help="the project folder (default .)")
+    c.set_defaults(fn=_cmd_check)
+
+    c = sub.add_parser("build", help="build a project folder into a .carter file")
+    c.add_argument("dir", nargs="?", default=".", help="the project folder (default .)")
+    c.add_argument("-o", "--output", help="write the file here (default dist/<id>-<version>.carter)")
+    c.set_defaults(fn=_cmd_build)
+
+    c = sub.add_parser("unpack", help="unpack a .carter file into a project folder")
+    c.add_argument("file", help="the .carter file")
+    c.add_argument("dir", nargs="?", help="the folder (default: the file name without .carter)")
+    c.set_defaults(fn=_cmd_unpack)
+
+    c = sub.add_parser("inspect", help="show what is in a .carter file, checking every checksum")
+    c.add_argument("file", help="the .carter file")
+    c.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    c.set_defaults(fn=_cmd_inspect)
 
     c = sub.add_parser("tutorial", help="step-by-step tutorials with checks (list, steps ID, "
                        "--start ID DIR, --check ID --step N)")

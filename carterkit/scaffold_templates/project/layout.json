@@ -1,0 +1,20 @@
+{
+  "name": "__NAME__",
+  "id": "__ID__",
+  "version": 1,
+  "accentColor": "#667eea",
+  "tabs": [
+    {
+      "id": "main",
+      "title": "Main",
+      "icon": "square.grid.2x2",
+      "grid": { "columns": 2, "rows": 2 },
+      "children": [
+        { "type": "label", "id": "hello", "position": [0, 0], "span": [2, 1],
+          "label": "Hello", "text": "Edit layout.json" },
+        { "type": "button", "id": "go", "position": [0, 1], "span": [2, 1],
+          "label": "Go", "icon": "play.fill" }
+      ]
+    }
+  ]
+}

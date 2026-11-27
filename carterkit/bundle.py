@@ -195,7 +195,7 @@ def replace_comment(data, comment):
 # -- checks: key art, assets, data ----------------------------------------------------------------------------------
 
 def _json(obj):
-    return (json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + '\n').encode()
+    return (json.dumps(obj, indent=2, ensure_ascii=False) + '\n').encode()
 
 
 def check_still(path, data):
@@ -586,7 +586,7 @@ def seal(package, private_key):
     record = {'alg': 'ed25519', 'keyId': key_id(raw_public(private_key)),
               'layout': base64.b64encode(private_key.sign(by['layout.json'])).decode(),
               'manifest': base64.b64encode(private_key.sign(by['carter.json'])).decode()}
-    return replace_comment(package, SEAL_PREFIX + json.dumps(record, sort_keys=True, separators=(',', ':')).encode())
+    return replace_comment(package, SEAL_PREFIX + json.dumps(record, separators=(',', ':')).encode())
 
 
 def verify_seal(data, trusted_raw_keys):

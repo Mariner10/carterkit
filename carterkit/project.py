@@ -299,7 +299,7 @@ def _toml_path(path: str) -> tuple[str, str]:
 
 
 def _layout_json(obj: dict) -> bytes:
-    return (json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
+    return (json.dumps(obj, indent=2, ensure_ascii=False) + "\n").encode()
 
 
 def _run_layout_py(root: str, rel: str) -> bytes:
@@ -512,7 +512,7 @@ def _build_data(project: Project) -> None:
     if collections:
         doc = {"version": 1, "layoutId": layout_id or package_id, "collections": collections}
         project.files["data"] = [("data/collections.json",
-                                  (json.dumps(doc, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode())]
+                                  (json.dumps(doc, indent=2, ensure_ascii=False) + "\n").encode())]
 
 
 # -- load ------------------------------------------------------------------------------------------------------------
@@ -980,7 +980,7 @@ def unpack(archive_path, dest) -> list[str]:
     if b["keyart"]:
         for record, still in b["keyart"]:
             files[record["path"]] = still
-        files["keyart/keyart.json"] = (json.dumps([r for r, _ in b["keyart"]], indent=2, sort_keys=True,
+        files["keyart/keyart.json"] = (json.dumps([r for r, _ in b["keyart"]], indent=2,
                                                   ensure_ascii=False) + "\n").encode()
     for name, sec in b["sections"].items():
         for path, blob in sec["entries"].items():
