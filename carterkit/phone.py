@@ -196,7 +196,8 @@ class PhoneRun:
 
     def __init__(self, path: str, *, engine: str | None = None, heap: str = "16M",
                  store_path: str | None = None, fetch_hosts=None, allow_private: bool = False,
-                 on_message=None, secrets: dict | None = None, route=None, answer="confirm"):
+                 on_message=None, secrets: dict | None = None, route=None, answer="confirm",
+                 peers: dict | None = None, on_peer=None):
         self.engine = engine or find_engine()
         if not self.engine:
             raise PhoneError("no MicroPython engine: set CARTERKIT_MICROPYTHON to the binary "
@@ -209,6 +210,10 @@ class PhoneRun:
         self.on_message = on_message
         self.route = route
         self.answer = answer
+        #: This copy's identity among the copies of the package (carterkit.peers), and where what it
+        #: says to them goes: ``on_peer(to, data)``. ``testing.PeerRoom.phone`` sets both.
+        self.peers = peers
+        self.on_peer = on_peer
         self.store = outside.FileStore(
             store_path or os.path.join(self.target["root"], ".carterkit", "store", "phone.json"),
             self.target["store_kb"])
@@ -250,7 +255,7 @@ class PhoneRun:
         options = os.path.join(self._tmp, "options.json")
         with open(options, "w", encoding="utf-8") as f:
             json.dump({"layout": self.target["layout"], "fetch_hosts": self.target["fetch_hosts"],
-                       "name": os.path.basename(self.target["script"])}, f)
+                       "name": os.path.basename(self.target["script"]), "peers": self.peers}, f)
         # The engine has no files of its own. It is handed carterkit (this copy, so the
         # engine and the package cannot disagree), the stand-ins, and the script's own
         # modules: nothing else that happens to be installed on this computer.
@@ -331,6 +336,8 @@ class PhoneRun:
             task = asyncio.create_task(self._answer(message))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
+        elif t == "peer" and self.on_peer is not None:
+            self.on_peer(message.get("to"), message.get("data"))
         elif t == "result":
             slot = self._results.get(message.get("id"))
             if slot is not None:
@@ -379,6 +386,10 @@ class PhoneRun:
             await proc.stdin.drain()
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    async def peer(self, sender: str, data: dict) -> None:
+        """One message from another copy of the package."""
+        await self._send({"t": "peer", "from": sender, "data": data})
 
     async def stop(self) -> None:
         proc = self._proc

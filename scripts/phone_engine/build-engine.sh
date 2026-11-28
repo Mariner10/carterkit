@@ -18,7 +18,12 @@ CC=${CC:-cc}
 mkdir -p "$WORK"
 if [ ! -d "$WORK/micropython" ]; then
     git clone --depth 1 --branch "$VERSION" https://github.com/micropython/micropython.git "$WORK/micropython"
-    # Dicts keep insertion order; the interpreter state can sit behind a per-thread pointer.
+    # Dicts keep insertion order; the interpreter state can sit behind a per-thread pointer; asyncio and
+    # random keep their state per thread too, so several engines can run in one process.
+    git -C "$WORK/micropython" apply "$HERE/engine.patch"
+elif ! git -C "$WORK/micropython" diff | cmp -s - "$HERE/engine.patch"; then
+    # a work folder from an older carterkit: bring its MicroPython to today's patch
+    git -C "$WORK/micropython" checkout -q -- .
     git -C "$WORK/micropython" apply "$HERE/engine.patch"
 fi
 make -C "$WORK/micropython/mpy-cross" CC="$CC" CPP="$CC -E" CWARN="-Wno-error" >/dev/null

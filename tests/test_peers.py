@@ -276,3 +276,57 @@ def test_a_change_made_while_the_kept_values_are_still_being_read_is_not_lost():
         assert hub.shared.get("score") == 9 and link.stored["_shared"]["score"][:2] == [9, 8]
         await hub.close()
     run(go())
+
+
+SCORE = '''
+from carterkit import Layout
+
+with Layout("Score", id="score", cols=2, rows=2) as ui:
+    score = ui.label("score", text="0", listen="score")
+    more = ui.button("more", label="+1", send="more")
+
+async def run(hub):
+    hub.shared.bind("score", score, 0)
+
+    @more.on
+    async def _(frame):
+        await hub.shared.set("score", hub.shared.get("score", 0) + 1)
+'''
+
+
+def test_two_copies_in_the_phone_engine_share_their_values(tmp_path):
+    """The same thing in the engine the app runs (one engine process per copy)."""
+    from carterkit import phone
+    if not phone.find_engine():
+        pytest.skip("no MicroPython engine (CARTERKIT_MICROPYTHON)")
+
+    async def go():
+        room = PeerRoom()
+        runs = {}
+
+        def carry(sender):
+            def out(to, data):
+                for name, other in runs.items():
+                    if name != sender and (to is None or to == name):
+                        asyncio.get_running_loop().create_task(other.peer(sender, data))
+            return out
+
+        for name in ("ann", "bo"):
+            folder = tmp_path / name
+            folder.mkdir()
+            (folder / "main.py").write_text(SCORE)
+            runs[name] = phone.PhoneRun(str(folder / "main.py"), store_path=str(folder / "store.json"),
+                                        peers=room.identity(name), on_peer=carry(name))
+        for r in runs.values():
+            await r.start()
+        try:
+            for name in ("ann", "bo", "ann"):
+                await runs[name].event({"msg_type": "more", "value": 1}, wait=False)
+                await asyncio.sleep(0.4)
+            scores = {name: [f["score"] for f in r.frames() if "score" in f] for name, r in runs.items()}
+            assert scores["ann"][-1] == scores["bo"][-1] == 3, scores
+            assert not runs["ann"].errors and not runs["bo"].errors
+        finally:
+            for r in runs.values():
+                await r.stop()
+    run(go())
