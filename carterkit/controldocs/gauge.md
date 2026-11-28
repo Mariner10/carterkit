@@ -392,7 +392,7 @@ Demonstrates `longPressGroup`: holding the dial opens a popup with a history spa
 ```
 
 ### Ring look (full circle)
-Demonstrates the Ring look: `gaugeStyle: "full"` closes the dial into a square 360° ring, with the title under it.
+Demonstrates the Ring look, `gaugeStyle: "full"`: the dial closes into a square 360° ring, with the title under it.
 ```json
 { "type": "gauge", "id": "ring-demo", "position": [0, 0], "span": [2, 3], "min": 0, "max": 100, "gaugeStyle": "full", "label": "Disk used", "tint": "#667eea" }
 ```
@@ -403,7 +403,7 @@ changes the control's `type` to `progressRing` with `progressStyle: "bar"`, so t
 lives in [[progress-ring]] (its "Bar" example); a gauge document only carries gauge examples.
 
 ### Smooth color blend and bold look
-Demonstrates `colorBlend: 1` turning the zones into one gradient, with `arcThickness: 16` (the Bold look) for a heavier stroke.
+Demonstrates `colorBlend: 1` and `arcThickness: 16` (the Bold look): the zones run together as one gradient along a heavier stroke.
 ```json
 { "type": "gauge", "id": "blend-demo", "position": [0, 0], "min": 0, "max": 100, "label": "Load", "arcThickness": 16, "colorBlend": 1,
   "segments": [ { "limit": 50, "color": "#34C759" }, { "limit": 80, "color": "#FF9500" }, { "limit": 100, "color": "#FF3B30" } ] }
@@ -416,7 +416,7 @@ Demonstrates `hideValue: true` (the Quiet look): the center number disappears an
 ```
 
 ### Glow and line ends
-Demonstrates `glowRadius: 12` adding a soft halo and `lineCap: "butt"` cutting the arc ends flat.
+Demonstrates `glowRadius: 12` and `lineCap: "butt"`: a soft halo around the arc, and its ends cut flat.
 ```json
 { "type": "gauge", "id": "glow-demo", "position": [0, 0], "min": 0, "max": 100, "glowRadius": 12, "lineCap": "butt", "tint": "#00D4FF", "label": "Signal" }
 ```

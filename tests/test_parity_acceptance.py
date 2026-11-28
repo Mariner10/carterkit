@@ -40,15 +40,18 @@ def _samples_at_the_pinned_branch(samples: Path) -> Path:
     import io
     if os.environ.get("CARTER_SAMPLES_DIR") or not samples.is_dir():
         return samples
-    branch = "master"
-    for line in (Path(carterkit.__file__).parent / "controldocs" / "SOURCE").read_text().splitlines():
-        if line.startswith("branch:"):
-            branch = line.split(":", 1)[1].strip()
+    pin = dict(line.split(":", 1) for line in
+               (Path(carterkit.__file__).parent / "controldocs" / "SOURCE").read_text().splitlines()
+               if ":" in line and not line.startswith("#"))
+    branch = pin.get("branch", "master").strip()
+    refs = ["origin/" + branch, branch]
+    if pin.get("compare", "").strip() == "commit" and pin.get("commit", "").strip():
+        refs.insert(0, pin["commit"].strip())      # the released line: the released app's samples
     top = subprocess.run(["git", "-C", str(samples), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
     if top.returncode != 0:
         return samples
     rel = samples.resolve().relative_to(Path(top.stdout.strip()).resolve()).as_posix()
-    for ref in ("origin/" + branch, branch):
+    for ref in refs:
         got = subprocess.run(["git", "-C", top.stdout.strip(), "archive", ref, rel], capture_output=True)
         if got.returncode == 0:
             out = Path(tempfile.mkdtemp(prefix="carter-samples-"))

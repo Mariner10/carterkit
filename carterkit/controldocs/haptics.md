@@ -33,7 +33,26 @@ Tactile feedback on control interactions.
 "haptic": "heavy"
 ```
 
-Defaults: [[button]] = medium, [[toggle]] = light, [[stepper]] = light, [[segmented]] = selection
+The [[touchpad|touch pad]] has its own, finer set (a click on a small thud per step, a swell that lands for a long press, a key click for a zone), chosen with its `haptics` setting rather than this field. A [[slider]] in the `wheel` style has its own too: a thud under a click per step, shaped by `wheelClick` and `wheelWeight`.
+
+Defaults: [[button]] = medium, [[toggle]] = a firm click (`rigid`), [[stepper]] = light, [[segmented]], [[picker]] and [[date-picker]] = selection
+
+### Boards, containers and the newer controls
+
+When each one buzzes and what it plays with no `haptic` set. Setting `haptic` changes every buzz in its row unless the
+row says otherwise; `none` turns them off.
+
+| Control | Buzzes when | Without `haptic` |
+|---|---|---|
+| [[pinboard]] | a pin is picked up (from the tray or the board), placed, or sent back to the tray; a pin's action fires | `light`; the action `medium` |
+| [[sortboard]] | an item is picked up, and when it lands in a zone | `light` |
+| [[canvas]] | a card lifts after the long press, and when it is put down | `light` |
+| [[compass]] | a puck is picked up or dropped; a puck fires its action | `light`; the firing `medium` |
+| [[symbol]] | a tap, when the symbol has a tap action or tap effect | `light` |
+| [[key-value]] | a row tap, when rows are tappable | `selection` |
+| [[flip-card]] | each flip (no `haptic` field: always this) | `light` |
+| [[accordion]] | a section opens or closes (no `haptic` field: always this) | `selection` |
+| [[carousel]], [[cardList]] | never: pages turn and cards are tapped silently | none |
 
 ## Examples
 

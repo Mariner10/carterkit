@@ -35,7 +35,7 @@ Three things live on the Lock Screen, and they are configured in three places:
 | **Corner controls** | `controls[]`, see [[control-center]] | toggle and button only to iOS; the user places them |
 
 The banner needs a running Live Activity, so it follows the rules in
-[[live-activity]]: `"liveActivity": true` (or `live.activity.start`), 4 KB of state per
+[[live-activity]]: `"liveActivity": true` (with `live.activity.start` choosing when), 4 KB of state per
 update, 8 hours per session. Its scene is drawn with the same tiles as everywhere
 else ([[glance]]), in the app's Glass look.
 

@@ -135,6 +135,7 @@
             "textInput",
             "theming",
             "toggle",
+            "touchpad",
             "treemap",
             "values",
             "video",
@@ -397,6 +398,10 @@
           },
           "then": {
             "properties": {
+              "label": {
+                "x-carter-type": "string",
+                "description": "What VoiceOver calls the picker (unset = AirPlay); the icon shows no text"
+              },
               "tint": {
                 "x-carter-type": "color",
                 "description": "Icon color (unset = the theme's text color)"
@@ -533,7 +538,7 @@
               },
               "normalize": {
                 "x-carter-type": "bool",
-                "description": "Apply each item's gain (dB) so tracks play at the same loudness"
+                "description": "Apply each item's gain (dB) so tracks play at the same loudness. Accepted, not applied yet"
               }
             }
           }
@@ -1999,7 +2004,8 @@
                   "keyValue",
                   "airplay",
                   "video",
-                  "model3d"
+                  "model3d",
+                  "touchpad"
                 ]
               },
               "id": {
@@ -2097,6 +2103,10 @@
               "model3dConfig": {
                 "x-carter-type": "object",
                 "description": "Config object for the matching control type; its keys are the model3dConfig group fields in that control's doc"
+              },
+              "touchpadConfig": {
+                "x-carter-type": "object",
+                "description": "Config object for the matching control type; its keys are the touchpadConfig group fields in that control's doc"
               },
               "compassConfig": {
                 "x-carter-type": "object",
@@ -3123,7 +3133,7 @@
             "properties": {
               "liveActivity": {
                 "x-carter-type": "bool",
-                "description": "Glance field. Start a Live Activity while the layout is connected (default false; the island is prime space, so it is opt-in). live.activity.start can start it instead"
+                "description": "Glance field. Start a Live Activity while the layout is connected (default false; the island is prime space, so it is opt-in). live.activity.start chooses when it starts, once this is true"
               },
               "compactLeading": {
                 "x-carter-type": "object",
@@ -3169,7 +3179,7 @@
               },
               "live.activity.priority": {
                 "x-carter-type": "enum",
-                "description": "Push priority; immediate is budgeted by iOS",
+                "description": "Not shipped. Read and ignored",
                 "examples": [
                   "immediate",
                   "opportunistic"
@@ -6620,7 +6630,7 @@
               },
               "hideValue": {
                 "x-carter-type": "bool",
-                "description": "Hide numeric readouts in every slider style; keep the label and interaction"
+                "description": "Hide the value readout in every slider style; keep the label and interaction (a wheel keeps the numbers printed on its face, which wheelFace sets)"
               },
               "label": {
                 "x-carter-type": "string",
@@ -6640,7 +6650,8 @@
                 "examples": [
                   "default",
                   "scrubber",
-                  "radial"
+                  "radial",
+                  "wheel"
                 ]
               },
               "formatValue": {
@@ -6699,6 +6710,88 @@
                   "below",
                   "none"
                 ]
+              },
+              "wheelClick": {
+                "x-carter-type": "enum",
+                "description": "The tick felt at each step of a wheel; none also silences the bump at its ends",
+                "examples": [
+                  "none",
+                  "soft",
+                  "firm"
+                ]
+              },
+              "wheelMagnet": {
+                "x-carter-type": "number",
+                "description": "How strongly a stepped wheel pulls into the nearest step, from 0 to 1"
+              },
+              "wheelWeight": {
+                "x-carter-type": "number",
+                "description": "How long a flicked wheel keeps turning, from 0 (stops dead) to 1 (a long spin)"
+              },
+              "wheelEnds": {
+                "x-carter-type": "enum",
+                "description": "What a wheel does at its lowest and highest value",
+                "examples": [
+                  "stop",
+                  "soft",
+                  "wrap"
+                ]
+              },
+              "wheelFace": {
+                "x-carter-type": "enum",
+                "description": "What is on the wheel's surface",
+                "examples": [
+                  "ridges",
+                  "numbers",
+                  "both"
+                ]
+              },
+              "wheelTravel": {
+                "x-carter-type": "number",
+                "description": "Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel)"
+              },
+              "wheelFinish": {
+                "x-carter-type": "enum",
+                "description": "The surface of a wheel",
+                "examples": [
+                  "ribbed",
+                  "knurled",
+                  "glass"
+                ]
+              },
+              "wheelNumberStyle": {
+                "x-carter-type": "enum",
+                "description": "How the numbers on a wheel are made",
+                "examples": [
+                  "printed",
+                  "engraved",
+                  "lit"
+                ]
+              },
+              "wheelIndex": {
+                "x-carter-type": "enum",
+                "description": "The mark a wheel's value is read at",
+                "examples": [
+                  "notch",
+                  "line",
+                  "window"
+                ]
+              },
+              "wheelWidth": {
+                "x-carter-type": "number",
+                "description": "How wide the wheel is across its travel, from 24 to 120 points; left out, it takes what the cell allows, up to 72"
+              },
+              "wheelSpacing": {
+                "x-carter-type": "number",
+                "description": "Points between adjacent steps of a wheel at its middle, from 4 to 80; times the number of steps, this is how far you drag to cross the range"
+              },
+              "wheelFine": {
+                "x-carter-type": "bool",
+                "description": "Sliding the finger sideways off a wheel while dragging zooms in for fine dialing"
+              },
+              "wheelFineStep": {
+                "x-carter-type": "number",
+                "description": "A smaller step that appears between the wheel's steps while fine dialing; it must divide step a whole number of times (2 to 100)"
               },
               "confirm": {
                 "x-carter-type": "bool",
@@ -8471,6 +8564,164 @@
           "if": {
             "properties": {
               "type": {
+                "const": "touchpad"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "label": {
+                "x-carter-type": "string",
+                "description": "A name at the top of the pad, until the hub sends a title"
+              },
+              "mode": {
+                "x-carter-type": "enum",
+                "description": "What one finger's drag means: remote (swipe steps), pointer (a move stream) or scrub (left-right steps)",
+                "examples": [
+                  "remote",
+                  "pointer",
+                  "scrub"
+                ]
+              },
+              "gestures": {
+                "x-carter-type": "array",
+                "description": "Which gestures the pad recognises; one that is off costs no delay"
+              },
+              "sensitivity": {
+                "x-carter-type": "number",
+                "description": "Multiplies finger travel before it is counted (0.25-4)"
+              },
+              "stepDistance": {
+                "x-carter-type": "number",
+                "description": "Points of travel per swipe step in remote mode (16-200); a scrub step is a quarter of it"
+              },
+              "repeatDelay": {
+                "x-carter-type": "number",
+                "description": "Seconds a finger rests after a swipe step (or on an edge with pressRepeat) before repeats start"
+              },
+              "repeatRate": {
+                "x-carter-type": "number",
+                "description": "The shortest gap between repeats in seconds; each repeat comes a little sooner than the last until this"
+              },
+              "longPressTime": {
+                "x-carter-type": "number",
+                "description": "Seconds a still finger takes to become a long press (0.2-3)"
+              },
+              "doubleTapTime": {
+                "x-carter-type": "number",
+                "description": "Seconds a tap waits for a second one while double tap is on (0.15-0.6)"
+              },
+              "edgeSize": {
+                "x-carter-type": "number",
+                "description": "Width of the edge band as a fraction of the pad's shorter side (0.05-0.4)"
+              },
+              "invertScroll": {
+                "x-carter-type": "bool",
+                "description": "Flip the sign of two-finger scroll and ring steps"
+              },
+              "sendRate": {
+                "x-carter-type": "number",
+                "description": "Minimum seconds between events of a continuous gesture (move, scroll, scrub, pinch, twist)"
+              },
+              "zones": {
+                "x-carter-type": "array",
+                "description": "Named rectangles on the pad, in fractions of its width and height; a tap inside one sends zoneTap with its name (up to 24)"
+              },
+              "events": {
+                "x-carter-type": "object",
+                "description": "Gesture name to its own action, sent as well as the control's action. Keys: a gesture (doubleTap, swipe) or, written in JSON, a gesture with its direction, edge or zone (swipe.left, edgeTap.up, zoneTap.menu, ring.cw, ring.ccw)"
+              },
+              "showTrail": {
+                "x-carter-type": "bool",
+                "description": "Draw a short fading trail behind the finger"
+              },
+              "showHints": {
+                "x-carter-type": "bool",
+                "description": "Draw faint chevrons at the edges while edge taps are on"
+              },
+              "glowColor": {
+                "x-carter-type": "color",
+                "description": "Color of the light under the finger, the trail and the gesture glyph; unset, the pad's own color"
+              },
+              "glowStrength": {
+                "x-carter-type": "number",
+                "description": "How strong the glow is, 0 (none) to 1 (0.5 by default)"
+              },
+              "haptics": {
+                "x-carter-type": "enum",
+                "description": "How much the pad says through touch: off, light (taps, long press, edges) or full (step ticks, repeats and detents too)",
+                "examples": [
+                  "off",
+                  "light",
+                  "full"
+                ]
+              },
+              "tint": {
+                "x-carter-type": "color",
+                "description": "Color of the hub's cursor and progress bar and a tapped zone, and of the glow until a glow color is set"
+              },
+              "controlHeight": {
+                "x-carter-type": "number",
+                "description": "Pad height in points; unset, the pad is a little wider than tall"
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the label at the top of the pad"
+              },
+              "hideBackground": {
+                "x-carter-type": "bool",
+                "description": "Remove the card behind the pad"
+              },
+              "defaultValue": {
+                "x-carter-type": "object",
+                "description": "The status shown before the hub sends one, written as the status itself (title, symbol, hint)"
+              },
+              "touchpadConfig": {
+                "x-carter-type": "object",
+                "description": "grouped config object (see grouped fields)"
+              },
+              "cornerRadius": {
+                "x-carter-type": "number",
+                "description": "Control corner radius"
+              },
+              "controlPadding": {
+                "x-carter-type": "number",
+                "description": "Internal padding"
+              },
+              "surfacePrimary": {
+                "x-carter-type": "color",
+                "description": "Background fill"
+              },
+              "accentColor": {
+                "x-carter-type": "color",
+                "description": "Accent/tint color"
+              },
+              "secondaryColor": {
+                "x-carter-type": "color",
+                "description": "Secondary text color"
+              },
+              "borderColor": {
+                "x-carter-type": "color",
+                "description": "Border color"
+              },
+              "borderWidth": {
+                "x-carter-type": "number",
+                "description": "Border width"
+              },
+              "labelFontSize": {
+                "x-carter-type": "number",
+                "description": "Label text size"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
                 "const": "treemap"
               }
             },
@@ -8654,6 +8905,10 @@
               "source": {
                 "x-carter-type": "string",
                 "description": "The hub's camera id to show (its direct_hello video id)"
+              },
+              "hub": {
+                "x-carter-type": "string",
+                "description": "The hub whose camera this shows (its target_name). Left empty, the layout's audio hub, else the only hub on the channel"
               },
               "fit": {
                 "x-carter-type": "enum",

@@ -29,8 +29,12 @@ states:
     shows: Camera unavailable
   - state: networkBlocked
     by: {"phase": "blocked"}
-    says: This network blocks direct connections, so the picture can't come through; home Wi-Fi and most mobile networks work.
+    says: No direct path exists between this network and the hub, so the picture can't come through; it works on home Wi-Fi and most mobile networks. A tap tries again.
     shows: Can't connect from this network
+  - state: noAnswer
+    by: {"phase": "noAnswer"}
+    says: The hub did not set the video up (it never answered, or answered with an error); a tap tries again.
+    shows: Couldn't reach the camera
   - state: hubOffline
     by: {"phase": "hubOffline"}
     says: The hub is offline, so the control names it and waits for it to come back.
@@ -40,7 +44,7 @@ states:
     shows: No hub yet
   - state: severalHubs
     by: {"phase": "severalHubs"}
-    says: More than one hub is on the channel and the layout names none, so it asks which; the layout names one with its audio hub.
+    says: More than one hub is on the channel and none is named, so it asks which; name one with the control's hub field.
     shows: Which hub?
 fields:
   - name: label
@@ -62,6 +66,15 @@ fields:
     description: The hub's camera id to show (its direct_hello video id)
     summary: Which of the hub's cameras this shows
     does: Names the hub camera to play, by the id the hub advertises. Left empty it shows the hub's first camera. While the phone connects it says Connecting; a camera that is off or unknown shows Camera unavailable.
+  - name: hub
+    since: "2.0.1"
+    edit: part
+    depth: hold
+    title: Hub
+    type: string
+    description: The hub whose camera this shows (its target_name). Left empty, the layout's audio hub, else the only hub on the channel
+    summary: Which hub the camera is on
+    does: Names the hub to call for the picture. Left empty it uses the layout's audio hub, else the one hub on the channel; with several hubs and none named it asks Which hub?
   - name: fit
     since: "2.0.1"
     edit: part
@@ -114,7 +127,9 @@ colorSlots:
 
 # Video
 
-A live camera on the hub, played over the direct link: a peer-to-peer connection from the phone to the hub, set up through the hub's connection. Video flows only while the control is on screen, and the link closes 30 seconds after the last video control leaves.
+A live camera on the hub **(Pro)**, played over the direct link: a peer-to-peer connection from the phone to the hub, set up through the hub's connection. Video flows only while the control is on screen: a layout that is open but not shown gives the link back, and the link closes 30 seconds after the last video control leaves. The picture has no sound.
+
+The feed comes from a carterkit hub: `hub.camera("door", "rtsp://…")`. `pip install carterkit` brings the `carter-direct` program the direct link needs; cameras that are not already H.264 also need `ffmpeg` on the hub machine. Video never travels through Connect+: it goes straight between the phone and the hub, or not at all.
 
 ## Type
 `"video"`
@@ -126,20 +141,23 @@ Inherits all [[shared-fields]]. Key fields:
 |-------|------|---------|-------------|
 | `label` | string | — | Header label |
 | `source` | string | first camera | The hub's camera id |
+| `hub` | string | the layout's audio hub, else the only hub | The hub whose camera this shows |
 | `fit` | string | `"fill"` | `fill` crops to cover, `fit` shows the whole picture |
 | `hideLabel` | bool | `false` | Hide the header label |
 
 ## States
 - **Connecting…** while the link is being made.
-- **Can't connect from this network** with the line "This network blocks direct connections. It works on home Wi-Fi and most mobile networks. Support for networks like this is coming." when the network blocks direct connections.
+- **Can't connect from this network** with the line "No direct path exists between this network and your hub. It works on home Wi-Fi and most mobile networks. Tap to try again." when no direct connection can be made. Nothing needs changing on your router: the control tries again by itself when the phone changes network (home Wi-Fi, another network) or on a tap, and the rest of the layout keeps working meanwhile.
+- **Couldn't reach the camera** with the line "The hub didn't answer. Tap to try again." when the hub never answers the call or answers with an error.
 - **Camera unavailable** when the hub has no direct link, the camera is unknown, or its status is not ok, idle or starting.
 - The hub-offline notice when the hub is offline.
 - **No hub yet** with the line "Video plays from a hub's camera." when no hub is on the layout's channel.
-- **Which hub?** with the line "More than one hub is on this channel, so the layout has to name one (its audio hub)." when several hubs are on the channel and the layout names none: set its `audio.hub` (see [[audio]]).
+- **Which hub?** with the line "More than one hub is on this channel. Set this control's Hub to the one with the camera." when several hubs are on the channel and none is named: set the control's `hub`.
 
 ## Examples
 
 ### Front door
+The live picture from the door camera fills the card, with Front door written at the top.
 ```json
 {
   "type": "video",
@@ -152,6 +170,7 @@ Inherits all [[shared-fields]]. Key fields:
 ```
 
 ### Whole picture, no title
+The printer camera's whole picture fits inside the card, with bars at the edges where its shape differs, and no title.
 ```json
 {
   "type": "video",
@@ -164,7 +183,22 @@ Inherits all [[shared-fields]]. Key fields:
 }
 ```
 
+### A camera on a named hub
+The shed's yard camera, from the hub called shed-pi, when more than one hub is on the channel.
+```json
+{
+  "type": "video",
+  "id": "shed",
+  "position": [0, 0],
+  "span": [4, 3],
+  "label": "Shed",
+  "hub": "shed-pi",
+  "source": "yard"
+}
+```
+
 ### Default camera, tinted card
+The hub's own camera plays on a deep blue card with rounded corners, under the title Hub camera.
 ```json
 {
   "type": "video",

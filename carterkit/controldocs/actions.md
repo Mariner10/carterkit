@@ -374,8 +374,9 @@ own row. They are the same path as the group's own tap, an `expand.trigger` cont
 
 `{"method": "player", "verb": "toggle"}` sends a command to the layout's [[audio]] player
 instead of a transport. `verb` is `play`, `pause`, `toggle`, `stop`, `next`, `previous`, `seek`,
-`skip`, `like`, `dislike`, `shuffle` or `repeat`; `value` carries seek's position and skip's jump in
-seconds, usually `"{{value}}"` from a slider. See [[audio]] "Actions".
+`skip`, `like`, `dislike`, `shuffle`, `repeat`, `volume` or `output`; `value` carries seek's position
+and skip's jump in seconds, usually `"{{value}}"` from a slider, the hub's volume from 0 to 1, or
+`hub` / `phone` for `output`. See [[audio]] "Actions".
 
 ## Hub prompts
 

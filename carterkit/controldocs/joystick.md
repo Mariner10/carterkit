@@ -228,3 +228,4 @@ A slow-sending stick with no label for a clean card.
 ## Related
 - [[shared-fields]] — Base fields
 - [[actions]] — Action definition
+- [[touchpad]] — A touch surface for swipes, taps and a pointer

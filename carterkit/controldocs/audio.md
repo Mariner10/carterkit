@@ -19,7 +19,7 @@ fields:
     default: listen
     description: "listen: this phone plays the audio. remote: the hub plays on its own speakers and this phone only controls it"
     summary: Play here or control the hub
-    does: In listen mode the phone plays and shows Now Playing; in remote mode the hub plays and the phone is a remote (no Now Playing).
+    does: In listen mode the phone plays and shows Now Playing. In remote mode the hub plays on its own speakers and the phone is a remote with no Now Playing. Play, pause, next, seek and volume go to the hub, nothing is streamed, and it works on every network.
     valueHelp: {"listen": "the phone plays the audio", "remote": "the hub plays; the phone only controls it"}
   - name: quality
     since: "2.0.1"
@@ -43,9 +43,9 @@ fields:
     since: "2.0.1"
     type: bool
     default: false
-    description: Apply each item's gain (dB) so tracks play at the same loudness
-    summary: Even out loudness
-    does: Applies the gain the hub lists for each track.
+    description: Apply each item's gain (dB) so tracks play at the same loudness. Accepted, not applied yet
+    summary: Even out loudness (not applied yet)
+    does: Reserved for the gain the hub lists for each track; this version reads the setting and plays every track at its own level.
 playerKeys:
   - { key: state, since: "2.0.1" }
   - { key: title, since: "2.0.1" }
@@ -67,6 +67,10 @@ playerKeys:
   - { key: next.title, since: "2.0.1" }
   - { key: next.artist, since: "2.0.1" }
   - { key: next.artwork, since: "2.0.1" }
+  - { key: link, since: "2.0.1" }
+  - { key: output, since: "2.0.1" }
+  - { key: volume, since: "2.0.1" }
+  - { key: note, since: "2.0.1" }
 commandSlots:
   - { slot: play, since: "2.0.1" }
   - { slot: pause, since: "2.0.1" }
@@ -83,8 +87,12 @@ commandSlots:
 ---
 
 A layout turns into a music system with a top-level `audio` block: at most one per layout,
-only `hub` required. The hub sends the audio and artwork over its MeshSocket connection;
-the phone buffers, decodes and plays it, and iOS shows it on the lock screen, in Control
+only `hub` required. The hub sends the audio and artwork straight to the phone: over the layout's
+own connection when that is on your local network, else over the direct link (the peer-to-peer
+connection [[video]] uses). Audio never travels through Connect+: where neither path exists the
+queue and the buttons still work and the `note` reading says why nothing plays (see "Where it plays").
+An item the hub lists with a public https URL (a radio stream, a file on the web) plays on the phone
+straight from that URL, on any network. The phone buffers, decodes and plays it, and iOS shows it on the lock screen, in Control
 Center, the Dynamic Island, on Apple Watch, on AirPods and over AirPlay. CAR-TER has no
 player screen: controls in the layout (labels, an image, a slider, buttons) bind to the
 player, and iOS surfaces carry the rest. Playing needs the Audio background mode and runs in
@@ -130,7 +138,7 @@ Any control binds the player like a sensor:
 
 | Key | Type | Notes |
 |---|---|---|
-| `state` | string | `idle`, `loading`, `playing`, `paused`, `buffering`, `ended`, `error`, `unavailable` |
+| `state` | string | `idle`, `loading`, `playing`, `paused`, `buffering`, `ended`, `error` |
 | `title`, `artist`, `album` | string | From the current item |
 | `artwork` | string | A URL an `image` control shows: the hub's https URL, or a `file:` URL of the cached art |
 | `position`, `duration` | number (s) | Published at 2 Hz while playing, at once on seek or state change |
@@ -143,6 +151,10 @@ Any control binds the player like a sensor:
 | `shuffle`, `repeat`, `liked` | | From the hub's state |
 | `live` | bool | The item is a live stream |
 | `next.title`, `next.artist`, `next.artwork` | | The hub's next item |
+| `link` | string | How the phone reaches the hub: `direct`, `local`, `remote` (only small messages: nothing can stream) or `none` |
+| `output` | string | `phone`, or `hub` while the hub plays on its own speakers |
+| `volume` | number 0-1 | The hub's own output volume (1 when it has none) |
+| `note` | string | A line to show when something cannot happen here, else empty: "Can't play here on this network. It works on home Wi-Fi and most mobile networks." or "Playing on music. This network can't stream to the phone." |
 
 ### Actions
 
@@ -156,56 +168,80 @@ A slider bound to `position` takes its upper bound from the track's `duration`, 
 step with the song; its `max` applies only while `duration` is 0 or the item is `live`.
 
 Verbs: `play`, `pause`, `toggle`, `stop`, `next`, `previous`, `seek` (seconds), `skip` (± seconds),
-`like`, `dislike`, `shuffle`, `repeat`.
+`like`, `dislike`, `shuffle`, `repeat`, `volume` (0 to 1, the hub's own speakers) and `output`
+(`hub` or `phone`: where the sound comes out).
+
+### Where it plays
+
+| The phone reaches the hub… | Listen | Remote |
+|---|---|---|
+| on your local network | the phone plays | the phone controls the hub's speakers |
+| away, direct link up | the phone plays | the phone controls the hub's speakers |
+| away, no direct path | the queue and the buttons work; nothing plays on the phone | the phone controls the hub's speakers |
+
+Away with no direct path the player's controls stay usable and `note` says why nothing plays. A hub
+with speakers of its own (it lists `remote`) can take over: a button with
+`{ "method": "player", "verb": "output", "value": "hub" }` starts it there, and `note` then reads
+"Playing on …". The hub never switches to its own speakers by itself. While the hub plays, the
+phone fetches nothing; `state`, `position` and the titles are the hub's.
+
+An item with a `url` (an https stream or file the hub lists) plays on the phone from that URL on
+every network, with no bytes from the hub. A live one (radio) plays through iOS's own streaming
+player and starts again at the live edge after a pause.
+
+A hub that does not answer (its audio server is not running) shows as `state` `error` after 10
+seconds, the controls say "music isn't answering. Check that the hub is running.", and the phone
+keeps asking every 10 seconds, so starting the hub is enough.
+
+### In the editor
+
+`...` › Audio player turns the block on or off and sets `hub`, `mode` (This phone or The hub's
+speakers) and the Wi-Fi and mobile-data `quality` (Best, Lossless, Smaller). `commands`,
+`nowPlaying` and a list of rendition ids are edited in the layout's JSON.
+
+```json
+{ "type": "label", "id": "why", "sync": [{ "method": "player", "key": "note" }] }
+{ "type": "button", "id": "there", "label": "Play on the hub",
+  "action": { "method": "player", "verb": "output", "value": "hub" } }
+{ "type": "slider", "id": "vol", "min": 0, "max": 1,
+  "action": { "method": "player", "verb": "volume", "value": "{{value}}" },
+  "sync": [{ "method": "player", "key": "volume" }] }
+```
 
 ## What the hub sends and answers
 
-Ordinary MeshSocket payloads with a `msg_type`, sealed like every hub message.
-
-**`audio_state`** (hub to app): broadcast on change only, and the reply to `hello`. The app
-ignores a `rev` older than the last one it applied.
+The messages (`audio_state`, `audio_read` and `audio_data`, `audio_live`, `audio_command`, the
+`queue` broadcast) are specified in carterkit's wire page (`hub-audio-wire.md` in its docs folder). In short: state and
+commands are small JSON and travel on any connection; audio bytes travel raw on the direct
+link's data channel or base64 on a local connection, in chunks of at most 131072 bytes (128 KiB);
+a hub refuses to send audio bytes through a relay, and the phone never asks it to.
 
 ```json
 { "msg_type": "audio_state", "rev": 12, "state": "playing", "position": 12.5, "at": 1731180000000,
-  "item": { "id": "t-123", "title": "…", "artist": "…", "album": "…", "duration": 245.3,
-            "artwork": { "url": "https://…" }, "gain": -6.2, "live": false,
+  "item": { "id": "t-123", "title": "…", "artist": "…", "album": "…", "duration": 245.3, "live": false,
+            "artwork": { "ref": "art-55", "bytes": 182044, "type": "image/jpeg",
+                         "thumb": { "ref": "art-55-thumb", "bytes": 9120, "type": "image/jpeg" } },
             "renditions": [
               { "id": "flac", "codec": "flac", "container": "flac", "lossless": true,
-                "sampleRate": 44100, "bitDepth": 16, "channels": 2, "bitrate": 910000, "bytes": 27917312 },
-              { "id": "aac", "codec": "aac", "container": "m4a", "lossless": false,
-                "sampleRate": 44100, "channels": 2, "bitrate": 256000, "bytes": 7851008 } ] },
-  "next": { },
-  "capabilities": ["play", "pause", "next", "previous", "seek", "like", "shuffle", "repeat", "listen", "remote"],
+                "sampleRate": 44100, "bitDepth": 16, "channels": 2, "bitrate": 910000, "bytes": 27917312 } ] },
+  "next": null,
+  "capabilities": ["play", "pause", "next", "previous", "seek", "like", "shuffle", "repeat", "listen", "remote", "volume"],
   "shuffle": false, "repeat": "off", "liked": null,
-  "queue": { "index": 3, "count": 12 }, "budget": 6 }
+  "queue": { "index": 3, "count": 12 }, "budget": 6,
+  "output": { "where": "phone", "available": true, "player": "mpv", "volume": 1.0 } }
 ```
 
-`artwork` is `{ "url": "https://…" }` or `{ "ref": "art-55", "bytes": 182044, "type": "image/jpeg" }`
-for art the hub serves itself. `budget` is the `audio_read`s a second each phone may send
-(default 6). In `listen` mode the phone's own playback leads; `state`, `position` and `at` are
-advisory. Several phones: the hub sees which phone sent each command and decides whether they
-share one queue (broadcast) or have their own (routed `audio_state`).
-
-**`audio_read`** (app to hub, request):
-
-```json
-{ "msg_type": "audio_read", "item": "t-123", "rendition": "flac", "offset": 0, "length": 65536 }
-{ "msg_type": "audio_read", "art": "art-55", "offset": 0, "length": 131072 }
-```
-
-Reply `{ "msg_type": "audio_data", "item": "t-123", "rendition": "flac", "offset": 0, "data": "<base64>", "total": 27917312, "eof": false }`.
-`length` is never above 131072 (128 KiB, the hard cap per chunk); a hub may return fewer bytes.
-Errors: `{ "msg_type": "audio_data", "error": "not_found" | "range" | "busy" }`; on `busy` the app backs off.
-
-**`audio_live`** (app to hub, request) for streams with no end:
-`{ "msg_type": "audio_live", "item": "radio", "rendition": "aac", "from": 1042, "max": 8 }`. The
-reply is `{ "chunks": [{ "seq": 1042, "data": "<base64>" }], "head": 1050, "chunkMs": 250 }`;
-`from: null` asks for the chunk nearest the live edge. Keep at least 10 s of recent chunks;
-one reply stays at or under 131072 bytes.
-
-**`audio_command`** (app to hub, no reply): `{ "msg_type": "audio_command", "verb": "next", "item": "t-123", "position": 12.5 }`.
-Verbs are the command slots plus `hello` (a request sent when the layout opens; reply
-`audio_state`), `advanced` (the phone moved on to `next` by itself) and `ended`.
+- The app ignores a `rev` older than the last one it applied. `item` and `next` are an item or `null`.
+- Every rendition must carry `id`, `codec` (`flac`, `alac`, `aac`, `mp3`, `opus` or `pcm`), `container`,
+  `lossless`, `sampleRate`, `channels` and `bitrate`; a state with a rendition missing one is ignored whole.
+- `artwork` is `{ "url": "https://…" }` (loads on any network) or `{ "ref", "bytes", "type" }` for art the
+  hub serves itself. Over a relay the only art the phone asks the hub for is the thumbnail (`artwork.thumb`,
+  at most 24 KiB); full-size art waits for a local connection or the direct link.
+- `budget` is the `audio_read`s a second each phone may send (default 6). On `busy` the app backs off.
+- Verbs in `audio_command` are the command slots plus `hello` (sent when the layout opens, with the
+  layout's `mode` and the `path` the phone has: `direct`, `local` or `relay`; the reply is `audio_state`),
+  `advanced` (the phone moved on to `next` by itself; it names the item it left) and `ended`.
+- Several phones: the hub sees which phone sent each command and decides whether they share one queue.
 
 ## Files that stream well
 
@@ -215,9 +251,13 @@ starting and seeking are slower.
 
 ## The smallest hub that works
 
-Answer `hello` with `audio_state`. Answer `audio_read` with the file's bytes at `offset`. On
-`next`, `previous` and `advanced`, update `item` and `next` and broadcast. About 40 lines in
-any language; the app does the buffering, retrying and pacing.
+With carterkit: `hub.audio("~/Music/album")`, and an `audio` block naming that hub in the layout.
+That is the whole hub: it serves the files, the queue and the art, and follows the rule that audio
+never crosses a relay. A runnable example: carterkit `examples/music_folder.py`.
+
+Writing your own hub: answer `hello` with `audio_state`. Answer `audio_read` with the file's bytes at
+`offset`. On `next`, `previous` and `advanced`, update `item` and `next` and broadcast. About 40
+lines in any language; the app does the buffering, retrying and pacing.
 
 ## Examples
 
@@ -254,7 +294,7 @@ The lock screen's like runs a layout action instead of the hub's own `like`.
 
 ### Best at home, smaller away
 
-Highest quality at home, ALAC then AAC on other Wi-Fi, lossy on cellular, even loudness.
+Highest quality at home, ALAC then AAC on other Wi-Fi, lossy on cellular (`normalize` is accepted and not applied yet).
 
 ```json
 { "hub": "music", "quality": { "local": "best", "wifi": ["alac", "aac"], "cellular": "lossy" },

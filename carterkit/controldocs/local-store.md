@@ -566,8 +566,11 @@ sees only `{op, collection}` of a local action, never the values written.
 ## What survives
 
 Records belong to the user, not the layout. Deleting or replacing a layout —
-including every studio re-push — never drops a table; a re-imported layout with the
-same `namespace` re-attaches to its rows. Changing a field's type in a pushed or
+including every studio re-push — never drops a table on its own; a re-imported layout
+with the same `namespace` re-attaches to its rows. The one exception is yours to make:
+when you delete a layout that has entries, the app offers **Delete layout and its data**
+beside **Delete layout**. A backup of every layout and entry is written once a day to
+Files › On My iPhone › CAR-TER › Backups (the last 7 are kept). Changing a field's type in a pushed or
 hand-edited layout is refused (the source shows a `failed` pipe) rather than silently
 converting data; in the app, **Edit type** converts the rows instead: it shows a dry
 run over the real entries ("38 of 42 entries convert…"), keeps a copy of the old field

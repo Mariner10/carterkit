@@ -6,12 +6,12 @@ icon: square.dashed.inset.filled
 category: models
 fields:
   - name: type
-    values: [button, toggle, slider, label, textInput, stepper, segmentedControl, colorPicker, image, gauge, sparkline, progressRing, map, picker, datePicker, graph, chat, list, statusLight, logConsole, divider, spacer, webView, joystick, qrCode, carousel, flipCard, accordion, cardList, camera, chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, sortboard, compass, pinboard, canvas, symbol, statTile, keyValue, { value: airplay, since: "2.0.1" }, { value: video, since: "2.0.1" }, { value: model3d, since: "2.0.1" }]
+    values: [button, toggle, slider, label, textInput, stepper, segmentedControl, colorPicker, image, gauge, sparkline, progressRing, map, picker, datePicker, graph, chat, list, statusLight, logConsole, divider, spacer, webView, joystick, qrCode, carousel, flipCard, accordion, cardList, camera, chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, sortboard, compass, pinboard, canvas, symbol, statTile, keyValue, { value: airplay, since: "2.0.1" }, { value: video, since: "2.0.1" }, { value: model3d, since: "2.0.1" }, { value: touchpad, since: "2.0.1" }]
     type: enum
     description: Control type (required); decides which per-type fields apply
     summary: What kind of control this is
     does: Decides which control is drawn and which other fields apply to it.
-    valueHelp: {"button": "a tap target that fires its action", "toggle": "an on/off switch", "slider": "drag to pick a number in a range", "label": "text, optionally live", "textInput": "a field to type text into", "stepper": "plus and minus buttons for a number", "segmentedControl": "a row of choices where one is selected", "colorPicker": "pick a color", "image": "a picture from a link or symbol", "gauge": "a number on a dial", "sparkline": "a small trend line", "progressRing": "progress as a ring or bar", "map": "a map with pins", "picker": "choose one option from a list", "datePicker": "pick a date or time", "graph": "nodes and links", "chat": "a message thread", "list": "rows of data", "statusLight": "a colored status dot", "logConsole": "a scrolling log of lines", "divider": "a thin separating line", "spacer": "empty space", "webView": "an embedded web page", "joystick": "a thumb-steered stick that sends direction", "qrCode": "a QR code showing text", "carousel": "swipeable pages of controls", "flipCard": "two sides that flip on tap", "accordion": "headings that open and close", "cardList": "a stack of cards", "camera": "scans barcodes and QR codes", "chart": "line, bar and area charts", "pieChart": "parts of a whole", "heatmap": "colored cells showing amounts", "radar": "several scores on one shape", "boxPlot": "spread of values per group", "gantt": "tasks laid out over time", "sankey": "amounts flowing between nodes", "treemap": "sizes compared as blocks", "chord": "how things connect to each other", "sortboard": "drag cards between columns", "compass": "a ring turned to pick an action", "pinboard": "pins placed on a picture", "canvas": "items placed anywhere on a surface", "symbol": "an icon that can animate", "statTile": "a big number with its change and trend", "keyValue": "labeled readings from one object", "airplay": "picks where the sound plays", "video": "a live camera from your hub", "model3d": "a 3D model turned by live data"}
+    valueHelp: {"button": "a tap target that fires its action", "toggle": "an on/off switch", "slider": "drag to pick a number in a range", "label": "text, optionally live", "textInput": "a field to type text into", "stepper": "plus and minus buttons for a number", "segmentedControl": "a row of choices where one is selected", "colorPicker": "pick a color", "image": "a picture from a link or symbol", "gauge": "a number on a dial", "sparkline": "a small trend line", "progressRing": "progress as a ring or bar", "map": "a map with pins", "picker": "choose one option from a list", "datePicker": "pick a date or time", "graph": "nodes and links", "chat": "a message thread", "list": "rows of data", "statusLight": "a colored status dot", "logConsole": "a scrolling log of lines", "divider": "a thin separating line", "spacer": "empty space", "webView": "an embedded web page", "joystick": "a thumb-steered stick that sends direction", "qrCode": "a QR code showing text", "carousel": "swipeable pages of controls", "flipCard": "two sides that flip on tap", "accordion": "headings that open and close", "cardList": "a stack of cards", "camera": "scans barcodes and QR codes", "chart": "line, bar and area charts", "pieChart": "parts of a whole", "heatmap": "colored cells showing amounts", "radar": "several scores on one shape", "boxPlot": "spread of values per group", "gantt": "tasks laid out over time", "sankey": "amounts flowing between nodes", "treemap": "sizes compared as blocks", "chord": "how things connect to each other", "sortboard": "drag cards between columns", "compass": "a ring turned to pick an action", "pinboard": "pins placed on a picture", "canvas": "items placed anywhere on a surface", "symbol": "an icon that can animate", "statTile": "a big number with its change and trend", "keyValue": "labeled readings from one object", "airplay": "picks where the sound plays", "video": "a live camera from your hub", "model3d": "a 3D model turned by live data", "touchpad": "a touch surface that sends your gestures"}
   - name: id
     type: string
     description: Unique identifier among the layout's controls and groups (required); used for value storage, sync targeting and visibility references
@@ -132,6 +132,12 @@ fields:
     type: object
     since: "2.0.1"
     description: Config object for the matching control type; its keys are the model3dConfig group fields in that control's doc
+    summary: The extra settings for this control
+    does: Holds this control type's own settings; it only affects a control of the matching type.
+  - name: touchpadConfig
+    type: object
+    since: "2.0.1"
+    description: Config object for the matching control type; its keys are the touchpadConfig group fields in that control's doc
     summary: The extra settings for this control
     does: Holds this control type's own settings; it only affects a control of the matching type.
   - name: compassConfig
@@ -285,7 +291,7 @@ Every control — regardless of type — shares the same base fields. A control 
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `type` | string | Control type. One of: `button`, `toggle`, `slider`, `stepper`, `segmentedControl`, `picker`, `datePicker`, `textInput`, `colorPicker`, `label`, `image`, `gauge`, `sparkline`, `progressRing`, `map`, `graph`, `chart`, `pieChart`, `heatmap`, `radar`, `boxPlot`, `gantt`, `sankey`, `treemap`, `chord`, `chat`, `list`, `statusLight`, `logConsole`, `divider`, `spacer`, `webView`, `joystick`, `qrCode`, `camera`, `airplay`, `video` |
+| `type` | string | Control type. One of: `button`, `toggle`, `slider`, `label`, `textInput`, `stepper`, `segmentedControl`, `colorPicker`, `image`, `gauge`, `sparkline`, `progressRing`, `map`, `picker`, `datePicker`, `graph`, `chat`, `list`, `statusLight`, `logConsole`, `divider`, `spacer`, `webView`, `joystick`, `qrCode`, `carousel`, `flipCard`, `accordion`, `cardList`, `camera`, `chart`, `pieChart`, `heatmap`, `radar`, `boxPlot`, `gantt`, `sankey`, `treemap`, `chord`, `sortboard`, `compass`, `pinboard`, `canvas`, `symbol`, `statTile`, `keyValue`, `airplay`, `video`, `model3d`, `touchpad` |
 | `id` | string | Unique identifier. Used for value storage, sync targeting, and visibility references. Any non-empty string unique among the layout's controls and groups; see [[layout-config#Identity]] |
 | `position` | [row, col] | Zero-indexed grid cell placement |
 
@@ -391,7 +397,7 @@ would deliver:
 | sparkline | a number (a flat line at that value until data arrives), or an **array of numbers** that seeds the series (`[41, 40, 39]`; trimmed to `sparklinePoints`; the readout shows the last point) |
 | list | an **array of row objects**, the rows shown until the first sync |
 | logConsole | an **array of lines** (strings or `{text, level}` objects) |
-| chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, graph, cardList, sortboard, pinboard, canvas, map, model3d | the control's dataset, as JSON (`{"series": […]}`) or as that JSON encoded in a string |
+| chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, graph, cardList, sortboard, pinboard, canvas, map, model3d, touchpad | the control's dataset, as JSON (`{"series": […]}`) or as that JSON encoded in a string |
 | keyValue | the table: an object (`{"cpu": 41, "temp": 52.5}`) or an array of `{key, value}` pairs, as its sync delivers |
 
 **Which form to write.** A seed or dataset loads in two forms: a string holding the JSON
@@ -514,7 +520,7 @@ for word (`shows`). A check finds every `shows` in the app's code, so a renamed 
 states:
   - state: denied
     by: {"phase": "denied"}
-    says: The app may not use the camera, so the control says so and points to Settings.
+    says: The app may not use the camera, so the control says so with an Open Settings button; where Screen Time or a profile forbids the camera it says Camera access is restricted on this device, with no button.
     shows: Camera access is off. Enable it in Settings to scan.
   - state: noModel
     by: {"set": {"model": ""}}

@@ -550,9 +550,9 @@ def test_bad_requires_shapes_are_reported_not_raised():
 def test_bundled_catalog_has_no_newer_controls_yet():
     # Every control in the vendored docs shipped in 1.2.4 (carter-0gj.27): no `since`,
     # except the hub-audio AirPlay control (CAR-TER aif-6e55l.21), the direct-link
-    # video control (CAR-TER aif-iaght.8) and the 3D model control (CAR-TER aif-aialq),
-    # all since: next.
-    assert sorted(t for t, spec in CAT.items() if spec.get("since")) == ["airplay", "model3d", "video"]
+    # video control (CAR-TER aif-iaght.8), the 3D model control (CAR-TER aif-aialq) and the
+    # touch pad (CAR-TER aif-av2xy.2).
+    assert sorted(t for t, spec in CAT.items() if spec.get("since")) == ["airplay", "model3d", "touchpad", "video"]
 
 
 # carter-5q1y — contract reservations: asset://, data:image soft budget, name@N features.

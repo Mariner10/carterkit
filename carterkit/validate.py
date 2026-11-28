@@ -1029,7 +1029,7 @@ def _hosted_too_deep(node, depth):
 #: which gained keyValue (aif-2hguq.6) and model3d; tests/test_default_value.py checks control-def.md's seed table.
 _JSON_DOCUMENT_TYPES = {"chart", "pieChart", "heatmap", "radar", "boxPlot", "gantt", "sankey",
                         "treemap", "chord", "sortboard", "pinboard", "canvas", "map", "graph",
-                        "cardList", "model3d", "keyValue"}
+                        "cardList", "model3d", "keyValue", "touchpad"}
 
 
 def _validate_default_value(dv, ctype, spot, findings):

@@ -203,6 +203,7 @@ Inherits all [[shared-properties]]. Key fields:
 ## Examples
 
 ### Application log viewer
+Log lines from your hub scroll in with their times: red for errors, orange for warnings, green for info and gray for debug.
 ```json
 {
   "type": "logConsole",

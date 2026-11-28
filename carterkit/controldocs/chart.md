@@ -698,6 +698,7 @@ not asked for again.
 ## Examples
 
 ### Live multi-series telemetry
+A shaded CPU area and a GPU line share one chart with a legend; each new reading from your hub adds a point, keeping the last 60.
 ```json
 {
   "type": "chart",
@@ -712,6 +713,7 @@ not asked for again.
 ```
 
 ### Tappable bar chart (voting panel)
+Three bars for Pizza, Sushi and Tacos show the votes, and tapping a bar sends that choice to your hub.
 ```json
 {
   "type": "chart",
@@ -730,6 +732,7 @@ not asked for again.
 ```
 
 ### Static horizontal bars
+Three bars lying flat for System, Media and Docs show how much storage each uses, with the numbers written on them.
 ```json
 {
   "type": "chart",

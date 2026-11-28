@@ -276,6 +276,7 @@ children:
 ## Examples
 
 ### Storage map with drill-down
+Blocks sized by how much disk each folder uses, labeled with their sizes; tapping one zooms into what it holds.
 ```json
 {
   "type": "treemap",
@@ -290,6 +291,7 @@ children:
 ```
 
 ### Flat category picker (no drill)
+Blocks for Rent, Food, Fun and Save are sized by amount, and tapping one sends that category to your hub.
 ```json
 {
   "type": "treemap",

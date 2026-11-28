@@ -186,6 +186,10 @@ the last-toggled index.
 | `stepInterval` | number | `0.12` | Seconds per intermediate step |
 | `chevronRotation` | number | `90` | Chevron rotation° when expanded |
 
+For VoiceOver each section title is a heading and a button that says "Expanded" or "Collapsed"; the controls of an open section follow it, each its own element.
+
+With Reduce Motion on, a section opens and closes at once: no expand, no cascade through the sections between.
+
 ## Examples
 
 ### Single-open settings, synced

@@ -128,9 +128,10 @@ shape it with `valueLabel`: `"valueLabel": "{{value}} lx"`.
 
 Presses work with the app closed: the control posts straight to the relay
 (`POST /mesh/broadcast`) with the layout's own credential, exactly the frame the
-in-app control would send. Offline presses queue for 24 hours. The rendered state
-flips only once the relay confirms the frame was published; a press that reached
-nothing is rolled back and reported. `live.controls.refresh` (`push` on iOS 18, or
+in-app control would send. A press made offline waits: one that does something
+(it carries an event) for 2 minutes, so it can never fire hours late; any other for
+up to 24 hours. The control shows the pressed state at once and keeps it while the
+press waits; a press that reached nothing is rolled back and reported. `live.controls.refresh` (`push` on iOS 18, or
 `app`) sets how the displayed value is refreshed; see [[live-activity]].
 
 ## Constraints

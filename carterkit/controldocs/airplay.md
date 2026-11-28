@@ -16,6 +16,14 @@ io:
   - emits: none
   - receives: none
 fields:
+  - name: label
+    since: "2.0.1"
+    depth: hold
+    title: Spoken name
+    type: string
+    description: "What VoiceOver calls the picker (unset = AirPlay); the icon shows no text"
+    summary: The name VoiceOver reads
+    does: Gives the picker the name VoiceOver reads, followed by where the sound goes now.
   - name: tint
     since: "2.0.1"
     edit: color
@@ -56,7 +64,7 @@ colorSlots:
 The `airplay` control is Apple's route picker, themed with the layout's colors and nothing
 else. Tap it and the system AirPlay sheet opens: HomePods, Apple TV, speakers, several rooms
 at once. It has no action and no data of its own; pair it with the [[audio]] block, whose
-`route` and `airplay` player readings show where the sound is going.
+`route` and `airplay` player readings show where the sound is going. AirPlay sends what the phone is playing, so it needs the phone to be playing: on a network where the phone cannot reach the hub's audio (see [[audio]]), there is nothing to send. VoiceOver reads the control's `label` (else "AirPlay") and, as its value, where the sound goes now.
 
 ## Type
 `"airplay"`

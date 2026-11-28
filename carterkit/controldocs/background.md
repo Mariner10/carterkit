@@ -55,8 +55,8 @@ eventTypes:
   - { type: sensors.barometer, since: "2.0.1" }
   - { type: sensors.heading, since: "2.0.1" }
   - { type: sensors.device, since: "2.0.1" }
-  - { type: hub.push, since: "2.0.1" }
-  - { type: refresh, since: "2.0.1" }
+  - { type: hub.push, since: "2.0.1", deprecated: "2.0.1" }
+  - { type: refresh, since: "2.0.1", deprecated: "2.0.1" }
 ---
 
 A layout asks for background work in a top-level `background` block. It replaces
@@ -87,13 +87,10 @@ lightest mode that satisfies every registration, and fans readings out to each l
 | `location.continuous` | live updates + background activity session | keeper | no | **yes** | While Using or Always |
 | `audio.playback` | audio background mode | keeper | no | no | none |
 | `sensors.motion`, `.barometer`, `.heading`, `.device` | CoreMotion, altimeter, heading, device | passenger | no | no (heading needs location) | per sensor |
-| `hub.push` | silent push | wake | not after force-quit | no | Notifications |
-| `refresh` | background app refresh | wake | yes, when iOS chooses | no | Background App Refresh |
 
 - **wake:** iOS wakes or relaunches the app for seconds; it collects, delivers, sleeps.
 - **keeper:** keeps the app running while active.
 - **passenger:** runs only while a keeper is active, or in the foreground.
-- The microphone sensor is excluded while `audio.playback` runs.
 
 ## Examples
 
@@ -127,7 +124,16 @@ Keep visits in a local-store collection only, with nothing sent to a hub:
 
 ## Notes
 
-- The microphone sensor does not run while `audio.playback` runs.
+- `interval` is held to 1–3600 seconds; without one a sensor reads every 30 seconds.
+- `keepAlive` applies to `audio.playback` and the `sensors.*` types; on any other type it is ignored.
+- A place that two layouts both list counts once toward the 20. A registration that would pass
+  20 is refused whole, with the reason shown on its row; the others keep running.
+
+## Not shipped
+
+- `hub.push` (silent push from the hub) and `refresh` (background app refresh): a layout that
+  names them still loads, but the app does not ask about them and runs nothing for them.
+- Keeping the microphone sensor off while `audio.playback` runs: not enforced.
 - Low Power Mode slows passengers; a serious thermal state stops them.
 - Readings wait on this iPhone until the hub can be reached.
 - See [[sensors]] and [[publishers]] for on-screen and streaming sensor use.

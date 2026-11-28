@@ -41,7 +41,7 @@ keys:
   - { sensor: audio, name: Sound level, valueType: number }
   - { sensor: audio.level, name: Sound level (explicit), valueType: number }
   - { sensor: audio.dbfs, name: Loudness, valueType: measurement, unit: dBFS }
-  - { sensor: audio.peak, name: Peak loudness, valueType: measurement, unit: dBFS }
+  - { sensor: audio.peak, name: Peak level, valueType: number }
   - { sensor: location, name: Speed, valueType: measurement, unit: kilometersPerHour }
   - { sensor: location.speedKmh, name: Speed (km/h), valueType: measurement, unit: kilometersPerHour }
   - { sensor: location.speedMph, name: Speed (mph), valueType: measurement, unit: milesPerHour }
@@ -56,7 +56,8 @@ keys:
 
 Bind controls to this device's own hardware — compass, motion, barometer, vitals,
 sound level, location — with no server and no network. A `sync` entry with
-`method: "sensor"` feeds the control live readings the moment the layout opens.
+`method: "sensor"` feeds the control live readings once the layout opens (a sensor that needs a
+permission you have not answered yet waits until its page is on screen, then asks).
 
 ## Definition
 
@@ -119,13 +120,20 @@ against it, so a key added in code without a row here fails the tests.
 - `heading`, `motion`, and `device` need no permission.
 - `barometer` asks for Motion & Fitness; `audio` for the microphone; `location`
   for While-Using access. iOS prompts once, on first use.
+- A refused permission shows on the bound control: "Location is off — Open Settings",
+  "Microphone is off", or "Motion is off" for the barometer. The compass needs no
+  permission, but if iOS stops it because Location is refused it shows "Location is off" too.
+  A device without the hardware says so ("This device has no barometer."), and a barometer
+  that stops answering says "The barometer isn't answering right now."
 - Hardware runs while a bound layout is on screen. When the app goes to the
   background, a sensor keeps running only if the layout registered it in a
   [[background]] block (`sensors.motion`, `.barometer`, `.heading`, `.device`)
   and the user allowed it, and then only while a keeper (such as
   `audio.playback` or `location.continuous`) is active. Otherwise every
   pipeline stops when the app is backgrounded.
-- `audio` measures loudness only. Samples never leave the audio tap.
+- `audio` measures loudness only. Samples never leave the audio tap. While the phone plays hub
+  audio (see [[audio]]) the meter rests and says so, and starts again when the music stops:
+  recording at the same time would lower the sound quality on AirPods and stop AirPlay.
 
 ## Notes
 

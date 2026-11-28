@@ -422,7 +422,7 @@ Demonstrates `sparklinePoints: 120`, `lineWidth: 4`, `tint`, `glowRadius: 10` an
 ```
 
 ### Motion and bare card
-Demonstrates `animation: "bouncy"` (the number overshoots as it rolls) and `hideBackground: true` (no card or zone tint, so the number floats).
+Demonstrates `animation: "bouncy"` and `hideBackground: true`: the number overshoots as it rolls, and floats with no card or zone tint behind it.
 ```json
 { "type": "statTile", "id": "floaty", "position": [0, 0], "span": [3, 2], "label": "Score", "animation": "bouncy", "hideBackground": true }
 ```

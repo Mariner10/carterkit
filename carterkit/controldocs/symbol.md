@@ -492,6 +492,7 @@ once, or read it off the SF Symbols app in Palette rendering.
 ## Examples
 
 ### Moving rain — custom particles
+Blue drops fall at a slant from a gray cloud for as long as the value is on.
 ```json
 {
   "type": "symbol", "id": "rain", "position": [0, 0], "span": [2, 2],
@@ -505,6 +506,7 @@ once, or read it off the SF Symbols app in Palette rendering.
 ```
 
 ### Drifting snow — custom particles
+A pale blue snow cloud lets its flakes drift almost straight down, without stopping.
 ```json
 {
   "type": "symbol", "id": "snow", "position": [0, 2], "span": [2, 2],
@@ -514,6 +516,7 @@ once, or read it off the SF Symbols app in Palette rendering.
 ```
 
 ### Sparkling favourite — custom particles
+A gold star throws off gold sparkles, and bounces when you tap it.
 ```json
 {
   "type": "symbol", "id": "sparkle", "position": [2, 0], "span": [2, 2],
@@ -523,6 +526,7 @@ once, or read it off the SF Symbols app in Palette rendering.
 ```
 
 ### Fan — blades on their hub
+A gray desk fan turns its blades clockwise around the middle, a little faster than normal.
 ```json
 {
   "type": "symbol",
@@ -537,6 +541,7 @@ once, or read it off the SF Symbols app in Palette rendering.
 ```
 
 ### Rain — cycling layer opacity
+The layers of a many-colored rain cloud fade in and out in turn, the resting ones staying faintly visible.
 ```json
 {
   "type": "symbol",
@@ -560,6 +565,7 @@ cycle. Use `hideInactiveLayers` to hide them instead. The exact layers depend on
 Apple's symbol annotations. This is not travelling rain.
 
 ### Workout figure — native wiggle
+A green workout figure wiggles only while your hub reports that a workout is on.
 ```json
 {
   "type": "symbol",
@@ -580,6 +586,7 @@ It is not a workout movement or running cycle. `activeWhen` ties the effect to
 the synced state — it runs while the workout is on.
 
 ### Storm with a server-fired strike
+A many-colored storm cloud cycles through its layers, and each lightning alert from your hub makes it bounce once.
 ```json
 {
   "type": "symbol",
@@ -601,6 +608,7 @@ the synced state — it runs while the workout is on.
 ```
 
 ### Signal strength — a number fills the bars
+A green Wi-Fi symbol fills its bars with the signal strength your hub reports, from empty at 0 to full at 100.
 ```json
 {
   "type": "symbol",
@@ -617,6 +625,7 @@ the synced state — it runs while the workout is on.
 ```
 
 ### Alert that wiggles only while armed
+An orange warning triangle wiggles in short bursts, and only while your hub reports the alarm as armed.
 ```json
 {
   "type": "symbol",
@@ -633,6 +642,7 @@ the synced state — it runs while the workout is on.
 ```
 
 ### Tap to like
+A pink heart with no card behind it bounces when tapped, and each tap sends a like to your hub.
 ```json
 {
   "type": "symbol",

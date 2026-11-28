@@ -329,6 +329,7 @@ Shorthand: `{"axes": […], "values": […]}` renders one anonymous series.
 ## Examples
 
 ### Fleet comparison (two overlaid profiles)
+Two rovers' profiles are drawn as curved shapes over each other with a legend, redrawn whenever your hub sends new numbers.
 ```json
 {
   "type": "radar",
@@ -342,6 +343,7 @@ Shorthand: `{"axes": […], "values": […]}` renders one anonymous series.
 ```
 
 ### Multi-parameter tuner (editable EQ)
+Five sound bands from bass to treble form one shape with its values; drag a corner and the whole set is sent to your hub.
 ```json
 {
   "type": "radar",

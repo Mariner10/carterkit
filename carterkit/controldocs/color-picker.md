@@ -159,6 +159,8 @@ Inherits all [[shared-properties]]. Key fields:
 
 ### Room light color
 
+A color swatch starts on warm amber, and each color you pick is sent to the living room light.
+
 ```json
 {
   "type": "colorPicker",

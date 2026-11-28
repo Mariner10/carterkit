@@ -90,6 +90,7 @@ class ScopeControls:
         enabled: Any = None,
         pulse: Any = None,
         fallback: Any = None,
+        label: _Str | None = None,
         tint: _Str | None = None,
         activeTint: _Str | None = None,
         **props: Any,
@@ -98,13 +99,14 @@ class ScopeControls:
         (catalog type `airplay`)
 
         Fields:
+            label (string): What VoiceOver calls the picker (unset = AirPlay); the icon shows no text. Does: Gives the picker the name VoiceOver reads, followed by where the sound goes now.
             tint (color): Icon color (unset = the theme's text color). Does: Colors the AirPlay icon while the sound plays on this phone; if unset it is the theme's text color.
             activeTint (color): Icon color while playing to an AirPlay device (unset = the theme's accent color). Does: Colors the AirPlay icon while the sound is going to an AirPlay device; if unset it is the theme's accent color.
 
         Example:
             ui.airplay('route', position=[5, 3])
         """
-        return self._ctl("airplay", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, tint=tint, activeTint=activeTint), props)
+        return self._ctl("airplay", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, tint=tint, activeTint=activeTint), props)
 
     def box_plot(
         self, id: str | None = None, *,
@@ -2250,7 +2252,7 @@ class ScopeControls:
         label: _Str | None = None,
         defaultValue: _Num | None = None,
         tint: _Str | None = None,
-        style: Literal['default', 'scrubber', 'radial'] | None = None,
+        style: Literal['default', 'scrubber', 'radial', 'wheel'] | None = None,
         formatValue: _Str | None = None,
         minIcon: _Str | None = None,
         maxIcon: _Str | None = None,
@@ -2262,6 +2264,19 @@ class ScopeControls:
         orientation: Literal['horizontal', 'vertical'] | None = None,
         track: Literal['shown', 'hidden'] | None = None,
         valueLabel: Literal['above', 'below', 'none'] | None = None,
+        wheelClick: Literal['none', 'soft', 'firm'] | None = None,
+        wheelMagnet: _Num | None = None,
+        wheelWeight: _Num | None = None,
+        wheelEnds: Literal['stop', 'soft', 'wrap'] | None = None,
+        wheelFace: Literal['ridges', 'numbers', 'both'] | None = None,
+        wheelTravel: _Num | None = None,
+        wheelFinish: Literal['ribbed', 'knurled', 'glass'] | None = None,
+        wheelNumberStyle: Literal['printed', 'engraved', 'lit'] | None = None,
+        wheelIndex: Literal['notch', 'line', 'window'] | None = None,
+        wheelWidth: _Num | None = None,
+        wheelSpacing: _Num | None = None,
+        wheelFine: _Bool | None = None,
+        wheelFineStep: _Num | None = None,
         confirm: _Bool | None = None,
         **props: Any,
     ) -> "Control":
@@ -2274,11 +2289,11 @@ class ScopeControls:
             max (number, default 100): Maximum value. Does: Sets the value at the right end (or arc end) of the slider, in the slider's own units.
             step (number, default 1): Detent spacing measured from min; zero or negative allows continuous values. Does: Makes the handle snap to values spaced this far apart from the lowest value; 0 or less slides smoothly.
             continuous (bool, default true): Send actions while dragging; false previews locally and sends once on release. Does: On, the new value is sent throughout the drag; off, it is sent once when you lift your finger.
-            hideValue (bool, default false): Hide numeric readouts in every slider style; keep the label and interaction. Does: Removes the number readout from the header and the radial center; the title and dragging still work.
+            hideValue (bool, default false): Hide the value readout in every slider style; keep the label and interaction (a wheel keeps the numbers printed on its face, which wheelFace sets). Does: Removes the number readout from the header and the radial center; the title and dragging still work.
             label (string): Header label. Does: Writes this text in the header above the slider.
             defaultValue (number): Initial value. Does: Places the handle at this value (within lowest to highest) when the layout first appears.
             tint (color, default #667eea): Track fill color. Does: Colors the filled portion of the track or arc with this color.
-            style (enum, default default): Display style. Does: Switches between a bar with a big handle, a thin seek bar, or a circular arc. Values: default = a bar with a round handle and optional end symbols, scrubber = a thin progress line with a small draggable dot, radial = a circular arc you drag around.
+            style (enum, default default): Display style. Does: Switches between a bar with a big handle, a thin seek bar, a circular arc, or a ridged thumbwheel you roll. Values: default = a bar with a round handle and optional end symbols, scrubber = a thin progress line with a small draggable dot, radial = a circular arc you drag around, wheel = a ridged thumbwheel seen from its edge; drag to roll it, flick to spin it.
             formatValue (string, default decimal): Value display format: one of the values below, or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Changes how the readout is written, such as 72, 3:45 or 80%, or hides it. Values: decimal = a plain number like 72 or 3.5, time = minutes and seconds like 3:45, from a total in seconds, percent = a whole percentage like 80%, none = no number shown.
             minIcon (string): SF Symbol at minimum end. Does: Shows this SF Symbol at the left end of the bar (default look only).
             maxIcon (string): SF Symbol at maximum end. Does: Shows this SF Symbol at the right end of the bar (default look only).
@@ -2290,12 +2305,25 @@ class ScopeControls:
             orientation (enum, default horizontal): Slide left to right, or bottom to top for EQ-style strips. Does: Stands the slider upright so you drag up and down, with the top as the highest value; the touch target stays at least 44 points wide. Values: horizontal = lies flat; drag left and right, vertical = stands upright; drag up and down, top is the highest value.
             track (enum, default shown): Show or hide the drawn track on a vertical slider; the handle stays. Does: Hides the drawn track and fill of an upright slider so only the handle shows; dragging works the same. Values: shown = the track and its fill are drawn, hidden = only the handle is drawn.
             valueLabel (enum, default above): Where an upright slider writes its number. Does: Puts the number above or below an upright slider, or leaves it off. Values: above = the number sits over the slider, below = the number sits under the slider, none = no number is shown.
+            wheelClick (enum, default soft): The tick felt at each step of a wheel; none also silences the bump at its ends. Does: Plays a tick in your hand at every step as the wheel turns, a little stronger the faster it spins, and a bump at each end; none is silent. Values: none = no ticks and no end bump, soft = a light tick at each step, firm = a sharp, mechanical click at each step.
+            wheelMagnet (number, default 0.5): How strongly a stepped wheel pulls into the nearest step, from 0 to 1. Does: Sets how much a slow drag sticks at each step and how quickly the wheel snaps onto one when you let go; 0 only eases onto the step at the end.
+            wheelWeight (number, default 0.5): How long a flicked wheel keeps turning, from 0 (stops dead) to 1 (a long spin). Does: Sets how long the wheel coasts after a flick; 0 stops the moment you lift your finger.
+            wheelEnds (enum, default stop): What a wheel does at its lowest and highest value. Does: Stops the wheel dead with one bump, lets it stretch a little and spring back, or lets it turn endlessly so the highest value meets the lowest. Values: stop = a hard stop with one firm bump, soft = stretches past the end, then springs back, wrap = endless; turning past the highest value comes round to the lowest.
+            wheelFace (enum, default both): What is on the wheel's surface. Does: Covers the wheel in ridges, prints its values on a plain drum that rolls toward you, or prints the values on the ridged surface itself. Values: ridges = a ridged wheel with no numbers, numbers = a plain drum of values that grow as they reach the middle and fade as they turn away, both = the values printed on the ridged wheel, rolling with it.
+            wheelTravel (number): Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel). Does: Sets how many points of dragging take a smooth wheel from its lowest to its highest value, from 60 to 4000; on a stepped wheel set the line spacing instead.
+            wheelFinish (enum, default ribbed): The surface of a wheel. Does: Gives the wheel straight ribs, a cross-cut diamond knurl, or a smooth glass bar with hairline marks and a glowing step. Values: ribbed = straight ribs across the wheel, knurled = a cross-cut diamond grip, glass = a smooth glass bar with hairline marks; the current step glows.
+            wheelNumberStyle (enum, default printed): How the numbers on a wheel are made. Does: Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing. Values: printed = flat, high-contrast paint in the text color, engraved = cut into the surface, dark on a pale wheel and pale on a dark one, lit = glowing in the fill color, brightest at the mark.
+            wheelIndex (enum, default notch): The mark a wheel's value is read at. Does: Marks the middle of the wheel, where its value is read, with a notch on each side, a line across it, or a framed window. Values: notch = a small notch either side of the wheel, line = a thin line in from both rims, broken around the number, window = a framed window that shows the value.
+            wheelWidth (number): How wide the wheel is across its travel, from 24 to 120 points; left out, it takes what the cell allows, up to 72. Does: Sets the wheel's width across its travel from 24 to 120 points, never wider than its cell.
+            wheelSpacing (number): Points between adjacent steps of a wheel at its middle, from 4 to 80; times the number of steps, this is how far you drag to cross the range. Does: Sets the distance between the wheel's lines from 4 to 80 points: wider means fewer lines on screen and more finger travel for each step.
+            wheelFine (bool, default true): Sliding the finger sideways off a wheel while dragging zooms in for fine dialing. Does: On, sliding your finger away from the wheel's side while you drag spreads its lines and makes it turn up to five times more slowly; off, the wheel turns the same wherever your finger is.
+            wheelFineStep (number): A smaller step that appears between the wheel's steps while fine dialing; it must divide step a whole number of times (2 to 100). Does: Adds finer steps of this size between the wheel's steps, reachable only while fine dialing; the wheel then rests on them and sends their values.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after you set a value.
 
         Example:
             ui.slider('seek', position=[0, 0], label='Playback', min=0, max=300, step=1, style='scrubber', formatValue='time', continuous=False)
         """
-        return self._ctl("slider", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, confirm=confirm), props)
+        return self._ctl("slider", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, wheelClick=wheelClick, wheelMagnet=wheelMagnet, wheelWeight=wheelWeight, wheelEnds=wheelEnds, wheelFace=wheelFace, wheelTravel=wheelTravel, wheelFinish=wheelFinish, wheelNumberStyle=wheelNumberStyle, wheelIndex=wheelIndex, wheelWidth=wheelWidth, wheelSpacing=wheelSpacing, wheelFine=wheelFine, wheelFineStep=wheelFineStep, confirm=confirm), props)
 
     def sortboard(
         self, id: str | None = None, *,
@@ -2828,6 +2856,85 @@ class ScopeControls:
         """
         return self._ctl("toggle", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, animation=animation, label=label, icon=icon, style=style, defaultValue=defaultValue, onIcon=onIcon, offIcon=offIcon, tint=tint, hideBackground=hideBackground, haptic=haptic, trackLength=trackLength, trackCurvature=trackCurvature, trackRadius=trackRadius, knobRadius=knobRadius, confirm=confirm, hideLabel=hideLabel), props)
 
+    def touchpad(
+        self, id: str | None = None, *,
+        position: Sequence[int] | None = None,
+        span: Sequence[int] | None = None,
+        listen: str | Sequence[str] | None = None,
+        when: Any = None,
+        event: str = "broadcast",
+        send: str | None = None,
+        request: bool = False,
+        payload: Any = None,
+        sensor: str | Sequence[str] | None = None,
+        sync: Sequence[dict[str, Any]] | None = None,
+        action: Any = None,
+        visible: Any = None,
+        enabled: Any = None,
+        pulse: Any = None,
+        fallback: Any = None,
+        label: _Str | None = None,
+        mode: Literal['remote', 'pointer', 'scrub'] | None = None,
+        gestures: _Arr | None = None,
+        sensitivity: _Num | None = None,
+        stepDistance: _Num | None = None,
+        repeatDelay: _Num | None = None,
+        repeatRate: _Num | None = None,
+        longPressTime: _Num | None = None,
+        doubleTapTime: _Num | None = None,
+        edgeSize: _Num | None = None,
+        invertScroll: _Bool | None = None,
+        sendRate: _Num | None = None,
+        zones: _Arr | None = None,
+        events: _Obj | None = None,
+        showTrail: _Bool | None = None,
+        showHints: _Bool | None = None,
+        glowColor: _Str | None = None,
+        glowStrength: _Num | None = None,
+        haptics: Literal['off', 'light', 'full'] | None = None,
+        tint: _Str | None = None,
+        controlHeight: _Num | None = None,
+        hideLabel: _Bool | None = None,
+        hideBackground: _Bool | None = None,
+        defaultValue: _Obj | None = None,
+        touchpadConfig: _Obj | None = None,
+        **props: Any,
+    ) -> "Control":
+        """Touch pad: A touch surface that sends your gestures
+        (catalog type `touchpad`)
+
+        Fields:
+            label (string): A name at the top of the pad, until the hub sends a title. Does: Shows this text at the top of the pad in the label font size; a title from the hub takes its place.
+            mode (enum, default remote): What one finger's drag means: remote (swipe steps), pointer (a move stream) or scrub (left-right steps). Does: Chooses whether a drag sends swipe steps like a TV remote, a stream of movement for a cursor, or left-right steps for scrubbing. Values: remote = a drag sends one swipe per step distance, a hold after a swipe repeats it faster and faster, a quick short drag is a flick, pointer = a drag sends move events with the travel and speed, then moveEnd with the velocity; a long press that then moves sends drag events, for carrying something, scrub = left-right travel sends signed scrub steps; sliding the finger up or down away from the line makes it finer.
+            gestures (array, default [tap, doubleTap, longPress, swipe, flick, edgeTap, twoFingerTap, scroll]): Which gestures the pad recognises; one that is off costs no delay. Does: Turns each gesture on or off; with double tap off a tap sends at once, and with every two-finger gesture off a second finger is ignored. Values: tap = a touch and lift, doubleTap = two quick taps; a single tap then waits a moment to see if a second comes, longPress = a still finger held down, with an end event on lift, swipe = remote mode's drag steps and their hold-to-repeat, flick = a quick short drag in remote mode, edgeTap = a tap in the band along an edge, like a hidden direction pad, twoFingerTap = a tap with two fingers, scroll = two fingers moving together, ring = circling the rim, like a click wheel, pinch = two fingers moving apart or together, twist = two fingers turning, threeFingerTap = a tap with three fingers, pressRepeat = holding an edge repeats its edge tap instead of a long press.
+            sensitivity (number, default 1): Multiplies finger travel before it is counted (0.25-4). Does: Multiplies every drag before it is turned into steps or movement, so 2 needs half the travel and 0.5 twice as much.
+            stepDistance (number, default 44): Points of travel per swipe step in remote mode (16-200); a scrub step is a quarter of it. Does: Sets how many points of drag make one swipe step; scrub mode steps every quarter of this distance.
+            repeatDelay (number, default 0.4): Seconds a finger rests after a swipe step (or on an edge with pressRepeat) before repeats start. Does: Waits this long with the finger resting after a swipe step before sending the first repeat.
+            repeatRate (number, default 0.08): The shortest gap between repeats in seconds; each repeat comes a little sooner than the last until this. Does: Lets a held swipe speed up until its repeats are this many seconds apart.
+            longPressTime (number, default 0.5): Seconds a still finger takes to become a long press (0.2-3). Does: Sends the long press once a finger has stayed still this long.
+            doubleTapTime (number, default 0.25): Seconds a tap waits for a second one while double tap is on (0.15-0.6). Does: Holds a single tap back this long in case a second tap follows; shorter feels snappier, longer is easier to hit.
+            edgeSize (number, default 0.16): Width of the edge band as a fraction of the pad's shorter side (0.05-0.4). Does: Sets how much of the pad along each edge counts as an edge tap.
+            invertScroll (bool, default false): Flip the sign of two-finger scroll and ring steps. Does: Flips the direction two-finger scroll and ring steps report.
+            sendRate (number, default 0.05): Minimum seconds between events of a continuous gesture (move, scroll, scrub, pinch, twist). Does: Sends a moving gesture at most this often, adding up the travel in between so none is lost (0.02-10, default 0.05).
+            zones (array): Named rectangles on the pad, in fractions of its width and height; a tap inside one sends zoneTap with its name (up to 24). Does: Draws each zone as an outlined area with its label or symbol; a tap inside sends zoneTap with the zone's name instead of a tap.
+            events (object): Gesture name to its own action, sent as well as the control's action. Keys: a gesture (doubleTap, swipe) or, written in JSON, a gesture with its direction, edge or zone (swipe.left, edgeTap.up, zoneTap.menu, ring.cw, ring.ccw). Does: Sends the bound action when that gesture happens, with the gesture's details available as payload tokens such as {{dir}} and {{step}}.
+            showTrail (bool, default true): Draw a short fading trail behind the finger. Does: Draws a short line behind the finger that fades when it lifts; Reduce Motion hides it.
+            showHints (bool, default true): Draw faint chevrons at the edges while edge taps are on. Does: Draws a faint chevron and a soft wash at each edge that takes an edge tap; the title and hint sit inside them.
+            glowColor (color): Color of the light under the finger, the trail and the gesture glyph; unset, the pad's own color. Does: Colors the light under the finger, the trail behind it, the glyph for the gesture and the pad's faint resting glow; until set they use the pad's color.
+            glowStrength (number, default 0.5): How strong the glow is, 0 (none) to 1 (0.5 by default). Does: Brightens the resting rim light and sheen, the light under the finger, the trail and the glyph's halo as it rises; 0 removes the glow and leaves a plain surface and a flat glyph.
+            haptics (enum, default full): How much the pad says through touch: off, light (taps, long press, edges) or full (step ticks, repeats and detents too). Does: Chooses whether the pad plays nothing, only a tap for taps, long presses and edges, or also a tick for every step, repeat and detent. Values: off = no haptics, light = a tap for taps, zone and edge taps and long presses only, full = also a light tick per swipe, scrub and ring step, a softer one per repeat, and a faint one per pinch, twist and scroll detent.
+            tint (color): Color of the hub's cursor and progress bar and a tapped zone, and of the glow until a glow color is set. Does: Colors the hub's cursor and progress and a tapped zone, and the glow under the finger until a glow color is set.
+            controlHeight (number): Pad height in points; unset, the pad is a little wider than tall. Does: Sets the pad's height; keep it shorter than the screen so the page can still be scrolled from above or below it.
+            hideLabel (bool, default false): Hide the label at the top of the pad. Does: When on, hides the label; a title sent by the hub still shows.
+            hideBackground (bool, default false): Remove the card behind the pad. Does: Removes the card so the pad's hints and light sit on the page.
+            defaultValue (object): The status shown before the hub sends one, written as the status itself (title, symbol, hint). Does: Shows this title, symbol and hint until the first status arrives.
+            touchpadConfig (object): grouped config object (see grouped fields).
+
+        Example:
+            ui.touchpad('tv-remote', position=[0, 0], span=[4, 4], label='Remote', defaultValue={'title': 'Living Room TV', 'symbol': 'tv', 'hint': 'swipe to browse'}, touchpadConfig={'mode': 'remote', 'events': {'doubleTap': {'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'key', 'payload': {'key': 'home'}}}, 'longPress': {'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'key', 'payload': {'key': 'menu'}}}}}, action={'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'pad', 'payload': '{{value}}'}})
+        """
+        return self._ctl("touchpad", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, mode=mode, gestures=gestures, sensitivity=sensitivity, stepDistance=stepDistance, repeatDelay=repeatDelay, repeatRate=repeatRate, longPressTime=longPressTime, doubleTapTime=doubleTapTime, edgeSize=edgeSize, invertScroll=invertScroll, sendRate=sendRate, zones=zones, events=events, showTrail=showTrail, showHints=showHints, glowColor=glowColor, glowStrength=glowStrength, haptics=haptics, tint=tint, controlHeight=controlHeight, hideLabel=hideLabel, hideBackground=hideBackground, defaultValue=defaultValue, touchpadConfig=touchpadConfig), props)
+
     def treemap(
         self, id: str | None = None, *,
         position: Sequence[int] | None = None,
@@ -2906,6 +3013,7 @@ class ScopeControls:
         fallback: Any = None,
         label: _Str | None = None,
         source: _Str | None = None,
+        hub: _Str | None = None,
         fit: Literal['fill', 'fit'] | None = None,
         hideLabel: _Bool | None = None,
         **props: Any,
@@ -2916,13 +3024,14 @@ class ScopeControls:
         Fields:
             label (string): Header label. Does: Shows this text above the video in the label font size (8-24 pt, default 12); with no label no header row appears.
             source (string): The hub's camera id to show (its direct_hello video id). Does: Names the hub camera to play, by the id the hub advertises. Left empty it shows the hub's first camera. While the phone connects it says Connecting; a camera that is off or unknown shows Camera unavailable.
+            hub (string): The hub whose camera this shows (its target_name). Left empty, the layout's audio hub, else the only hub on the channel. Does: Names the hub to call for the picture. Left empty it uses the layout's audio hub, else the one hub on the channel; with several hubs and none named it asks Which hub?.
             fit (enum, default fill): How the picture fills its cell: fill or fit. Does: Fill scales the picture to cover the cell and crops what overflows; fit keeps the whole picture visible with empty bars. Values: fill = the picture covers the whole cell, cropping the edges, fit = the whole picture shows, with bars where the shapes differ.
             hideLabel (bool, default false): Hide the header label. Does: On hides the title row above the video even when a label is set; off shows it.
 
         Example:
             ui.video('door', position=[0, 0], span=[4, 3], label='Front door', source='door')
         """
-        return self._ctl("video", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, source=source, fit=fit, hideLabel=hideLabel), props)
+        return self._ctl("video", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, source=source, hub=hub, fit=fit, hideLabel=hideLabel), props)
 
     def web_view(
         self, id: str | None = None, *,
@@ -3008,6 +3117,7 @@ class BuildControls:
         id: str,
         position: Sequence[int] | None = None,
         span: Sequence[int] | None = None,
+        label: _Str | None = None,
         tint: _Str | None = None,
         activeTint: _Str | None = None,
         **props: Any,
@@ -3016,13 +3126,14 @@ class BuildControls:
         (catalog type `airplay`)
 
         Fields:
+            label (string): What VoiceOver calls the picker (unset = AirPlay); the icon shows no text. Does: Gives the picker the name VoiceOver reads, followed by where the sound goes now.
             tint (color): Icon color (unset = the theme's text color). Does: Colors the AirPlay icon while the sound plays on this phone; if unset it is the theme's text color.
             activeTint (color): Icon color while playing to an AirPlay device (unset = the theme's accent color). Does: Colors the AirPlay icon while the sound is going to an AirPlay device; if unset it is the theme's accent color.
 
         Example:
             ui.airplay('route', position=[5, 3])
         """
-        return self._ctl("airplay", dict(id=id, position=position, span=span, tint=tint, activeTint=activeTint), props)
+        return self._ctl("airplay", dict(id=id, position=position, span=span, label=label, tint=tint, activeTint=activeTint), props)
 
     def box_plot(
         self, *,
@@ -4750,7 +4861,7 @@ class BuildControls:
         label: _Str | None = None,
         defaultValue: _Num | None = None,
         tint: _Str | None = None,
-        style: Literal['default', 'scrubber', 'radial'] | None = None,
+        style: Literal['default', 'scrubber', 'radial', 'wheel'] | None = None,
         formatValue: _Str | None = None,
         minIcon: _Str | None = None,
         maxIcon: _Str | None = None,
@@ -4762,6 +4873,19 @@ class BuildControls:
         orientation: Literal['horizontal', 'vertical'] | None = None,
         track: Literal['shown', 'hidden'] | None = None,
         valueLabel: Literal['above', 'below', 'none'] | None = None,
+        wheelClick: Literal['none', 'soft', 'firm'] | None = None,
+        wheelMagnet: _Num | None = None,
+        wheelWeight: _Num | None = None,
+        wheelEnds: Literal['stop', 'soft', 'wrap'] | None = None,
+        wheelFace: Literal['ridges', 'numbers', 'both'] | None = None,
+        wheelTravel: _Num | None = None,
+        wheelFinish: Literal['ribbed', 'knurled', 'glass'] | None = None,
+        wheelNumberStyle: Literal['printed', 'engraved', 'lit'] | None = None,
+        wheelIndex: Literal['notch', 'line', 'window'] | None = None,
+        wheelWidth: _Num | None = None,
+        wheelSpacing: _Num | None = None,
+        wheelFine: _Bool | None = None,
+        wheelFineStep: _Num | None = None,
         confirm: _Bool | None = None,
         **props: Any,
     ) -> dict[str, Any]:
@@ -4774,11 +4898,11 @@ class BuildControls:
             max (number, default 100): Maximum value. Does: Sets the value at the right end (or arc end) of the slider, in the slider's own units.
             step (number, default 1): Detent spacing measured from min; zero or negative allows continuous values. Does: Makes the handle snap to values spaced this far apart from the lowest value; 0 or less slides smoothly.
             continuous (bool, default true): Send actions while dragging; false previews locally and sends once on release. Does: On, the new value is sent throughout the drag; off, it is sent once when you lift your finger.
-            hideValue (bool, default false): Hide numeric readouts in every slider style; keep the label and interaction. Does: Removes the number readout from the header and the radial center; the title and dragging still work.
+            hideValue (bool, default false): Hide the value readout in every slider style; keep the label and interaction (a wheel keeps the numbers printed on its face, which wheelFace sets). Does: Removes the number readout from the header and the radial center; the title and dragging still work.
             label (string): Header label. Does: Writes this text in the header above the slider.
             defaultValue (number): Initial value. Does: Places the handle at this value (within lowest to highest) when the layout first appears.
             tint (color, default #667eea): Track fill color. Does: Colors the filled portion of the track or arc with this color.
-            style (enum, default default): Display style. Does: Switches between a bar with a big handle, a thin seek bar, or a circular arc. Values: default = a bar with a round handle and optional end symbols, scrubber = a thin progress line with a small draggable dot, radial = a circular arc you drag around.
+            style (enum, default default): Display style. Does: Switches between a bar with a big handle, a thin seek bar, a circular arc, or a ridged thumbwheel you roll. Values: default = a bar with a round handle and optional end symbols, scrubber = a thin progress line with a small draggable dot, radial = a circular arc you drag around, wheel = a ridged thumbwheel seen from its edge; drag to roll it, flick to spin it.
             formatValue (string, default decimal): Value display format: one of the values below, or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Changes how the readout is written, such as 72, 3:45 or 80%, or hides it. Values: decimal = a plain number like 72 or 3.5, time = minutes and seconds like 3:45, from a total in seconds, percent = a whole percentage like 80%, none = no number shown.
             minIcon (string): SF Symbol at minimum end. Does: Shows this SF Symbol at the left end of the bar (default look only).
             maxIcon (string): SF Symbol at maximum end. Does: Shows this SF Symbol at the right end of the bar (default look only).
@@ -4790,12 +4914,25 @@ class BuildControls:
             orientation (enum, default horizontal): Slide left to right, or bottom to top for EQ-style strips. Does: Stands the slider upright so you drag up and down, with the top as the highest value; the touch target stays at least 44 points wide. Values: horizontal = lies flat; drag left and right, vertical = stands upright; drag up and down, top is the highest value.
             track (enum, default shown): Show or hide the drawn track on a vertical slider; the handle stays. Does: Hides the drawn track and fill of an upright slider so only the handle shows; dragging works the same. Values: shown = the track and its fill are drawn, hidden = only the handle is drawn.
             valueLabel (enum, default above): Where an upright slider writes its number. Does: Puts the number above or below an upright slider, or leaves it off. Values: above = the number sits over the slider, below = the number sits under the slider, none = no number is shown.
+            wheelClick (enum, default soft): The tick felt at each step of a wheel; none also silences the bump at its ends. Does: Plays a tick in your hand at every step as the wheel turns, a little stronger the faster it spins, and a bump at each end; none is silent. Values: none = no ticks and no end bump, soft = a light tick at each step, firm = a sharp, mechanical click at each step.
+            wheelMagnet (number, default 0.5): How strongly a stepped wheel pulls into the nearest step, from 0 to 1. Does: Sets how much a slow drag sticks at each step and how quickly the wheel snaps onto one when you let go; 0 only eases onto the step at the end.
+            wheelWeight (number, default 0.5): How long a flicked wheel keeps turning, from 0 (stops dead) to 1 (a long spin). Does: Sets how long the wheel coasts after a flick; 0 stops the moment you lift your finger.
+            wheelEnds (enum, default stop): What a wheel does at its lowest and highest value. Does: Stops the wheel dead with one bump, lets it stretch a little and spring back, or lets it turn endlessly so the highest value meets the lowest. Values: stop = a hard stop with one firm bump, soft = stretches past the end, then springs back, wrap = endless; turning past the highest value comes round to the lowest.
+            wheelFace (enum, default both): What is on the wheel's surface. Does: Covers the wheel in ridges, prints its values on a plain drum that rolls toward you, or prints the values on the ridged surface itself. Values: ridges = a ridged wheel with no numbers, numbers = a plain drum of values that grow as they reach the middle and fade as they turn away, both = the values printed on the ridged wheel, rolling with it.
+            wheelTravel (number): Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel). Does: Sets how many points of dragging take a smooth wheel from its lowest to its highest value, from 60 to 4000; on a stepped wheel set the line spacing instead.
+            wheelFinish (enum, default ribbed): The surface of a wheel. Does: Gives the wheel straight ribs, a cross-cut diamond knurl, or a smooth glass bar with hairline marks and a glowing step. Values: ribbed = straight ribs across the wheel, knurled = a cross-cut diamond grip, glass = a smooth glass bar with hairline marks; the current step glows.
+            wheelNumberStyle (enum, default printed): How the numbers on a wheel are made. Does: Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing. Values: printed = flat, high-contrast paint in the text color, engraved = cut into the surface, dark on a pale wheel and pale on a dark one, lit = glowing in the fill color, brightest at the mark.
+            wheelIndex (enum, default notch): The mark a wheel's value is read at. Does: Marks the middle of the wheel, where its value is read, with a notch on each side, a line across it, or a framed window. Values: notch = a small notch either side of the wheel, line = a thin line in from both rims, broken around the number, window = a framed window that shows the value.
+            wheelWidth (number): How wide the wheel is across its travel, from 24 to 120 points; left out, it takes what the cell allows, up to 72. Does: Sets the wheel's width across its travel from 24 to 120 points, never wider than its cell.
+            wheelSpacing (number): Points between adjacent steps of a wheel at its middle, from 4 to 80; times the number of steps, this is how far you drag to cross the range. Does: Sets the distance between the wheel's lines from 4 to 80 points: wider means fewer lines on screen and more finger travel for each step.
+            wheelFine (bool, default true): Sliding the finger sideways off a wheel while dragging zooms in for fine dialing. Does: On, sliding your finger away from the wheel's side while you drag spreads its lines and makes it turn up to five times more slowly; off, the wheel turns the same wherever your finger is.
+            wheelFineStep (number): A smaller step that appears between the wheel's steps while fine dialing; it must divide step a whole number of times (2 to 100). Does: Adds finer steps of this size between the wheel's steps, reachable only while fine dialing; the wheel then rests on them and sends their values.
             confirm (bool, default false): After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: Shows a pill naming the change with an Undo button for 3 seconds after you set a value.
 
         Example:
             ui.slider('seek', position=[0, 0], label='Playback', min=0, max=300, step=1, style='scrubber', formatValue='time', continuous=False)
         """
-        return self._ctl("slider", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, confirm=confirm), props)
+        return self._ctl("slider", dict(id=id, position=position, span=span, animation=animation, min=min, max=max, step=step, continuous=continuous, hideValue=hideValue, label=label, defaultValue=defaultValue, tint=tint, style=style, formatValue=formatValue, minIcon=minIcon, maxIcon=maxIcon, hideLabel=hideLabel, hideBackground=hideBackground, arcAngle=arcAngle, arcRotation=arcRotation, arcThickness=arcThickness, orientation=orientation, track=track, valueLabel=valueLabel, wheelClick=wheelClick, wheelMagnet=wheelMagnet, wheelWeight=wheelWeight, wheelEnds=wheelEnds, wheelFace=wheelFace, wheelTravel=wheelTravel, wheelFinish=wheelFinish, wheelNumberStyle=wheelNumberStyle, wheelIndex=wheelIndex, wheelWidth=wheelWidth, wheelSpacing=wheelSpacing, wheelFine=wheelFine, wheelFineStep=wheelFineStep, confirm=confirm), props)
 
     def sortboard(
         self, *,
@@ -5222,6 +5359,73 @@ class BuildControls:
         """
         return self._ctl("toggle", dict(id=id, position=position, span=span, animation=animation, label=label, icon=icon, style=style, defaultValue=defaultValue, onIcon=onIcon, offIcon=offIcon, tint=tint, hideBackground=hideBackground, haptic=haptic, trackLength=trackLength, trackCurvature=trackCurvature, trackRadius=trackRadius, knobRadius=knobRadius, confirm=confirm, hideLabel=hideLabel), props)
 
+    def touchpad(
+        self, *,
+        id: str,
+        position: Sequence[int] | None = None,
+        span: Sequence[int] | None = None,
+        label: _Str | None = None,
+        mode: Literal['remote', 'pointer', 'scrub'] | None = None,
+        gestures: _Arr | None = None,
+        sensitivity: _Num | None = None,
+        stepDistance: _Num | None = None,
+        repeatDelay: _Num | None = None,
+        repeatRate: _Num | None = None,
+        longPressTime: _Num | None = None,
+        doubleTapTime: _Num | None = None,
+        edgeSize: _Num | None = None,
+        invertScroll: _Bool | None = None,
+        sendRate: _Num | None = None,
+        zones: _Arr | None = None,
+        events: _Obj | None = None,
+        showTrail: _Bool | None = None,
+        showHints: _Bool | None = None,
+        glowColor: _Str | None = None,
+        glowStrength: _Num | None = None,
+        haptics: Literal['off', 'light', 'full'] | None = None,
+        tint: _Str | None = None,
+        controlHeight: _Num | None = None,
+        hideLabel: _Bool | None = None,
+        hideBackground: _Bool | None = None,
+        defaultValue: _Obj | None = None,
+        touchpadConfig: _Obj | None = None,
+        **props: Any,
+    ) -> dict[str, Any]:
+        """Touch pad: A touch surface that sends your gestures
+        (catalog type `touchpad`)
+
+        Fields:
+            label (string): A name at the top of the pad, until the hub sends a title. Does: Shows this text at the top of the pad in the label font size; a title from the hub takes its place.
+            mode (enum, default remote): What one finger's drag means: remote (swipe steps), pointer (a move stream) or scrub (left-right steps). Does: Chooses whether a drag sends swipe steps like a TV remote, a stream of movement for a cursor, or left-right steps for scrubbing. Values: remote = a drag sends one swipe per step distance, a hold after a swipe repeats it faster and faster, a quick short drag is a flick, pointer = a drag sends move events with the travel and speed, then moveEnd with the velocity; a long press that then moves sends drag events, for carrying something, scrub = left-right travel sends signed scrub steps; sliding the finger up or down away from the line makes it finer.
+            gestures (array, default [tap, doubleTap, longPress, swipe, flick, edgeTap, twoFingerTap, scroll]): Which gestures the pad recognises; one that is off costs no delay. Does: Turns each gesture on or off; with double tap off a tap sends at once, and with every two-finger gesture off a second finger is ignored. Values: tap = a touch and lift, doubleTap = two quick taps; a single tap then waits a moment to see if a second comes, longPress = a still finger held down, with an end event on lift, swipe = remote mode's drag steps and their hold-to-repeat, flick = a quick short drag in remote mode, edgeTap = a tap in the band along an edge, like a hidden direction pad, twoFingerTap = a tap with two fingers, scroll = two fingers moving together, ring = circling the rim, like a click wheel, pinch = two fingers moving apart or together, twist = two fingers turning, threeFingerTap = a tap with three fingers, pressRepeat = holding an edge repeats its edge tap instead of a long press.
+            sensitivity (number, default 1): Multiplies finger travel before it is counted (0.25-4). Does: Multiplies every drag before it is turned into steps or movement, so 2 needs half the travel and 0.5 twice as much.
+            stepDistance (number, default 44): Points of travel per swipe step in remote mode (16-200); a scrub step is a quarter of it. Does: Sets how many points of drag make one swipe step; scrub mode steps every quarter of this distance.
+            repeatDelay (number, default 0.4): Seconds a finger rests after a swipe step (or on an edge with pressRepeat) before repeats start. Does: Waits this long with the finger resting after a swipe step before sending the first repeat.
+            repeatRate (number, default 0.08): The shortest gap between repeats in seconds; each repeat comes a little sooner than the last until this. Does: Lets a held swipe speed up until its repeats are this many seconds apart.
+            longPressTime (number, default 0.5): Seconds a still finger takes to become a long press (0.2-3). Does: Sends the long press once a finger has stayed still this long.
+            doubleTapTime (number, default 0.25): Seconds a tap waits for a second one while double tap is on (0.15-0.6). Does: Holds a single tap back this long in case a second tap follows; shorter feels snappier, longer is easier to hit.
+            edgeSize (number, default 0.16): Width of the edge band as a fraction of the pad's shorter side (0.05-0.4). Does: Sets how much of the pad along each edge counts as an edge tap.
+            invertScroll (bool, default false): Flip the sign of two-finger scroll and ring steps. Does: Flips the direction two-finger scroll and ring steps report.
+            sendRate (number, default 0.05): Minimum seconds between events of a continuous gesture (move, scroll, scrub, pinch, twist). Does: Sends a moving gesture at most this often, adding up the travel in between so none is lost (0.02-10, default 0.05).
+            zones (array): Named rectangles on the pad, in fractions of its width and height; a tap inside one sends zoneTap with its name (up to 24). Does: Draws each zone as an outlined area with its label or symbol; a tap inside sends zoneTap with the zone's name instead of a tap.
+            events (object): Gesture name to its own action, sent as well as the control's action. Keys: a gesture (doubleTap, swipe) or, written in JSON, a gesture with its direction, edge or zone (swipe.left, edgeTap.up, zoneTap.menu, ring.cw, ring.ccw). Does: Sends the bound action when that gesture happens, with the gesture's details available as payload tokens such as {{dir}} and {{step}}.
+            showTrail (bool, default true): Draw a short fading trail behind the finger. Does: Draws a short line behind the finger that fades when it lifts; Reduce Motion hides it.
+            showHints (bool, default true): Draw faint chevrons at the edges while edge taps are on. Does: Draws a faint chevron and a soft wash at each edge that takes an edge tap; the title and hint sit inside them.
+            glowColor (color): Color of the light under the finger, the trail and the gesture glyph; unset, the pad's own color. Does: Colors the light under the finger, the trail behind it, the glyph for the gesture and the pad's faint resting glow; until set they use the pad's color.
+            glowStrength (number, default 0.5): How strong the glow is, 0 (none) to 1 (0.5 by default). Does: Brightens the resting rim light and sheen, the light under the finger, the trail and the glyph's halo as it rises; 0 removes the glow and leaves a plain surface and a flat glyph.
+            haptics (enum, default full): How much the pad says through touch: off, light (taps, long press, edges) or full (step ticks, repeats and detents too). Does: Chooses whether the pad plays nothing, only a tap for taps, long presses and edges, or also a tick for every step, repeat and detent. Values: off = no haptics, light = a tap for taps, zone and edge taps and long presses only, full = also a light tick per swipe, scrub and ring step, a softer one per repeat, and a faint one per pinch, twist and scroll detent.
+            tint (color): Color of the hub's cursor and progress bar and a tapped zone, and of the glow until a glow color is set. Does: Colors the hub's cursor and progress and a tapped zone, and the glow under the finger until a glow color is set.
+            controlHeight (number): Pad height in points; unset, the pad is a little wider than tall. Does: Sets the pad's height; keep it shorter than the screen so the page can still be scrolled from above or below it.
+            hideLabel (bool, default false): Hide the label at the top of the pad. Does: When on, hides the label; a title sent by the hub still shows.
+            hideBackground (bool, default false): Remove the card behind the pad. Does: Removes the card so the pad's hints and light sit on the page.
+            defaultValue (object): The status shown before the hub sends one, written as the status itself (title, symbol, hint). Does: Shows this title, symbol and hint until the first status arrives.
+            touchpadConfig (object): grouped config object (see grouped fields).
+
+        Example:
+            ui.touchpad('tv-remote', position=[0, 0], span=[4, 4], label='Remote', defaultValue={'title': 'Living Room TV', 'symbol': 'tv', 'hint': 'swipe to browse'}, touchpadConfig={'mode': 'remote', 'events': {'doubleTap': {'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'key', 'payload': {'key': 'home'}}}, 'longPress': {'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'key', 'payload': {'key': 'menu'}}}}}, action={'method': 'meshsocket', 'mode': 'send', 'event': 'route_msg_noreply', 'payload': {'target_name': 'tv', 'type': 'pad', 'payload': '{{value}}'}})
+        """
+        return self._ctl("touchpad", dict(id=id, position=position, span=span, label=label, mode=mode, gestures=gestures, sensitivity=sensitivity, stepDistance=stepDistance, repeatDelay=repeatDelay, repeatRate=repeatRate, longPressTime=longPressTime, doubleTapTime=doubleTapTime, edgeSize=edgeSize, invertScroll=invertScroll, sendRate=sendRate, zones=zones, events=events, showTrail=showTrail, showHints=showHints, glowColor=glowColor, glowStrength=glowStrength, haptics=haptics, tint=tint, controlHeight=controlHeight, hideLabel=hideLabel, hideBackground=hideBackground, defaultValue=defaultValue, touchpadConfig=touchpadConfig), props)
+
     def treemap(
         self, *,
         id: str,
@@ -5276,6 +5480,7 @@ class BuildControls:
         span: Sequence[int] | None = None,
         label: _Str | None = None,
         source: _Str | None = None,
+        hub: _Str | None = None,
         fit: Literal['fill', 'fit'] | None = None,
         hideLabel: _Bool | None = None,
         **props: Any,
@@ -5286,13 +5491,14 @@ class BuildControls:
         Fields:
             label (string): Header label. Does: Shows this text above the video in the label font size (8-24 pt, default 12); with no label no header row appears.
             source (string): The hub's camera id to show (its direct_hello video id). Does: Names the hub camera to play, by the id the hub advertises. Left empty it shows the hub's first camera. While the phone connects it says Connecting; a camera that is off or unknown shows Camera unavailable.
+            hub (string): The hub whose camera this shows (its target_name). Left empty, the layout's audio hub, else the only hub on the channel. Does: Names the hub to call for the picture. Left empty it uses the layout's audio hub, else the one hub on the channel; with several hubs and none named it asks Which hub?.
             fit (enum, default fill): How the picture fills its cell: fill or fit. Does: Fill scales the picture to cover the cell and crops what overflows; fit keeps the whole picture visible with empty bars. Values: fill = the picture covers the whole cell, cropping the edges, fit = the whole picture shows, with bars where the shapes differ.
             hideLabel (bool, default false): Hide the header label. Does: On hides the title row above the video even when a label is set; off shows it.
 
         Example:
             ui.video('door', position=[0, 0], span=[4, 3], label='Front door', source='door')
         """
-        return self._ctl("video", dict(id=id, position=position, span=span, label=label, source=source, fit=fit, hideLabel=hideLabel), props)
+        return self._ctl("video", dict(id=id, position=position, span=span, label=label, source=source, hub=hub, fit=fit, hideLabel=hideLabel), props)
 
     def web_view(
         self, *,

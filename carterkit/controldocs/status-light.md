@@ -239,7 +239,7 @@ Shows the size scale: a large 18 pt dot with a strong glow reads from across the
 ```
 
 ### Server status indicator (live data)
-Shows a live binding: the server broadcasts `{"msg_type": "server_health", "state": "degraded"}` and `state` picks the `statusColors` key, so the badge turns amber and pulses.
+Shows a live binding through `statusColors`: the server reports a degraded state, so the badge turns amber and pulses. The message is `{"msg_type": "server_health", "state": "degraded"}`, and `state` picks the `statusColors` key.
 ```json
 {
   "type": "statusLight",

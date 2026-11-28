@@ -95,7 +95,7 @@ fields:
     title: Hide the number
     type: bool
     default: false
-    description: Hide numeric readouts in every slider style; keep the label and interaction
+    description: Hide the value readout in every slider style; keep the label and interaction (a wheel keeps the numbers printed on its face, which wheelFace sets)
     summary: Takes the number off the slider
     does: "Removes the number readout from the header and the radial center; the title and dragging still work."
   - name: label
@@ -129,14 +129,14 @@ fields:
     title: Look
     tab: style
     type: enum
-    values: [default, scrubber, radial]
+    values: [default, scrubber, radial, { value: wheel, since: "2.0.1" }]
     default: default
     description: Display style
     summary: Which kind of slider it is
-    does: "Switches between a bar with a big handle, a thin seek bar, or a circular arc."
-    valueHelp: {"default": "a bar with a round handle and optional end symbols", "scrubber": "a thin progress line with a small draggable dot", "radial": "a circular arc you drag around"}
-    valueTitles: {"default": "Bar", "scrubber": "Scrubber", "radial": "Radial"}
-    valueSymbols: {"default": "slider.horizontal.3", "scrubber": "line.diagonal", "radial": "dial.medium"}
+    does: "Switches between a bar with a big handle, a thin seek bar, a circular arc, or a ridged thumbwheel you roll."
+    valueHelp: {"default": "a bar with a round handle and optional end symbols", "scrubber": "a thin progress line with a small draggable dot", "radial": "a circular arc you drag around", "wheel": "a ridged thumbwheel seen from its edge; drag to roll it, flick to spin it"}
+    valueTitles: {"default": "Bar", "scrubber": "Scrubber", "radial": "Radial", "wheel": "Wheel"}
+    valueSymbols: {"default": "slider.horizontal.3", "scrubber": "line.diagonal", "radial": "dial.medium", "wheel": "line.3.horizontal"}
   - name: formatValue
     title: Number format
     simple: hide
@@ -270,6 +270,168 @@ fields:
     valueHelp: {"above": "the number sits over the slider", "below": "the number sits under the slider", "none": "no number is shown"}
     valueTitles: {"above": "Above", "below": "Below", "none": "None"}
     valueSymbols: {"above": "arrow.up.to.line", "below": "arrow.down.to.line", "none": "eye.slash"}
+    since: "2.0.1"
+  - name: wheelClick
+    title: Wheel click
+    styles: [wheel]
+    type: enum
+    values: [none, soft, firm]
+    default: soft
+    description: The tick felt at each step of a wheel; none also silences the bump at its ends
+    summary: How each step of the wheel feels
+    does: "Plays a tick in your hand at every step as the wheel turns, a little stronger the faster it spins, and a bump at each end; none is silent."
+    valueHelp: {"none": "no ticks and no end bump", "soft": "a light tick at each step", "firm": "a sharp, mechanical click at each step"}
+    valueTitles: {"none": "None", "soft": "Soft", "firm": "Firm"}
+    valueSymbols: {"none": "nosign", "soft": "circle", "firm": "circle.fill"}
+    since: "2.0.1"
+  - name: wheelMagnet
+    title: Wheel magnet
+    styles: [wheel]
+    min: 0
+    max: 1
+    step: 0.05
+    type: number
+    default: 0.5
+    description: How strongly a stepped wheel pulls into the nearest step, from 0 to 1
+    summary: How hard the wheel snaps to its steps
+    does: "Sets how much a slow drag sticks at each step and how quickly the wheel snaps onto one when you let go; 0 only eases onto the step at the end."
+    since: "2.0.1"
+  - name: wheelWeight
+    title: Wheel weight
+    styles: [wheel]
+    min: 0
+    max: 1
+    step: 0.05
+    type: number
+    default: 0.5
+    description: How long a flicked wheel keeps turning, from 0 (stops dead) to 1 (a long spin)
+    summary: How far a flick carries the wheel
+    does: "Sets how long the wheel coasts after a flick; 0 stops the moment you lift your finger."
+    since: "2.0.1"
+  - name: wheelEnds
+    title: Wheel ends
+    styles: [wheel]
+    type: enum
+    values: [stop, soft, wrap]
+    default: stop
+    description: What a wheel does at its lowest and highest value
+    summary: What happens at the ends of the wheel
+    does: "Stops the wheel dead with one bump, lets it stretch a little and spring back, or lets it turn endlessly so the highest value meets the lowest."
+    valueHelp: {"stop": "a hard stop with one firm bump", "soft": "stretches past the end, then springs back", "wrap": "endless; turning past the highest value comes round to the lowest"}
+    valueTitles: {"stop": "Stop", "soft": "Soft", "wrap": "Endless"}
+    valueSymbols: {"stop": "stop.fill", "soft": "arrow.left.and.right", "wrap": "arrow.triangle.2.circlepath"}
+    since: "2.0.1"
+  - name: wheelFace
+    title: Wheel face
+    tab: style
+    styles: [wheel]
+    type: enum
+    values: [ridges, numbers, both]
+    default: both
+    description: What is on the wheel's surface
+    summary: Ridges, numbers or both on the wheel
+    does: "Covers the wheel in ridges, prints its values on a plain drum that rolls toward you, or prints the values on the ridged surface itself."
+    valueHelp: {"ridges": "a ridged wheel with no numbers", "numbers": "a plain drum of values that grow as they reach the middle and fade as they turn away", "both": "the values printed on the ridged wheel, rolling with it"}
+    valueTitles: {"ridges": "Ridges", "numbers": "Numbers", "both": "Both"}
+    valueSymbols: {"ridges": "line.3.horizontal", "numbers": "number", "both": "list.number"}
+    since: "2.0.1"
+  - name: wheelTravel
+    title: Wheel travel
+    unit: pt
+    styles: [wheel]
+    min: 60
+    max: 4000
+    step: 10
+    type: number
+    description: Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel)
+    summary: How far you drag to cross the whole range
+    does: "Sets how many points of dragging take a smooth wheel from its lowest to its highest value, from 60 to 4000; on a stepped wheel set the line spacing instead."
+    since: "2.0.1"
+  - name: wheelFinish
+    title: Wheel finish
+    tab: style
+    styles: [wheel]
+    type: enum
+    values: [ribbed, knurled, glass]
+    default: ribbed
+    description: The surface of a wheel
+    summary: What the wheel is made of
+    does: "Gives the wheel straight ribs, a cross-cut diamond knurl, or a smooth glass bar with hairline marks and a glowing step."
+    valueHelp: {"ribbed": "straight ribs across the wheel", "knurled": "a cross-cut diamond grip", "glass": "a smooth glass bar with hairline marks; the current step glows"}
+    valueTitles: {"ribbed": "Ribbed", "knurled": "Knurled", "glass": "Glass"}
+    valueSymbols: {"ribbed": "line.3.horizontal", "knurled": "circle.grid.3x3.fill", "glass": "capsule"}
+    since: "2.0.1"
+  - name: wheelNumberStyle
+    title: Wheel numbers
+    tab: style
+    styles: [wheel]
+    type: enum
+    values: [printed, engraved, lit]
+    default: printed
+    description: How the numbers on a wheel are made
+    summary: Painted, engraved or glowing numbers
+    does: "Draws the wheel's numbers as flat paint in the text color, as an engraving cut into the surface, or as light in the fill color with the one at the mark glowing."
+    valueHelp: {"printed": "flat, high-contrast paint in the text color", "engraved": "cut into the surface, dark on a pale wheel and pale on a dark one", "lit": "glowing in the fill color, brightest at the mark"}
+    valueTitles: {"printed": "Printed", "engraved": "Engraved", "lit": "Lit"}
+    valueSymbols: {"printed": "textformat", "engraved": "square.and.pencil", "lit": "lightbulb.fill"}
+    since: "2.0.1"
+  - name: wheelIndex
+    title: Wheel mark
+    tab: style
+    styles: [wheel]
+    type: enum
+    values: [notch, line, window]
+    default: notch
+    description: The mark a wheel's value is read at
+    summary: How the reading point is marked
+    does: "Marks the middle of the wheel, where its value is read, with a notch on each side, a line across it, or a framed window."
+    valueHelp: {"notch": "a small notch either side of the wheel", "line": "a thin line in from both rims, broken around the number", "window": "a framed window that shows the value"}
+    valueTitles: {"notch": "Notches", "line": "Line", "window": "Window"}
+    valueSymbols: {"notch": "arrow.right.to.line", "line": "minus", "window": "rectangle"}
+    since: "2.0.1"
+  - name: wheelWidth
+    unit: pt
+    title: Wheel width
+    tab: style
+    styles: [wheel]
+    min: 24
+    max: 120
+    step: 1
+    type: number
+    description: How wide the wheel is across its travel, from 24 to 120 points; left out, it takes what the cell allows, up to 72
+    summary: How wide the wheel is
+    does: "Sets the wheel's width across its travel from 24 to 120 points, never wider than its cell."
+    since: "2.0.1"
+  - name: wheelSpacing
+    unit: pt
+    title: Line spacing
+    tab: style
+    styles: [wheel]
+    min: 4
+    max: 80
+    step: 1
+    type: number
+    description: Points between adjacent steps of a wheel at its middle, from 4 to 80; times the number of steps, this is how far you drag to cross the range
+    summary: How far apart the wheel's lines are
+    does: "Sets the distance between the wheel's lines from 4 to 80 points: wider means fewer lines on screen and more finger travel for each step."
+    since: "2.0.1"
+  - name: wheelFine
+    title: Fine dialing
+    styles: [wheel]
+    type: bool
+    default: true
+    description: Sliding the finger sideways off a wheel while dragging zooms in for fine dialing
+    summary: Slide off the wheel's side to dial finely
+    does: "On, sliding your finger away from the wheel's side while you drag spreads its lines and makes it turn up to five times more slowly; off, the wheel turns the same wherever your finger is."
+    since: "2.0.1"
+  - name: wheelFineStep
+    title: Fine step
+    bounds: none
+    styles: [wheel]
+    type: number
+    description: A smaller step that appears between the wheel's steps while fine dialing; it must divide step a whole number of times (2 to 100)
+    summary: The smaller step you can reach by fine dialing
+    does: "Adds finer steps of this size between the wheel's steps, reachable only while fine dialing; the wheel then rests on them and sends their values."
     since: "2.0.1"
   - use: confirm
     does: "Shows a pill naming the change with an Undo button for 3 seconds after you set a value."
@@ -412,7 +574,7 @@ Inherits all [[shared-properties]]. Key fields:
 | `step` | number | `1` | Step increment |
 | `label` | string | — | Header label |
 | `tint` | string | `"#667eea"` | Track fill color |
-| `style` | string | `"default"` | `"default"`, `"scrubber"`, or `"radial"` |
+| `style` | string | `"default"` | `"default"`, `"scrubber"`, `"radial"`, or `"wheel"` |
 | `formatValue` | string | `"decimal"` | Value display format |
 | `minIcon` | string | — | SF Symbol at minimum end |
 | `maxIcon` | string | — | SF Symbol at maximum end |
@@ -424,6 +586,19 @@ Inherits all [[shared-properties]]. Key fields:
 | `orientation` | string | `"horizontal"` | `"horizontal"` or `"vertical"` (EQ strips) |
 | `track` | string | `"shown"` | `"hidden"` draws only the handle |
 | `valueLabel` | string | `"above"` | Vertical number position: `"above"`, `"below"`, `"none"` |
+| `wheelClick` | string | `"soft"` | Wheel style: tick per step, `"none"`, `"soft"` or `"firm"` |
+| `wheelMagnet` | number | `0.5` | Wheel style: pull into the nearest step, 0 to 1 |
+| `wheelWeight` | number | `0.5` | Wheel style: how long a flick coasts, 0 to 1 |
+| `wheelEnds` | string | `"stop"` | Wheel style: `"stop"`, `"soft"` (rubber band) or `"wrap"` (endless) |
+| `wheelFace` | string | `"both"` | Wheel style: `"ridges"`, `"numbers"` or `"both"` |
+| `wheelTravel` | number | from size | Wheel style: points of drag for the whole range, 60 to 4000 |
+| `wheelNumberStyle` | string | `"printed"` | Wheel style: numbers `"printed"`, `"engraved"` or `"lit"` |
+| `wheelFinish` | string | `"ribbed"` | Wheel style: `"ribbed"`, `"knurled"` or `"glass"` |
+| `wheelIndex` | string | `"notch"` | Wheel style: reading mark `"notch"`, `"line"` or `"window"` |
+| `wheelWidth` | number | from size | Wheel style: points across the wheel, 24 to 120 |
+| `wheelSpacing` | number | about 10 | Wheel style: points between adjacent steps, 4 to 80; spacing x steps is the travel |
+| `wheelFine` | bool | `true` | Wheel style: slide off the wheel's side to zoom in and dial finely |
+| `wheelFineStep` | number | — | Wheel style: a finer step reachable while fine dialing; must divide `step` |
 
 ## What it sends and shows
 
@@ -442,6 +617,47 @@ Circular arc slider. The user drags around an arc to set the value. Configure th
 
 ### Vertical (`orientation: "vertical"`)
 Drag runs up and down with the top as `max`; step, detents and `continuous` behave as in the flat slider. The look `"scrubber"` gives a thin compact strip. The drawn track may be thin, but the touch target stays at least 44 pt wide. It fits a 1-column, 3-4-row cell and scales with the group's `grid.scale`.
+
+### `"wheel"`
+A thumbwheel seen from its edge, like the volume wheel on the side of a radio: a ridged cylinder you drag to roll and flick to spin. Dragging up (or left, when it lies flat) raises the value, so the surface and its numbers follow your finger. The value is read at the two index marks in the middle, and the step the wheel is on is lit in the fill color.
+
+- `step` sets the detents: the wheel ticks at each one and comes to rest exactly on one. With `step: 0` the wheel is smooth, with fine ridges that you feel as a faint texture instead of ticks.
+- `wheelClick` is the tick you feel, `wheelMagnet` how firmly a slow drag sticks at each step and how fast the wheel snaps onto one, and `wheelWeight` how long a flick coasts.
+- `wheelEnds` chooses a hard stop, a rubber band, or an endless wheel. On an endless wheel `max` is the same place as `min` (a hue wheel is `min: 0, max: 360` and never shows 360), so make the range a whole number of steps.
+- How far you drag follows one rule: **line spacing x steps = travel**. `wheelSpacing` is the distance between adjacent steps at the middle of the wheel; raise it for fewer, wider-spaced lines and more finger travel per step. Left out, each step gets about 10 points (within 1.5 to 4 lengths of the wheel). `wheelTravel` (points for the whole range) is for a smooth wheel, which has no steps to space; on a stepped wheel `wheelSpacing` wins if both are set.
+- `orientation: "vertical"` stands the wheel up so it rolls toward and away from you; it fits a 1-column cell 3 or more rows tall. Flat, it takes a 2-row cell with its title above, and fills a taller cell: the wheel grows up to `wheelWidth` (96 points without one) and sits centred.
+
+#### Fine dialing
+While dragging, slide your finger away from the wheel, sideways off an upright wheel or up or down off a flat one, and the wheel zooms in: its lines spread apart, the lines and numbers it had skipped fill in between, and each point of drag turns it less, down to a fifth. Slide back and it zooms out. Nothing happens within 36 points of the wheel, so ordinary dragging never triggers it; from there the zoom grows smoothly to 5x over the next 150 points. While zoomed in, a quiet caption at the wheel's leading end names the zoom ("fine ×4"; "×4" on an upright wheel); `hideValue: true` takes it off.
+
+With `wheelFineStep` (say `0.1` under `step: 1`) fine dialing also reaches finer values: the fine steps appear between the main lines as hairlines with their own numbers, each one is a light, tight tick while the main steps keep their full thud, and letting go while zoomed in rests the wheel on the nearest fine step and sends its value. Let go on the wheel itself and it rests on a main step as usual. A wheel left on a fine value keeps it until it is turned onto a main step. `wheelFineStep` must divide `step` a whole number of times, and the range must be a whole number of steps. `wheelFine: false` turns fine dialing off.
+
+#### How it looks
+The wheel is drawn from the layout's theme: its corners follow the theme's corner radius, its edge is the faint ink line the cards have, and its colors are the slider's own slots. `fill` lights the step the wheel is on, the reading mark and `lit` numbers; `track` is the cylinder; `thumb` is the ridges (the text color until set). Shadow toward both ends and one highlight that stays still while the surface passes under it are what make it read as round.
+
+- `wheelFace`: `"ridges"` is a bare ridged wheel; `"both"` (the default) prints the values on the ridged surface itself, with the ridges fading out softly around each one and standing back under them, so the numbers read as printed on the surface and the rims do the counting; they roll with the wheel toward and away from you, full size at the mark and squeezed and dimmed as they turn away; `"numbers"` is a plain drum with only a tick at each edge. Numbers use the slider's `formatValue`, and thin out to every 2nd, 5th or 10th step rather than crowd.
+- `wheelNumberStyle`: `"printed"` is flat paint in the text color; `"engraved"` is cut into the surface, a dark cut with a lit edge on a pale `track` and a pale cut with a shadowed edge on a dark one; `"lit"` glows in the fill color, brightest at the mark.
+- `wheelFinish`: `"ribbed"` has a few round ribs, each with a lit and a shadowed side; `"knurled"` is a fine cross-cut diamond grip; `"glass"` is a smooth translucent pane with fine ticks etched at its rims, where the current step glows through.
+- `wheelIndex`: the mark the value is read at: a `"notch"` outside each rim, a `"line"` in from both rims that breaks around the number under it, or a framed `"window"` that shows the value itself while the surface rolls behind it.
+- `wheelWidth`: how wide the wheel is across its travel (24 to 120 points, never wider than its cell).
+
+#### How it feels
+The wheel is made to feel like it has weight. Each step is two things at once: a low, dull thud with a short click on top. `wheelWeight` sets the character as well as the coast: a light wheel is a crisp, thin click; a heavy one is mostly thud, lower and a little longer. `wheelClick: "firm"` makes the click sharper and stronger, and `"none"` is silent.
+
+| What happens | What you feel |
+|---|---|
+| The wheel leaves rest | the first step is a little stronger: it breaks loose |
+| It moves onto a step | a thud under a click, stronger the faster the wheel turns |
+| It spins fast | the steps thin to a purr of light clicks, at most about 30 a second, never a buzz |
+| It coasts after a flick | the clicks go on and fade as it slows; the thuds come back as the steps spread out |
+| The magnet pulls it into a step and it stops | one soft, low settle |
+| A smooth wheel (`step: 0`) turns | a very faint tap per ridge, a little stronger with speed |
+| It moves onto a fine step while fine dialing | a light, tight tick with no thud; main steps still play in full and are never dropped for one |
+| It meets an end (`wheelEnds: "stop"`) | one heavy bump; pushing on gives no more |
+| It starts to stretch (`wheelEnds: "soft"`) | one soft, dull bump |
+| A value arrives from outside | nothing; the wheel rolls to it silently |
+
+On a phone without that haptic engine the same moments play as simple taps.
 
 ## Format Values
 
@@ -564,6 +780,67 @@ Shows a thin upright slider for a strip of EQ bands: one column wide, four rows 
 }
 ```
 
+### Volume wheel
+Shows the wheel look with steps: an upright knurled thumbwheel, heavy in the hand, that clicks at each of 20 steps, pulls firmly into them and stops with a bump at both ends.
+
+```json
+{
+  "type": "slider", "id": "amp-volume", "position": [0, 0], "span": [4, 1],
+  "label": "Volume", "min": 0, "max": 100, "step": 5, "defaultValue": 35,
+  "style": "wheel", "orientation": "vertical", "wheelClick": "firm", "wheelMagnet": 0.8, "wheelWeight": 0.8,
+  "wheelFace": "ridges", "wheelFinish": "knurled", "wheelIndex": "line", "valueLabel": "below"
+}
+```
+
+### Smooth fine-tuning wheel
+Shows a wheel with no steps: `step: 0` makes it smooth, a long `wheelTravel` makes it fine, a low `wheelWeight` stops it soon after a flick, and the glass finish suits it.
+
+```json
+{
+  "type": "slider", "id": "focus-trim", "position": [0, 0], "span": [2, 4],
+  "label": "Focus", "min": 0, "max": 1, "step": 0, "defaultValue": 0.4,
+  "style": "wheel", "wheelFace": "ridges", "wheelFinish": "glass", "wheelTravel": 1600, "wheelWeight": 0.2,
+  "formatValue": "decimal:3"
+}
+```
+
+### Endless hue wheel
+Shows `wheelEnds: "wrap"`: the wheel turns forever through 0 to 359 degrees, a heavy `wheelWeight` lets a flick spin it a long way, and its numbers are lit in the fill color behind a window.
+
+```json
+{
+  "type": "slider", "id": "lamp-hue", "position": [0, 0], "span": [2, 4],
+  "label": "Hue", "min": 0, "max": 360, "step": 1, "defaultValue": 210,
+  "style": "wheel", "wheelEnds": "wrap", "wheelWeight": 0.9, "wheelClick": "none",
+  "wheelNumberStyle": "lit", "wheelIndex": "window",
+  "formatValue": "suffix:°", "tint": "#FF9F0A"
+}
+```
+
+### Number drum
+Shows `wheelFace: "numbers"` with engraved numbers: the values are cut into a plain, pale drum and roll toward you, with a soft end that stretches and springs back.
+
+```json
+{
+  "type": "slider", "id": "timer-minutes", "position": [0, 0], "span": [4, 1],
+  "label": "Minutes", "min": 0, "max": 60, "step": 1, "defaultValue": 15,
+  "style": "wheel", "orientation": "vertical", "wheelFace": "numbers", "wheelNumberStyle": "engraved",
+  "wheelEnds": "soft", "wheelWidth": 56, "valueLabel": "none", "colors": { "track": "#C7C7CC" }
+}
+```
+
+### Fine dialing wheel
+Shows `wheelSpacing` and `wheelFineStep`: steps of 1 degree spaced 28 points apart, with tenths that appear when you slide your finger off the wheel's side while dragging.
+
+```json
+{
+  "type": "slider", "id": "oven-probe", "position": [0, 0], "span": [3, 4],
+  "label": "Probe target", "min": 40, "max": 90, "step": 1, "defaultValue": 63,
+  "style": "wheel", "wheelSpacing": 28, "wheelFineStep": 0.1, "wheelFace": "both",
+  "wheelNumberStyle": "printed", "wheelWidth": 64, "formatValue": "suffix:°"
+}
+```
+
 ### Themed slider
 Shows `theme` overrides: a tall track, a large square-ish handle with no shadow, and a custom accent, for a bolder bar.
 
@@ -578,16 +855,18 @@ Shows `theme` overrides: a tall track, a large square-ish handle with no shadow,
 ## Behavior
 - With `continuous: true` (default), all styles send actions as the dragged value changes, plus one final action on release. Repeated movement within the same detent does not send extra change actions.
 - With `continuous: false`, the thumb and local value preview throughout the drag, but only release sends an action. Cancellation or removal restores the starting value without sending an action, unless a newer remote value has replaced the preview. VoiceOver adjustments remain immediate.
-- `hideValue: true` hides header and radial readouts while retaining the label and spoken value.
+- `hideValue: true` hides the value readout (the header's, the radial dial's and the vertical slider's) while retaining the label and spoken value. On a wheel the numbers printed on the face are the face, not the readout: they stay, and `wheelFace: "ridges"` takes them off.
 - Positive `step` snaps relative to `min`; `step <= 0` is continuous. Values always stay within the range, and both endpoints are reachable even when the span is not a multiple of `step`.
 - Reversed bounds are sorted; equal bounds produce a fixed value. Incoming values outside the range are clamped for display without writing back during rendering.
 - All styles animate remote changes. Radial fill and thumb move together along the arc; dragging follows the finger immediately. Reduce Motion disables travel animation. Arc sweep clamps to 1–360° and thickness to 1–40 pt.
 - Drag cancellation and removal end the editing session, allowing the attribute editor to close its undo group.
 - Network-synced value updates animate smoothly unless the user is actively dragging
-- No default haptic (system provides its own slider feedback)
+- No default haptic (system provides its own slider feedback). The wheel look is the exception: it plays its own ticks, set by `wheelClick` (`"none"` silences them).
+- The wheel look sends by the same rules: each new value while it is dragged or coasting when `continuous` is on, and once when it comes to rest. Catching a coasting wheel stops it. Reduce Motion drops the coast and the glide: the wheel settles at once.
 
 ## Related
 - [[shared-properties]] — Base fields
 - [[#Relevant Fields]] — Full field reference
 - [[actions]] — `{{value}}` substitution
 - [[sync]] — Value sync from network
+- [[haptics]] — The app's haptic profiles; the wheel style has its own

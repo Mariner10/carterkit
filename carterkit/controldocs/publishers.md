@@ -11,9 +11,9 @@ fields:
     summary: "Which reading to share"
     does: "Names the sensor pipeline this entry streams to the hub: heading, motion, barometer, device, audio or location."
   - name: interval
-    min: 1
+    min: 0.1
     max: 3600
-    step: 1
+    step: 0.1
     type: number
     description: Seconds between frames (defaults per sensor; clamped to a safe floor)
     summary: "How often to send"
@@ -92,8 +92,9 @@ must loop over `readings`. A tick with nothing new sends no frame at all.
 
 Batched mode also idles on its own: a reading that hasn't moved past its kind's
 noise floor (1° heading, 0.5° motion, 2 levels audio, 0.02 kPa, 1 % battery,
-0.5 km/h) rides an ×8 heartbeat instead of its full cadence, so a phone at rest
-in a mount sends a fraction of the traffic and cools down.
+0.5 km/h) rides an ×8 heartbeat (120 s at most) instead of its full cadence, so a
+phone at rest in a mount sends a fraction of the traffic and cools down. A sensor
+tuned to `adaptive` keeps its own idle rule instead.
 
 ## Examples
 
@@ -128,9 +129,11 @@ Sends motion every 0.1 s and location every 3 s, grouped into one frame per tick
 ## Consent — always
 
 Layouts are untrusted JSON, so a `publishers` block never starts silently. The
-first time a layout wants to broadcast, CAR-TER shows a consent sheet naming
-each sensor and the exact destination; every decision is remembered per layout
-and revocable in Settings → Sensor Broadcasting. While streaming, a radiating
+first time a layout wants to broadcast, CAR-TER asks from the top bar, naming
+each sensor and the destination, with a switch per sensor; nothing is sent
+before you answer. Every decision, allow or don't allow, is remembered per
+layout and can be changed on the layout's page (Send readings from this phone)
+or reset in Settings → Permissions → While-Viewing Sensor Grants. While streaming, a radiating
 pill in the header opens the live activity view — see what's flowing, pause a
 stream, stop everything. Layouts pushed by a live-edit session (an AI editor)
 get session-only consent: they ask again next session.
@@ -150,5 +153,6 @@ display can ask for it itself with the top-level `keepAwake: true` field — see
   background under the rules there (passengers only while a keeper is active).
 - Frames ride the layout's E2EE cipher when a key is set, like all traffic.
 - The identity should keep `can_broadcast: true` (role defaults usually do).
-- `interval` is clamped to a per-sensor floor so a typo can't flood the relay.
+- `interval` is clamped to a per-sensor floor so a typo can't flood the relay:
+  0.1 s for heading, motion and audio, 0.5 s for location, 1 s for barometer and device.
 - See [[privacy]] — readings go to your server, never to the developer.

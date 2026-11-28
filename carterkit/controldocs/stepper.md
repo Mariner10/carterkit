@@ -359,7 +359,7 @@ Makes large, fully round orange buttons with a dark symbol and bigger numbers, s
 
 ### Thermostat target
 
-Sends the new number to a device on every step: the action substitutes `{{value}}` with the current count, so the thermostat follows the stepper.
+Sends the new number to a device on every step, so the thermostat follows the stepper. The action substitutes `{{value}}` with the current count.
 
 ```json
 {

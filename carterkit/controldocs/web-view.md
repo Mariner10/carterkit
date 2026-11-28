@@ -126,6 +126,8 @@ colorSlots:
 
 An embedded web browser that renders a URL inline within the layout grid. Supports interactive browsing, scroll control, and periodic auto-refresh.
 
+A video in the page plays inside its cell; sound starts only after a tap in the page. A page that does not load shows **Couldn't load the page** with the site's name; a tap tries again, and so does the next auto-refresh.
+
 ## Type
 `"webView"`
 
@@ -135,7 +137,7 @@ Inherits all [[shared-fields]]. Key fields:
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `url` | string | — | URL to load |
-| `label` | string | falls back to `id` | Header label |
+| `label` | string | — | Header label; with none there is no header row |
 | `webInteractive` | bool | `true` | Allow user interaction |
 | `webScrollEnabled` | bool | `true` | Allow scrolling |
 | `webRefreshInterval` | number | — | Auto-refresh interval in seconds |
