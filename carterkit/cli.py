@@ -358,20 +358,11 @@ def _cmd_new(args) -> int:
     if not args.name:
         print("carterkit new: give a directory name (or --list for the starter kits)", file=sys.stderr)
         return 2
-    if args.project and args.template:
-        print("carterkit new: --project and --template do not combine", file=sys.stderr)
-        return 2
     try:
-        if args.project:
-            scaffold.scaffold_project(args.name)
-        else:
-            scaffold.scaffold(args.name, template=args.template)
+        scaffold.scaffold(args.name, template=args.template)
     except (FileExistsError, ValueError) as e:
         print(f"carterkit new: {e}", file=sys.stderr)
         return 1
-    if args.project:
-        print(f"created {args.name}/  -> cd {args.name} && carterkit run . --phone   (then: carterkit build)")
-        return 0
     target = "hub.py" if args.template else "."
     print(f"created {args.name}/  -> cd {args.name} && carterkit run {target}   (then scan the QR with the app)")
     return 0
@@ -607,12 +598,6 @@ def _cmd_drive(args) -> int:
     return 0
 
 
-def _cmd_version(args) -> int:
-    import carterkit
-    print(carterkit.__version__)
-    return 0
-
-
 #: What `carterkit` and `carterkit --help` print. Four commands carry a project from an empty
 #: folder to a .carter file; the rest are grouped by what you came to do. `carterkit help all`
 #: lists every command with its one-line description.
@@ -635,15 +620,15 @@ More, by what you came to do
   layout files      validate  codegen  explore  drive
   .carter files     inspect  unpack
   learning          tutorial  studio
-  other             pager  version
+  other             pager
 
-`carterkit COMMAND -h` explains one command. `carterkit help all` lists them all.
+`carterkit COMMAND -h` explains one command; `carterkit --version` prints the version. `carterkit help all` lists them all.
 """
 
 #: The commands SHORT_HELP names; a test keeps it equal to the parser's list.
 SHORT_HELP_COMMANDS = ("new run check build catalog doc examples start repl demo push share add-hub "
                        "local relay validate codegen explore drive inspect unpack tutorial studio "
-                       "pager version").split()
+                       "pager").split()
 
 
 class _Parser(argparse.ArgumentParser):
@@ -700,7 +685,7 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("file")
     c.set_defaults(fn=_cmd_validate)
 
-    c = sub.add_parser("codegen", aliases=["gen"],
+    c = sub.add_parser("codegen",
                        help="write the hub script for a layout: handlers, pages, confirms, pushes")
     c.add_argument("file", help="layout JSON file")
     c.add_argument("-o", "--output", help="write the script here (default: print it)")
@@ -841,8 +826,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("name", nargs="?", help="directory to create (must not exist or be empty)")
     c.add_argument("--template", "-t", metavar="KIT", default=None,
                    help="a starter kit: layout.json + hub.py + README (see --list)")
-    c.add_argument("--project", action="store_true",
-                   help="a project folder (carter.toml + layout.json) that builds into a .carter file")
     c.add_argument("--list", action="store_true", help="list the starter kits")
     c.set_defaults(fn=_cmd_new)
 
@@ -903,9 +886,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--timeout", type=float, default=70.0)
     c.add_argument("--connection", help="pairing JSON of the Studio Session (default secrets/hub.json)")
     c.set_defaults(fn=_cmd_add_hub)
-
-    c = sub.add_parser("version", help="print the carterkit version")
-    c.set_defaults(fn=_cmd_version)
 
     return p
 

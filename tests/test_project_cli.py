@@ -10,10 +10,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def test_project_roundtrip(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
-    assert cli.main(["new", "demo", "--project"]) == 0
+    assert cli.main(["new", "demo"]) == 0
     assert "created demo/" in capsys.readouterr().out
-    layout = json.load(open("demo/layout.json"))
-    assert not [p for p in carterkit.validate_layout(layout) if "error" in str(p).lower()]
     monkeypatch.chdir("demo")
     assert cli.main(["check"]) == 0
     assert "ok:" in capsys.readouterr().out
@@ -38,7 +36,7 @@ def test_build_example_and_inspect_json(tmp_path, capsys):
 
 def test_inspect_tampered(tmp_path, capsys):
     out = str(tmp_path / "w.carter")
-    cli.main(["new", str(tmp_path / "p"), "--project"])
+    cli.main(["new", str(tmp_path / "p")])
     assert cli.main(["build", str(tmp_path / "p"), "-o", out]) == 0
     data = bytearray(open(out, "rb").read())
     with zipfile.ZipFile(out) as z:
@@ -56,7 +54,7 @@ def test_check_no_toml(tmp_path, capsys):
 
 
 def test_check_error_finding(tmp_path, capsys):
-    cli.main(["new", str(tmp_path / "p"), "--project"])
+    cli.main(["new", str(tmp_path / "p")])
     toml = tmp_path / "p" / "carter.toml"
     toml.write_text(toml.read_text() + '\n[connections.a]\nkeys = ["missing"]\n')
     capsys.readouterr()
@@ -65,10 +63,9 @@ def test_check_error_finding(tmp_path, capsys):
 
 
 def test_new_flags_and_refusal(tmp_path, capsys):
-    assert cli.main(["new", str(tmp_path / "x"), "--project", "--template", "progress"]) == 2
     (tmp_path / "full").mkdir()
     (tmp_path / "full" / "f").write_text("x")
-    assert cli.main(["new", str(tmp_path / "full"), "--project"]) == 1
+    assert cli.main(["new", str(tmp_path / "full")]) == 1
 
 
 def test_unpack_reports_skipped_sections(tmp_path, capsys):

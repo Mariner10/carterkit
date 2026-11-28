@@ -1,3 +1,4 @@
+import os
 """Tests for `carterkit new`."""
 import json
 import py_compile
@@ -40,8 +41,10 @@ def test_run_serves_a_project_folder_to_a_phone(tmp_path):
     scaffold.scaffold(str(d))
     ui, hub, run = LiveFile(str(d)).load()
     assert ui.layout["name"] == "demo" and callable(run) and hub is None
+    import shutil
     p = tmp_path / "proj"
-    scaffold.scaffold_project(str(p))
+    shutil.copytree(os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", "projects",
+                                 "weather-desk"), p)
     live = LiveFile(str(p))
     ui, hub, run = live.load()
     assert live.name == "main.py" and callable(run)
@@ -59,7 +62,7 @@ def test_run_flags_for_the_engine_need_phone(tmp_path, capsys):
 def test_short_help_names_every_command(capsys):
     """The grouped help is hand-written; this keeps it complete."""
     sub = next(a for a in cli.build_parser()._actions if getattr(a, "choices", None))
-    commands = set(sub.choices) - {"gen"}                     # gen is an alias of codegen
+    commands = set(sub.choices)
     assert commands == set(cli.SHORT_HELP_COMMANDS)
     for name in commands:
         assert name in cli.SHORT_HELP, name

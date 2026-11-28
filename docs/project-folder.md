@@ -209,7 +209,6 @@ layout_edits = "keep"
 ## Commands
 
 - `carterkit new <name>`: a starter project in one file (`hello.py` holds the layout and the script).
-- `carterkit new <name> --project`: the same with the layout in its own `layout.json`.
 - `carterkit run [dir]`: run it live on your phone; `--phone` runs it in the app's engine with no phone.
 - `carterkit check [dir]`: list errors, warnings and info for the folder. Default the current folder.
 - `carterkit build [dir] [-o file]`: check, then write the archive. Default output is `dist/<id>-<version>.carter`.

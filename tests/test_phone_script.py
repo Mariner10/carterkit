@@ -259,11 +259,10 @@ def test_starter_script_and_examples_run_in_the_engine(tmp_path):
 
 def test_new_project_runs_in_the_engine(tmp_path, capsys):
     root = str(tmp_path / "desk")
-    assert cli.main(["new", "--project", root]) == 0
+    assert cli.main(["new", root]) == 0
     assert cli.main(["check", root]) == 0
-    assert cli.main(["run", "--phone", root, "--use", "go", "--use", "go", "--seconds", "0.3"]) == 0
-    out = capsys.readouterr().out
-    assert 'frame   {"hello": "Tapped 0 times so far"}' in out and 'frame   {"hello": "Tapped 2 times"}' in out
+    assert cli.main(["run", "--phone", root, "--use", "reset", "--seconds", "0.3"]) == 0
+    assert 'frame   {"level": 0}' in capsys.readouterr().out
 
 
 class _Api(http.server.BaseHTTPRequestHandler):

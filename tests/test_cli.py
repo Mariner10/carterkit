@@ -32,8 +32,11 @@ def test_examples_list(capsys):
 
 
 def test_version(capsys):
-    assert cli.main(["version"]) == 0
-    assert capsys.readouterr().out.strip() == carterkit.__version__
+    import pytest
+    with pytest.raises(SystemExit) as e:
+        cli.main(["--version"])
+    assert e.value.code == 0
+    assert capsys.readouterr().out.strip() == "carterkit " + carterkit.__version__
 
 
 def test_version_flag(capsys):
@@ -57,7 +60,7 @@ def test_gen_emits_hub_service(tmp_path, capsys):
     b.add_control(carterkit.build.button(id="go"))
     f = tmp_path / "layout.json"
     f.write_text(json.dumps(b.layout))
-    assert cli.main(["gen", "--stub", str(f)]) == 0
+    assert cli.main(["codegen", "--stub", str(f)]) == 0
     out = capsys.readouterr().out
     assert "from carterkit import Hub" in out
     assert f'Hub("{f}", key=KEY, host=HOST)' in out   # loads the layout it was generated from, keyed
