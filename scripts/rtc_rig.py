@@ -58,6 +58,16 @@ async def run(args):
         elif s == "device":
             await battery.push(round(frame.get("battery", frame.get("value")) or 0))
 
+    # everything the hub hears as a broadcast, by msg_type (a sensor frame that never reaches the
+    # handler above still shows here)
+    _bc = hub.client._dispatch_broadcast
+
+    async def heard(data):
+        if isinstance(data, dict):
+            counts[f"heard.{data.get('msg_type')}"] += 1
+        return await _bc(data)
+    hub.client._dispatch_broadcast = heard
+
     from carterkit import audio as _audio
     for name in ("read", "live"):
         def wrap(data, _orig=getattr(player, name), name=name):
