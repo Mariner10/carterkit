@@ -325,7 +325,7 @@ def test_cli_codegen_writes_a_script_that_finds_its_layout(tmp_path, capsys):
     assert 'Path(__file__).parent / "../layouts/remote.json"' in out.read_text()
     assert "5 handler(s)" in capsys.readouterr().out
     assert cli.main(["codegen", str(src), "-o", str(out)]) == 1          # never overwrites
-    assert cli.main(["gen", str(src)]) == 0                              # printed, beside it
+    assert cli.main(["codegen", str(src)]) == 0                              # printed, beside it
     printed = capsys.readouterr().out
     assert 'with_name("remote.json")' in printed and "@hub.on(\"power\")" in printed
 

@@ -1,0 +1,117 @@
+"""Small helpers for the Python that both engines run.
+
+carterkit's core (see ``_core.py``) runs on CPython and, inside the CAR-TER app, on
+MicroPython. MicroPython has no ``{**a, "k": v}``, no ``[*a, x]`` and no ``re`` flags, so the
+core spells those through the helpers here. Host-only modules are free to use anything.
+"""
+
+
+def merged(*dicts):
+    """One new dict: every key of every argument, later arguments winning.
+
+    ``merged(a, {"k": v})`` is ``{**a, "k": v}``, with the same key order.
+    """
+    out = {}
+    for d in dicts:
+        out.update(d)
+    return out
+
+
+def hexdigest(h):
+    """``h.hexdigest()`` for a hashlib object; MicroPython only has ``digest()``."""
+    return "".join("%02x" % b for b in h.digest())
+
+
+def is_ascii(text):
+    """``text.isascii()``; MicroPython's str has no such method."""
+    try:
+        return text.isascii()
+    except AttributeError:
+        for ch in text:
+            if ord(ch) > 127:
+                return False
+        return True
+
+
+def is_whole(number):
+    """``float.is_integer()``; MicroPython's float has no methods."""
+    return number == number // 1 and number not in (float("inf"), float("-inf"))
+
+
+def is_awaitable(value):
+    """True for what an ``async def`` call returns (and anything else awaitable).
+
+    MicroPython's asyncio has no ``iscoroutine``; its coroutines are generators.
+    """
+    if hasattr(value, "__await__"):
+        return True
+    import sys
+    if sys.implementation.name != "micropython":
+        return False                             # a plain generator is not awaitable on CPython
+    return hasattr(value, "send") and hasattr(value, "throw")
+
+
+def format_error(error):
+    """The traceback of ``error`` as text, on either engine."""
+    import sys
+    if hasattr(sys, "print_exception"):          # MicroPython
+        import io
+        out = io.StringIO()
+        sys.print_exception(error, out)
+        return out.getvalue()
+    import traceback
+    return "".join(traceback.format_exception(type(error), error, error.__traceback__))
+
+
+def random_hex(length):
+    """``length`` random hex characters, for ids (``uuid.uuid4().hex[:length]`` where
+    ``uuid`` exists; MicroPython has only ``random``)."""
+    try:
+        import uuid
+        text = ""
+        while len(text) < length:
+            text += uuid.uuid4().hex
+    except ImportError:
+        import random
+        text = ""
+        while len(text) < length:
+            text += "%08x" % random.getrandbits(32)
+    return text[:length]
+
+
+_ticks = [None, 0.0]        # the last ticks_ms() read, and the seconds counted so far
+
+
+def monotonic():
+    """Seconds on a clock that never goes back (``time.monotonic()``; MicroPython has only
+    a millisecond counter that wraps, so its steps are added up)."""
+    import time
+    if hasattr(time, "monotonic"):
+        return time.monotonic()
+    now = time.ticks_ms()
+    if _ticks[0] is not None:
+        _ticks[1] += time.ticks_diff(now, _ticks[0]) / 1000
+    _ticks[0] = now
+    return _ticks[1]
+
+
+def awaiting(coroutine):
+    """What ``__await__`` returns to make an object awaitable as ``coroutine``. On
+    MicroPython a coroutine is its own iterator and the class also needs
+    ``__iter__ = __await__``."""
+    start = getattr(coroutine, "__await__", None)
+    return start() if start is not None else coroutine
+
+
+def cancel_task(task):
+    """Cancel an asyncio task, unless it is None or the task now running (MicroPython
+    refuses that; a task that stops itself just returns)."""
+    import asyncio
+    if task is None:
+        return
+    try:
+        if task is asyncio.current_task():
+            return
+    except RuntimeError:                         # CPython, outside a running loop
+        pass
+    task.cancel()

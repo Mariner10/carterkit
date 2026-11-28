@@ -1,6 +1,6 @@
 """A live hub for a layout file: pair once, then every save reaches the phone.
 
-``carterkit repl hello.py`` (prompt) and ``python hello.py`` (no prompt, via
+``carterkit run --prompt`` (prompt) and ``python hello.py`` (no prompt, via
 ``livefile.main(__file__)``) both do this: import the file, serve its Layout on a hub
 (the file's own ``hub``, else ``secrets/hub.json``, else a LAN hub paired by QR),
 push the layout, run the file's optional ``async def run(hub)``, and watch the
@@ -46,11 +46,45 @@ def refresh_namespace(ns: dict, hub, ui) -> list[str]:
     return names
 
 
+def _project_entry(root: str) -> str:
+    """The script a project folder names (``[script] entry``, default ``main.py``)."""
+    from . import project
+    try:
+        toml = project.load(root).toml
+    except project.ProjectError as e:
+        raise SystemExit(f"{root}: {e}")
+    entry = (toml.get("script") or {}).get("entry") or "main.py"
+    if not os.path.isfile(os.path.join(root, entry)):
+        raise SystemExit(f"{root}: no script ({entry}); a project without one has nothing to run. "
+                         "`carterkit build` packs it as it is.")
+    return entry
+
+
+def _project_layout(root: str):
+    """The project's layout file as a Layout (watched for saves), or None."""
+    from . import project
+    from .layout import Layout
+    toml = project.load(root).toml
+    rel = (toml.get("layout") or {}).get("file") or "layout.json"
+    path = os.path.join(root, rel)
+    if rel.endswith(".json") and os.path.isfile(path):
+        return Layout.load(path)
+    try:
+        layout, _ = project._resolve_layout(root, toml)
+    except project.ProjectError as e:
+        raise SystemExit(f"{root}: {e}")
+    return Layout.load(layout)
+
+
 class LiveFile:
     """One layout file served live. ``serve()`` below drives it."""
 
     def __init__(self, path: str, *, session_path: str = SESSION, out=None, install: bool = False):
         self.install = install
+        #: a project folder (carter.toml): its script is the file served, its layout.json the layout
+        self.project = os.path.abspath(path) if os.path.isdir(path) else None
+        if self.project:
+            path = os.path.join(self.project, _project_entry(self.project))
         self.path = os.path.abspath(path)
         self.name = os.path.basename(self.path)
         self.session_path = session_path
@@ -68,6 +102,8 @@ class LiveFile:
         from .repl import find_targets, load_module
         mod = load_module(self.path)
         ui, hub = find_targets(mod)
+        if ui is None and self.project:
+            ui = _project_layout(self.project)
         if ui is None:
             raise SystemExit(f"{self.name}: no Layout found; define one with "
                              "`with Layout(\"Name\", cols=4, rows=3) as ui:`")
@@ -119,6 +155,12 @@ class LiveFile:
                 ui.layout, hub.connection.layout_block(for_layout=ui.layout))["connection"]
         hub.adopt_layout(ui.layout)
         self.ui = ui
+        if self.project:
+            # the project's own rules, as the app applies them: declared hosts and keys
+            from . import outside, phone
+            t = phone.target(self.project)
+            hub.fetch_hosts = t["fetch_hosts"]
+            hub.secrets = outside.Secrets(t["root"], t["key_hosts"], None, t.get("keys"))
 
     # ─── run() ───────────────────────────────────────────────────────────────
     async def start_run(self, run) -> None:

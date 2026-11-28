@@ -11,7 +11,7 @@ the hub's values straight away (the hub is the state authority).
 
 ```bash
 python hub.py              # prints a QR: in CAR-TER open the layout list, tap Scan
-carterkit validate layout.json
+carterkit check layout.json
 ```
 
 The pairing is kept in `.carterkit/session.json`, so the next run reconnects without a

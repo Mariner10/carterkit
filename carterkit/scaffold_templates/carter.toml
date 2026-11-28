@@ -1,0 +1,11 @@
+# This folder is a CAR-TER project. `carterkit build .` packs it into a .carter file.
+# Full reference: docs/project-folder.md
+
+[package]
+id = "local.__ID__"
+name = "__NAME__"
+version = "0.1.0"
+
+[script]
+entry = "hello.py"                      # defines the layout and run(hub)
+# fetch_hosts = ["api.example.com"]     # the only hosts hub.fetch may reach

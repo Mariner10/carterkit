@@ -1,11 +1,11 @@
-"""``carterkit start``: the instant door.
+"""``carterkit run``: the instant door.
 
 Serve a hub on this machine's LAN address, print a pairing QR, wait for the phone to
 scan it, push the Playground layout, then open the live prompt with every control
 bound. No account, no credential file, nothing to create in the app first.
 
 The pairing (channel + relay key) is kept in ``.carterkit/session.json`` so the next
-``carterkit start`` in the same folder reconnects the phone's Playground without a
+``carterkit run`` in the same folder reconnects the phone's Playground without a
 new scan; ``--fresh`` starts over.
 """
 from __future__ import annotations
@@ -136,7 +136,7 @@ def serve_playground(*, host: str | None = None, port: int | None = None,
     return ui, hub, bool(session)
 
 
-async def start_hub(hub, out, *, name: str = "carterkit start", timeout: float = 8.0) -> bool:
+async def start_hub(hub, out, *, name: str = "carterkit run", timeout: float = 8.0) -> bool:
     """``hub.start()`` with the first-run failures named: the bind failing, a relay already
     on the port that does not know our key (another project folder, usually), which otherwise
     retries silently, and a relay on the advertised LAN address alone, which would take the
@@ -207,13 +207,13 @@ async def run(*, host: str | None = None, port: int | None = None, session_path:
             peer = await hub.wait_for_device(timeout=timeout)
         except HubError:
             out(f"No phone joined in {timeout:.0f} s. Keep the app on the scanner and run "
-                "`carterkit start` again (same QR while this folder keeps .carterkit/session.json).")
+                "`carterkit run` again (same QR while this folder keeps .carterkit/session.json).")
             return 1
         out(await paired_line(hub, peer, "Sending the Playground..."))
         try:
             res = await hub.push_layout(install=install)
         except Exception as e:  # noqa: BLE001
-            out(f"carterkit start: the Playground did not land: {type(e).__name__}: {e}")
+            out(f"carterkit run: the Playground did not land: {type(e).__name__}: {e}")
             return 1
         from .hub import describe_push_reply
         out(describe_push_reply(res, "The Playground").capitalize())
@@ -306,13 +306,13 @@ async def demo(control: str, *, example: str | None = None, host: str | None = N
     try:
         demo_ui = demo_layout(control, example)
     except ValueError as e:
-        out(f"carterkit demo: {e}")
+        out(f"carterkit run --demo: {e}")
         return 1
     timeout = default_timeout() if timeout is None else timeout
     quiet_logs()
     _, hub, reused = serve_playground(host=host, port=port, session_path=session_path, fresh=fresh)
     hub.layout = demo_ui.layout
-    if not await start_hub(hub, out, name="carterkit demo"):
+    if not await start_hub(hub, out, name="carterkit run --demo"):
         return 1
     try:
         for line in pairing_lines(hub, reused=reused):
@@ -327,7 +327,7 @@ async def demo(control: str, *, example: str | None = None, host: str | None = N
         try:
             res = await hub.push_layout()
         except Exception as e:  # noqa: BLE001
-            out(f"carterkit demo: the layout did not land: {type(e).__name__}: {e}")
+            out(f"carterkit run --demo: the layout did not land: {type(e).__name__}: {e}")
             return 1
         out(describe_push_reply(res, "The demo").capitalize())
         out("Ctrl-C stops.")

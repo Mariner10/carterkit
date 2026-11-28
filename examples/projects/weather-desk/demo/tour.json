@@ -1,0 +1,10 @@
+{
+  "drive": 1,
+  "seconds": 8,
+  "loop": true,
+  "controls": {
+    "temp": { "pushes": [ { "t": 0, "v": 9 }, { "t": 3, "v": 12 }, { "t": 6, "v": 15 } ] },
+    "summary": { "pushes": [ { "t": 0, "v": "Cold and clear" }, { "t": 4, "v": "Light cloud" } ] },
+    "refresh": { "acts": [ { "t": 5, "act": "tap" } ] }
+  }
+}

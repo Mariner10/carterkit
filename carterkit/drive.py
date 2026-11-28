@@ -47,6 +47,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional, Union
+from ._compat import merged
 
 FORMAT_VERSION = 1
 STATUS_WORDS = ("ok", "loading", "permissionRequired", "permissionDenied", "error", "unavailable")
@@ -545,11 +546,11 @@ def compile(script, layout, docs_dir: Optional[str] = None) -> list[dict]:
     hub = Hub(lay)
     events: list[tuple] = []
     for n, e in enumerate(s.get("connection") or []):
-        events.append((e["t"], 0, n, {"t": e["t"], "kind": "connection", **{k: v for k, v in e.items() if k != "t"}}))
+        events.append((e["t"], 0, n, merged({"t": e["t"], "kind": "connection"}, {k: v for k, v in e.items() if k != "t"})))
     for order, (cid, spec) in enumerate((s.get("controls") or {}).items()):
         for e in spec.get("status") or []:
-            events.append((e["t"], 1, order, {"t": e["t"], "control": cid, "kind": "status",
-                                              **{k: v for k, v in e.items() if k != "t"}}))
+            events.append((e["t"], 1, order, merged({"t": e["t"], "control": cid, "kind": "status"},
+                                                     {k: v for k, v in e.items() if k != "t"})))
         for p in spec.get("pushes") or []:
             ev = {"t": p["t"], "control": cid, "kind": "push", "value": p["v"]}
             try:
@@ -612,7 +613,7 @@ def to_scene(script, layout, seconds: Optional[float] = None, docs_dir: Optional
             for e in entries:
                 t = e["t"] + k * period
                 if t <= total + 1e-9:
-                    out.append({"t": round(t, 6), **{x: e[x] for x in keep(e)}})
+                    out.append(merged({"t": round(t, 6)}, {x: e[x] for x in keep(e)}))
         return out
 
     data: dict[str, dict] = {}

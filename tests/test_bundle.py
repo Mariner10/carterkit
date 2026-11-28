@@ -1,0 +1,577 @@
+"""carterkit.bundle keeps the app's rules (CAR-TER Packages/CARTERLayoutFile, BundleV1Tests/SealTests)."""
+import base64
+import binascii
+import json
+import os
+import random
+import struct
+
+import pytest
+
+from carterkit import bundle as cb
+
+HERE = os.path.dirname(__file__)
+FIXTURES = os.path.join(HERE, 'fixtures', 'bundles')
+LAYOUT = b'{"name":"Boiler Room","version":3,"id":"boiler-room","tabs":[]}'
+JPEG = b'\xff\xd8\xff\xe0' + bytes([7]) * 64
+PNG = b'\x89PNG\r\n\x1a\n' + bytes(8) + struct.pack('>II', 4, 4) + bytes(8)
+DATA = json.dumps({'version': 1, 'collections': [
+    {'namespace': 'n', 'collection': 'c', 'declaration': {'fields': {'a': 'text'}},
+     'rows': [{'id': '1', 'createdAt': 'x', 'updatedAt': 'x', 'fields': {'a': 'hi'}}]}]}).encode()
+
+
+def record(scheme, path=None):
+    return {'path': path or 'keyart/phone-%s.jpg' % scheme, 'device': 'phone', 'scheme': scheme,
+            'canvas': [393, 852], 'pixels': [786, 1704], 'renderVersion': 'showcase-6', 'appCommit': '04d54b86e',
+            'layoutSha256': cb.sha256(LAYOUT)}
+
+
+def bundle(**kw):
+    args = dict(bundle={'id': 'net.carterbeaudoin.templates.boiler-room', 'revision': 3, 'title': 'Boiler Room'},
+                app={'designedFor': '2.0.2', 'minimum': '2.0.1', 'commit': '04d54b86e'},
+                keyart=[(record('dark'), JPEG), (record('light'), JPEG)])
+    args.update(kw)
+    return cb.write_bundle(LAYOUT, **args)
+
+
+def png(w, h):
+    return b'\x89PNG\r\n\x1a\n' + struct.pack('>I', 13) + b'IHDR' + struct.pack('>II', w, h) + bytes(20)
+
+
+def gif(w, h):
+    return b'GIF89a' + struct.pack('<HH', w, h) + bytes(10)
+
+
+def rebuilt(z, change, keep_hashes=False):
+    """Re-write bundle `z` after `change(entries_as_lists, manifest)`, with matching digests."""
+    entries, comment = cb.read_zip(z)
+    es = [list(e) for e in entries]
+    m = json.loads(dict(entries)['carter.json'])
+    change(es, m)
+    if not keep_hashes:
+        m['entries'] = {p: cb.sha256(d) for p, d in es if p not in ('mimetype', 'carter.json')}
+    es[1][1] = json.dumps(m).encode()
+    return cb.write_zip([tuple(e) for e in es], comment)
+
+
+# -- crc32 -----------------------------------------------------------------------------------------------------------
+
+def test_crc32_known_values_and_pure_matches_binascii():
+    assert cb.crc32(b'') == 0 and cb.crc32(b'123456789') == 0xCBF43926
+    assert cb._crc32_pure(b'') == 0 and cb._crc32_pure(b'123456789') == 0xCBF43926
+    rnd = random.Random(7)
+    for n in (1, 5, 300, 4096):
+        blob = bytes(rnd.randrange(256) for _ in range(n))
+        assert cb._crc32_pure(blob) == binascii.crc32(blob) & 0xFFFFFFFF == cb.crc32(blob)
+
+
+# -- container -------------------------------------------------------------------------------------------------------
+
+def test_zip_round_trip_is_deterministic_and_keeps_order():
+    entries = [('mimetype', cb.MIMETYPE), ('b', b'2'), ('a/c', b'3')]
+    z = cb.write_zip(entries, b'note')
+    assert z == cb.write_zip(entries, b'note')
+    assert cb.read_zip(z) == (entries, b'note')
+    assert z[30:38] == b'mimetype' and z[38:38 + len(cb.MIMETYPE)] == cb.MIMETYPE
+
+
+@pytest.mark.parametrize('name', ['/abs', '../up', 'a/../b', 'a//b', 'a\\b', '', './a'])
+def test_unsafe_names_are_refused(name):
+    with pytest.raises(cb.BundleError):
+        cb.write_zip([(name, b'x')])
+
+
+def test_trailing_bytes_and_compressed_entries_are_refused():
+    z = cb.write_zip([('a', b'hello')])
+    with pytest.raises(cb.BundleError):
+        cb.read_zip(z + b'junk')
+    central = z.index(b'PK\x01\x02')
+    bad = z[:central + 10] + struct.pack('<H', 8) + z[central + 12:]
+    with pytest.raises(cb.BundleError):
+        cb.read_zip(bad)
+
+
+def test_a_fake_end_record_in_the_comment_does_not_hide_the_directory():
+    fake = b'PK\x05\x06' + bytes(16) + b'\x00\x00'
+    z = cb.write_zip([('mimetype', cb.MIMETYPE)], b'x' + fake)
+    entries, comment = cb.read_zip(z)
+    assert entries[0][0] == 'mimetype' and comment == b'x' + fake
+
+
+def test_overlapping_entries_are_refused():
+    z = bytearray(cb.write_zip([('a', b'1'), ('b', b'2')]))
+    central = z.index(b'PK\x01\x02')
+    second = z.index(b'PK\x01\x02', central + 4)
+    struct.pack_into('<I', z, second + 42, 0)
+    with pytest.raises(cb.BundleError):
+        cb.read_zip(bytes(z))
+
+
+def test_truncated_archive_and_flipped_byte_are_refused():
+    z = bundle()
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(z[:len(z) // 2])
+    flipped = bytearray(z)
+    flipped[z.index(b'Boiler Room') + 2] ^= 1
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(bytes(flipped))
+
+
+# -- bundle ----------------------------------------------------------------------------------------------------------
+
+def test_bundle_round_trip_with_key_art_first():
+    z = bundle()
+    entries, _ = cb.read_zip(z)
+    assert [p for p, _ in entries] == ['mimetype', 'carter.json', 'keyart/phone-dark.jpg', 'keyart/phone-light.jpg',
+                                       'layout.json']
+    b = cb.read_bundle(z)
+    m = b['manifest']
+    assert b['layout'] == LAYOUT and [r['scheme'] for r, _ in b['keyart']] == ['dark', 'light']
+    assert m['minReader'] == 1 and m['sections'] == {'keyart': {'version': 1}}
+    assert m['layoutId'] == 'boiler-room'
+    assert m['bundle']['size'] == {'entries': 3, 'bytes': len(LAYOUT) + 2 * len(JPEG)}
+    assert set(m['entries']) == {'keyart/phone-dark.jpg', 'keyart/phone-light.jpg', 'layout.json'}
+
+
+def full(**kw):
+    args = dict(info={'title': 'T'}, info_generated={'g': 1}, preview=png(2, 2), data=DATA,
+                assets=[('b.png', png(8, 8)), ('a.png', png(4, 4))], history=[('history/index.json', b'[]')],
+                sections={'demo': {'version': 1, 'required': False, 'entries': {'demo/z.json': b'{}', 'demo/a.json': b'{}'}}},
+                extra={'project': {'name': 'p'}})
+    args.update(kw)
+    return bundle(**args)
+
+
+def test_full_round_trip_and_entry_order():
+    z = full()
+    entries, _ = cb.read_zip(z)
+    assert [p for p, _ in entries] == [
+        'mimetype', 'carter.json', 'keyart/phone-dark.jpg', 'keyart/phone-light.jpg', 'layout.json', 'info.json',
+        'info.generated.json', 'preview.png', 'data/collections.json', 'history/index.json', 'assets/a.png',
+        'assets/b.png', 'demo/a.json', 'demo/z.json']
+    b = cb.read_bundle(z)
+    assert b['data'] == DATA and [n for n, _ in b['assets']] == ['a.png', 'b.png']
+    assert b['history'] == [('history/index.json', b'[]')]
+    assert b['sections'] == {'demo': {'version': 1, 'required': False,
+                                      'entries': {'demo/a.json': b'{}', 'demo/z.json': b'{}'}}}
+    assert b['manifest']['project'] == {'name': 'p'} and b['manifest']['sections']['demo'] == {'version': 1}
+    assert list(b['entries']) == [p for p, _ in entries]
+
+
+def test_required_section_is_declared_only_when_true():
+    z = bundle(sections={'demo': {'version': 2, 'required': True, 'entries': {}}})
+    assert cb.read_zip(z)[0][1][1].count(b'"required": true') == 1
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(z)   # demo is not a section this reader knows how to require
+    assert b'required' not in cb.read_zip(full())[0][1][1]
+
+
+def test_writing_is_deterministic_whatever_the_asset_order():
+    a = full(assets=[('b.png', png(8, 8)), ('a.png', png(4, 4))])
+    assert a == full(assets=[('a.png', png(4, 4)), ('b.png', png(8, 8))]) == full()
+
+
+def test_given_bundle_size_is_replaced():
+    z = bundle(bundle={'id': 'x', 'size': {'entries': 99, 'bytes': 99}})
+    assert cb.read_bundle(z)['manifest']['bundle']['size']['entries'] == 3
+
+
+@pytest.mark.parametrize('still,path', [(JPEG + bytes(cb.KEYART_MAX_BYTES), None), (b'<svg/>', None),
+                                        (JPEG, 'keyart/a/b.jpg'), (JPEG, 'assets/x.jpg')])
+def test_key_art_caps_on_write(still, path):
+    with pytest.raises(cb.BundleError):
+        bundle(keyart=[(record('dark', path), still)])
+
+
+def test_too_many_stills_are_refused():
+    with pytest.raises(cb.BundleError):
+        bundle(keyart=[(record('s', 'keyart/%d.jpg' % i), JPEG) for i in range(9)])
+
+
+def test_hostile_key_art_is_refused_on_read():
+    for change in (lambda es, m: es.insert(2, ['keyart/extra.jpg', JPEG]),
+                   lambda es, m: es[2].__setitem__(1, b'#!/bin/sh'),
+                   lambda es, m: m['keyart'][0].__setitem__('path', 'layout.json')):
+        with pytest.raises(cb.BundleError):
+            cb.read_bundle(rebuilt(bundle(), change))
+
+
+def test_an_unknown_required_section_and_an_undeclared_entry_are_refused():
+    def future(es, m):
+        m['sections']['future'] = {'version': 1, 'required': True}
+    with pytest.raises(cb.BundleError, match='newer app'):
+        cb.read_bundle(rebuilt(bundle(), future))
+    with pytest.raises(cb.BundleError, match='no declared section'):
+        cb.read_bundle(rebuilt(bundle(), lambda es, m: es.append(['stray/file', b'1'])))
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(rebuilt(bundle(), lambda es, m: es.append(['loose', b'1'])))
+
+
+# -- limits on write -------------------------------------------------------------------------------------------------
+
+def test_too_many_entries_are_refused():
+    sec = {'big': {'version': 1, 'entries': {'big/%d' % i: b'' for i in range(4095)}}}
+    with pytest.raises(cb.BundleError, match='entries'):
+        cb.write_bundle(LAYOUT, sections=sec)
+
+
+def test_layout_limits():
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(b'{"a":"' + bytes(cb.MAX_LAYOUT) + b'"}')
+    for bad in (b'[1]', b'not json', b'"s"'):
+        with pytest.raises(cb.BundleError):
+            cb.write_bundle(bad)
+
+
+def test_archive_over_max_package_is_refused(monkeypatch):
+    monkeypatch.setattr(cb, 'MAX_PACKAGE', 200)
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT)
+    z = cb.write_zip([('mimetype', cb.MIMETYPE)] * 1 + [('x', bytes(300))])
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(z)
+
+
+def test_demo_section_over_one_megabyte_is_refused():
+    sec = {'demo': {'version': 1, 'entries': {'demo/a': bytes(cb.SECTION_CAPS['demo'] + 1)}}}
+    with pytest.raises(cb.BundleError, match='too large'):
+        cb.write_bundle(LAYOUT, sections=sec)
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(rebuilt(cb.write_bundle(LAYOUT, sections={'demo': {'version': 1, 'entries': {'demo/a': b'1'}}}),
+                               lambda es, m: es[-1].__setitem__(1, bytes(cb.SECTION_CAPS['demo'] + 1))))
+
+
+@pytest.mark.parametrize('name', ['mimetype', 'assets', 'keyart', 'a/b', '', '..'])
+def test_bad_section_names_are_refused(name):
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, sections={name: {'version': 1, 'entries': {}}})
+
+
+def test_section_entry_outside_its_folder_is_refused():
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, sections={'demo': {'version': 1, 'entries': {'other/a': b'1'}}})
+
+
+@pytest.mark.parametrize('key', ['bundle', 'format', 'entries', 'sections', 'keyart', 'app', 'minReader'])
+def test_extra_may_not_collide_with_writer_blocks(key):
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, extra={key: {}})
+
+
+def test_history_must_live_under_history():
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, history=[('elsewhere/x', b'1')])
+
+
+def test_preview_must_be_a_png():
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, preview=b'GIF89a')
+
+
+# -- assets ----------------------------------------------------------------------------------------------------------
+
+def test_asset_name_and_type_rules():
+    assert cb.check_asset('a' * 124 + '.png', png(1, 1)) == 'image'
+    with pytest.raises(cb.BundleError, match='asset'):
+        cb.check_asset('a' * 125 + '.png', png(1, 1))        # 129 bytes
+    for name in ('x.exe', 'noext', '../x.png', 'x.png/'):
+        with pytest.raises(cb.BundleError):
+            cb.check_asset(name, png(1, 1))
+    assert cb.check_asset('X.PNG', png(1, 1)) == 'image'
+
+
+@pytest.mark.parametrize('name,data,kind', [
+    ('a.jpg', JPEG, 'image'), ('a.gif', gif(1, 1), 'image'), ('a.webp', b'RIFF\0\0\0\0WEBP' + bytes(20), 'image'),
+    ('a.heic', bytes(4) + b'ftypheic' + bytes(8), 'image'), ('a.usdz', b'PK\x03\x04', 'model'),
+    ('a.glb', b'glTF', 'model'), ('a.m4a', bytes(4) + b'ftypM4A ', 'sound'), ('a.mp3', b'ID3\x04', 'sound'),
+    ('b.mp3', b'\xff\xfb\x90', 'sound'), ('a.wav', b'RIFF\0\0\0\0WAVE', 'sound'), ('a.caf', b'caff', 'sound'),
+    ('a.ttf', b'\x00\x01\x00\x00', 'font'), ('b.ttf', b'true', 'font'), ('a.otf', b'OTTO', 'font')])
+def test_each_asset_kind_with_its_magic(name, data, kind):
+    assert cb.check_asset(name, data) == kind
+    with pytest.raises(cb.BundleError, match='is not a'):
+        cb.check_asset(name, b'nope' * 8)
+
+
+def test_magic_mismatch_names_the_asset():
+    with pytest.raises(cb.BundleError, match="asset 'x.png' is not a png file"):
+        cb.check_asset('x.png', JPEG)
+
+
+@pytest.mark.parametrize('data', [png(8193, 10), png(10, 8193), gif(9000, 1)])
+def test_image_over_8192_pixels_is_refused(data):
+    name = 'x.png' if data[:3] == b'\x89PN' else 'x.gif'
+    with pytest.raises(cb.BundleError, match='8192'):
+        cb.check_asset(name, data)
+    assert cb.check_asset(name, png(8192, 8192) if name == 'x.png' else gif(8192, 1)) == 'image'
+
+
+def test_oversize_asset_is_refused(monkeypatch):
+    monkeypatch.setattr(cb, 'ASSET_CAPS', {'image': 10, 'model': 10, 'sound': 10, 'font': 10})
+    with pytest.raises(cb.BundleError, match='at most 10'):
+        cb.check_asset('x.png', png(1, 1))
+
+
+def test_image_size_by_format():
+    assert cb.image_size(png(30, 40)) == (30, 40)
+    assert cb.image_size(gif(5, 6)) == (5, 6)
+    jpeg = b'\xff\xd8\xff\xe0\x00\x04ab' + b'\xff\xc0\x00\x0b\x08' + struct.pack('>HH', 77, 99) + bytes(5)
+    assert cb.image_size(jpeg) == (99, 77)
+    vp8x = b'RIFF\0\0\0\0WEBPVP8X' + bytes(4) + bytes(4) + (299).to_bytes(3, 'little') + (199).to_bytes(3, 'little')
+    assert cb.image_size(vp8x) == (300, 200)
+    vp8 = b'RIFF\0\0\0\0WEBPVP8 ' + bytes(10) + struct.pack('<HH', 123, 45) + b'\0\0'
+    assert cb.image_size(vp8) == (123, 45)
+    assert cb.image_size(bytes(4) + b'ftypheic' + bytes(8)) is None
+
+
+@pytest.mark.parametrize('data', [b'', b'\x89PNG\r\n\x1a\n', b'GIF89a', b'\xff\xd8\xff', b'\xff\xd8\xff\xe0\x00',
+                                  b'\xff\xd8\xff\xe0\xff\xff', b'RIFF\0\0\0\0WEBPVP8X', b'RIFF\0\0\0\0WEBPVP8L\0'])
+def test_image_size_of_truncated_data_is_none(data):
+    assert cb.image_size(data) is None
+
+
+def test_bad_asset_on_write_and_inside_a_hand_made_archive():
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, assets=[('a.png', png(1, 1)), ('a.png', png(1, 1))])
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, assets=[('a.txt', b'x')])
+    m = {'format': 'carter-package', 'formatVersion': 1, 'minReader': 1, 'sections': {},
+         'entries': {'layout.json': cb.sha256(LAYOUT), 'assets/bad.png': cb.sha256(b'not a png')}}
+    z = cb.write_zip([('mimetype', cb.MIMETYPE), ('carter.json', json.dumps(m).encode()), ('layout.json', LAYOUT),
+                      ('assets/bad.png', b'not a png')])
+    with pytest.raises(cb.BundleError, match='bad.png'):
+        cb.read_bundle(z)
+
+
+# -- data ------------------------------------------------------------------------------------------------------------
+
+def coll(ns='n', name='c', fields=None, rows=None):
+    return {'namespace': ns, 'collection': name, 'declaration': {'fields': fields or {}}, 'rows': rows or []}
+
+
+def doc(*collections, **kw):
+    d = {'version': 1, 'collections': list(collections)}
+    d.update(kw)
+    return json.dumps(d).encode()
+
+
+def test_data_rules():
+    cb.check_data(DATA)
+    cb.check_data(b'{"collections": []}')
+    for bad in (b'not json', b'[]', b'{"version": 1}', b'{"version": 2, "collections": []}'):
+        with pytest.raises(cb.BundleError):
+            cb.check_data(bad)
+
+
+def test_data_over_max_is_refused(monkeypatch):
+    monkeypatch.setattr(cb, 'MAX_DATA', 10)
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, data=DATA)
+
+
+def test_too_many_collections_in_a_namespace():
+    cb.check_data(doc(*[coll(name='c%d' % i) for i in range(32)]))
+    cb.check_data(doc(*[coll(ns='n%d' % i) for i in range(40)]))
+    with pytest.raises(cb.BundleError, match="namespace 'n' has 33 collections \\(at most 32\\)"):
+        cb.check_data(doc(*[coll(name='c%d' % i) for i in range(33)]))
+
+
+def test_too_many_fields_and_bad_rows():
+    cb.check_data(doc(coll(fields={'f%d' % i: 'text' for i in range(64)})))
+    with pytest.raises(cb.BundleError, match='65 fields'):
+        cb.check_data(doc(coll(fields={'f%d' % i: 'text' for i in range(65)})))
+    with pytest.raises(cb.BundleError):
+        cb.check_data(doc(coll(rows=[{'createdAt': 'x', 'updatedAt': 'x', 'fields': {}}])))
+    with pytest.raises(cb.BundleError):
+        cb.check_data(doc({'collection': 'c', 'declaration': {'fields': {}}, 'rows': []}))
+
+
+def test_data_is_written_verbatim():
+    z = cb.write_bundle(LAYOUT, data=DATA)
+    assert dict(cb.read_zip(z)[0])['data/collections.json'] == DATA
+
+
+# -- hostile reads ---------------------------------------------------------------------------------------------------
+
+def test_unlisted_and_missing_entries_are_refused():
+    with pytest.raises(cb.BundleError, match='does not match'):
+        cb.read_bundle(rebuilt(bundle(), lambda es, m: es.append(['assets/x.png', png(1, 1)]), keep_hashes=True))
+    with pytest.raises(cb.BundleError, match='lacks'):
+        cb.read_bundle(rebuilt(bundle(), lambda es, m: m['entries'].__setitem__('assets/x.png', 'ab') or None,
+                               keep_hashes=True))
+
+
+def test_unsafe_name_in_both_headers_is_refused():
+    z = cb.write_zip([('mimetype', cb.MIMETYPE), ('carter.json', b'{}'), ('aa/x', b'1')])
+    bad = z.replace(b'aa/x', b'../x')
+    assert len(bad) == len(z)
+    with pytest.raises(cb.BundleError, match='unsafe'):
+        cb.read_bundle(bad)
+
+
+def test_wrong_mimetype_and_mimetype_not_first():
+    entries, _ = cb.read_zip(bundle())
+    with pytest.raises(cb.BundleError, match='mimetype'):
+        cb.read_bundle(cb.write_zip([('mimetype', b'text/plain')] + entries[1:]))
+    with pytest.raises(cb.BundleError, match='mimetype'):
+        cb.read_bundle(cb.write_zip([entries[1], entries[0]] + entries[2:]))
+
+
+def test_future_min_reader_and_missing_layout_are_refused():
+    with pytest.raises(cb.BundleError, match='newer app'):
+        cb.read_bundle(rebuilt(bundle(), lambda es, m: m.__setitem__('minReader', 2)))
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(rebuilt(bundle(), lambda es, m: es.pop(4)))
+
+
+def test_bad_data_and_preview_inside_an_archive_are_refused():
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(rebuilt(bundle(), lambda es, m: es.append(['data/collections.json', b'[]'])))
+    with pytest.raises(cb.BundleError, match='PNG'):
+        cb.read_bundle(rebuilt(bundle(), lambda es, m: es.append(['preview.png', b'xx'])))
+
+
+# -- seal ------------------------------------------------------------------------------------------------------------
+
+def test_seal_verdicts():
+    pytest.importorskip('cryptography')
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    key, other = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
+    trusted = [cb.raw_public(key)]
+    sealed = cb.seal(bundle(), key)
+    assert cb.read_bundle(sealed)['layout'] == LAYOUT
+    assert cb.verify_seal(sealed, trusted) == ('signed', cb.key_id(trusted[0]))
+    assert cb.verify_seal(bundle(), trusted)[0] == 'unsigned'
+    assert cb.verify_seal(LAYOUT, trusted)[0] == 'unsigned'
+    assert cb.verify_seal(cb.seal(bundle(), other), trusted) == ('unknown', cb.key_id(cb.raw_public(other)))
+    assert cb.verify_seal(cb.replace_comment(sealed, b'made on my Mac'), trusted)[0] == 'unsigned'
+    assert cb.verify_seal(cb.replace_comment(sealed, cb.SEAL_PREFIX + b'{not json'), trusted)[0] == 'broken'
+    entries, comment = cb.read_zip(sealed)
+    es = [(p, d.replace(b'Boiler Room', b'Boiler Rooom') if p == 'carter.json' else d) for p, d in entries]
+    changed = cb.write_zip(es, comment)
+    cb.read_bundle(changed)
+    assert cb.verify_seal(changed, trusted)[0] == 'broken'
+
+
+def test_key_id_matches_the_app():
+    assert cb.key_id(bytes(32)) == '66687aadf862bd77'
+
+
+def fixture(name):
+    with open(os.path.join(FIXTURES, name), 'rb') as f:
+        return f.read()
+
+
+def test_shared_fixture_reads_and_verifies():
+    pytest.importorskip('cryptography')
+    z = fixture('python-sealed.carter')
+    raw = base64.b64decode(fixture('python-sealed.pub'))
+    assert cb.read_bundle(z)['layout']
+    assert cb.verify_seal(z, [raw]) == ('signed', cb.key_id(raw))
+    flipped = bytearray(z)
+    flipped[z.index(b'"name"') + 8] ^= 1
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(bytes(flipped))
+
+
+def test_summary():
+    s = cb.summary(full())
+    assert s['id'] == 'net.carterbeaudoin.templates.boiler-room' and s['revision'] == 3 and s['title'] == 'Boiler Room'
+    assert s['layoutId'] == 'boiler-room' and s['layoutName'] == 'Boiler Room' and s['minReader'] == 1
+    assert s['app']['designedFor'] == '2.0.2' and s['assets'] == 2 and s['data'] is True and s['keyart'] == 2
+    assert s['sections'] == {'demo': {'version': 1, 'required': False, 'files': 2, 'bytes': 4}}
+    assert s['seal'] == 'unsealed' and s['bytes'] == len(full()) and s['entries'] == 14
+    assert cb.summary(fixture('python-sealed.carter'))['seal'] == 'sealed'
+
+
+# -- hostile input (aif-r7532.2) ------------------------------------------------------------------------------------
+
+def remanifest(data, mutate):
+    entries, _ = cb.read_zip(data)
+    by = dict(entries)
+    m = json.loads(by['carter.json'])
+    mutate(m)
+    by['carter.json'] = json.dumps(m).encode()
+    return cb.write_zip([(k, by[k]) for k, _ in entries])
+
+
+def reentry(data, name, blob):
+    """The bundle with `name` replaced (or added) and the manifest hash fixed up."""
+    entries, _ = cb.read_zip(data)
+    by = dict(entries)
+    by[name] = blob
+    m = json.loads(by['carter.json'])
+    m['entries'][name] = cb.sha256(blob)
+    by['carter.json'] = json.dumps(m).encode()
+    order = [k for k, _ in entries] + ([name] if name not in dict(entries) else [])
+    return cb.write_zip([(k, by[k]) for k in order])
+
+
+@pytest.mark.parametrize('mutate', [
+    lambda m: m.update(entries=[1]), lambda m: m.update(entries={'a': 1}), lambda m: m.update(sections=[]),
+    lambda m: m.update(sections={'x': 'y'}), lambda m: m.update(sections={'x': {'version': True}}),
+    lambda m: m.update(sections={'x': {'version': 1, 'required': 1}}), lambda m: m.update(keyart={'a': 1}),
+    lambda m: m.update(keyart=[1]), lambda m: m.update(keyart=[{'path': ['x']}]),
+    lambda m: m['keyart'][0].update(canvas=['a']), lambda m: m['keyart'][0].update(pixels=5),
+    lambda m: m.update(minReader=None), lambda m: m.update(minReader=True), lambda m: m.update(formatVersion='1'),
+    lambda m: m.update(format=5), lambda m: m.update(layoutId=3), lambda m: m.update(bundle=[]),
+    lambda m: m['bundle'].update(author='x'), lambda m: m['bundle'].update(id=5),
+    lambda m: m['bundle'].update(revision='3'), lambda m: m['bundle'].update(revision=True),
+    lambda m: m['bundle'].update(provenance={'a': 1}), lambda m: m['bundle'].update(requires={'pro': 'y'}),
+    lambda m: m['bundle'].update(requires={'controls': [1]}), lambda m: m['bundle'].update(size={'bytes': 'x'}),
+    lambda m: m.update(app=[]), lambda m: m['app'].update(minimum=2),
+])
+def test_manifest_types_the_phone_would_reject(mutate):
+    with pytest.raises(cb.BundleError, match='unreadable manifest'):
+        cb.read_bundle(remanifest(bundle(), mutate))
+
+
+def test_manifest_unknown_keys_are_allowed():
+    cb.read_bundle(remanifest(bundle(), lambda m: m.update(whatever={'x': [1]})))
+
+
+def test_nan_and_infinity_refused():
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(b'{"id":"a","name":"A","x":NaN}')
+    data = b'{"version":1,"collections":[{"namespace":"n","collection":"c","declaration":{"fields":{}},"rows":' \
+           b'[{"id":"1","createdAt":"a","updatedAt":"b","fields":{"x":Infinity}}]}]}'
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, data=data)
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, info={'x': float('nan')})
+    with pytest.raises(cb.BundleError):
+        cb.write_bundle(LAYOUT, data=data.replace(b'Infinity', b'1e999'))
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(reentry(cb.write_bundle(LAYOUT), 'layout.json', b'{"id":"a","name":"A","x":-Infinity}'))
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(reentry(cb.write_bundle(LAYOUT), 'info.json', b'{"x":NaN}'))
+
+
+def test_info_must_be_an_object():
+    for name in ('info.json', 'info.generated.json'):
+        with pytest.raises(cb.BundleError):
+            cb.read_bundle(reentry(cb.write_bundle(LAYOUT), name, b'"str"'))
+
+
+def test_history_index_must_list_existing_files():
+    for index in (b'not json', b'{}', b'[1]', b'[{"file": 3, "version": 1}]', b'[{"file": "a.json"}]',
+                  b'[{"file": "a.json", "version": 1}]'):
+        with pytest.raises(cb.BundleError):
+            cb.write_bundle(LAYOUT, history=[('history/index.json', index)])
+        with pytest.raises(cb.BundleError):
+            cb.read_bundle(reentry(cb.write_bundle(LAYOUT), 'history/index.json', index))
+    good = cb.write_bundle(LAYOUT, history=[('history/index.json', b'[{"file": "a.json", "version": 1}]'),
+                                            ('history/a.json', b'{}')])
+    assert cb.read_bundle(good)['history']
+
+
+def test_names_equal_after_nfc_are_duplicates():
+    nfc, nfd = 'assets/é.png', 'assets/é.png'
+    with pytest.raises(cb.BundleError, match='twice'):
+        cb.read_bundle(cb.write_zip([('mimetype', cb.MIMETYPE), ('x', b''), (nfc, b''), (nfd, b'')]))
+
+
+def test_control_characters_are_unsafe_names():
+    for bad in ('a\x00b', 'a\nb', 'a\x1fb', 'a\x7fb'):
+        assert not cb.is_safe_name(bad)
+        assert not cb.is_safe_name('assets/' + bad)
+    assert cb.is_safe_name('assets/ok name é.png')

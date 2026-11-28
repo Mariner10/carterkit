@@ -1,4 +1,4 @@
-"""`carterkit start`: the Playground, the saved pairing, the pairing banner, the flow."""
+"""`carterkit run`: the Playground, the saved pairing, the pairing banner, the flow."""
 import asyncio
 import json
 
@@ -127,10 +127,9 @@ def test_run_no_phone_is_exit_1_with_a_fix(monkeypatch):
 
 def test_cli_start_is_registered():
     p = cli.build_parser()
-    a = p.parse_args(["start", "--fresh", "--no-repl", "--timeout", "5", "--port", "9000"])
-    assert a.cmd == "start" and a.fresh and a.no_repl and a.timeout == 5 and a.port == 9000
-    assert a.host is None
-    assert p.parse_args(["start"]).fn is cli._cmd_start
+    a = p.parse_args(["run", "--fresh"])
+    assert a.cmd == "run" and a.fresh and a.path is None
+    assert p.parse_args(["run"]).fn is cli._cmd_run
 
 
 def test_env_knobs(monkeypatch):
@@ -272,9 +271,9 @@ def test_run_passes_install_through_and_reports_the_reply(monkeypatch):
 
 def test_cli_install_flags():
     p = cli.build_parser()
-    assert p.parse_args(["start", "--install"]).install is True
-    assert p.parse_args(["repl", "--install", "x.py"]).install is True
-    assert p.parse_args(["repl"]).install is False
+    assert p.parse_args(["run", "--install"]).install is True
+    assert p.parse_args(["run", "--prompt", "--install", "x.py"]).install is True
+    assert p.parse_args(["run"]).install is False
 
 
 def test_demo_layout_from_example_validates():
@@ -301,5 +300,5 @@ def test_demo_pushes_the_example(monkeypatch):
 
 
 def test_cli_demo_registered():
-    a = cli.build_parser().parse_args(["demo", "gauge", "--example", "x"])
-    assert a.fn is cli._cmd_demo and a.example == "x"
+    a = cli.build_parser().parse_args(["run", "--demo", "gauge", "--example", "x"])
+    assert a.fn is cli._cmd_run and a.demo == "gauge" and a.example == "x"

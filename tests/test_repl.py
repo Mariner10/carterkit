@@ -1,4 +1,4 @@
-"""carterkit repl: driven over stdin with a fake hub."""
+"""carterkit run: driven over stdin with a fake hub."""
 import asyncio
 import io
 
@@ -50,7 +50,7 @@ def test_namespace_and_banner(monkeypatch, capsys):
     assert hub.started and hub.closed
     assert "hub connected" in lines[0]
     assert "temp" in lines[1] and "fan_1" in lines[1]
-    assert len([l for l in lines if l.startswith(("carterkit repl", "bound", "top-level"))]) == 3
+    assert len([l for l in lines if l.startswith(("carterkit run", "bound", "top-level"))]) == 3
 
 
 def test_await_push_and_clean_disconnect(monkeypatch, capsys):
@@ -83,7 +83,7 @@ def test_cli_registered_and_missing_hub_opens_the_playground(tmp_path, monkeypat
         return 0
 
     monkeypatch.setattr(start, "run", fake_run)
-    assert cli.main(["repl"]) == 0
+    assert cli.main(["run"]) == 0
     assert called == [{"install": False}]
 
 
@@ -91,7 +91,7 @@ def test_missing_hub_with_a_file_still_says_so(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "empty.py").write_text("x = 1\n")
     with pytest.raises(SystemExit) as e:
-        cli.main(["repl", "empty.py"])
+        cli.main(["run", "--prompt", "empty.py"])
     assert "no Layout found" in str(e.value)
 
 
