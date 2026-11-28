@@ -168,7 +168,7 @@ class Data:
     shows up in them at once, and what the person enters there a script can read::
 
         await hub.data.save("readings", [{"id": "r1", "fields": {"temp": 21.5}}])
-        warm = await hub.data.rows("readings", {"where": {"field": "temp", "op": "gt", "value": 20}})
+        warm = await hub.data.rows("readings", {"where": {"temp": {"gt": 20}}})
         total = (await hub.data.query("readings", {"aggregate": {"op": "count"}}))["value"]
 
     A stage is what a local list's view takes (``where``, ``orderBy``, ``limit``,

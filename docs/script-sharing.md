@@ -11,7 +11,7 @@ and tables read them. A script reads and writes the same records:
 
 ```python
 await hub.data.save("readings", [{"id": "r1", "fields": {"temp": 21.5}}])
-warm = await hub.data.rows("readings", {"where": {"field": "temp", "op": "gt", "value": 20}})
+warm = await hub.data.rows("readings", {"where": {"temp": {"gt": 20}}})
 count = (await hub.data.query("readings", {"aggregate": {"op": "count"}}))["value"]
 await hub.data.delete("readings", ["r1"])
 ```
