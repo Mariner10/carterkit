@@ -394,20 +394,50 @@ func (d *dualMux) Close() error {
 // healthy socket; it is only ever slow when the system parks it.
 const sendGuard = 50 * time.Millisecond
 
+// heldPause is how long an address whose send just parked is skipped before it is tried again.
+const heldPause = time.Second
+
 // guardConn bounds every send on a fixed socket. Pion sends all of a session's ICE checks
 // from one loop, and that loop also serves the answer to an offer: a send that parks (macOS
 // does this on the IPv6 socket for some destinations: the write waits for a socket that never
 // turns writable) stopped the loop, and the hub never answered any phone. A packet that
 // cannot go out in time is dropped, as any network may drop it; ICE sends the next one.
-type guardConn struct{ net.PacketConn }
+type guardConn struct {
+	net.PacketConn
+	mu   sync.Mutex
+	held map[string]time.Time // address -> skip its sends until then
+}
 
-func guard(c net.PacketConn) net.PacketConn { return guardConn{c} }
+func guard(c net.PacketConn) net.PacketConn {
+	return &guardConn{PacketConn: c, held: map[string]time.Time{}}
+}
 
-func (g guardConn) WriteTo(p []byte, addr net.Addr) (int, error) {
-	_ = g.PacketConn.SetWriteDeadline(time.Now().Add(sendGuard))
+// WriteTo sends within sendGuard or drops the packet. An address whose send just parked is skipped
+// for heldPause: each parked send costs the loop its 50 ms, and with many checks going to held
+// addresses the pair that does work took up to 10 s to connect. Other addresses are not touched.
+func (g *guardConn) WriteTo(p []byte, addr net.Addr) (int, error) {
+	key := addr.String()
+	now := time.Now()
+	g.mu.Lock()
+	until, skip := g.held[key]
+	if skip && now.After(until) {
+		delete(g.held, key)
+		skip = false
+	}
+	g.mu.Unlock()
+	if skip {
+		return len(p), nil
+	}
+	_ = g.PacketConn.SetWriteDeadline(now.Add(sendGuard))
 	n, err := g.PacketConn.WriteTo(p, addr)
 	var ne net.Error
 	if err != nil && errors.As(err, &ne) && ne.Timeout() {
+		g.mu.Lock()
+		if len(g.held) >= 256 { // bounded: forget rather than grow
+			g.held = map[string]time.Time{}
+		}
+		g.held[key] = time.Now().Add(heldPause)
+		g.mu.Unlock()
 		return len(p), nil
 	}
 	return n, err
