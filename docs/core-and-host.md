@@ -81,7 +81,7 @@ The app runs the core on MicroPython, which is a smaller Python. Core code:
 
 `tests/test_phone_engine.py` runs one probe script on both engines and compares every
 line: bindings, forms, glance, conditions, derive, patches, canonical JSON and digests, a
-layout built with `Layout`, and full validation of the starter kits and tutorials.
+layout built with `Layout`, and full validation of the starter kits.
 
 It needs a MicroPython binary:
 

@@ -1,6 +1,6 @@
 # Every command
 
-`carterkit` alone prints this list in short. There are twelve commands.
+`carterkit` alone prints this list in short. There are fourteen commands.
 
 ```bash
 carterkit new NAME                # a starter project (hello.py, carter.toml); -t KIT for a starter kit, --list names them
