@@ -55,3 +55,44 @@ def test_a_phone_publishes_sensors_and_the_hub_pushes_the_gauges_back():
             if phone:
                 await phone.close()
     asyncio.run(go())
+
+
+def test_the_identity_in_a_saved_layout_may_broadcast_on_the_hubs_own_relay(tmp_path):
+    """aif-iaght.23: the app joins with the identity the layout file carries. The relay refused
+    its sensor frames ("broadcast not allowed") because a controller may not broadcast unless the
+    identity says so, and the app counted them as sent."""
+    import json
+    from meshsocket import MeshSocket
+    mod = _load("phone_sensors")
+
+    async def go():
+        hub = mod.ui.serve(name="hub", port=_port())
+        runner = asyncio.create_task(mod.run(hub))
+        sock = None
+        try:
+            for _ in range(100):
+                if hub.client._sock is not None and hub.qr_json():
+                    break
+                await asyncio.sleep(0.05)
+            await asyncio.sleep(0.3)
+            path = tmp_path / "layout.json"
+            mod.ui.save(str(path))
+            conn = json.loads(path.read_text())["connection"]
+            ident = conn["identity"]
+            sock = MeshSocket(url=conn["url"], name=ident["name"], auth_token=conn.get("token"),
+                              channel=ident["channel"], role=ident["role"],
+                              can_broadcast=ident.get("can_broadcast"), can_route=ident.get("can_route"))
+            await sock.start()
+            await sock.wait_until_ready()
+            reply = await sock.request("broadcast_request",
+                                       {"msg_type": "sensor", "sensor": "device", "device": "phone", "value": 80})
+            assert reply == {"status": "sent"}, reply
+        finally:
+            runner.cancel()
+            try:
+                await runner
+            except (asyncio.CancelledError, Exception):
+                pass
+            if sock:
+                await sock.stop()
+    asyncio.run(go())

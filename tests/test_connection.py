@@ -137,6 +137,33 @@ def test_layout_block_grants_can_route_only_to_a_routing_layout():
     assert "can_route" not in c.layout_block()["identity"]
 
 
+# ── aif-iaght.23: a layout that broadcasts gets identity can_broadcast ──────
+# A self-hosted relay lets only some roles broadcast by default, and "controller" is not one of
+# them: a saved layout's buttons and its phone sensors were refused by the relay, silently.
+
+PUBLISHER_LAYOUT = {"name": "Phone", "version": 1, "publishers": [{"sensor": "device", "interval": 2}], "tabs": []}
+CHAT_LAYOUT = {"name": "Talk", "version": 1, "tabs": [{"children": [{"type": "chat", "id": "c"}]}]}
+
+
+@pytest.mark.parametrize("layout,want", [
+    (PLAIN_LAYOUT, True), (PUBLISHER_LAYOUT, True), (CHAT_LAYOUT, True),
+    (AUDIO_LAYOUT, False), (ROUTE_LAYOUT, False), (None, False),
+    ({"name": "x", "publishers": [], "tabs": []}, False),
+    ({"connection": {"event": "broadcast_request"}, "tabs": []}, False),
+])
+def test_layout_broadcasts(layout, want):
+    from carterkit.connection import layout_broadcasts
+    assert layout_broadcasts(layout) is want
+
+
+def test_layout_block_grants_can_broadcast_only_to_a_broadcasting_layout():
+    c = Connection.parse("ws://h:1", channel="lab", token="k")
+    assert c.layout_block(for_layout=PUBLISHER_LAYOUT)["identity"]["can_broadcast"] is True
+    assert c.layout_block(for_layout=PLAIN_LAYOUT)["identity"]["can_broadcast"] is True
+    assert "can_broadcast" not in c.layout_block(for_layout=AUDIO_LAYOUT)["identity"]
+    assert "can_broadcast" not in c.layout_block()["identity"]
+
+
 def test_hub_adopt_layout_stamps_can_route_for_a_routing_layout():
     from carterkit.hub import Hub
     hub = Hub(None, connection="ws://h:1", channel="lab", token="k")

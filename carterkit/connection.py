@@ -67,6 +67,27 @@ def layout_routes(layout) -> bool:
     return False
 
 
+def layout_broadcasts(layout) -> bool:
+    """Does the app side of ``layout`` broadcast? Phone sensors (`publishers`), a chat control, or
+    a meshsocket action whose event is broadcast_request. A self-hosted relay lets only some roles
+    broadcast by default and "controller" is not one of them: without the identity's
+    `can_broadcast` flag the relay refuses those frames and the app is not told."""
+    if not isinstance(layout, dict):
+        return False
+    if layout.get("publishers"):
+        return True
+    stack = [v for k, v in layout.items() if k != "connection"]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            if node.get("event") == "broadcast_request" or node.get("type") == "chat":
+                return True
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+    return False
+
+
 def _checked_key(e2ee_key):
     """A layout/QR/credential E2EE key: strict base64 of exactly 32 bytes, or None."""
     if e2ee_key is None:
@@ -233,7 +254,8 @@ class Connection:
         phone's — so for kind 'device' the block carries url/channel only and the
         phone joins with its own account session. Self-hosted shared-key tokens DO
         embed (both sides present the same key). With ``for_layout``, a layout that
-        routes (:func:`layout_routes`) gets ``identity.can_route``."""
+        routes (:func:`layout_routes`) gets ``identity.can_route``, and one that broadcasts
+        (:func:`layout_broadcasts`) gets ``identity.can_broadcast``."""
         block: dict = {
             "url": self.app_url(),
             "identity": {"name": name, "channel": self.channel,
@@ -241,6 +263,8 @@ class Connection:
         }
         if layout_routes(for_layout):
             block["identity"]["can_route"] = True
+        if layout_broadcasts(for_layout):
+            block["identity"]["can_broadcast"] = True
         if self.kind in ("selfhosted", "local"):
             token = self.token if self.kind == "selfhosted" else (self.key or None)
             if token:
