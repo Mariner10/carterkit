@@ -150,8 +150,7 @@ func (r *Registry) runFFmpeg(run *running, url string, write func([]byte)) error
 			args = append([]string{"-n", "10", ffmpeg}, args...)
 			name = nice
 		}
-		cmd := exec.CommandContext(run.ctx, name, args...)
-		dieWithParent(cmd)
+		cmd := encoderCommand(run.ctx, name, args...)
 		started := time.Now()
 		if err := cmd.Start(); err != nil {
 			return err

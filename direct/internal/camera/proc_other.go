@@ -1,8 +1,13 @@
-//go:build !linux
+//go:build !unix
 
 package camera
 
-import "os/exec"
+import (
+	"context"
+	"os/exec"
+)
 
-// dieWithParent is Linux-only; elsewhere the sidecar stops encoders before it exits.
-func dieWithParent(*exec.Cmd) {}
+// encoderCommand without a watcher: the sidecar stops its encoders before it exits.
+func encoderCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
+	return exec.CommandContext(ctx, name, args...)
+}
