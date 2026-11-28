@@ -73,8 +73,9 @@ The app runs the core on MicroPython, which is a smaller Python. Core code:
 - One engine patch, `scripts/phone_engine/engine.patch`: dicts keep insertion order.
   Without it results differ (link query order, patch diffs). It makes lookups in very
   large dicts slower (a 2,000-key dict: about 4x); a proper ordered hash can replace it.
-- The control vocabulary, compiled on a computer by `_resources.compile_vocabulary()`
-  (about 600 KB of JSON today) and installed with `_resources.set_provider(...)`.
+- The control vocabulary, packed on a computer by `_resources.compile_vocabulary()` (about
+  560 KB) and installed with `_resources.set_provider(_resources.Packed(read))`. The pack
+  stays in the app's memory; a script reads one control type's entry when it first uses it.
 - Unicode normalisation for non-ASCII object keys, through `unicodedata.set_host(...)`.
 
 ## Proving it
@@ -112,8 +113,10 @@ the app's package runs the same measurements on a phone (`DeviceBench`). On an i
 | the app stops a script | 0.01 to 0.02 ms | under 0.01 ms |
 | 40 starts and stops | no memory growth | none |
 
-Of the 1.5 MB in use, about 1.2 MB is the control vocabulary. Loading it one control type at
-a time would cut most of that.
+Those numbers are from before the control vocabulary was loaded one control type at a time.
+Since then a script reads only the types it uses, and on the Linux desktop the same
+measurements give: start 2.7 ms (was 18), 0.33 MB of the heap in use (was 1.5), 0.5 MB per
+running script (was 2.0). Not yet measured again on a phone.
 
 ## Not done yet
 

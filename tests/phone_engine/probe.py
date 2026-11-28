@@ -14,14 +14,13 @@ except ImportError:
 
 if _carterhost is None:
     sys.path.insert(0, sys.argv[1])
-    with open(sys.argv[2]) as f:
-        VOCABULARY = f.read()
+    with open(sys.argv[2], "rb") as f:
+        _PACK = f.read()
     LAYOUTS = []
     for _path in sys.argv[3:]:
         with open(_path) as f:
             LAYOUTS.append([_path, f.read()])
 else:
-    VOCABULARY = _carterhost.vocabulary()
     LAYOUTS = json.loads(_carterhost.options())["layouts"]
 
 
@@ -54,7 +53,8 @@ def attempt(name, fn):
 from carterkit import _core, _resources
 
 # The control vocabulary: compiled on a computer, handed to both engines the same way.
-_resources.set_provider(_resources.Compiled(json.loads(VOCABULARY)))
+_resources.set_provider(_resources.Packed(_carterhost.vocabulary) if _carterhost is not None
+                       else _resources.Packed.of(_PACK))
 
 for name in _core.CORE:
     __import__("carterkit." + name)

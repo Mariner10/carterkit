@@ -53,7 +53,7 @@ typedef struct {
     const carter_file *files;     // the script's own modules
     size_t n_files;
     int files_first;              // look in `files` before the built-in modules (tests only)
-    const char *vocabulary;       // compiled control vocabulary (JSON), or NULL
+    const char *vocabulary;       // the packed control vocabulary (carterkit's compile_vocabulary), or NULL
     size_t vocabulary_len;
     const char *source;           // the script
     size_t source_len;

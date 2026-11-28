@@ -315,10 +315,24 @@ static MP_DEFINE_CONST_FUN_OBJ_1(host_recv_obj, host_recv);
 static mp_obj_t text_or_none(const char *bytes, size_t len) {
     return bytes ? mp_obj_new_str(bytes, len) : mp_const_none;
 }
-static mp_obj_t host_vocabulary(void) {
-    return text_or_none(tls_engine->config.vocabulary, tls_engine->config.vocabulary_len);
+// vocabulary(start, length): that slice of the packed control vocabulary, as text. The
+// pack stays in the host's memory; a script reads only the parts it uses.
+static mp_obj_t host_vocabulary(mp_obj_t start_in, mp_obj_t length_in) {
+    const carter_engine_config *c = &tls_engine->config;
+    mp_int_t start = mp_obj_get_int(start_in), length = mp_obj_get_int(length_in);
+    if (!c->vocabulary || start < 0 || length < 0 || (size_t)start > c->vocabulary_len
+        || (size_t)length > c->vocabulary_len - (size_t)start) {
+        mp_raise_ValueError(MP_ERROR_TEXT("no such part of the vocabulary"));
+    }
+    return mp_obj_new_str(c->vocabulary + start, (size_t)length);
 }
-static MP_DEFINE_CONST_FUN_OBJ_0(host_vocabulary_obj, host_vocabulary);
+static MP_DEFINE_CONST_FUN_OBJ_2(host_vocabulary_obj, host_vocabulary);
+
+// has_vocabulary(): did the host hand one over?
+static mp_obj_t host_has_vocabulary(void) {
+    return mp_obj_new_bool(tls_engine->config.vocabulary != NULL);
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(host_has_vocabulary_obj, host_has_vocabulary);
 static mp_obj_t host_source(void) {
     return text_or_none(tls_engine->config.source, tls_engine->config.source_len);
 }
@@ -339,6 +353,7 @@ static const mp_rom_map_elem_t carterhost_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_send), MP_ROM_PTR(&host_send_obj) },
     { MP_ROM_QSTR(MP_QSTR_recv), MP_ROM_PTR(&host_recv_obj) },
     { MP_ROM_QSTR(MP_QSTR_vocabulary), MP_ROM_PTR(&host_vocabulary_obj) },
+    { MP_ROM_QSTR(MP_QSTR_has_vocabulary), MP_ROM_PTR(&host_has_vocabulary_obj) },
     { MP_ROM_QSTR(MP_QSTR_source), MP_ROM_PTR(&host_source_obj) },
     { MP_ROM_QSTR(MP_QSTR_options), MP_ROM_PTR(&host_options_obj) },
     { MP_ROM_QSTR(MP_QSTR_steps), MP_ROM_PTR(&host_steps_obj) },

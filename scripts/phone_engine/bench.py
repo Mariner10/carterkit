@@ -40,13 +40,14 @@ def write_inputs(folder: str) -> None:
         return json.dumps(message)
 
     files = {
-        "vocabulary.json": json.dumps(_resources.compile_vocabulary(), separators=(",", ":")),
         "main.py": open(target["script"], encoding="utf-8").read(),
         "options.json": json.dumps({"layout": target["layout"], "fetch_hosts": [], "name": "main.py"}),
         "level.json": event("level", 42, 1),
         "burn.json": event("burn", None, 2),
         "mem.json": event("mem", None, 3),
     }
+    with open(os.path.join(folder, "vocabulary.pack"), "wb") as f:
+        f.write(_resources.compile_vocabulary())
     for name, text in files.items():
         with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
             f.write(text)

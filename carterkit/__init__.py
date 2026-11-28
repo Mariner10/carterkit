@@ -220,7 +220,7 @@ def controldocs_dir() -> "Path":
 def controls(types=None, include_theme: bool = False) -> dict:
     """Machine-readable schema for every placeable control, keyed by layout ``type``."""
     if types is None:
-        return dict(_load("_resources").catalog(include_theme))
+        return dict(_load("_resources").catalog(include_theme).items())
     return _load("catalog").build_catalog(controldocs_dir(), types=types, include_theme=include_theme)
 
 
@@ -245,7 +245,7 @@ def validate_layout(layout: dict, catalog_: "dict | None" = None, target_app: "s
     `target_app` (e.g. "1.2.4") is the oldest app to warn for; the layout's `requires.app`
     wins over it, and with neither the kit uses `validate.DEFAULT_TARGET_APP` (see
     validate.target_app_findings)."""
-    return _load("validate").validate_layout(layout, catalog_ if catalog_ is not None else controls(include_theme=True),
+    return _load("validate").validate_layout(layout, catalog_ if catalog_ is not None else _load("_resources").catalog(True),
                             target_app=target_app)
 
 

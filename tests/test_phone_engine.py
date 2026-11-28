@@ -34,8 +34,8 @@ def _vocabulary(tmp_path) -> Path:
     import json
 
     from carterkit import _resources
-    vocab = tmp_path / "vocabulary.json"
-    vocab.write_text(json.dumps(_resources.compile_vocabulary(), separators=(",", ":")))
+    vocab = tmp_path / "vocabulary.pack"
+    vocab.write_bytes(_resources.compile_vocabulary())
     return vocab
 
 
@@ -43,7 +43,7 @@ def test_every_core_module_loads_on_the_phone_engine(tmp_path):
     from carterkit import _core
     code = tmp_path / "load.py"
     code.write_text("import json, _carterhost\nfrom carterkit import _resources\n"
-                    "_resources.set_provider(_resources.Compiled(json.loads(_carterhost.vocabulary())))\n"
+                    "_resources.set_provider(_resources.Packed(_carterhost.vocabulary))\n"
                     + "\n".join(f"import carterkit.{m}" for m in _core.CORE))
     r = _phone(code, _vocabulary(tmp_path), tmp_path)
     assert r.returncode == 0, r.stderr[-2000:]

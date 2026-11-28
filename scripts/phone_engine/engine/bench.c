@@ -386,7 +386,7 @@ static void print_line(void *user, const char *line) {
     fflush(stdout);
 }
 
-// carter-bench DIR [heap-KB]: DIR holds vocabulary.json, main.py, options.json and
+// carter-bench DIR [heap-KB]: DIR holds vocabulary.pack, main.py, options.json and
 // level.json, burn.json, mem.json (written by bench.py).
 int main(int argc, char **argv) {
     if (argc < 2) {
@@ -395,7 +395,7 @@ int main(int argc, char **argv) {
     }
     carter_bench_input in;
     memset(&in, 0, sizeof in);
-    in.vocabulary = slurp(argv[1], "vocabulary.json", &in.vocabulary_len);
+    in.vocabulary = slurp(argv[1], "vocabulary.pack", &in.vocabulary_len);
     in.source = slurp(argv[1], "main.py", &in.source_len);
     in.options = slurp(argv[1], "options.json", &in.options_len);
     in.event_level = slurp(argv[1], "level.json", NULL);

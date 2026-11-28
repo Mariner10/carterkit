@@ -78,11 +78,13 @@ def test_every_public_name_still_resolves():
 def test_compiled_vocabulary_answers_like_the_bundled_docs():
     """The phone gets one stored catalog; both catalogs it serves equal the computer's."""
     from carterkit import _resources, catalog, controldocs_dir
-    data = _resources.compile_vocabulary()
-    assert "catalog" not in data
-    compiled = _resources.Compiled(data)
-    assert compiled.catalog(False) == catalog.build_catalog(controldocs_dir())
-    assert compiled.catalog(True) == catalog.build_catalog(controldocs_dir(), include_theme=True)
+    compiled = _resources.Packed.of(_resources.compile_vocabulary())
+    assert dict(compiled.catalog(False).items()) == catalog.build_catalog(controldocs_dir())
+    assert dict(compiled.catalog(True).items()) == catalog.build_catalog(controldocs_dir(), include_theme=True)
+    assert compiled._entries and "nope" not in compiled.catalog(True) and compiled.catalog(True).get("nope") is None
+    # one type asked for, one part read
+    fresh = _resources.Packed.of(_resources.compile_vocabulary())
+    assert fresh.catalog(False)["gauge"]["type"] == "gauge" and list(fresh._entries) == ["gauge"]
     with pytest.raises(OSError):
         compiled.text("nope.md")
 

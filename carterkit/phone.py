@@ -47,11 +47,11 @@ def vocabulary_file() -> str:
     sources = [os.path.join(docs, n) for n in os.listdir(docs)] + [
         os.path.join(PKG, n) for n in ("catalog.py", "_resources.py")]
     stamp = max(int(os.path.getmtime(p) * 1000) for p in sources)      # any edit rebuilds it
-    path = os.path.join(folder, f"vocabulary-{_version()}-{stamp}.json")
+    path = os.path.join(folder, f"vocabulary-{_version()}-{stamp}.pack")
     if not os.path.isfile(path):
         fd, tmp = tempfile.mkstemp(dir=folder)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(_resources.compile_vocabulary(), f, separators=(",", ":"))
+        with os.fdopen(fd, "wb") as f:
+            f.write(_resources.compile_vocabulary())
         os.replace(tmp, path)
     return path
 

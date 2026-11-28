@@ -62,26 +62,38 @@ TEXTS = ("document-contract.md", "audio.md", "capabilities.json")
 
 
 def compile_vocabulary():
-    """Everything the core asks this module for, as one JSON-ready dict.
+    """Everything the core asks this module for, packed for the phone runtime (bytes).
 
-    Run on a computer when the phone runtime is built; ``Compiled`` answers from the result.
+    Run on a computer when the phone runtime is built; ``Packed`` answers from the result.
+    The pack is a 16-digit header length, a JSON header (``types`` and where each part is)
+    and the parts end to end: every control type's catalog entry and doc, and the bundled
+    texts. A script loads only the parts it touches: a layout with five control types
+    reads five entries, not the whole vocabulary.
     """
+    import json
     from . import catalog as parser
     docs_dir = _docs_dir()
     plain = parser.build_catalog(docs_dir)
     themed = parser.build_catalog(docs_dir, include_theme=True)
     if _without_theme(themed) != plain:
         raise ValueError("the themed catalog is no longer the plain one plus themeFields")
-    docs = {}
-    for ctype in plain:
+    parts = {}
+    for ctype in themed:
+        # One catalog is stored: the themed one. The plain one is it without `themeFields`.
+        parts["c/" + ctype] = json.dumps(themed[ctype], separators=(",", ":"))
         d = parser.resolve_doc(docs_dir, ctype) or {}
-        docs[ctype] = {"node_id": d.get("node_id"), "io": d.get("io")}
-    texts = {}
+        parts["d/" + ctype] = json.dumps({"node_id": d.get("node_id"), "io": d.get("io")}, separators=(",", ":"))
     for name in TEXTS:
         with open(str(docs_dir) + "/" + name, encoding="utf-8") as f:
-            texts[name] = f.read()
-    # One catalog is stored: the themed one. The plain one is it without `themeFields`.
-    return {"vocabulary": 2, "catalogTheme": themed, "docs": docs, "texts": texts}
+            parts["t/" + name] = f.read()
+    where, body, at = {}, [], 0
+    for key in parts:
+        raw = parts[key].encode("utf-8")
+        where[key] = [at, len(raw)]
+        body.append(raw)
+        at += len(raw)
+    header = json.dumps({"vocabulary": 3, "types": list(themed), "parts": where}, separators=(",", ":")).encode("utf-8")
+    return ("%016d" % len(header)).encode("ascii") + header + b"".join(body)
 
 
 def _without_theme(themed):
@@ -89,35 +101,103 @@ def _without_theme(themed):
     (fields, examples) are shared, so the second catalog costs little memory."""
     plain = {}
     for ctype in themed:
-        entry = themed[ctype]
-        if "themeFields" in entry:
-            entry = dict(entry)
-            del entry["themeFields"]
-        plain[ctype] = entry
+        plain[ctype] = _plain_entry(themed[ctype])
     return plain
 
 
-class Compiled:
-    """A provider that answers from ``compile_vocabulary()`` output."""
+def _plain_entry(entry):
+    if "themeFields" in entry:
+        entry = dict(entry)
+        del entry["themeFields"]
+    return entry
 
-    def __init__(self, data):
-        if data.get("vocabulary") != 2:
+
+class _Catalog:
+    """The catalog as ``Packed`` gives it: a read-only mapping of control type to schema
+    that reads an entry the first time it is asked for."""
+
+    def __init__(self, packed, include_theme):
+        self._packed = packed
+        self._theme = include_theme
+        self._plain = {}
+
+    def __contains__(self, ctype):
+        return ctype in self._packed.known
+
+    def __iter__(self):
+        return iter(self._packed.types)
+
+    def __len__(self):
+        return len(self._packed.types)
+
+    def __getitem__(self, ctype):
+        if ctype not in self._packed.known:
+            raise KeyError(ctype)
+        entry = self._packed.entry(ctype)
+        if self._theme:
+            return entry
+        if ctype not in self._plain:
+            self._plain[ctype] = _plain_entry(entry)
+        return self._plain[ctype]
+
+    def get(self, ctype, default=None):
+        return self[ctype] if ctype in self._packed.known else default
+
+    def keys(self):
+        return list(self._packed.types)
+
+    def values(self):
+        return [self[t] for t in self._packed.types]
+
+    def items(self):
+        return [(t, self[t]) for t in self._packed.types]
+
+
+class Packed:
+    """A provider that answers from ``compile_vocabulary()`` output. ``read(start, length)``
+    returns that slice of the pack's bytes as text."""
+
+    def __init__(self, read):
+        import json
+        self._json = json
+        size = int(read(0, 16))
+        header = json.loads(read(16, size))
+        if header.get("vocabulary") != 3:
             raise ValueError("unknown vocabulary version")
-        self._data = data
-        self._plain = None
+        self._read = read
+        self._base = 16 + size
+        self._parts = header["parts"]
+        self.types = header["types"]
+        self.known = set(self.types)
+        self._entries = {}
+        self._catalogs = {}
+
+    @classmethod
+    def of(cls, data):
+        """From the pack's bytes."""
+        return cls(lambda start, length: bytes(data[start:start + length]).decode("utf-8"))
+
+    def _part(self, key):
+        at = self._parts.get(key)
+        return None if at is None else self._read(self._base + at[0], at[1])
+
+    def entry(self, ctype):
+        if ctype not in self._entries:
+            self._entries[ctype] = self._json.loads(self._part("c/" + ctype))
+        return self._entries[ctype]
 
     def catalog(self, include_theme):
-        if include_theme:
-            return self._data["catalogTheme"]
-        if self._plain is None:
-            self._plain = _without_theme(self._data["catalogTheme"])
-        return self._plain
+        key = bool(include_theme)
+        if key not in self._catalogs:
+            self._catalogs[key] = _Catalog(self, key)
+        return self._catalogs[key]
 
     def doc(self, control):
-        return self._data["docs"].get(control)
+        text = self._part("d/" + str(control))
+        return None if text is None else self._json.loads(text)
 
     def text(self, name):
-        try:
-            return self._data["texts"][name]
-        except KeyError:
+        text = self._part("t/" + name)
+        if text is None:
             raise OSError("no bundled file " + name)
+        return text
