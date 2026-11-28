@@ -11,9 +11,6 @@
 #include <time.h>
 #include <errno.h>
 #include <unistd.h>
-#if defined(__APPLE__)
-#include <sys/random.h>
-#endif
 
 #include "py/builtin.h"
 #include "py/compile.h"
@@ -107,9 +104,13 @@ void mp_hal_delay_ms(mp_uint_t ms) { mp_hal_delay_us(ms * 1000); }
 
 unsigned int carter_seed(void) {
     unsigned int seed = 0;
+    #if defined(__APPLE__)
+    arc4random_buf(&seed, sizeof seed);
+    #else
     if (getentropy(&seed, sizeof seed) != 0) {
         seed = (unsigned int)monotonic_ns() ^ (unsigned int)(uintptr_t)tls_engine;
     }
+    #endif
     return seed;
 }
 
