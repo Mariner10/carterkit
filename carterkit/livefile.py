@@ -163,6 +163,7 @@ class LiveFile:
             t = phone.target(self.project)
             hub.fetch_hosts = t["fetch_hosts"]
             hub.secrets = outside.Secrets(t["root"], t["key_hosts"], None, t.get("keys"))
+            hub.package_files = outside.PackageFiles(t.get("files"))
 
     # ─── run() ───────────────────────────────────────────────────────────────
     async def start_run(self, run) -> None:

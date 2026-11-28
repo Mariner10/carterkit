@@ -50,7 +50,8 @@ notify     ``title``, ``body``, ``options``
 peer       ``to`` (an id, or None for every other copy), ``data``: one message for the
            other copies of this package (:mod:`carterkit.peers`)
 call       ``id``, ``op``, ``args``. Ops: ``fetch``, ``store.get``, ``store.set``,
-           ``store.delete``, ``store.keys``, and ``route`` (args ``type``, ``payload``):
+           ``store.delete``, ``store.keys``, ``file.read`` (args ``path``; result ``text``),
+           ``file.list`` (result ``files``), and ``route`` (args ``type``, ``payload``):
            hand one routed message to the app, as a relay would (``prompt``, ``sheet``,
            ``progress``, ``toast``, ``haptic``, ``log``); the reply's ``result`` is the
            app's answer to it, for example ``{"ok": true}``
@@ -127,6 +128,7 @@ class RecordingLink(Link):
         self.answers = dict(answers or {})
         self.answer = answer
         self.stored = {}
+        self.files = {}                          # path -> text: what hub.files reads
         self.hub = None
         self._tasks = set()
 
@@ -161,6 +163,12 @@ class RecordingLink(Link):
                 result = {}
             elif op == "store.keys":
                 result = {"keys": sorted(self.stored)}
+            elif op == "file.list":
+                result = {"files": sorted(self.files)}
+            elif op == "file.read":
+                if args.get("path") not in self.files:
+                    return {"t": "reply", "id": call.get("id"), "error": "no file '%s' in the package" % args.get("path")}
+                result = {"text": self.files[args.get("path")]}
             elif op == "route":
                 result = {"ok": True}
             else:

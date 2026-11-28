@@ -634,6 +634,14 @@ def _script_connection(project: Project) -> None:
                      "does not run the packaged script; remove the connection to have the script drive it")
 
 
+def script_data(project) -> dict:
+    """The files the script can read with ``hub.files``: what ``[script] files`` picks, minus the
+    Python. Keyed by the path the script uses (the path in the project folder)."""
+    if not isinstance(project, Project):
+        project = load(project)
+    return {rel[len("script/"):]: blob for rel, blob in project.files.get("script", []) if not rel.endswith(".py")}
+
+
 def default_output(project) -> str:
     """dist/<id>-<version>.carter under the project dir. `project` is a Project or a path."""
     if not isinstance(project, Project):
@@ -860,6 +868,15 @@ def _check_semantics(project: Project, out: list) -> None:
         _add(out, "error", "gallery.cover", "the cover is not a file in keyart/")
     # script: only modules the app's engine has, or the package's own files
     scripts = {rel[len("script/"):]: blob for rel, blob in project.files.get("script", []) if rel.endswith(".py")}
+    from .outside import MAX_FILE
+    for rel, blob in sorted(script_data(project).items()):      # what the script reads with hub.files
+        if len(blob) > MAX_FILE:
+            _add(out, "error", rel, f"a file for the script can be at most {MAX_FILE // 1024} KB")
+        else:
+            try:
+                blob.decode("utf-8")
+            except UnicodeDecodeError:
+                _add(out, "error", rel, "a file for the script must be text (UTF-8); pictures belong in assets/")
     if scripts:
         from .phone import import_problems
         own = {rel.split("/")[0].removesuffix(".py") for rel in scripts}

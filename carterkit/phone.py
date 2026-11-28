@@ -78,7 +78,8 @@ def target(path: str) -> dict:
                 key_hosts[name] = urlsplit(address).hostname
         return {"script": script, "layout": layout, "fetch_hosts": list(sc.get("fetch_hosts") or []),
                 "store_kb": int(sc.get("store_kb") or outside.DEFAULT_STORE_KB), "root": proj.root,
-                "key_hosts": key_hosts, "keys": sorted(proj.toml.get("keys") or {})}
+                "key_hosts": key_hosts, "keys": sorted(proj.toml.get("keys") or {}),
+                "files": project.script_data(proj)}
     if not os.path.isfile(path):
         raise PhoneError(f"{path}: no such file")
     # A bare script has declared no hosts, so, as in the app, it can fetch from none
@@ -219,6 +220,7 @@ class PhoneRun:
             self.target["store_kb"])
         self.secrets = outside.Secrets(self.target["root"], self.target["key_hosts"], secrets,
                                        declared=self.target.get("keys"))
+        self.files = outside.PackageFiles(self.target.get("files"))
         self._tasks: set = set()
         self.messages: list[dict] = []
         self.layout: dict | None = None
@@ -369,7 +371,7 @@ class PhoneRun:
         try:
             result = await outside.call(call.get("op") or "", call.get("args") or {}, store=self.store,
                                         fetch_hosts=self.target["fetch_hosts"],
-                                        allow_private=self.allow_private, secrets=self.secrets)
+                                        allow_private=self.allow_private, secrets=self.secrets, files=self.files)
             reply = {"t": "reply", "id": call.get("id"), "result": result}
         except outside.OutsideError as e:
             reply = {"t": "reply", "id": call.get("id"), "error": str(e)}

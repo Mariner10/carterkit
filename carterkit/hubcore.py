@@ -161,6 +161,35 @@ class Store:
         return list(reply.get("keys") or [])
 
 
+class Files:
+    """``hub.files``: the files the package ships for its script besides the Python: tables,
+    word lists, templates. List them under ``[script] files`` in carter.toml; a path is the
+    one in the project folder. They are read-only and text (UTF-8), at most 256 KB each::
+
+        cities = await hub.files.json("tables/cities.json")
+        words = (await hub.files.text("words.txt")).split()
+    """
+
+    def __init__(self, hub):
+        self._hub = hub
+        self._read = {}
+
+    async def list(self) -> list:
+        return list((await self._hub._hub_call("file.list", {})).get("files") or [])
+
+    async def text(self, path: str) -> str:
+        """The file's text. Read once; later calls get the same text without asking again."""
+        if path not in self._read:
+            self._read[path] = str((await self._hub._hub_call("file.read", {"path": path})).get("text") or "")
+        return self._read[path]
+
+    async def json(self, path: str):
+        try:
+            return _json.loads(await self.text(path))
+        except ValueError:
+            raise HubError("file.read: '" + str(path) + "' is not JSON")
+
+
 class Data:
     """``hub.data``: the layout's own records, the ones its ``type: "local"`` sources declare.
 
@@ -530,6 +559,13 @@ class HubCore:
     async def _hub_reserved(self, data: dict):
         """Frames the hub itself consumes. Return None to let handlers see ``data``."""
         return None
+
+    @property
+    def files(self) -> Files:
+        """The package's data files. See :class:`Files`."""
+        if getattr(self, "_files_obj", None) is None:
+            self._files_obj = Files(self)
+        return self._files_obj
 
     @property
     def data(self) -> Data:

@@ -223,8 +223,37 @@ class FileStore:
         return {}
 
 
+#: The largest package file a script can read, in bytes.
+MAX_FILE = 256 * 1024
+
+
+class PackageFiles:
+    """The files a package ships for its script besides the Python (``[script].files``):
+    tables, word lists, templates. ``files`` maps the path a script uses to the bytes."""
+
+    def __init__(self, files: dict | None = None):
+        self.files = dict(files or {})
+
+    def call(self, op: str, args: dict) -> dict:
+        if op == "file.list":
+            return {"files": sorted(self.files)}
+        if op != "file.read":
+            raise OutsideError(f"no such file request: {op}")
+        path = args.get("path")
+        if not isinstance(path, str) or path not in self.files:
+            raise OutsideError(f"no file '{path}' in the package (list it under [script] files in carter.toml)")
+        blob = self.files[path]
+        if len(blob) > MAX_FILE:
+            raise OutsideError(f"'{path}' is larger than {MAX_FILE // 1024} KB")
+        try:
+            return {"text": blob.decode("utf-8") if isinstance(blob, (bytes, bytearray)) else str(blob)}
+        except UnicodeDecodeError:
+            raise OutsideError(f"'{path}' is not text (UTF-8)") from None
+
+
 async def call(op: str, args: dict, *, store: FileStore | None = None, fetch_hosts=None,
-               allow_private: bool = False, secrets: Secrets | None = None) -> dict:
+               allow_private: bool = False, secrets: Secrets | None = None,
+               files: PackageFiles | None = None) -> dict:
     """Answer one ``call`` message. Raises :class:`OutsideError`."""
     args = args if isinstance(args, dict) else {}
     if op == "fetch":
@@ -238,4 +267,6 @@ async def call(op: str, args: dict, *, store: FileStore | None = None, fetch_hos
         if store is None:
             raise OutsideError("no store")
         return store.call(op, args)
+    if op.startswith("file."):
+        return (files or PackageFiles()).call(op, args)
     raise OutsideError(f"unknown request {op}")
