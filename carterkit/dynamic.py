@@ -19,6 +19,7 @@ Pure (no I/O); findings share the shape used by `validate` so `format_findings` 
 """
 from __future__ import annotations
 
+from . import _resources
 from . import validate as _validate
 
 
@@ -72,7 +73,7 @@ def lint_dynamic_traffic(layout: dict, observed, *, catalog: dict | None = None)
     """Lint a layout's dynamic groups against `observed` broadcast payloads (an iterable
     of decoded dicts). Returns `validate`-style findings."""
     import carterkit
-    cat = catalog if catalog is not None else carterkit.controls(include_theme=True)
+    cat = catalog if catalog is not None else _resources.catalog(True)
 
     msgs = [m for m in (observed or []) if isinstance(m, dict)]
     by_event: dict[str, list] = {}

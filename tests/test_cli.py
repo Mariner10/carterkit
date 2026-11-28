@@ -27,13 +27,16 @@ def test_doc_unknown(capsys):
 
 
 def test_examples_list(capsys):
-    assert cli.main(["examples", "button"]) == 0
+    assert cli.main(["doc", "button", "--examples"]) == 0
     assert "•" in capsys.readouterr().out
 
 
 def test_version(capsys):
-    assert cli.main(["version"]) == 0
-    assert capsys.readouterr().out.strip() == carterkit.__version__
+    import pytest
+    with pytest.raises(SystemExit) as e:
+        cli.main(["--version"])
+    assert e.value.code == 0
+    assert capsys.readouterr().out.strip() == "carterkit " + carterkit.__version__
 
 
 def test_version_flag(capsys):
@@ -49,7 +52,7 @@ def test_validate_clean(tmp_path):
     b.add_control(carterkit.build.gauge(id="cpu", min=0, max=100), default_span=[2, 2])
     f = tmp_path / "layout.json"
     f.write_text(json.dumps(b.layout))
-    assert cli.main(["validate", str(f)]) == 0
+    assert cli.main(["check", str(f)]) == 0
 
 
 def test_gen_emits_hub_service(tmp_path, capsys):
@@ -57,7 +60,7 @@ def test_gen_emits_hub_service(tmp_path, capsys):
     b.add_control(carterkit.build.button(id="go"))
     f = tmp_path / "layout.json"
     f.write_text(json.dumps(b.layout))
-    assert cli.main(["gen", "--stub", str(f)]) == 0
+    assert cli.main(["codegen", "--stub", str(f)]) == 0
     out = capsys.readouterr().out
     assert "from carterkit import Hub" in out
     assert f'Hub("{f}", key=KEY, host=HOST)' in out   # loads the layout it was generated from, keyed

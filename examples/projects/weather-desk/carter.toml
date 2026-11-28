@@ -1,0 +1,111 @@
+[package]
+id = "com.example.weather-desk"
+name = "Weather Desk"
+version = "1.0.0"
+revision = 1
+kind = "layout"
+subtitle = "Local stations and a forecast feed"
+author = "Example Author"
+licence = "MIT"
+min_app = "2.0.1"
+designed_for = "2.0.1"
+created = "2026-11-27T00:00:00Z"
+updated = "2026-11-27T00:00:00Z"
+
+[layout]
+file = "layout.json"
+pages = []
+
+[script]
+entry = "main.py"
+files = ["main.py"]
+fetch_hosts = ["api.weather.example.com"]
+wake = ["daily"]
+store_kb = 64
+required = false
+
+[connections.forecast]
+type = "http"
+address = "https://api.weather.example.com"
+label = "Forecast service"
+help = "The weather API the desk reads every ten minutes."
+keys = ["weather_key"]
+
+[keys.weather_key]
+label = "Weather API key"
+help = "Create a key on the weather service site. The app keeps it in the Keychain."
+connection = "forecast"
+
+[[setup.questions]]
+id = "service"
+label = "Forecast service address"
+kind = "text"
+fills = "connections.forecast.address"
+default = "https://api.weather.example.com"
+
+[[setup.questions]]
+id = "apikey"
+label = "Your API key"
+kind = "key"
+fills = "keys.weather_key"
+
+[[setup.questions]]
+id = "scale"
+label = "Gauge top value"
+kind = "number"
+fills = "layout:temp.max"
+default = 45
+
+[assets]
+include = ["*.png"]
+
+[assets.for]
+"sun.png" = "summary"
+
+[examples]
+include = ["*.png", "*.json"]
+
+[examples.for]
+"sample-sky.png" = "summary"
+"sample-values.json" = "temp"
+
+[data]
+include = ["*.csv", "*.json"]
+timestamp = "2026-01-01T00:00:00Z"
+
+[data.for]
+"stations.csv" = "stations"
+"readings.json" = "readings"
+
+[demo]
+include = ["*.json"]
+default = "tour.json"
+
+[demo.for]
+"tour.json" = "temp"
+
+[gallery]
+category = "Weather"
+tags = ["weather", "gauge", "local"]
+description = "A small weather desk with a gauge, a trend line and a station list."
+cover = "cover.png"
+
+[privacy]
+reads = ["weather readings you keep on the phone"]
+sends = ["api.weather.example.com"]
+tracking = false
+
+[[glance.presets]]
+name = "Temperature"
+kind = "widget"
+controls = ["temp"]
+size = "small"
+
+[locales]
+default = "en"
+include = ["*.json"]
+
+[update]
+rows = "merge"
+layout_edits = "keep"
+notes = "Rows you add stay. The layout stays as you edited it."

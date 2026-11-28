@@ -1,0 +1,190 @@
+{
+ "script": "examples/projects/counter/main.py",
+ "uses": [
+  "more",
+  "more",
+  "clear",
+  "more"
+ ],
+ "posted": [
+  {
+   "t": "layout",
+   "layout": {
+    "name": "Counter",
+    "version": 1,
+    "accentColor": "#667eea",
+    "tabs": [
+     {
+      "id": "tab-1",
+      "title": "Tab 1",
+      "icon": "house.fill",
+      "grid": {
+       "columns": 2,
+       "rows": 2
+      },
+      "children": [
+       {
+        "type": "label",
+        "id": "count",
+        "text": "0",
+        "label": "Count",
+        "sync": [
+         {
+          "method": "meshsocket",
+          "type": "listen",
+          "event": "broadcast",
+          "valuePath": "count"
+         }
+        ],
+        "span": [
+         2,
+         1
+        ],
+        "position": [
+         0,
+         0
+        ]
+       },
+       {
+        "type": "button",
+        "id": "more",
+        "label": "+1",
+        "icon": "plus",
+        "action": {
+         "method": "meshsocket",
+         "mode": "broadcast",
+         "event": "broadcast_request",
+         "payload": {
+          "value": "{{value}}",
+          "msg_type": "more"
+         }
+        },
+        "position": [
+         0,
+         1
+        ]
+       },
+       {
+        "type": "button",
+        "id": "clear",
+        "label": "Clear",
+        "icon": "trash",
+        "action": {
+         "method": "meshsocket",
+         "mode": "broadcast",
+         "event": "broadcast_request",
+         "payload": {
+          "value": "{{value}}",
+          "msg_type": "clear"
+         }
+        },
+        "position": [
+         1,
+         1
+        ]
+       }
+      ]
+     }
+    ],
+    "id": "counter"
+   }
+  },
+  {
+   "t": "call",
+   "id": 1,
+   "op": "store.get",
+   "args": {
+    "key": "n"
+   }
+  },
+  {
+   "t": "frame",
+   "frame": {
+    "count": "0"
+   }
+  },
+  {
+   "t": "done"
+  },
+  {
+   "t": "call",
+   "id": 2,
+   "op": "store.set",
+   "args": {
+    "key": "n",
+    "value": 1
+   }
+  },
+  {
+   "t": "frame",
+   "frame": {
+    "count": "1"
+   }
+  },
+  {
+   "t": "result",
+   "id": 1,
+   "value": null
+  },
+  {
+   "t": "call",
+   "id": 3,
+   "op": "store.set",
+   "args": {
+    "key": "n",
+    "value": 2
+   }
+  },
+  {
+   "t": "frame",
+   "frame": {
+    "count": "2"
+   }
+  },
+  {
+   "t": "result",
+   "id": 2,
+   "value": null
+  },
+  {
+   "t": "call",
+   "id": 4,
+   "op": "store.set",
+   "args": {
+    "key": "n",
+    "value": 0
+   }
+  },
+  {
+   "t": "frame",
+   "frame": {
+    "count": "0"
+   }
+  },
+  {
+   "t": "result",
+   "id": 3,
+   "value": null
+  },
+  {
+   "t": "call",
+   "id": 5,
+   "op": "store.set",
+   "args": {
+    "key": "n",
+    "value": 1
+   }
+  },
+  {
+   "t": "frame",
+   "frame": {
+    "count": "1"
+   }
+  },
+  {
+   "t": "result",
+   "id": 4,
+   "value": null
+  }
+ ]
+}

@@ -10,6 +10,7 @@ reply merging, and the ``studio.event`` / ``local`` change-notice parser — so
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from ._compat import merged
 
 #: Routed verb names (the ``type`` inside ``route_msg``).
 VERB_DESCRIBE = "local.describe"
@@ -107,7 +108,7 @@ def _address(collection, namespace) -> dict:
     if namespace is not None:
         if not isinstance(namespace, str) or not namespace:
             raise LocalDataError("bad-request", "namespace must be a non-empty string")
-        req = {"namespace": namespace, **req}
+        req = merged({"namespace": namespace}, req)
     return req
 
 
@@ -140,13 +141,13 @@ def normalize_record(rec, index: int = 0) -> dict:
     if isinstance(rec.get("fields"), dict) and set(rec) <= {"id", "fields"}:
         out = {"fields": rec["fields"]}
         if rec.get("id") is not None:
-            out = {"id": rec["id"], **out}
+            out = merged({"id": rec["id"]}, out)
     else:
         flat = dict(rec)
         rid = flat.pop("id", None)
         out = {"fields": flat}
         if rid is not None:
-            out = {"id": rid, **out}
+            out = merged({"id": rid}, out)
     if "id" in out and not isinstance(out["id"], str):
         raise LocalDataError("bad-request", f"record {index}: id must be a string")
     return out
@@ -248,6 +249,7 @@ def reply_shape(reply: dict) -> str:
 class LocalChangeEvent:
     """A ``studio.event`` / ``event: local`` change notice: ids and the new total of a
     mirrored collection, never record fields. ``seq`` is per session and monotonic."""
+    _fields_ = ("namespace", "collection", "op", "ids", "total", "seq")       # field order, for the phone engine
     namespace: str
     collection: str
     op: str

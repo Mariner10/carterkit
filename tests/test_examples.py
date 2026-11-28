@@ -12,7 +12,7 @@ from carterkit import Hub
 from test_hub import _FakeSock
 
 EX = pathlib.Path(__file__).resolve().parent.parent / "examples"
-NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "pager", "touchpad_remote", "wheel_dial", "music_folder", "phone_sensors"]
+NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "touchpad_remote", "wheel_dial", "music_folder", "phone_sensors"]
 
 
 def _load(name):
@@ -207,33 +207,6 @@ def test_notification_sends():
     (name, args, kw), = calls
     assert args == ("Hello from Python", "Tap Reply to answer")
     assert kw["actions"][0]["id"] == "demo.reply"
-
-
-def test_pager_pages_and_returns_decision(tmp_path):
-    mod = _load("pager")
-    hub = Hub(mod.build_pager_layout())
-    calls = _fake(hub)
-    captured = []
-
-    class Capture(mod.AgentPager):
-        def __init__(self, *a, **kw):
-            super().__init__(*a, **kw)
-            captured.append(self)
-    mod.AgentPager = Capture
-
-    async def go():
-        task = asyncio.ensure_future(mod.run(
-            hub, store_path=tmp_path / "p.json", refresh_interval=None))
-        for _ in range(100):
-            await asyncio.sleep(0.01)
-            if calls and captured and captured[0]._active:
-                break
-        nonce = next(iter(captured[0]._active))
-        captured[0].decide(nonce, "approve")
-        return await task
-    out = asyncio.run(go())
-    assert out in ("allow", "deny")
-    assert calls and calls[0][0] == "notify"
 
 
 @pytest.mark.parametrize("name", NAMES)

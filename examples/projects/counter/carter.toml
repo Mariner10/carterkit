@@ -1,0 +1,13 @@
+# The smallest scripted project: no layout.json. The script defines the layout.
+[package]
+id = "com.example.counter"
+name = "Counter"
+version = "1.0.0"
+revision = 1
+kind = "layout"
+created = "2026-11-27T00:00:00Z"
+updated = "2026-11-27T00:00:00Z"
+
+[script]
+entry = "main.py"
+required = true

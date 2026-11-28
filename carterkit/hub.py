@@ -35,6 +35,7 @@ automatically, via CarterClient).
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json as _json
 from pathlib import Path
 
@@ -43,11 +44,15 @@ import logging
 from .client import CarterClient
 from .connection import Connection
 from .contract import is_group
-from .hub_extras import HubExtras
-from .hub_surfaces import HubSurfaces
 from .history import HubHistory
 from .audio import HubAudio
 from .direct import HubDirect
+from . import hubcore as _core
+from .hubcore import (  # noqa: F401
+    HAPTICS, LEVELS, LOG_BATCH_S, LOG_LINES_PER_S, LOG_QUEUE_MAX, PROGRESS_MIN_INTERVAL, SHOWS,
+    STATES, STYLES, TASK_HAPTICS, TERMINAL, UNITS, CoreExtras, CoreSurfaces, HubCore, HubError,
+    _TOKENS, _enum, _err, _id, _maybe, _num, _page_frame, _set_path, _text, _walk_children,
+    index_controls)
 
 log = logging.getLogger(__name__)
 
@@ -70,10 +75,6 @@ def describe_push_reply(res: dict | None, what: str = "the layout") -> str:
         return f"{what} is linked on the phone (every push updates it; actions come back here)"
     return (f"{what} is on the phone (shown in the app's Studio session on this app version; "
             "a newer CAR-TER links it and routes actions back)")
-
-
-class HubError(RuntimeError):
-    """A driving call that cannot work — wrong binding shape, no device, etc."""
 
 
 _ROOM_PLACEHOLDERS = (("e2eeKey", "{{secret:room}}"), ("token", "{{secret:token}}"))
@@ -105,56 +106,207 @@ def fill_room_placeholders(layout, connection):
     return dict(layout, connection=new)
 
 
-def _set_path(frame: dict, dotted: str, value) -> None:
-    parts = dotted.split(".")
-    cur = frame
-    for p in parts[:-1]:
-        nxt = cur.get(p)
-        if not isinstance(nxt, dict):
-            nxt = {}
-            cur[p] = nxt
-        cur = nxt
-    cur[parts[-1]] = value
-
-
-def _walk_children(layout: dict):
-    """Every control in the layout, recursing through groups, container pages
-    (carousel/flipCard/accordion `panels`), and canvas-hosted controls — the same
-    nesting the app's own sync collection walks, so a nested control is as
-    pushable/handleable as a top-level one."""
-    from .sections import inline_view
-    layout = inline_view(layout)          # a sectioned (v2) document's facets fold on
-
-    def walk(children):
-        for ch in children or []:
-            if not isinstance(ch, dict):
-                continue
-            yield ch
-            # `is_group` also accepts the implicit shape (children, no `type`) that an
-            # older app's layout echo emits — otherwise a nested control would never be
-            # indexed, and `push()`/`on()` would not find it.
-            if is_group(ch):
-                yield from walk(ch.get("children"))
-            for panel in ch.get("panels") or []:
-                if isinstance(panel, dict):
-                    yield from walk(panel.get("children"))
-            popup = ch.get("longPressGroup")
-            if isinstance(popup, dict):
-                yield from walk(popup.get("children"))
-            cfg = ch.get("canvasConfig")
-            if isinstance(cfg, dict):
-                for item in cfg.get("items") or []:
-                    if isinstance(item, dict) and isinstance(item.get("control"), dict):
-                        yield item["control"]
-    for tab in layout.get("tabs", []):
-        yield from walk(tab.get("children"))
-
-
 from .peer_caps import BASELINE_APP, filter_layout  # noqa: E402
 from .validate import _is_app_version, _version_newer  # noqa: E402
 
 
-class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio):
+# ─── what a computer adds to CoreExtras: confirm_sync, customization storage ──
+
+class HubExtras(CoreExtras):
+    """Mixin: CoreExtras plus confirm_sync() and customization storage."""
+
+    def confirm_sync(self, *args, **kw) -> str:
+        """Blocking :meth:`confirm` for code on another thread than the hub's event
+        loop (the loop the hub started on)."""
+        loop = self.__dict__.get("_loop")
+        if loop is None or not loop.is_running():
+            raise HubError("confirm_sync needs a started hub whose event loop is running")
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            raise HubError("confirm_sync would block the hub's own loop; await confirm()")
+        return asyncio.run_coroutine_threadsafe(self.confirm(*args, **kw), loop).result()
+
+    # ─── phone customization write-back (customize_save → customize_ack) ─────
+    def customize_store(self, path=None):
+        """The overlay storage. Default: ``<script>.customize.json`` beside the running
+        script. Pass a path (or an object with ``load(layout_id)`` / ``save(layout_id,
+        rev, overlay)``) to move it. Returns the store."""
+        from .customize import OverlayStore
+        if path is not None:
+            self._customize_store = path if hasattr(path, "save") else OverlayStore(path)
+        elif self.__dict__.get("_customize_store") is None:
+            self._customize_store = OverlayStore.beside_script()
+        return self._customize_store
+
+    def on_customize(self, handler=None):
+        """Take over storing the phone's customizations. ``handler(overlay, layout_id,
+        rev)`` (sync or async) is called for every ``customize_save``; it returns the
+        overlay it now holds (``None`` means the overlay as received). The hub then acks
+        and applies that overlay to later pushes. Usable as a decorator."""
+        if handler is None:
+            return self.on_customize
+        self._customize_handler = handler
+        return handler
+
+    def _customize_state(self):
+        """``(overlay, rev)`` to apply to outgoing UI, or ``(None, 0)`` when the layout
+        does not opt in. Reads the store once, then keeps it in memory."""
+        from .customize import layout_customize
+        d = self.__dict__
+        if layout_customize(self.layout)[0] == "none":
+            return None, 0
+        if "_customize_held" not in d:
+            overlay, rev = None, 0
+            if d.get("_customize_handler") is None:
+                lid = (self.layout or {}).get("id") or (self.layout or {}).get("name")
+                overlay, rev = self.customize_store().load(lid)
+            self._customize_held = (overlay, rev)
+        return self._customize_held
+
+    def with_overlay(self, layout: dict) -> dict:
+        """``layout`` with the phone's saved customizations applied (idempotent)."""
+        from .customize import apply_overlay
+        overlay, rev = self._customize_state()
+        if not overlay:
+            return layout
+        return apply_overlay(layout, overlay, rev)
+
+    def deck_with_overlay(self, children, owner=None):
+        """A dynamic deck's ``children`` with the saved customizations applied."""
+        from .customize import apply_to_children, layout_customize
+        overlay, _ = self._customize_state()
+        if not overlay:
+            return children
+        return apply_to_children(children, overlay, layout_customize(self.layout)[0], owner)
+
+    async def _on_customize_save(self, data) -> bool:
+        """Handle the phone's ``customize_save``: sanitize, store, ack. Returns True when
+        it acked (the layout opts in to save and the overlay was valid)."""
+        from .customize import layout_customize, sanitize_overlay
+        if not isinstance(data, dict):
+            return False
+        mode, save = layout_customize(self.layout)
+        lid = (self.layout or {}).get("id") or (self.layout or {}).get("name")
+        if mode == "none" or not save or data.get("layout") != lid:
+            log.warning("customize_save ignored: layout %r does not opt in to save", data.get("layout"))
+            return False
+        try:
+            rev = int(data.get("rev"))
+            overlay = sanitize_overlay(data.get("overlay"))
+        except (TypeError, ValueError) as e:
+            log.warning("customize_save ignored: %s", e)
+            return False
+        handler = self.__dict__.get("_customize_handler")
+        if handler is not None:
+            held = handler(overlay, lid, rev)
+            if inspect.isawaitable(held):
+                held = await held
+            if held is not None:
+                overlay = sanitize_overlay(held)
+        else:
+            self.customize_store().save(lid, rev, overlay)
+        self._customize_held = (overlay, rev)
+        self._last_layout_push = None            # the next push carries the new edits
+        await self.broadcast("customize_ack", {"layout": lid, "rev": rev})
+        return True
+
+
+# ─── what a computer adds to CoreSurfaces: *_sync, logging handler, resend ────
+
+class Progress(_core.Progress):
+    __doc__ = _core.Progress.__doc__
+
+    def update_sync(self, **fields):
+        """:meth:`update` for code on another thread than the hub's loop."""
+        return self.hub._run_sync(self.update(**fields))
+
+
+class LogStream(_core.LogStream):
+    __doc__ = _core.LogStream.__doc__
+
+    def handler(self, level: int = logging.INFO) -> logging.Handler:
+        """A :class:`logging.Handler` that writes records to this stream (thread-safe)."""
+        return _LogStreamHandler(self, level)
+
+
+class _LogStreamHandler(logging.Handler):
+    _MAP = ((logging.ERROR, "error"), (logging.WARNING, "warn"),
+            (logging.INFO, "info"), (0, "debug"))
+
+    def __init__(self, stream: LogStream, level: int):
+        super().__init__(level)
+        self.stream = stream
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            level = next(n for t, n in self._MAP if record.levelno >= t)
+            msg = self.format(record)
+            loop = self.stream.hub.__dict__.get("_loop")
+            try:
+                here = asyncio.get_running_loop()
+            except RuntimeError:
+                here = None
+            if loop is not None and loop.is_running() and here is not loop:
+                loop.call_soon_threadsafe(self.stream._enqueue, msg, level)   # another thread
+            else:
+                self.stream._enqueue(msg, level)
+        except Exception:
+            self.handleError(record)
+
+
+class HubSurfaces(CoreSurfaces):
+    """Mixin: CoreSurfaces plus the ``*_sync`` calls and the reconnect resend."""
+
+    _progress_class = Progress
+    _log_class = LogStream
+
+    def _run_sync(self, coro):
+        loop = self.__dict__.get("_loop")
+        if loop is None or not loop.is_running():
+            coro.close()
+            raise _err("the *_sync calls need a started hub whose event loop is running")
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            coro.close()
+            raise _err("a *_sync call would block the hub's own loop; await the async form")
+        return asyncio.run_coroutine_threadsafe(coro, loop).result()
+
+    # ─── reconnect: resend what is live ──────────────────────────────────────
+    def _install_surface_resend(self) -> None:
+        sock = self.client._sock
+        previous = getattr(sock, "on_reconnect_callback", None)
+
+        async def on_reconnect():
+            if previous is not None:
+                await _maybe(previous)
+            await self.resend_surfaces()
+
+        sock.on_reconnect_callback = on_reconnect
+
+        # The phone coming back: the app broadcasts control_sync_request when a layout
+        # (re)joins. Resend what is running so a resumed task is not "unmentioned".
+        async def on_phone_back(_frame):
+            await self.resend_surfaces()
+
+        hooks = self.client._join_hooks
+        if on_phone_back not in hooks:
+            hooks.append(on_phone_back)
+
+    def toast_sync(self, *args, **kw) -> dict:
+        """Blocking :meth:`toast` for code on another thread."""
+        return self._run_sync(self.toast(*args, **kw))
+
+    def haptic_sync(self, pattern: str) -> bool:
+        return self._run_sync(self.haptic(pattern))
+
+
+class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
     """The driving side of a layout: push values into syncs, handle actions.
 
     ``layout`` may be a :class:`carterkit.Layout`, a layout dict, or a path to a
@@ -217,18 +369,12 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio):
                                    **self.connection.client_kwargs(name=hub_name))
         self.name = hub_name
 
-        self._index: dict[str, dict] = {}
-        if layout:
-            for ch in _walk_children(layout):
-                if ch.get("id"):
-                    self._index[ch["id"]] = ch
+        self._init_core(layout)
 
-        self._demux: dict[str, list] = {}      # broadcast msg_type -> [handlers]
         #: Per-peer hello state from the phone's control_sync_request (CAR-TER
         #: aif-xd1w8.4): peer id -> {"appVersion", "manifestHash"}. Empty until a phone joins.
         self.peers: dict[str, dict] = {}
         self.client._join_hooks.append(self._note_peer_hello)
-        self._user_broadcast = None
         self._relay = None                     # embedded LocalRelay (kind "local")
         #: Bind address for the embedded relay: loopback by default; "0.0.0.0" lets a
         #: phone on the LAN pair (the QR already carries the LAN ip + the key).
@@ -448,103 +594,6 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio):
             raise HubError("no layout to validate: set hub.layout or pass one to push_layout")
         return carterkit.validate_layout(self.layout)
 
-    # ─── drive: server -> controls ───────────────────────────────────────────
-    def _control(self, target) -> dict:
-        if isinstance(target, dict):
-            return target
-        d = getattr(target, "ref", None)
-        if isinstance(d, dict):
-            return d
-        h = getattr(target, "control", None)          # GroupHandle → its Control
-        hr = getattr(h, "ref", None)
-        if isinstance(hr, dict):
-            return hr
-        if isinstance(target, str):
-            try:
-                return self._index[target]
-            except KeyError:
-                raise HubError(f"no control with id {target!r} in this layout") from None
-        raise HubError(f"can't resolve {target!r} to a control")
-
-    def frame_for(self, target, value) -> dict:
-        """The broadcast frame that drives `target`'s sync binding — exposed for
-        tests and dry runs; `push` sends it."""
-        ctrl = self._control(target)
-        syncs = [s for s in ctrl.get("sync") or [] if isinstance(s, dict)]
-        broadcasts = [s for s in syncs if s.get("event", "broadcast") == "broadcast"]
-        if not broadcasts:
-            if syncs:
-                raise HubError(
-                    f"control '{ctrl.get('id')}' only listens on routed event(s) "
-                    f"{[s.get('event') for s in syncs]!r} — Hub.push drives broadcast "
-                    f"syncs; route those frames yourself via hub.client")
-            raise HubError(f"control '{ctrl.get('id')}' has no sync binding — "
-                           f"nothing listens for a pushed value")
-        s = broadcasts[0]
-        frame = dict(s.get("filter") or {})
-        path = s.get("valuePath")
-        if path:
-            _set_path(frame, path, value)
-        elif isinstance(value, dict):
-            frame.update(value)
-        else:
-            raise HubError(
-                f"control '{ctrl.get('id')}' has no valuePath (it takes the whole "
-                f"payload) — push a dict for it")
-        return frame
-
-    async def push(self, target, value, *, force: bool = False) -> dict:
-        """Drive a control: broadcast the frame its sync binding listens for.
-        `target` is a Control handle or an id string. Returns the sent frame. A frame
-        equal to the last push is skipped unless ``force=True``: the hub answering a
-        control the phone changed (a refused or clamped value) must resend its own."""
-        ctrl = self._control(target)
-        frame = self.frame_for(ctrl, value)
-        pushed = self.__dict__.setdefault("_last_frames", {})
-        if not force and pushed.get(ctrl.get("id")) == frame:
-            log.info("skipped: identical to the last push")
-            return frame
-        pushed[ctrl.get("id")] = _json.loads(_json.dumps(frame))
-        self.client.set_control_state(ctrl.get("id"), value)
-        self.surfaces._note_push(ctrl, value)
-        await self.client.broadcast_frame(frame)
-        return frame
-
-    async def fill(self, group, children) -> dict:
-        """Replace a dynamic group's children live. `group` is a group handle or id
-        (must carry `dynamic="event"`); `children` is a Fragment, a children list,
-        or a prebuilt `{msg_type, children}` payload."""
-        g = self._control(group)
-        event = g.get("dynamic")
-        if not event:
-            raise HubError(f"group '{g.get('id')}' has no dynamic= event — only "
-                           f"dynamic groups take runtime children")
-        if isinstance(children, dict) and "children" in children:
-            payload = {**children, "msg_type": event}
-        else:
-            kids = getattr(children, "children", children)
-            payload = {"msg_type": event, "children": list(kids)}
-        payload["children"] = self.deck_with_overlay(payload.get("children"), g.get("id"))
-        self._warn_fragment_ids(payload.get("children"), f"deck for group '{g.get('id')}'")
-        await self.client.broadcast_frame(payload)
-        return payload
-
-    async def push_tab(self, event: str, tab) -> dict:
-        """Inject (or replace) a runtime tab: `event` must be registered with
-        `Layout.dynamic_tab(event)`; `tab` is a tab dict ({title, icon, grid, children})
-        or a handle with `.to_dict()`. Broadcasts the tab with `msg_type=event`."""
-        from .dynamic import dynamic_tab_events
-        if event not in dynamic_tab_events(self.layout or {}):
-            raise HubError(f"'{event}' is not a dynamicTabs event of this layout — "
-                           f"register it with Layout.dynamic_tab('{event}')")
-        body = tab.to_dict() if hasattr(tab, "to_dict") else dict(tab)
-        payload = {**body, "msg_type": event}
-        if isinstance(payload.get("children"), list):
-            payload["children"] = self.deck_with_overlay(payload["children"], None)
-        self._warn_fragment_ids(payload.get("children"), f"dynamic tab '{event}'")
-        await self.client.broadcast_frame(payload)
-        return payload
-
     def live_tab(self, id: str, title: str | None = None) -> "LiveTab":
         """Async context manager: patch a temporary tab into the layout (reusing an
         existing tab with this `id`), yield a :class:`LiveTab`, and remove it on exit
@@ -564,75 +613,48 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio):
         except HubError as e:
             log.warning("live_tab: layout not pushed to a device: %s", e)
 
-    def _warn_fragment_ids(self, children, what: str) -> None:
-        """Warn (never raise: older apps still accept it) when a deck or dynamic tab has
-        an empty, duplicate or layout-colliding id — CAR-TER 1.3+ drops the whole
-        fragment, so it would never render there (carter-1o0 / carter-mmpe)."""
-        from .dynamic import fragment_id_findings
-        found = fragment_id_findings(children, self.layout or {}, what)
-        if found:
-            log.warning("%s: CAR-TER 1.3+ drops it (%d id problem%s): %s", what, len(found),
-                        "" if len(found) == 1 else "s",
-                        "; ".join(f"{f['where']}: {f['detail']}" for f in found[:5]))
+    # ─── HubCore's transport: the relay client ───────────────────────────────
+    async def _hub_send(self, frame: dict) -> None:
+        await self.client.broadcast_frame(frame)
 
-    # ─── drive: controls -> server ───────────────────────────────────────────
-    def on(self, target, fn=None):
-        """Handle a control's action (or a raw command name). Derives the demux
-        from the control's action binding: broadcast_request actions match on their
-        payload msg_type; routed actions register the inner routed type. Usable as
-        a decorator: ``@hub.on(button)``. Handlers get the (decrypted) payload dict
-        and may be sync or async."""
-        if fn is None:
-            return lambda f: self.on(target, f) or f
-        if isinstance(target, str) and target not in self._index:
-            # A raw command name: demux broadcasts on msg_type AND accept it as a
-            # routed frame type, so the handler works whichever transport the
-            # layout (or a legacy layout) uses.
-            self._demux.setdefault(target, []).append(fn)
-            self.client.on(target, fn)
-            return fn
-        ctrl = self._control(target)
-        events = []
-        for akey in ("action", "longPressAction"):
-            a = ctrl.get(akey)
-            if isinstance(a, dict) and a.get("event"):
-                events.append(a)
-        if not events:
-            raise HubError(f"control '{ctrl.get('id')}' has no action binding — "
-                           f"it never emits anything to handle")
-        for a in events:
-            ev, payload = a.get("event"), a.get("payload")
-            if ev == "broadcast_request":
-                mt = isinstance(payload, dict) and payload.get("msg_type")
-                if not mt:
-                    raise HubError(
-                        f"control '{ctrl.get('id')}' broadcasts without a payload "
-                        f"msg_type — nothing to demux on (author it with send=)")
-                self._demux.setdefault(mt, []).append(fn)
-            elif ev in ("route_msg", "route_msg_noreply"):
-                inner = isinstance(payload, dict) and payload.get("type")
-                if not inner:
-                    raise HubError(f"control '{ctrl.get('id')}' routes without an "
-                                   f"inner type — nothing to register")
-                self.client.on(inner, fn)
-            else:
-                # Legacy custom event: dead through a relay, but arriving frames
-                # would carry this type — register it, and demux broadcasts too in
-                # case the layout gets fixed to send= later.
-                self.client.on(ev, fn)
-                self._demux.setdefault(ev, []).append(fn)
-        return fn
+    def _hub_pushed(self, ctrl: dict, value) -> None:
+        self.client.set_control_state(ctrl.get("id"), value)
+        self.surfaces._note_push(ctrl, value)
 
-    def reset_handlers(self) -> None:
-        """Forget every ``on()`` broadcast demux (a live reload re-registers the file's
-        handlers). Routed registrations (``client.on`` for route_msg actions and raw command
-        names) stay until the same type is registered again."""
-        self._demux.clear()
+    def _hub_routed(self, msg_type: str, fn) -> None:
+        self.client.on(msg_type, fn)
 
-    def on_broadcast(self, fn):
-        """Raw hook: every broadcast that no `on()` demux consumed."""
-        self._user_broadcast = fn
-        return fn
+    def _hub_deck(self, children, owner):
+        return self.deck_with_overlay(children, owner)
+
+    #: Where ``hub.store`` keeps its values; default ``.carterkit/store/<layout>.json``.
+    store_path = None
+    #: `outside.Secrets` that fill `{{secret:name}}` in a fetch; None = no secrets
+    secrets = None
+
+    async def _hub_call(self, op: str, args: dict) -> dict:
+        from . import outside
+        if self.__dict__.get("_file_store") is None:
+            self._file_store = outside.FileStore(self.store_path or outside.default_store_path(self.layout))
+        try:
+            return await outside.call(op, args, store=self._file_store, fetch_hosts=self.fetch_hosts,
+                                      allow_private=True, secrets=self.secrets)
+        except outside.OutsideError as e:
+            raise HubError(f"{op}: {e}") from None
+
+    async def _hub_route(self, verb: str, payload: dict, timeout: float = 10.0) -> dict:
+        peer = await self._first_peer()
+        if not peer:
+            raise HubError("no device on the channel — have the phone connect first")
+        res = await self.client._sock.request(
+            "route_msg", {"target_id": peer.get("id"), "type": verb, "payload": payload},
+            timeout=timeout)
+        return res if isinstance(res, dict) else {}
+
+    async def _hub_reserved(self, data: dict):
+        if data.get("msg_type") == "customize_save":
+            return await self._on_customize_save(data)
+        return None
 
     def on_sync_request(self, fn):
         """A replica joined / reconnected (the app's `control_sync_request`). The
@@ -668,27 +690,6 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio):
         """The manifest hash when every peer reports the same one, else None."""
         hs = {p["manifestHash"] for p in self.peers.values()}
         return hs.pop() if len(hs) == 1 else None
-
-    async def _dispatch(self, data):
-        # Returns True iff a demux handler actually ran — the client's ack'd-command
-        # layer gates command_ack on that, so a hub that matched nothing stays
-        # silent (the raw on_broadcast hook is an observer, not a handler).
-        handlers = None
-        if isinstance(data, dict) and data.get("msg_type") == "customize_save":
-            return await self._on_customize_save(data)
-        if isinstance(data, dict):
-            handlers = self._demux.get(data.get("msg_type") or "")
-        if handlers:
-            for fn in handlers:
-                r = fn(data)
-                if asyncio.iscoroutine(r):
-                    await r
-            return True
-        if self._user_broadcast is not None:
-            r = self._user_broadcast(data)
-            if asyncio.iscoroutine(r):
-                await r
-        return False
 
     # ─── passthroughs ────────────────────────────────────────────────────────
     async def broadcast(self, msg_type, data):

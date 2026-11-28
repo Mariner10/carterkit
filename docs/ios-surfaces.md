@@ -193,3 +193,43 @@ calls default to a ten-second timeout; transport failures report status `0`.
 No service credentials are needed for the SDK, relay contract, or iOS decoder
 unit tests. Live APNs acceptance, force-quit behavior and physical-device controls
 still need a configured account and device integration check before release.
+
+## From your backend, in short
+
+Use `hub.surfaces` to refresh widgets and Control Center state, send notifications
+with buttons and inline replies, and start/update/end Live Activities. It derives
+payloads from your layout and uses the hub's renewed Add Hub credential. Existing
+`@control.on` handlers receive actions from widgets, Control Center and Shortcuts.
+
+```python
+await hub.surfaces.publish({temperature: 25}, activity=True)  # widgets + Control Center + island
+await hub.surfaces.notify("Workshop", "Job complete", include_glance=True)
+print(await hub.surfaces.state())     # what a widget pulls when iOS wakes it
+```
+
+`publish` is one request to the relay, which **retains** the values: a widget iOS
+wakes hours later still renders something, and the relay's own floors coalesce a
+chatty publisher rather than burning the app's push budget (a skipped push comes
+back as `suppressed`, with the state merged either way). If the phone never opened
+CAR-TER no token is registered: the reply then carries `no_tokens: True` (and one
+warning is logged per layout).
+
+Design the surfaces in the layout, in the same vocabulary as the controls:
+
+```python
+from carterkit import tile, scene, widget, island, live, cc_toggle, cc_step
+
+ui.glance(hero=nozzle, live=live(tier="fresh"),
+          widgets=[widget("temps", title="Temps", families=["systemMedium"],
+                          scene=scene([tile("gauge", nozzle), tile("gauge", bed)],
+                                      [tile("sparkline", nozzle, span=2)]))],
+          island=island(compact_trailing=tile("ring", progress),
+                        expanded=dict(bottom=scene([tile("gauge", nozzle)]))),
+          controls=[cc_toggle("lights", "Lights", lights),
+                    cc_step("fan-up", "Fan +10", fan_speed, delta=10)])
+```
+
+Control Center has toggles and buttons only, so a slider becomes `cc_step`/`cc_set`
+and a picker becomes `cc_cycle`; `carterkit.doc("glance")` has the full reference.
+
+The [example](../examples/ios_surfaces.py) previews offline by default.

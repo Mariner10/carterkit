@@ -1,3 +1,4 @@
+import os
 """Tests for `carterkit new`."""
 import json
 import py_compile
@@ -16,7 +17,60 @@ def test_new_creates_project(tmp_path, capsys):
     assert (d / "secrets" / ".gitignore").read_text().splitlines() == ["*", "!.gitignore"]
     s = json.loads((d / ".vscode" / "settings.json").read_text())
     assert s["python.analysis.typeCheckingMode"] == "basic"
-    assert len((d / "README.md").read_text().strip().splitlines()) <= 4
+    assert len((d / "README.md").read_text().strip().splitlines()) <= 14
+    assert "carterkit run ." in capsys.readouterr().out
+
+
+def test_the_starter_is_a_project_that_checks_and_builds(tmp_path, capsys):
+    """One folder shape: what `new` writes is also what `check` and `build` take."""
+    d = tmp_path / "demo"
+    assert cli.main(["new", str(d)]) == 0
+    assert cli.main(["check", str(d)]) == 0
+    assert cli.main(["build", str(d)]) == 0
+    built = list((d / "dist").glob("*.carter"))
+    assert [b.name for b in built] == ["local.demo-0.1.0.carter"]
+    import zipfile
+    names = zipfile.ZipFile(built[0]).namelist()
+    assert not [n for n in names if "secrets" in n or ".vscode" in n], names
+
+
+def test_run_serves_a_project_folder_to_a_phone(tmp_path):
+    """`carterkit run DIR` (no --phone) takes the project's script and its layout."""
+    from carterkit.livefile import LiveFile
+    d = tmp_path / "demo"
+    scaffold.scaffold(str(d))
+    ui, hub, run = LiveFile(str(d)).load()
+    assert ui.layout["name"] == "demo" and callable(run) and hub is None
+    import shutil
+    p = tmp_path / "proj"
+    shutil.copytree(os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", "projects",
+                                 "weather-desk"), p)
+    live = LiveFile(str(p))
+    ui, hub, run = live.load()
+    assert live.name == "main.py" and callable(run)
+    assert ui._source_path == str(p / "layout.json")          # watched for saves
+
+
+def test_run_flags_for_the_engine_need_phone(tmp_path, capsys):
+    d = tmp_path / "demo"
+    scaffold.scaffold(str(d))
+    assert cli.main(["run", str(d), "--use", "reset"]) == 2
+    assert "--use goes with --phone" in capsys.readouterr().err
+    assert cli.main(["run", str(tmp_path / "nope")]) == 2
+
+
+def test_short_help_names_every_command(capsys):
+    """The grouped help is hand-written; this keeps it complete."""
+    sub = next(a for a in cli.build_parser()._actions if getattr(a, "choices", None))
+    commands = set(sub.choices)
+    assert commands == set(cli.SHORT_HELP_COMMANDS)
+    for name in commands:
+        assert name in cli.SHORT_HELP, name
+    assert cli.main([]) == 0
+    out = capsys.readouterr().out
+    assert out == cli.SHORT_HELP and len(out.splitlines()) <= 24
+    assert cli.main(["help", "all"]) == 0
+    assert "positional arguments" in capsys.readouterr().out
 
 
 def test_new_accepts_empty_dir(tmp_path):
@@ -76,7 +130,7 @@ def test_every_kit_is_packaged():
 def test_template_writes_the_kit(tmp_path, capsys, kit):
     d = tmp_path / "my-kit"
     assert cli.main(["new", str(d), "--template", kit]) == 0
-    assert "python hub.py" in capsys.readouterr().out
+    assert "carterkit run hub.py" in capsys.readouterr().out
     for f in ("layout.json", "hub.py", "README.md", ".gitignore", ".vscode/settings.json",
               "secrets/.gitignore"):
         assert (d / f).is_file(), f
@@ -93,7 +147,7 @@ def test_template_writes_the_kit(tmp_path, capsys, kit):
 def test_kit_layout_validates_clean(tmp_path, capsys, kit):
     d = tmp_path / "k"
     scaffold.scaffold(str(d), template=kit)
-    assert cli.main(["validate", str(d / "layout.json")]) == 0
+    assert cli.main(["check", str(d / "layout.json")]) == 0
     assert "No issues found" in capsys.readouterr().out
 
 

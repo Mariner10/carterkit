@@ -64,6 +64,7 @@ from typing import Any, Callable, Optional
 
 from . import canonical as _canonical
 from . import sections as _sections
+from ._compat import is_whole, merged
 
 __all__ = [
     "PatchError", "PatchResult", "decode_op", "decode_batch", "apply", "diff",
@@ -93,6 +94,7 @@ class PatchError(ValueError):
 
 @dataclass
 class PatchResult:
+    _fields_ = ("document", "minted", "inverse")       # field order, for the phone engine
     document: Any
     minted: dict = field(default_factory=dict)
     inverse: list = field(default_factory=list)
@@ -112,14 +114,14 @@ def _same(a, b) -> bool:
     if isinstance(a, (int, float)) and isinstance(b, (int, float)):
         return float(a) == float(b)
     if isinstance(a, dict) and isinstance(b, dict):
-        return a.keys() == b.keys() and all(_same(a[k], b[k]) for k in a)
+        return len(a) == len(b) and all(k in b and _same(a[k], b[k]) for k in a)
     if isinstance(a, list) and isinstance(b, list):
         return len(a) == len(b) and all(_same(x, y) for x, y in zip(a, b))
     return type(a) is type(b) and a == b
 
 
 def _is_int(v) -> bool:
-    return (isinstance(v, int) and not isinstance(v, bool)) or (isinstance(v, float) and v.is_integer())
+    return (isinstance(v, int) and not isinstance(v, bool)) or (isinstance(v, float) and is_whole(v))
 
 
 def _str(v) -> Optional[str]:
@@ -230,7 +232,7 @@ def decode_op(obj) -> dict:
             control = value("child")
         if control is None:
             raise PatchError('add needs a "control"')
-        d: dict = {"op": "add", **p, "control": control}
+        d: dict = merged({"op": "add"}, p, {"control": control})
         return put(d, position=pair("position"), span=pair("span"), index=num("index"))
     if name == "remove":
         return {"op": "remove", "id": s("id")}
@@ -450,7 +452,7 @@ def _remint(value, taken: set, mint) -> Any:
             return v
         vis = v.get("visible")
         if isinstance(vis, dict) and isinstance(vis.get("when"), str) and vis["when"] in renamed:
-            v["visible"] = {**vis, "when": renamed[vis["when"]]}
+            v["visible"] = merged(vis, {"when": renamed[vis["when"]]})
         return _map_structural(v, remap)
 
     return remap(fresh(copy.deepcopy(value)))
@@ -465,7 +467,7 @@ def _renaming_references(doc, old: str, new: str):
         if isinstance(v, dict):
             vis = v.get("visible")
             if isinstance(vis, dict) and vis.get("when") == old:
-                v["visible"] = {**vis, "when": new}
+                v["visible"] = merged(vis, {"when": new})
             for k in list(v):
                 if k == "visible" or isinstance(v[k], str):
                     continue
@@ -686,7 +688,7 @@ class _NodeOps(_Engine):
             kids = self.children(container)
             del kids[i]
             self.set_children(kids, container)
-            self.undo.append([{"op": "add", **ref, "control": copy.deepcopy(d), "index": i}])
+            self.undo.append([merged({"op": "add"}, ref, {"control": copy.deepcopy(d), "index": i})])
         elif name == "duplicate":
             path, d = self.node(op["id"])
             container, _ = self.slot(path)
@@ -808,7 +810,7 @@ class _NodeOps(_Engine):
         j = min(max(0, len(dkids) if at is None else at), len(dkids))
         dkids.insert(j, d)
         self.set_children(dkids, dest)
-        self.undo.append([{"op": "move", "id": nid, **back, "index": i}] + _restore(nid, before, d))
+        self.undo.append([merged({"op": "move", "id": nid}, back, {"index": i})] + _restore(nid, before, d))
 
     def _rename_id(self, old, new):
         if not new or new.startswith("$"):
