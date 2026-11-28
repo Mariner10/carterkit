@@ -28,7 +28,7 @@ import asyncio
 import os
 import sys
 
-from .start import (SESSION, paired_line, default_host, default_timeout, load_session, pairing_lines,
+from .start import (SESSION, paired_line, default_host, default_port, default_timeout, load_session, pairing_lines,
                     quiet_logs, save_session, session_gitignore_warning, start_hub)
 
 #: Keys the REPL namespace keeps for itself (not controls).
@@ -140,6 +140,8 @@ class LiveFile:
             overrides = {"channel": session["channel"], "key": session["key"]}
             if session.get("port"):
                 overrides["port"] = int(session["port"])
+        if "port" not in overrides and default_port() is not None:
+            overrides["port"] = default_port()
         hub = ui.serve(host=default_host(), **overrides)
         save_session(hub.connection, self.session_path)
         return hub, bool(session)

@@ -27,6 +27,37 @@ _ROOT = Path(__file__).resolve().parents[2]
 # is not next to the app repo); the default is the adjacent workspace layout.
 _SAMPLES = Path(os.environ.get("CARTER_SAMPLES_DIR")
                 or _ROOT / "CAR-TER" / "CAR-TER" / "SampleLayouts")
+
+
+def _samples_at_the_pinned_branch(samples: Path) -> Path:
+    """The samples as committed on the app branch this kit follows (`branch:` in
+    carterkit/controldocs/SOURCE), not as checked out beside it: the checkout may be on another
+    app line, whose samples use controls this kit's vendored docs do not have yet. Falls back to
+    the files when the sibling is not a git checkout or lacks that branch."""
+    import subprocess
+    import tarfile
+    import tempfile
+    import io
+    if os.environ.get("CARTER_SAMPLES_DIR") or not samples.is_dir():
+        return samples
+    branch = "master"
+    for line in (Path(carterkit.__file__).parent / "controldocs" / "SOURCE").read_text().splitlines():
+        if line.startswith("branch:"):
+            branch = line.split(":", 1)[1].strip()
+    top = subprocess.run(["git", "-C", str(samples), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if top.returncode != 0:
+        return samples
+    rel = samples.resolve().relative_to(Path(top.stdout.strip()).resolve()).as_posix()
+    for ref in ("origin/" + branch, branch):
+        got = subprocess.run(["git", "-C", top.stdout.strip(), "archive", ref, rel], capture_output=True)
+        if got.returncode == 0:
+            out = Path(tempfile.mkdtemp(prefix="carter-samples-"))
+            tarfile.open(fileobj=io.BytesIO(got.stdout)).extractall(out)
+            return out / rel
+    return samples
+
+
+_SAMPLES = _samples_at_the_pinned_branch(_SAMPLES)
 _TEMPLATES = _ROOT / "carter-docs-site" / "CAR-TER" / "templates"
 
 # Warning kinds the app's own bundled corpus is allowed to emit. Both are honest lint the

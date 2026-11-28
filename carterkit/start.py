@@ -24,6 +24,8 @@ SESSION = os.path.join(".carterkit", "session.json")
 #: (``127.0.0.1`` keeps a demo off the LAN) and how long to wait for the phone.
 HOST_ENV = "CARTERKIT_HOST"
 TIMEOUT_ENV = "CARTERKIT_PAIR_TIMEOUT"
+#: The port of the LAN hub a script starts (default 8765). A saved pairing keeps its own.
+PORT_ENV = "CARTERKIT_PORT"
 
 #: Where the scanner lives in the app, in the words the app uses.
 SCAN_HINT = ("On the phone: open the layout list (tap the title) and tap Scan, "
@@ -41,6 +43,14 @@ def quiet_logs() -> None:
 
 def default_host() -> str:
     return os.environ.get(HOST_ENV) or "0.0.0.0"
+
+
+def default_port() -> int | None:
+    """The port named in CARTERKIT_PORT, or None for the usual one."""
+    try:
+        return int(os.environ[PORT_ENV])
+    except (KeyError, ValueError):
+        return None
 
 
 def default_timeout(fallback: float = 600.0) -> float:
