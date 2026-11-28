@@ -5,6 +5,7 @@ the script, its options and the control vocabulary, then exchanges the messages 
 :mod:`carterkit.script` with it through the built-in ``_carterhost`` module.
 """
 import _boot  # noqa: F401  (first: names the engine lacks)
+import gc
 import json
 import asyncio
 import _carterhost
@@ -70,15 +71,19 @@ async def _serve(link, inbox, source, options):
     return 1 if session.failed is not None else 0
 
 
+def _load_vocabulary():
+    text = _carterhost.vocabulary()
+    if text is not None:
+        from carterkit import _resources
+        _resources.set_provider(_resources.Compiled(json.loads(text)))
+
+
 def main():
     link = HostLink()
     import logging
     logging.set_sink(lambda level, name, text: link.post({"t": "log", "level": level, "name": name, "text": text}))
-    vocabulary = _carterhost.vocabulary()
-    if vocabulary is not None:
-        from carterkit import _resources
-        _resources.set_provider(_resources.Compiled(json.loads(vocabulary)))
-        vocabulary = None
+    _load_vocabulary()
+    gc.collect()                                 # the vocabulary's text is no longer needed
     options = json.loads(_carterhost.options() or "{}")
     if options.get("plain"):
         # a plain program: no hub, no messages (the two-engine tests)
