@@ -615,8 +615,23 @@ def load(path) -> Project:
     project = Project(root=root, toml=toml, layout=layout, layout_bytes=raw)
     project.toml_text = text  # type: ignore[attr-defined]
     _collect(project)
+    _script_connection(project)
     _build_data(project)
     return project
+
+
+def _script_connection(project: Project) -> None:
+    """A layout with a packaged script is driven by that script: its connection names the script."""
+    if not project.files.get("script"):
+        return
+    from .script import APP_URL, app_connection
+    conn = project.layout.get("connection")
+    if conn is None:
+        project.layout = dict(project.layout, connection=app_connection())
+        project.layout_bytes = _layout_json(project.layout)
+    elif not (isinstance(conn, dict) and conn.get("url") == APP_URL):
+        project.note("warn", "layout.connection", "the layout has its own connection, so the app dials that and "
+                     "does not run the packaged script; remove the connection to have the script drive it")
 
 
 def default_output(project) -> str:

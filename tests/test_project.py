@@ -637,3 +637,18 @@ def test_to_toml_escapes_and_refuses():
         project.to_toml({"package": {"a\ud800": 1}})
     assert tomllib.loads(project.to_toml({"connections": {"a\n": {"type": "hub"}}}))["connections"]["a\n"]
     assert project._tkey("abc\n") != "abc\n"
+
+
+def test_a_packaged_script_becomes_the_layouts_connection(tmp_path):
+    from carterkit.script import APP_URL
+    root = make(tmp_path, files={"main.py": "x = 1\n"})
+    def built_layout(root):
+        return json.loads(bundle.read_bundle(project.build_bytes(root), known=project.SECTIONS)["layout"])
+    built = built_layout(root)
+    assert built["connection"]["url"] == APP_URL == "ws://127.0.0.1/carter-script"
+    assert built["connection"]["identity"] == {"name": "CAR-TER", "channel": "script", "role": "controller"}
+    assert "connection" not in built_layout(make(tmp_path / "plain"))
+    own = dict(layout(), connection={"url": "ws://hub.example", "identity": {"name": "a", "channel": "b", "role": "controller"}})
+    kept = make(tmp_path / "own", lay=own, files={"main.py": "x = 1\n"})
+    assert built_layout(kept)["connection"]["url"] == "ws://hub.example"
+    assert any(f["where"] == "layout.connection" and f["severity"] == "warn" for f in project.check(kept))

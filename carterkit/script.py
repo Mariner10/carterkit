@@ -83,6 +83,17 @@ from ._compat import format_error, is_awaitable
 from .hubcore import CoreExtras, CoreSurfaces, HubCore, HubError
 
 
+#: The address in a layout's ``connection`` that means "this layout's hub is the script in its own
+#: package". ``carterkit build`` writes it; the CAR-TER app runs the script instead of dialing. An app
+#: without scripts dials its own loopback and finds nothing.
+APP_URL = "ws://127.0.0.1/carter-script"
+
+
+def app_connection(name: str = "CAR-TER") -> dict:
+    """The ``connection`` block of a layout that is driven by its package's script."""
+    return {"url": APP_URL, "identity": {"name": name, "channel": "script", "role": "controller"}}
+
+
 class Link:
     """The outside, as a script's hub sees it. Subclass and implement :meth:`post`."""
 
