@@ -456,6 +456,10 @@ def test_fetch_always_answers_and_keeps_to_one_address(tmp_path):
         for bad in ("http://127.0.0.1:abc/", "http://[::1/", "http:///x", "", "http://exa mple.com/"):
             with pytest.raises(outside.OutsideError):
                 fetch(bad, hosts=None)
+        # headers that choose the site are the request's own
+        for name in ("Host", "transfer-encoding"):
+            with pytest.raises(outside.OutsideError, match="cannot set"):
+                outside._fetch({"url": "http://127.0.0.1/x", "headers": {name: "other.example"}}, None, True, secrets)
         # private addresses are refused whether or not hosts were declared
         with pytest.raises(outside.OutsideError, match="private"):
             fetch("http://127.0.0.1:%d/x" % other.server_port, hosts=None, private=False)

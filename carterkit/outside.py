@@ -9,7 +9,8 @@ the same requests are answered by the app, under the same rules:
 * a package script cannot reach private or loopback addresses;
 * replies and stored values have a size limit;
 * the address is checked before the request; a name that resolves differently a moment
-  later (DNS rebinding) is not defended against here. The app pins the address;
+  later (DNS rebinding) is not defended against here. The app sends a plain ``http``
+  request to the checked address itself, and for ``https`` relies on the certificate;
 * a script never holds a secret. It writes ``{{secret:name}}`` in a header (or the
   address) and the value is filled in here, only for the host that key belongs to.
 
@@ -115,6 +116,9 @@ class Secrets:
         return _SECRET.sub(lambda m: self.value(m.group(1), host), text)
 
 
+_OWN_HEADERS = ("host", "content-length", "transfer-encoding", "connection")
+
+
 def _fetch(args: dict, fetch_hosts, allow_private: bool, secrets: Secrets | None = None) -> dict:
     url = str(args.get("url") or "")
     secrets = secrets or Secrets()
@@ -133,6 +137,8 @@ def _fetch(args: dict, fetch_hosts, allow_private: bool, secrets: Secrets | None
     req = urllib.request.Request(url, data=body.encode("utf-8") if isinstance(body, str) else None,
                                  method=str(args.get("method") or "GET").upper())
     for k, v in (args.get("headers") or {}).items():
+        if str(k).lower() in _OWN_HEADERS:      # another site on the same server
+            raise OutsideError(f"a script cannot set the {k} header")
         req.add_header(str(k), secrets.fill(str(v), host))
     opener = urllib.request.build_opener(_SameOrigin(origin))
     try:
