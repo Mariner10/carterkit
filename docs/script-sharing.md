@@ -1,4 +1,4 @@
-# Scripts that share: peers, shared values, the layout's records
+# What a script can reach: records, files, sensors, other copies
 
 A package's script runs on each person's own device, beside the layout. This page covers what a
 script can do beyond driving its own controls. Everything here runs the same way under
@@ -19,6 +19,39 @@ await hub.data.delete("readings", ["r1"])
 `save` takes any number of records (`mode="upsert"`, `"insert"` or `"patch"`). A refusal of the
 store is a `carterkit.localdata.LocalDataError` whose `code` is the store's own
 (`unknown-collection`, `validation`, `limit`).
+
+## Files the package ships: `hub.files`
+
+Tables, word lists and templates travel in the package. List them in `carter.toml`; the script
+reads them by the same path:
+
+```toml
+[script]
+files = ["tables/*.json", "words.txt"]
+```
+
+```python
+cities = await hub.files.json("tables/cities.json")
+words = (await hub.files.text("words.txt")).split()
+```
+
+They are text (UTF-8), read-only, and at most 256 KB each. `carterkit check` refuses a file a
+script could not read. Pictures and sounds belong in `assets/`.
+
+## The phone's sensors: `hub.sensor`
+
+The layout asks for a sensor of the phone it runs on; the person allows it once. The script then
+gets each reading:
+
+```python
+ui.publisher("heading")               # in the layout: heading, motion, barometer, device, audio, location
+
+@hub.sensor("heading")
+async def _(reading):                 # {"sensor", "device", "ts_ms", "value", ...}
+    await needle.push(reading["value"])
+```
+
+`hub.readings["heading"]` is the newest reading at any time.
 
 ## Other copies of the package: `hub.peers`
 

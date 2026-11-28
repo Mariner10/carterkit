@@ -288,6 +288,9 @@ class HubCore:
         self.layout = layout
         self._index = index_controls(layout)
         self._demux = {}                 # broadcast msg_type -> [handlers]
+        self._sensor_handlers = {}       # phone sensor name -> [handlers]
+        #: The last reading of each phone sensor that arrived, by sensor name.
+        self.readings = {}
         self._user_broadcast = None
         self._last_frames = {}
 
@@ -480,6 +483,20 @@ class HubCore:
                 self._demux.setdefault(ev, []).append(fn)
         return fn
 
+    def sensor(self, name: str, fn=None):
+        """``@hub.sensor("heading")``: ``fn(reading)`` for each reading of that sensor of the
+        phone the layout runs on. The layout asks for it with ``ui.publisher("heading")``
+        (heading, motion, barometer, device, audio, location) and the person allows it once.
+        A reading is ``{"sensor", "device", "ts_ms", "value", ...}``; the newest of each
+        sensor is also in ``hub.readings``."""
+        def register(f):
+            wanted = [p.get("sensor") for p in (self.layout or {}).get("publishers") or [] if isinstance(p, dict)]
+            if name not in wanted:
+                log.warning("hub.sensor(%r): the layout does not publish it; add ui.publisher(%r)", name, name)
+            self._sensor_handlers.setdefault(name, []).append(f)
+            return f
+        return register if fn is None else register(fn)
+
     def sent_by(self, target, value=None, *, long_press: bool = False):
         """What ``target`` sends when it is used: ``(frame, routed)``. ``value`` fills every
         ``{{value}}`` in the action's payload. ``routed`` is the inner type of a routed
@@ -517,7 +534,17 @@ class HubCore:
             reserved = await self._hub_reserved(data)
             if reserved is not None:
                 return reserved
-            handlers = self._demux.get(data.get("msg_type") or "")
+            mt = data.get("msg_type") or ""
+            if mt == "sensor_batch":             # one frame per tick: each reading is a whole sensor frame
+                ran = False
+                for reading in data.get("readings") or []:
+                    if isinstance(reading, dict) and reading.get("msg_type") == "sensor":
+                        ran = await self._dispatch(reading) or ran
+                return ran
+            handlers = self._demux.get(mt)
+            if mt == "sensor" and isinstance(data.get("sensor"), str):
+                self.readings[data["sensor"]] = data
+                handlers = list(self._sensor_handlers.get(data["sensor"]) or []) + list(handlers or [])
         if handlers:
             for fn in handlers:
                 r = fn(data)
