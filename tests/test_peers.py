@@ -264,3 +264,15 @@ async def run(hub):
         for s in (a, b, solo):
             await s.stop()
     run(go())
+
+
+def test_a_change_made_while_the_kept_values_are_still_being_read_is_not_lost():
+    async def go():
+        link = RecordingLink()
+        link.stored["_shared"] = {"score": [5, 7, "zz", False]}      # kept from last time, counter 7
+        hub = LinkHub(ui(), link)
+        hub.shared.bind("score", "score", 0)                         # starts reading
+        await hub.shared.set("score", 9)                             # the person is faster than the store
+        assert hub.shared.get("score") == 9 and link.stored["_shared"]["score"][:2] == [9, 8]
+        await hub.close()
+    run(go())

@@ -317,7 +317,7 @@ class Shared:
         self._peers = peers
         self._data = {}              # key -> [value, counter, writer, deleted]
         self._clock = 0
-        self._loaded = False
+        self._loading = None         # an Event once the first load began; set when it is done
         self._changed = []
         self._bound = {}             # key -> [(target, default)]
         peers._shared = self
@@ -325,14 +325,19 @@ class Shared:
     # ─── reading ─────────────────────────────────────────────────────────────
     async def load(self) -> "Shared":
         """Read what was kept from last time. Every method that needs it calls this itself."""
-        if not self._loaded:
-            self._loaded = True
-            kept = await self._hub.store.get(self.STORE_KEY, None)
-            if isinstance(kept, dict):
-                for key, e in kept.items():
-                    if isinstance(e, list) and len(e) == 4:
-                        self._merge(key, e)
+        if self._loading is None:
+            self._loading = asyncio.Event()
+            try:
+                kept = await self._hub.store.get(self.STORE_KEY, None)
+                if isinstance(kept, dict):
+                    for key, e in kept.items():
+                        if isinstance(e, list) and len(e) == 4:
+                            self._merge(key, e)
+            finally:
+                self._loading.set()
             self._peers._ensure()
+        else:
+            await self._loading.wait()           # a change made meanwhile must count on from what was kept
         return self
 
     def get(self, key: str, default=None):
