@@ -161,6 +161,89 @@ class Store:
         return list(reply.get("keys") or [])
 
 
+class Data:
+    """``hub.data``: the layout's own records, the ones its ``type: "local"`` sources declare.
+
+    Lists, charts and tables of the layout read the same records, so what a script saves
+    shows up in them at once, and what the person enters there a script can read::
+
+        await hub.data.save("readings", [{"id": "r1", "fields": {"temp": 21.5}}])
+        warm = await hub.data.rows("readings", {"where": {"field": "temp", "op": "gt", "value": 20}})
+        total = (await hub.data.query("readings", {"aggregate": {"op": "count"}}))["value"]
+
+    A stage is what a local list's view takes (``where``, ``orderBy``, ``limit``,
+    ``groupBy``, ``aggregate``). Errors are :class:`carterkit.localdata.LocalDataError`
+    with the store's own code (``unknown-collection``, ``validation``, ``limit``...).
+    """
+
+    #: ``rows`` stops following pages after this many records.
+    MAX_ROWS = 5000
+
+    def __init__(self, hub):
+        self._hub = hub
+
+    async def _ask(self, verb: str, payload: dict) -> dict:
+        from . import localdata
+        try:
+            reply = await self._hub._hub_route(verb, payload)
+        except HubError as e:
+            raise localdata.LocalDataError("no-reply", str(e))
+        return localdata.unwrap(reply)
+
+    async def describe(self) -> dict:
+        """The layout's local sources: namespaces, collections, fields and record counts."""
+        from . import localdata
+        return await self._ask(localdata.VERB_DESCRIBE, localdata.describe_request())
+
+    async def query(self, collection: str, stage: dict | None = None, *, namespace: str | None = None,
+                    cursor: str | None = None) -> dict:
+        """One reply of the store: ``rows`` (with ``cursor`` when there are more), or the
+        ``value`` of an aggregate, or the groups of a ``groupBy``."""
+        from . import localdata
+        return await self._ask(localdata.VERB_QUERY,
+                               localdata.query_request(collection, stage, namespace=namespace, cursor=cursor))
+
+    async def rows(self, collection: str, stage: dict | None = None, *, namespace: str | None = None) -> list:
+        """Every record the stage selects, across pages (at most :data:`MAX_ROWS`)."""
+        from . import localdata
+        out, cursor, seen = [], None, {}
+        while True:
+            reply = await self.query(collection, stage, namespace=namespace, cursor=cursor)
+            if localdata.reply_shape(reply) != "rows" or not isinstance(reply.get("rows"), list):
+                raise localdata.LocalDataError("bad-request", "rows() is for stages that give records; "
+                                               "use query() for an aggregate or a groupBy", reply=reply)
+            out.extend(reply["rows"])
+            cursor = reply.get("cursor")
+            if cursor is None or len(out) >= self.MAX_ROWS:
+                return out[:self.MAX_ROWS]
+            if cursor in seen:
+                raise localdata.LocalDataError("bad-reply", "the store repeated a page", reply=reply)
+            seen[cursor] = True
+
+    async def save(self, collection: str, records: list, *, mode: str = "upsert", namespace: str | None = None) -> dict:
+        """Add or change records. ``mode``: ``upsert`` (by id), ``insert`` (new only) or
+        ``patch`` (only the fields given). Any number of records; they go 100 at a time."""
+        from . import localdata
+        if not isinstance(records, list):
+            raise localdata.LocalDataError("bad-request", "records must be a list")
+        localdata.upsert_request(collection, [], mode=mode, namespace=namespace)     # the address and mode, even for no records
+        pages = localdata.page_records(records, localdata.UPSERT_PAGE)
+        replies = []
+        for page in pages:
+            replies.append(await self._ask(localdata.VERB_UPSERT,
+                                           localdata.upsert_request(collection, page, mode=mode, namespace=namespace)))
+        return localdata.merge_upsert_replies(replies, [len(p) for p in pages])
+
+    async def delete(self, collection: str, ids: list, *, namespace: str | None = None) -> int:
+        """Delete the records with these ids. Returns how many were there."""
+        from . import localdata
+        gone = 0
+        for chunk in localdata.page_records(list(ids), localdata.DELETE_PAGE):
+            reply = await self._ask(localdata.VERB_DELETE, localdata.delete_request(collection, chunk, namespace=namespace))
+            gone += int(reply.get("deleted") or 0)
+        return gone
+
+
 class HubCore:
     """What a hub does with a layout, whatever carries its frames.
 
@@ -447,6 +530,13 @@ class HubCore:
     async def _hub_reserved(self, data: dict):
         """Frames the hub itself consumes. Return None to let handlers see ``data``."""
         return None
+
+    @property
+    def data(self) -> Data:
+        """The layout's own records (its ``type: "local"`` sources). See :class:`Data`."""
+        if getattr(self, "_data_obj", None) is None:
+            self._data_obj = Data(self)
+        return self._data_obj
 
     # ─── peers: the same package on other devices (carterkit.peers) ──────────
     @property
