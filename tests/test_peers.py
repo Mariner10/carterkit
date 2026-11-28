@@ -1,0 +1,266 @@
+"""Peers: copies of one package on several devices (carterkit.peers), on CPython.
+
+The app's side of the pipe is tested in the app (ScriptPeerTests, with the real engine).
+"""
+import asyncio
+
+import pytest
+
+from carterkit import Layout, Session
+from carterkit import peers as P
+from carterkit.script import LinkHub, RecordingLink
+from carterkit.testing import PeerRoom
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def ui():
+    with Layout("T", id="t", cols=2, rows=2) as layout:
+        layout.label("score", text="0", listen="score")
+    return layout
+
+
+def copy(room, id, *, stored=None, build=None, fast=True):
+    hub = LinkHub(ui(), room.link(id, stored), peers=room.identity(id, build=build))
+    if fast:
+        hub.peers.beat, hub.peers.gone = 0.05, 0.2
+    return hub
+
+
+def test_a_layout_that_is_not_shared_works_alone():
+    async def go():
+        link = RecordingLink()
+        hub = LinkHub(ui(), link)
+        assert not hub.peers.available and hub.peers.is_host
+        assert [p["me"] for p in hub.peers.present] == [True]
+        assert await hub.peers.send("wave", {}) == 0
+        hub.shared.bind("score", "score", 0)
+        await hub.shared.set("score", 3)
+        await asyncio.sleep(0.02)
+        assert hub.shared.get("score") == 3 and link.frames()[-1]["score"] == 3
+        assert not link.of("peer")                            # nothing leaves the device
+        assert link.stored["_shared"]["score"][0] == 3        # and it is kept
+        again = LinkHub(ui(), RecordingLink())
+        again.link.stored.update(link.stored)
+        await again.shared.load()
+        assert again.shared.get("score") == 3
+        await hub.close()
+    run(go())
+
+
+def test_copies_find_each_other_and_exchange_messages():
+    async def go():
+        room = PeerRoom()
+        a, b, c = copy(room, "a"), copy(room, "b"), copy(room, "c")
+        got, joined, left = [], [], []
+        b.peers.on("wave")(lambda data, sender: got.append((data, sender)))
+        a.peers.on_join(lambda p: joined.append(p["id"]))
+        a.peers.on_leave(lambda p: left.append(p["id"]))
+        c.peers.on("wave")(lambda data, sender: got.append("c"))
+        await room.settle()
+        assert [p["id"] for p in a.peers.present] == ["a", "b", "c"] and sorted(joined) == ["b", "c"]
+        assert a.peers.host == b.peers.host == c.peers.host == "a" and a.peers.is_host and not b.peers.is_host
+        assert await a.peers.send("wave", {"n": 1}, to="b") == 1
+        await room.settle()
+        assert got == [({"n": 1}, {"id": "a", "name": "A"})]   # only b, and it knows who
+        assert await a.peers.send("wave", {"n": 2}) == 2
+        await room.settle()
+        assert "c" in got
+        await c.close()                                        # a goodbye is heard at once
+        await room.settle()
+        assert left == ["c"] and [p["id"] for p in b.peers.present] == ["a", "b"]
+        await a.close(), await b.close()
+    run(go())
+
+
+def test_the_host_moves_on_when_it_goes_silent():
+    async def go():
+        room = PeerRoom()
+        a, b, c = copy(room, "a"), copy(room, "b"), copy(room, "c")
+        hosts = []
+        b.peers.on_host(hosts.append)
+        await room.settle()
+        assert b.peers.host == "a"
+        room.cut("a")                                          # no goodbye: the battery died
+        await asyncio.sleep(0.5)
+        assert b.peers.host == c.peers.host == "b" and b.peers.is_host and hosts[-1] == "b"
+        assert a.peers.is_host                                 # alone, a is its own host
+        room.heal("a")
+        await asyncio.sleep(0.3)
+        assert b.peers.host == c.peers.host == "a" and hosts[-1] == "a"
+        for h in (a, b, c):
+            await h.close()
+    run(go())
+
+
+def test_shared_values_end_up_the_same_everywhere():
+    async def go():
+        room = PeerRoom()
+        a, b = copy(room, "a"), copy(room, "b")
+        changes = []
+        b.shared.on_change(lambda key, value, by: changes.append((key, value, by)))
+        b.shared.bind("score", "score", 0)
+        await a.shared.set("score", 3)
+        await a.shared.set("players", ["ann", "bo"])
+        await room.settle()
+        assert b.shared.items() == [("players", ["ann", "bo"]), ("score", 3)]
+        assert ("score", 3, "a") in changes and b.link.frames()[-1]["score"] == 3
+        # both change the same value at the same moment: one of them wins, on both
+        await asyncio.gather(a.shared.set("score", 10), b.shared.set("score", 20))
+        await room.settle()
+        assert a.shared.get("score") == b.shared.get("score") == 20     # same counter: the higher id
+        await b.shared.delete("players")
+        await room.settle()
+        assert a.shared.keys() == ["score"] and a.shared.get("players", "gone") == "gone"
+        assert a.shared.fingerprint() == b.shared.fingerprint()
+        await a.close(), await b.close()
+    run(go())
+
+
+def test_a_copy_that_was_away_catches_up_and_brings_what_it_changed():
+    async def go():
+        room = PeerRoom()
+        a, b = copy(room, "a"), copy(room, "b")
+        await a.shared.set("list", ["milk"])
+        await room.settle()
+        room.cut("b")
+        await a.shared.set("list", ["milk", "eggs"])           # a goes on
+        await a.shared.set("note", "from a")
+        await b.shared.set("b-only", 1)                        # b changes things on the train
+        await asyncio.sleep(0.3)
+        assert b.shared.get("list") == ["milk"] and [p["id"] for p in b.peers.present] == ["b"]
+        room.heal("b")
+        await asyncio.sleep(0.4)
+        await room.settle()
+        for hub in (a, b):
+            assert hub.shared.items() == [("b-only", 1), ("list", ["milk", "eggs"]), ("note", "from a")]
+        # a late copy with an empty store gets everything; one that restarts still has it
+        c = copy(room, "c")
+        await c.shared.load()
+        await asyncio.sleep(0.3)
+        await room.settle()
+        assert c.shared.items() == a.shared.items()
+        kept = dict(c.link.stored)
+        await c.close()
+        room.leave("c")
+        alone = LinkHub(ui(), RecordingLink())
+        alone.link.stored.update(kept)
+        await alone.shared.load()
+        assert alone.shared.items() == a.shared.items()
+        await a.close(), await b.close()
+    run(go())
+
+
+def test_only_the_same_build_is_listened_to():
+    async def go():
+        room = PeerRoom()
+        a, b = copy(room, "a"), copy(room, "b")
+        old = copy(room, "old", build="build-0")
+        other = LinkHub(ui(), room.link("x"), peers=dict(room.identity("x"), package="net.example.other"))
+        seen, got = [], []
+        a.peers.on_version(seen.append)
+        a.peers.on("wave")(lambda d, s: got.append(s["id"]))
+        for hub in (b, old, other):
+            await hub.peers.send("wave", {})
+            await hub.shared.set("who", hub.peers.me)
+        await room.settle()
+        assert got == ["b"] and a.shared.get("who") == "b"
+        assert [p["id"] for p in a.peers.present] == ["a", "b"]
+        assert seen == [{"id": "old", "name": "OLD", "version": "1.0.0", "build": "build-0"}]     # once, not per message
+        # the pipe says who sent it; what a message claims about itself does not matter
+        await a.peers.receive("b", {"v": 1, "p": room.package, "b": room.build, "k": "msg", "t": "wave", "n": "A"})
+        await a.peers.receive("", {"v": 1, "p": room.package, "b": room.build, "k": "msg", "t": "wave"})
+        await a.peers.receive("b", "not a message")
+        await a.peers.receive("b", {"v": 99, "p": room.package, "b": room.build, "k": "msg", "t": "wave"})
+        assert got == ["b", "b"]
+        for hub in (a, b, old, other):
+            await hub.close()
+    run(go())
+
+
+def test_limits_and_a_handler_that_raises():
+    async def go():
+        room = PeerRoom()
+        a, b = copy(room, "a"), copy(room, "b")
+        with pytest.raises(P.PeerError, match="at most 12 KB"):
+            await a.peers.send("big", "x" * P.MAX_MESSAGE)
+        with pytest.raises(P.PeerError, match="JSON"):
+            await a.peers.send("bad", {1, 2})
+        with pytest.raises(P.PeerError, match="one shared value"):
+            await a.shared.set("big", "x" * P.MAX_MESSAGE)
+        with pytest.raises(P.PeerError, match="1 to 64"):
+            await a.shared.set("", 1)
+        for i in range(5):
+            await a.shared.set(f"k{i}", "x" * 9000)
+        with pytest.raises(P.PeerError, match="48 KB together"):
+            await a.shared.set("k5", "x" * 9000)
+        assert a.shared.keys() == [f"k{i}" for i in range(5)]
+        await room.settle()
+        assert b.shared.keys() == a.shared.keys()              # more than one message's worth arrived whole
+
+        def broken(data, sender):
+            raise ValueError("oops")
+        b.peers.on("wave")(broken)
+        heard = []
+        b.peers.on("wave")(lambda d, s: heard.append(d))
+        await a.peers.send("wave", 1)
+        await room.settle()
+        assert heard == [1]                                    # the next handler still ran
+        assert any(m.get("where") == "peers" and "oops" in m["text"] for m in b.link.of("error"))
+        await a.close(), await b.close()
+    run(go())
+
+
+def test_sending_is_paced():
+    async def go():
+        room = PeerRoom()
+        a, b = copy(room, "a"), copy(room, "b")
+        await room.settle()
+        start = asyncio.get_running_loop().time()
+        for i in range(P.BURST + 5):
+            await a.peers.send("n", i)
+        assert asyncio.get_running_loop().time() - start >= 0.3   # the burst is free, the rest waits its turn
+        await a.close(), await b.close()
+    run(go())
+
+
+def test_a_script_uses_peers_and_shared_through_its_session():
+    source = '''
+from carterkit import Layout
+
+with Layout("Score", id="score", cols=2, rows=2) as ui:
+    score = ui.label("score", text="0", listen="score")
+    more = ui.button("more", label="+1", send="more")
+
+async def run(hub):
+    hub.shared.bind("score", score, 0)
+
+    @more.on
+    async def _(frame):
+        await hub.shared.set("score", hub.shared.get("score", 0) + 1)
+'''
+    async def go():
+        room = PeerRoom()
+        a = Session(source, room.link("a"), peers=room.identity("a")).start()
+        b = Session(source, room.link("b"), peers=room.identity("b")).start()
+        await room.settle()
+        await a.handle({"t": "event", "frame": {"msg_type": "more"}})
+        await room.settle()
+        await b.handle({"t": "event", "frame": {"msg_type": "more"}})
+        await room.settle()
+        assert a.hub.shared.get("score") == b.hub.shared.get("score") == 2
+        assert a.link.frames()[-1]["score"] == b.link.frames()[-1]["score"] == 2
+        # shared while it runs: a copy that was alone gets its identity later
+        solo = Session(source, room.link("s")).start()
+        await asyncio.sleep(0.02)
+        await solo.handle({"t": "event", "frame": {"msg_type": "more"}})
+        assert solo.hub.shared.get("score") == 1
+        await solo.handle({"t": "peers", "identity": room.identity("s")})
+        await asyncio.sleep(0.1)
+        await room.settle()
+        assert solo.hub.shared.get("score") == 2               # the others' value is newer
+        for s in (a, b, solo):
+            await s.stop()
+    run(go())

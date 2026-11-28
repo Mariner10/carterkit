@@ -47,6 +47,8 @@ From the script to the outside (``link.post``):
 layout     ``layout``: the layout document the script drives
 frame      ``frame``: one frame for the layout, exactly what a relay would carry
 notify     ``title``, ``body``, ``options``
+peer       ``to`` (an id, or None for every other copy), ``data``: one message for the
+           other copies of this package (:mod:`carterkit.peers`)
 call       ``id``, ``op``, ``args``. Ops: ``fetch``, ``store.get``, ``store.set``,
            ``store.delete``, ``store.keys``, and ``route`` (args ``type``, ``payload``):
            hand one routed message to the app, as a relay would (``prompt``, ``sheet``,
@@ -68,6 +70,9 @@ event      ``frame``: what a control sent; ``routed`` when it was a routed messa
            broadcasts arrive the same way (``prompt_reply``, ``progress_reply``,
            ``toast_reply``, ``sheet_closed``)
 reply      ``id`` and ``result`` (or ``error``): the answer to a ``call``
+peer       ``from`` (the sender's id, vouched for by the outside), ``data``
+peers      ``identity``: this copy's ``{"id", "name", "package", "build", "version"}``
+           once the layout is shared, or None when it no longer is
 =========  ==========================================================================
 
 :class:`LinkHub` has the same ``push``, ``on``, ``fill``, ``fetch`` and ``store`` as
@@ -185,7 +190,8 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
     ``layout`` is a :class:`carterkit.Layout` or a layout dict; ``link`` is the outside.
     ``fetch_hosts`` is the list of hosts the script declared (None: any)."""
 
-    def __init__(self, layout, link: Link, *, name: str = "script", fetch_hosts=None):
+    def __init__(self, layout, link: Link, *, name: str = "script", fetch_hosts=None, peers=None):
+        self._peer_identity = peers
         self._layout_obj = None
         if layout is not None and not isinstance(layout, dict):
             self._layout_obj = layout           # a carterkit.Layout: bind its handles
@@ -207,6 +213,8 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
         return self
 
     async def close(self) -> None:
+        if getattr(self, "_peers_obj", None) is not None:
+            await self._peers_obj.close()
         for slot in list(self._calls.values()):      # nobody will answer now
             slot[1] = {"error": "the script was stopped"}
             slot[0].set()
@@ -233,6 +241,15 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
 
     def _hub_routed(self, msg_type: str, fn) -> None:
         self._routed[msg_type] = fn
+
+    def _hub_peer_identity(self):
+        return self._peer_identity
+
+    async def _hub_peer_out(self, to, envelope: dict) -> None:
+        self.link.post({"t": "peer", "to": to, "data": envelope})
+
+    def _peer_problem(self, text: str, trace: str = "") -> None:
+        self.link.post({"t": "error", "where": "peers", "text": text, "trace": trace})
 
     #: Seconds a script waits for the outside to answer a call before it gets a HubError.
     #: A fetch waits its own timeout plus this much.
@@ -278,6 +295,14 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
             if slot is not None:
                 slot[1] = message
                 slot[0].set()
+            return
+        if t == "peer":                              # from another copy of this package
+            await self.peers.receive(message.get("from"), message.get("data"))
+            return
+        if t == "peers":                             # the layout was shared, or is no longer
+            self._peer_identity = message.get("identity")
+            self.peers._set_identity(self._peer_identity)
+            self.peers._ensure()
             return
         if t != "event":
             return
@@ -354,14 +379,14 @@ class Session:
     :meth:`handle`, and :meth:`stop` to end it."""
 
     def __init__(self, source: str, link: Link, *, layout: dict | None = None,
-                 name: str = "main.py", fetch_hosts=None):
+                 name: str = "main.py", fetch_hosts=None, peers=None):
         self.link = link
         self.script = Script(source, name)
         target = self.script.ui if self.script.ui is not None else layout
         if target is None:
             raise ScriptError(f"{name}: no layout to drive: define one with "
                               "`with Layout(\"Name\") as ui:` or ship a layout.json")
-        self.hub = LinkHub(target, link, name=name, fetch_hosts=fetch_hosts)
+        self.hub = LinkHub(target, link, name=name, fetch_hosts=fetch_hosts, peers=peers)
         self.finished = asyncio.Event()
         self.failed = None
         self._task = None

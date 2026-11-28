@@ -373,7 +373,7 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
 
         #: Per-peer hello state from the phone's control_sync_request (CAR-TER
         #: aif-xd1w8.4): peer id -> {"appVersion", "manifestHash"}. Empty until a phone joins.
-        self.peers: dict[str, dict] = {}
+        self.phones: dict[str, dict] = {}     # the phones that said hello, by relay name
         self.client._join_hooks.append(self._note_peer_hello)
         self._relay = None                     # embedded LocalRelay (kind "local")
         #: Bind address for the embedded relay: loopback by default; "0.0.0.0" lets a
@@ -671,14 +671,14 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
         ver = frame.get("appVersion")
         ver = ver if isinstance(ver, str) and _is_app_version(ver) else BASELINE_APP
         peer = str(frame.get("_from") or frame.get("from") or "phone")
-        self.peers[peer] = {"appVersion": ver,
+        self.phones[peer] = {"appVersion": ver,
                             "manifestHash": frame.get("manifestHash") or None}
 
     @property
     def peer_app_version(self) -> str | None:
         """The oldest paired phone's app version (a push must suit every peer); None if
         no phone has said hello."""
-        vers = [p["appVersion"] for p in self.peers.values()]
+        vers = [p["appVersion"] for p in self.phones.values()]
         oldest = None
         for v in vers:
             if oldest is None or _version_newer(oldest, v):
@@ -688,7 +688,7 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
     @property
     def peer_manifest_hash(self) -> str | None:
         """The manifest hash when every peer reports the same one, else None."""
-        hs = {p["manifestHash"] for p in self.peers.values()}
+        hs = {p["manifestHash"] for p in self.phones.values()}
         return hs.pop() if len(hs) == 1 else None
 
     # ─── passthroughs ────────────────────────────────────────────────────────

@@ -448,6 +448,34 @@ class HubCore:
         """Frames the hub itself consumes. Return None to let handlers see ``data``."""
         return None
 
+    # ─── peers: the same package on other devices (carterkit.peers) ──────────
+    @property
+    def peers(self):
+        """The other copies of this package: who is here, messages, the host."""
+        if getattr(self, "_peers_obj", None) is None:
+            from .peers import Peers
+            self._peers_obj = Peers(self, self._hub_peer_identity())
+        return self._peers_obj
+
+    @property
+    def shared(self):
+        """Named values every copy of this package keeps (the newest change wins everywhere)."""
+        if getattr(self, "_shared_obj", None) is None:
+            from .peers import Shared
+            self._shared_obj = Shared(self, self.peers)
+        return self._shared_obj
+
+    def _hub_peer_identity(self):
+        """``{"id", "name", "package", "build", "version"}`` when the layout is shared, else None."""
+        return None
+
+    async def _hub_peer_out(self, to, envelope: dict) -> None:
+        """Hand one message to the other copies (``to`` None) or to one of them."""
+
+    def _peer_problem(self, text: str, trace: str = "") -> None:
+        """A peer handler raised, or the pipe failed."""
+        log.warning("%s", text)
+
 
 # ─── confirm, paged lists, sheets ────────────────────────────────────────────
 

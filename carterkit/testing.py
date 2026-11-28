@@ -164,3 +164,84 @@ def load_hub_module(path, name: str = "hub_under_test"):
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+class PeerRoom:
+    """Several copies of one package in one process, connected as peers: for testing what a
+    script does when its layout is shared (:mod:`carterkit.peers`).
+
+        room = PeerRoom()
+        a = Session(SOURCE, room.link("a"), peers=room.identity("a")).start()
+        b = Session(SOURCE, room.link("b"), peers=room.identity("b")).start()
+        await room.settle()
+        assert b.hub.shared.get("score") == 3
+
+    ``room.cut("b")`` takes a copy off the network (it keeps running alone) and
+    ``room.heal("b")`` brings it back; ``identity(..., build="other")`` makes a copy of
+    another build of the package.
+    """
+
+    def __init__(self, package: str = "net.example.test", build: str = "build-1", version: str = "1.0.0"):
+        self.package, self.build, self.version = package, build, version
+        self.links: dict = {}
+        self.offline: set = set()
+        self.carried: list = []          # (from, to, data) of every message that was delivered
+        self._talk = 0
+        self._tasks: set = set()
+
+    def identity(self, id: str, name: Optional[str] = None, *, build: Optional[str] = None,
+                 version: Optional[str] = None) -> dict:
+        return {"id": id, "name": name or id.upper(), "package": self.package,
+                "build": build or self.build, "version": version or self.version}
+
+    def link(self, id: str, stored: Optional[dict] = None):
+        """The link for the copy with this id. ``stored`` is its store from last time."""
+        import json
+        from .script import RecordingLink
+        room = self
+
+        class RoomLink(RecordingLink):
+            def post(self, message: dict) -> None:
+                if message.get("t") == "call" and message.get("op") == "store.set":      # keep a copy, as a file would
+                    message = dict(message, args=json.loads(json.dumps(message.get("args") or {})))
+                super().post(message)
+                if message.get("t") == "peer":
+                    room._carry(id, message.get("to"), message.get("data"))
+
+        link = RoomLink()
+        if stored:
+            link.stored.update(json.loads(json.dumps(stored)))
+        self.links[id] = link
+        return link
+
+    def _carry(self, sender: str, to, data) -> None:
+        import json
+        if sender in self.offline:
+            return
+        for pid, link in list(self.links.items()):
+            if pid == sender or pid in self.offline or link.hub is None or (to is not None and to != pid):
+                continue
+            self.carried.append((sender, pid, data))
+            if not (isinstance(data, dict) and data.get("k") == "beat"):
+                self._talk += 1                      # a "still here" is not news
+            task = asyncio.create_task(link.hub.handle({"t": "peer", "from": sender, "data": json.loads(json.dumps(data))}))
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
+
+    def cut(self, id: str) -> None:
+        self.offline.add(id)
+
+    def heal(self, id: str) -> None:
+        self.offline.discard(id)
+
+    def leave(self, id: str) -> None:
+        self.links.pop(id, None)
+
+    async def settle(self, seconds: float = 0.05) -> None:
+        """Wait until the copies have nothing more to tell each other for ``seconds``."""
+        quiet = 0.0
+        while quiet < seconds:
+            n = self._talk
+            await asyncio.sleep(0.01)
+            busy = self._talk != n or any(link._tasks for link in self.links.values()) or self._tasks
+            quiet = 0.0 if busy else quiet + 0.01

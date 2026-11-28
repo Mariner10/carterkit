@@ -78,7 +78,7 @@ def hub_with(replies, peer_ver):
     h = Hub.__new__(Hub)
     h.layout = {"name": "A", "children": []}
     h.name = "hub"
-    h.peers = {"p": {"appVersion": peer_ver, "manifestHash": None}} if peer_ver else {}
+    h.phones = {"p": {"appVersion": peer_ver, "manifestHash": None}} if peer_ver else {}
     h.client = client(replies)
     h.validate = lambda: []
     return h
