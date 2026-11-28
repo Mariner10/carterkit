@@ -33,11 +33,16 @@ with Layout("RTC rig", id="rtc-rig", cols=4, rows=9) as ui:
     ui.button("next", label="Next", action={"method": "player", "verb": "next"})
     heading = ui.gauge("heading", label="Heading", span=(2, 2), min=0, max=360, listen="heading")
     battery = ui.gauge("battery", label="Battery", span=(2, 2), min=0, max=100, listen="battery")
+    # a control bound to location: a publisher alone never raises the iOS location prompt (the app
+    # asks only when something on screen needs the sensor)
+    ui.label("where", span=(1, 4), sync=[{"method": "sensor", "sensor": "location.latitude"}])
     ui.publisher("heading", interval=0.5)
     ui.publisher("device", interval=2)
     ui.publisher("motion", interval=0.5)
     ui.publisher("location", interval=1)      # a simulator has this one: simctl location
     ui.batch_publishers()
+    if os.environ.get("RIG_AWAKE"):       # hold the phone's screen on while the layout is in front
+        ui._buf.layout["keepAwake"] = True
 
 counts = collections.Counter()
 last = {}
