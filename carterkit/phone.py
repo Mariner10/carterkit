@@ -20,7 +20,7 @@ import tempfile
 
 from . import outside
 from .hubcore import HubCore, HubError
-from .link import prompt_answer
+from .script import prompt_answer
 
 PKG = os.path.dirname(os.path.abspath(__file__))
 

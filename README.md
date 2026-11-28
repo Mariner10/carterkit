@@ -101,7 +101,7 @@ More: [docs/core-and-host.md](docs/core-and-host.md).
 | write the script and know what it may do on someone else's phone | [docs/scripts.md](docs/scripts.md) |
 | lay out controls, tabs, data sources, dynamic groups | [docs/layouts.md](docs/layouts.md) |
 | push, handle, confirm, page, show progress from your computer | [docs/driving.md](docs/driving.md), [docs/hub-surfaces.md](docs/hub-surfaces.md) |
-| start from a kit, generate a hub for a layout, follow a tutorial | [docs/starters.md](docs/starters.md) |
+| start from a kit, generate a hub for a layout | [docs/starters.md](docs/starters.md) |
 | connect away from home, and what is protected | [docs/connections.md](docs/connections.md), [docs/direct-link.md](docs/direct-link.md) |
 | widgets, Live Activities, the Dynamic Island | [docs/ios-surfaces.md](docs/ios-surfaces.md), [docs/film-island.md](docs/film-island.md) |
 | approve Claude Code tool calls from the phone | [pager/](pager/README.md), a separate small package built on carterkit |

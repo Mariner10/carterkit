@@ -12,7 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from carterkit import RecordingLink, Session, cli, phone
+from carterkit import Session, cli, phone
+from carterkit.script import RecordingLink
 from carterkit.phone import PhoneError, PhoneRun
 
 ROOT = Path(__file__).resolve().parent.parent

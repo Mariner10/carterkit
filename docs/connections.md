@@ -62,15 +62,11 @@ app's notification inbox keeps them; a callback button pressed there reaches
 - The embedded `LocalRelay` (and `Hub()` / `ui.serve()` with no connection) gets a
   random shared key and binds `127.0.0.1`; the pairing QR then honestly says
   `ws://127.0.0.1:…`, which only this machine can reach. Pass `host="0.0.0.0"` (or
-  `carterkit explore --lan` / `carterkit relay --lan`) for a phone on the LAN — the QR
+  `carterkit relay --lan`) for a phone on the LAN — the QR
   then carries the LAN address and the key. A keyless relay needs `insecure=True`.
 - `Hub(strict_e2ee=, max_inflight=, rate_per_type=)` pass through to its `CarterClient`.
 - A device credential's `validator` must be `https`. Plain `http` is accepted only for
   `127.0.0.1`/`localhost` with `allow_insecure_validator=True`.
-- `carterkit explore` serves loopback only, refuses foreign `Host`/`Origin`, requires a
-  per-run token on every write, and redacts `connection.token`, `e2eeKey` and source
-  passwords/auth headers from `/api/layout` and `/api/status`. The QR on the page still
-  encodes the full pairing payload — that is what the phone scans.
 - `validate_layout` never raises on hostile input and flags `non_finite`, `too_deep`,
   `too_many_controls`, `bad_url`, `embedded_secret` and `long_string`.
 - `Layout.save` writes `0600` (a layout may carry a relay or room key).

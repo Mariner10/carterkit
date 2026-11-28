@@ -1,4 +1,4 @@
-"""The hub a script gets beside its layout (carterkit.link, carterkit.script), on CPython.
+"""The hub a script gets beside its layout (carterkit.script, carterkit.script), on CPython.
 
 tests/test_phone_script.py runs the same things in the phone engine.
 """
@@ -6,7 +6,8 @@ import asyncio
 
 import pytest
 
-from carterkit import HubError, Layout, LinkHub, RecordingLink, ScriptError, Session
+from carterkit import HubError, Layout, Session
+from carterkit.script import LinkHub, RecordingLink, ScriptError
 from carterkit.testing import FakeHub
 
 COUNTER = '''

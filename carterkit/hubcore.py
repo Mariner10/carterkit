@@ -5,8 +5,8 @@ which frame drives a control (``frame_for``), ``push``, ``fill``, ``push_tab``, 
 handlers registered with ``on``. Two hubs are built on it:
 
 * :class:`carterkit.Hub` (computer): frames go through a relay or a direct link to a phone;
-* :class:`carterkit.link.LinkHub` (inside the CAR-TER app, and in tests): frames go
-  straight to the layout through a :class:`carterkit.link.Link`.
+* :class:`carterkit.script.LinkHub` (inside the CAR-TER app, and in tests): frames go
+  straight to the layout through a :class:`carterkit.script.Link`.
 
 A script's ``async def run(hub)`` sees the same methods on both, from this one file.
 

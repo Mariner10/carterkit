@@ -33,7 +33,7 @@ checks demo scripts when a package is built. A package ships what it produces.
 A script's hub is core. `hubcore` holds it all: push, on, fill, fetch, store,
 `confirm`, `pages`, `open_sheet`, `close_sheet`, and the surfaces (`progress`,
 `toast`, `haptic`, `log`). It is one implementation that both hubs inherit: `carterkit.Hub` on
-a computer and `carterkit.link.LinkHub` beside the layout (in the app, under
+a computer and `carterkit.script.LinkHub` beside the layout (in the app, under
 `carterkit run --phone`, in tests). They differ in a few hooks, for example `_hub_route`,
 "hand this message to the app and give me its reply": the computer's hub sends it through
 the relay, the script's hub posts a `route` call on its link. A script cannot tell which
@@ -98,7 +98,7 @@ files or sockets, a memory limit).
 ## Not done yet
 
 - The engine has only been run on Linux. The iOS build and the app-side host are not built:
-  the app must answer the link's messages (`carterkit/link.py`) and build an engine that
+  the app must answer the link's messages (`carterkit/script.py`) and build an engine that
   contains exactly `ENGINE_MODULES`.
 - The probe covers the main paths, not the whole test suite. More of the existing tests
   should move into it.

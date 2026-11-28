@@ -1,7 +1,7 @@
 """Run one script on the engine, talking JSON lines on stdin and stdout.
 
 This is what ``carterkit run --phone`` starts (see ``carterkit/phone.py``). Each line is one
-message of :mod:`carterkit.link`. The CAR-TER app does not use this file: there the same
+message of :mod:`carterkit.script`. The CAR-TER app does not use this file: there the same
 messages are passed as calls. Arguments: vocabulary file, script file, options file.
 """
 import _boot  # noqa: F401  (first: names the engine lacks)

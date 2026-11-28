@@ -1,27 +1,26 @@
 # Every command
 
-`carterkit` alone prints the short list; this is all of them.
+`carterkit` alone prints this list in short. There are twelve commands.
 
 ```bash
-carterkit new demo                # a starter project (hello.py, carter.toml, secrets/, VS Code settings)
+carterkit new NAME                # a starter project (hello.py, carter.toml); -t KIT for a starter kit, --list names them
 carterkit run [PATH]              # run a script or project live on your phone (default: this folder)
-carterkit run --phone [PATH]      # the same in the app's engine, no phone (--use ID[=VALUE], --seconds N)
-carterkit new demo -t remote      # scaffold a starter kit (layout.json + hub.py; --list names them)
-carterkit run --prompt           # live prompt with the hub connected, controls bound by id
-carterkit check|build DIR         # check a project folder; build it into a .carter package
+carterkit run --prompt [PATH]     # the same with a live prompt, controls bound by id
+carterkit run                     # outside a project: the Playground layout and a prompt (--fresh pairs anew)
+carterkit run --demo gauge        # put one control's documented example on the phone
+carterkit run --phone [PATH]      # no phone: the app's engine on this computer (--use ID[=VALUE], --seconds N)
+carterkit check [DIR|layout.json] # check a project folder, or lint one layout file (exit 1 on errors)
+carterkit build [DIR]             # build the project into a .carter file
 carterkit inspect|unpack FILE     # show what a .carter holds; turn it back into a folder
 carterkit catalog                 # list every control type
-carterkit doc gauge               # print a control's documentation
-carterkit doc button --examples   # list a control's examples (--example NAME prints one)
-carterkit tutorial [steps ID | --start ID DIR | --check ID --step N]   # tutorials with checks
-carterkit check layout.json    # lint a layout (exit 1 on errors)
+carterkit doc gauge               # a control's documentation (--examples lists them, --example NAME prints one)
 carterkit codegen layout.json -o hub.py  # write the hub script for a layout
-carterkit explore layout.json     # live, typed endpoint explorer (--device, --lan, --port)
-carterkit share layout.json       # serve a layout for 10 minutes + QR to import it
-carterkit local describe ws://HOST:PORT   # read/seed the paired phone's local store (describe|query|seed)
-carterkit relay --port 8765       # run the bundled MeshSocket relay (keyed, loopback)
-carterkit relay --lan --key s3cret  # let phones on the LAN join with that shared key
-carterkit --version               # same, as "carterkit <version>"
+carterkit drive ...               # check, compile and play a control demo script
+carterkit push layout.json        # push any layout JSON to the paired phone
+carterkit add-hub                 # mint a hub credential through the phone and write device.json
+carterkit local describe ws://HOST:PORT   # read or seed the paired phone's local store (describe|query|seed)
+carterkit relay --port 8765       # run the bundled MeshSocket relay (keyed, loopback; --lan for phones on the LAN)
+carterkit --version
 ```
 
 `carterkit relay` generates and prints a shared key when you don't pass `--key`, and

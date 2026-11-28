@@ -136,7 +136,7 @@ No engine and no phone needed:
 
 ```python
 import asyncio
-from carterkit import RecordingLink, Session
+from carterkit.script import RecordingLink, Session
 
 def test_counter():
     async def go():
@@ -154,8 +154,8 @@ requests. `carterkit.phone.PhoneRun` does the same against the real engine.
 
 ## How it works
 
-Beside its layout a script has no network. Its hub (`carterkit.link.LinkHub`) talks to
+Beside its layout a script has no network. Its hub (`carterkit.script.LinkHub`) talks to
 the outside through a **link**: `link.post(message)` one way, `hub.handle(message)` the
 other. Messages are plain dicts (`frame`, `call`, `reply`, `event`...; the table is in
-`carterkit/link.py`). In the app they are function calls; under `carterkit run --phone`
+`carterkit/script.py`). In the app they are function calls; under `carterkit run --phone`
 they are JSON lines on a pipe; in a test they are a list.

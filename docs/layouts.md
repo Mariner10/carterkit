@@ -139,12 +139,9 @@ print(carterkit.format_findings(
 Prefer surgical edits? `LayoutBuffer` gives `add_control` / `update_control` / `move_control`
 over a held draft; `lay.buffer` exposes it.
 
-`infer.build_layout(payload)` generates a wired layout from a sample telemetry dict;
-`codegen.generate_hub(layout)` writes the hub script for a layout (see [Generate the hub
-side of any layout](#generate-the-hub-side-of-any-layout));
-`theming.theme_for(...)` and `tune.tune_gauge(...)` round out the authoring tools.
+`codegen.generate_hub(layout)` writes the hub script for a layout (see [starters.md](starters.md)).
 
-## Explore the controls (zero config)
+## Look up the controls
 
 ```python
 import carterkit

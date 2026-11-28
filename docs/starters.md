@@ -1,4 +1,4 @@
-# Starter kits, generated hubs and tutorials
+# Starter kits and generated hubs
 
 Ready-made starting points beyond `carterkit new NAME`.
 
@@ -54,20 +54,5 @@ file beside the layout); `--force` replaces an existing file; `--stub` prints th
 `Hub(...)` service stub. In Python: `codegen.generate_hub(layout)` and, as plain data,
 `codegen.analyze_hub(layout)`.
 
-## Tutorials in the terminal
-
-Step-by-step tutorials with a check per step, vendored from the CAR-TER docs
-(`dev-guide/tutorials/`). A code tutorial ends exactly at a starter kit above.
-
-```bash
-carterkit tutorial                                  # the list: id, length, what you build
-carterkit tutorial steps first-hub                  # read it: each step's code and what you should see
-carterkit tutorial --start first-hub my-remote      # the kit as it stands before step 1
-carterkit tutorial --check first-hub --step 3 --dir my-remote   # steps 1 to 3's checks
-```
-
-`--check` loads your `hub.py` and `layout.json`, validates the layout and runs each step's check against
-`carterkit.testing.FakeHub`: the same hub on a recording socket, with no relay and no phone, that you can use
-in your own tests (`FakeHub(ui).dispatch(frame)`, `.frames("msg_type")`, `async with fake.running(run)`).
-`carterkit/scripts/sync_controldocs.py --dest carterkit/tutorials` refreshes the vendored files at the commit
-pinned in `carterkit/tutorials/SOURCE`.
+`carterkit.testing.FakeHub` is the same hub on a recording socket, with no relay and no phone, for your own
+tests (`FakeHub(ui).dispatch(frame)`, `.frames("msg_type")`, `async with fake.running(run)`).
