@@ -8,7 +8,7 @@ label, add a control, edit run() below.
 
 `carterkit run --phone` runs this file without a phone, in the engine the app uses;
 `carterkit build` packs it into a .carter file.
-`carterkit repl hello.py` adds a live prompt (`await gauge.push(7)`).
+`carterkit run --prompt` adds a live prompt (`await gauge.push(7)`).
 Have a Connect+ hub credential? Save it as secrets/hub.json to use the managed relay.
 """
 import asyncio

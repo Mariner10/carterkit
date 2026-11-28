@@ -6,10 +6,10 @@ Your computer serves the layout to the phone: push values, react to taps, show p
 
 ```bash
 pip install carterkit
-carterkit start
+carterkit run
 ```
 
-`carterkit start` prints a QR. On the phone open CAR-TER, open the layout list (tap the
+`carterkit run` prints a QR. On the phone open CAR-TER, open the layout list (tap the
 title) and tap **Scan** (or Settings -> Studio Session -> Open Scanner), and point it at
 the QR. The Playground layout lands on the phone and you are at a live prompt with its
 controls bound by id:
@@ -22,14 +22,14 @@ controls bound by id:
 ```
 
 Tab completes names, `help(level)` says what a control can do, Ctrl-D disconnects. The
-pairing is kept in `.carterkit/session.json`, so the next `carterkit start` in the same
+pairing is kept in `.carterkit/session.json`, so the next `carterkit run` in the same
 folder reconnects without a scan (`--fresh` starts over). No account and no credential:
 the hub runs on your LAN and the QR carries its address and a random key.
 
 **Linked, or kept.** A pushed layout is *linked* on the phone: it is the layout on screen,
 every push updates it in place, its taps and slider moves come back to Python, and it is
 not written into the phone's layouts (it waits for your laptop when the hub is away).
-`await hub.install()` at the prompt, or `carterkit start --install`, keeps it as a real
+`await hub.install()` at the prompt, or `carterkit run --install`, keeps it as a real
 layout; from then on pushes update that file. (An app older than the linked loop shows
 the push in its Studio session; `carterkit` says which happened.)
 
@@ -38,7 +38,7 @@ the push in its Studio session; `carterkit` says which happened.)
 ```bash
 carterkit new demo
 cd demo
-carterkit repl hello.py   # QR once, then a live prompt on that layout
+carterkit run --prompt   # QR once, then a live prompt on that layout
 ```
 
 Every save of `hello.py` is pushed to the phone: the layout (a new label, a moved
@@ -48,7 +48,7 @@ error prints one line and keeps the last good version running.
 
 **Connect+ instead of the LAN** (a managed relay, works away from home): in CAR-TER open
 **Hubs -> Add Hub** and save the JSON it shows as `secrets/hub.json`; `hello.py` and
-`carterkit repl` pick it up.
+`carterkit run --prompt` pick it up.
 
 ## Drive the layout you just built
 

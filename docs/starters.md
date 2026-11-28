@@ -27,7 +27,7 @@ cd cards && python hub.py                     # QR once, then it is live on the 
 `hub.py` loads its layout with `Layout.load("layout.json")` and keeps the behaviour in
 `async def run(hub)`, the same contract as `hello.py`: pairing by QR (kept in
 `.carterkit/session.json`), `secrets/hub.json` for Connect+, and every save of `hub.py`
-or `layout.json` pushed to the phone. `carterkit repl hub.py` adds a live prompt.
+or `layout.json` pushed to the phone. `carterkit run hub.py --prompt` adds a live prompt.
 
 ### Generate the hub side of any layout
 

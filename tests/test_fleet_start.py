@@ -1,4 +1,4 @@
-"""``carterkit start``: CLI registration and pairing payload, no network."""
+"""``carterkit run``: CLI registration and pairing payload, no network."""
 import json
 
 from carterkit import cli, start
@@ -21,17 +21,16 @@ class FakeHub:
 
 
 def test_start_subcommand_registered():
-    args = cli.build_parser().parse_args(["start", "--fresh", "--no-repl", "--port", "9"])
-    assert args.fn is cli._cmd_start
-    assert args.fresh and args.no_repl and args.port == 9
+    args = cli.build_parser().parse_args(["run", "--fresh"])
+    assert args.fn is cli._cmd_run and args.fresh and args.path is None
 
 
-def test_cmd_start_dispatches(monkeypatch):
+def test_cmd_start_dispatches(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
     seen = {}
     monkeypatch.setattr(start, "main", lambda a: seen.setdefault("args", a) and 0)
-    args = cli.build_parser().parse_args(["start"])
-    assert cli.main(["start"]) == 0
-    assert seen["args"].fresh is False and args.host is None
+    assert cli.main(["run", "--fresh"]) == 0
+    assert seen["args"].fresh is True and seen["args"].host is None
 
 
 def test_pairing_lines_contain_payload_and_hint():

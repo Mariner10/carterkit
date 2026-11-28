@@ -5,7 +5,7 @@ controls show over time. It is one Python file. The same file runs in three plac
 
 | Where | How | What carries the frames |
 |---|---|---|
-| Your computer, driving a real phone | `carterkit run main.py` (or `carterkit repl main.py` for a prompt) | a relay or the direct link |
+| Your computer, driving a real phone | `carterkit run main.py` (or `carterkit run main.py --prompt` for a prompt) | a relay or the direct link |
 | Your computer, in the app's engine | `carterkit run --phone main.py` | nothing: the script sits beside the layout |
 | Inside the CAR-TER app, from a `.carter` package | the app starts it | nothing: the script sits beside the layout |
 

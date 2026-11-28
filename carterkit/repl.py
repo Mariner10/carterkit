@@ -1,11 +1,11 @@
-"""``carterkit repl [hello.py]``: a live, asyncio-aware prompt with the hub connected.
+"""``carterkit run --prompt [hello.py]``: a live, asyncio-aware prompt with the hub connected.
 
 Imports the module, finds its Layout and Hub (or builds a Hub from
 ``secrets/hub.json``), connects, then opens a stdlib ``code`` console with
 top-level ``await``. ``hub``, ``ui`` and every control (by id) are bound as names,
 Tab completes them (and their methods), and ``help(<control>)`` says what one can
 do. With no file and no credential the prompt opens on the Playground instead
-(``carterkit start``: LAN hub + pairing QR), so nothing has to exist first.
+(``carterkit run``: LAN hub + pairing QR), so nothing has to exist first.
 Ctrl-D disconnects cleanly; errors print as one line, never a traceback.
 """
 from __future__ import annotations
@@ -86,7 +86,7 @@ def build_namespace(hub, ui=None) -> tuple[dict, list[str]]:
 def banner_lines(ns: dict, names: list[str]) -> list[str]:
     shown = ", ".join(names[:30]) + (f", … (+{len(names) - 30})" if len(names) > 30 else "")
     return [
-        "carterkit repl: hub connected" + ("" if "ui" in ns else " (no layout loaded)"),
+        "carterkit run: hub connected" + ("" if "ui" in ns else " (no layout loaded)"),
         f"bound: hub{', ui' if 'ui' in ns else ''} · {len(names)} control(s): {shown or '(none)'}",
         "top-level await works, e.g. `await temp.push(21.5)`; Tab completes names; "
         "help(<control>) explains one; Ctrl-D disconnects",
@@ -185,12 +185,12 @@ def load_module(path: str):
     sys.path.insert(0, os.path.dirname(path))
     spec = importlib.util.spec_from_file_location("carterkit_repl_target", path)
     if spec is None or spec.loader is None:
-        raise SystemExit(f"carterkit repl: cannot import {path}")
+        raise SystemExit(f"carterkit run: cannot import {path}")
     mod = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(mod)
     except Exception as e:  # noqa: BLE001
-        raise SystemExit(f"carterkit repl: importing {path} failed: {type(e).__name__}: {e}")
+        raise SystemExit(f"carterkit run: importing {path} failed: {type(e).__name__}: {e}")
     return mod
 
 
@@ -215,7 +215,7 @@ def prepare(path: str | None, hub_json: str = HUB_JSON):
     ui = hub = None
     if path:
         if not os.path.isfile(path):
-            raise SystemExit(f"carterkit repl: no such file {path!r}")
+            raise SystemExit(f"carterkit run: no such file {path!r}")
         ui, hub = find_targets(load_module(path))
         if hub is not None and ui is None and getattr(hub, "_layout_obj", None) is not None:
             ui = hub._layout_obj
@@ -224,7 +224,7 @@ def prepare(path: str | None, hub_json: str = HUB_JSON):
             ui._active_hub = hub
     if hub is None:
         if not os.path.isfile(hub_json):
-            raise SystemExit(f"carterkit repl: no Hub in {path or 'the command'} and no "
+            raise SystemExit(f"carterkit run: no Hub in {path or 'the command'} and no "
                              f"{hub_json}; add `hub = ui.serve(...)` or create {hub_json}")
         hub = Hub(ui, connection=hub_json) if ui is not None else Hub(connection=hub_json)
     return hub, ui
@@ -234,14 +234,14 @@ def main(path: str | None = None, hub_json: str = HUB_JSON, *, install: bool = F
     if path is None and not os.path.isfile(hub_json):
         # Nothing to attach to: open the prompt on the Playground (LAN hub + QR).
         from . import start
-        print("carterkit repl: no file and no secrets/hub.json; starting the Playground "
-              "(`carterkit start`) instead.", file=sys.stderr)
+        print("carterkit run: no file and no secrets/hub.json; starting the Playground "
+              "(`carterkit run`) instead.", file=sys.stderr)
         return asyncio.run(start.run(install=install))
     if path is not None:
         # A file: serve it live (QR pairing when needed, every save pushed), with the prompt.
         from . import livefile as live
         if not os.path.isfile(path):
-            raise SystemExit(f"carterkit repl: no such file {path!r}")
+            raise SystemExit(f"carterkit run: no such file {path!r}")
         return live.main(path, repl=True, install=install)
     hub, ui = prepare(path, hub_json)
     try:

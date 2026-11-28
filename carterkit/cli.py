@@ -114,16 +114,6 @@ def _cmd_doc(args) -> int:
     return 0
 
 
-def _cmd_demo(args) -> int:
-    import asyncio
-    from . import start
-    try:
-        return asyncio.run(start.demo(args.control, example=args.example, host=args.host,
-                                      port=args.port, fresh=args.fresh, timeout=args.timeout))
-    except KeyboardInterrupt:
-        return 0
-
-
 def _check_layout_file(path: str) -> int:
     """`carterkit check layout.json`: lint one layout file."""
     import carterkit
@@ -263,16 +253,6 @@ def _cmd_relay(args) -> int:
     return 0
 
 
-def _cmd_repl(args) -> int:
-    from . import repl
-    return repl.main(args.file, install=getattr(args, "install", False))
-
-
-def _cmd_start(args) -> int:
-    from . import start
-    return start.main(args)
-
-
 def _cmd_new(args) -> int:
     from . import scaffold
     if args.list:
@@ -293,21 +273,41 @@ def _cmd_new(args) -> int:
 
 
 def _cmd_run(args) -> int:
+    import argparse
     import asyncio
-    from . import phone
+    import os
+    if args.demo:
+        # one control's documented example, on the phone
+        from . import start
+        try:
+            return asyncio.run(start.demo(args.demo, example=args.example, fresh=args.fresh))
+        except KeyboardInterrupt:
+            return 0
+    path = args.path
+    if path is None and os.path.isfile("carter.toml"):
+        path = "."
     if not args.phone:
         # the same script, served from this computer to a real phone
-        import os
-        from . import livefile
-        if not os.path.exists(args.path):
-            print(f"carterkit run: no such file or folder {args.path!r}", file=sys.stderr)
-            return 2
         for flag, given in (("--use", args.use), ("--seconds", args.seconds),
                             ("--fetch-host", args.fetch_host), ("--allow-private", args.allow_private)):
             if given:
                 print(f"carterkit run: {flag} goes with --phone", file=sys.stderr)
                 return 2
-        return livefile.main(args.path, install=args.install)
+        if path is None:
+            # nothing to run here: the Playground, with a live prompt
+            if args.fresh:
+                from . import start
+                return start.main(argparse.Namespace(host=None, port=None, fresh=True, timeout=None,
+                                                     no_repl=False, install=args.install))
+            from . import repl
+            return repl.main(None, install=args.install)
+        if not os.path.exists(path):
+            print(f"carterkit run: no such file or folder {path!r}", file=sys.stderr)
+            return 2
+        from . import livefile
+        return livefile.main(path, repl=args.prompt, install=args.install)
+    from . import phone
+    args.path = path or "."
     try:
         return asyncio.run(phone.run_cli(args.path, seconds=args.seconds, use=args.use, heap=args.heap,
                                              fetch_hosts=args.fetch_host, allow_private=args.allow_private))
@@ -514,7 +514,8 @@ carterkit: build and drive CAR-TER layouts.
 
 Start here
   carterkit new NAME      a starter project (one Python file: the layout and what it does)
-  carterkit run           run it live on your phone (scan the QR it prints)
+  carterkit run           run it live on your phone (scan the QR it prints; --prompt adds
+                          a live prompt; outside a project it opens the Playground)
   carterkit run --phone   run it without a phone, in the engine the app uses
   carterkit check         say what is wrong, if anything (also takes one layout.json)
   carterkit build         write the .carter file
@@ -524,7 +525,7 @@ Look things up
   carterkit doc TYPE      one control's documentation (--examples lists its examples)
 
 More, by what you came to do
-  on the phone      start  repl  demo  push  add-hub  local  relay
+  on the phone      push  add-hub  local  relay
   layout files      codegen  drive
   .carter files     inspect  unpack
 
@@ -532,7 +533,7 @@ More, by what you came to do
 """
 
 #: The commands SHORT_HELP names; a test keeps it equal to the parser's list.
-SHORT_HELP_COMMANDS = ("new run check build catalog doc start repl demo push add-hub "
+SHORT_HELP_COMMANDS = ("new run check build catalog doc push add-hub "
                        "local relay codegen drive inspect unpack").split()
 
 
@@ -561,15 +562,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--examples", action="store_true", help="list the control's examples")
     c.add_argument("--example", metavar="NAME", help="print the JSON of the named example")
     c.set_defaults(fn=_cmd_doc)
-
-    c = sub.add_parser("demo", help="serve a hub and push a control's example to the paired phone")
-    c.add_argument("control")
-    c.add_argument("--example", help="example name (default: the first)")
-    c.add_argument("--host")
-    c.add_argument("--port", type=int)
-    c.add_argument("--fresh", action="store_true", help="pair anew")
-    c.add_argument("--timeout", type=float)
-    c.set_defaults(fn=_cmd_demo)
 
     c = sub.add_parser("drive", help="a control driver script: check, compile, default (from the docs), scene, play (on the phone)")
     c.add_argument("action", choices=["check", "compile", "default", "scene", "play"])
@@ -634,31 +626,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="run with NO key — anyone reaching the port joins every channel")
     c.set_defaults(fn=_cmd_relay)
 
-    c = sub.add_parser("start", help="pair a phone over the LAN with a QR, push the Playground "
-                       "layout and open the live prompt (no credential needed)")
-    c.add_argument("--fresh", action="store_true", help="forget the saved pairing and start over")
-    c.add_argument("--no-repl", action="store_true",
-                   help="after pairing, sweep the gauge and echo taps instead of a prompt")
-    c.add_argument("--timeout", type=float, default=None,
-                   help="seconds to wait for the phone (default 600, or $CARTERKIT_PAIR_TIMEOUT)")
-    c.add_argument("--host", default=None,
-                   help="bind address (default 0.0.0.0 so the phone can reach it, or $CARTERKIT_HOST)")
-    c.add_argument("--port", type=int, default=None, help="relay port (default 8765)")
-    c.add_argument("--install", action="store_true",
-                   help="keep the Playground in the phone's layouts (default: linked, transient)")
-    c.set_defaults(fn=_cmd_start)
-
-    c = sub.add_parser("repl", help="live prompt with the hub connected and controls bound by id")
-    c.add_argument("file", nargs="?", help="a module defining the Layout/Hub (e.g. hello.py); "
-                   "omit to use secrets/hub.json, or the Playground when there is none")
-    c.add_argument("--install", action="store_true",
-                   help="keep the file's layout in the phone's layouts (default: linked, transient)")
-    c.set_defaults(fn=_cmd_repl)
-
     c = sub.add_parser("run", help="run a script or a project folder: live on your phone, or with "
                        "--phone in the app's engine on this computer")
-    c.add_argument("path", nargs="?", default=".",
-                   help="a script file, or a project folder with carter.toml (default: this folder)")
+    c.add_argument("path", nargs="?", default=None,
+                   help="a script file or a project folder (default: this folder; with no project "
+                        "here, the Playground layout and a live prompt)")
+    c.add_argument("--prompt", action="store_true",
+                   help="add a live prompt with the controls bound by id (`await gauge.push(7)`)")
+    c.add_argument("--demo", metavar="TYPE", help="put one control's documented example on the phone")
+    c.add_argument("--example", metavar="NAME", help="with --demo: which example (default: the first)")
+    c.add_argument("--fresh", action="store_true", help="forget the saved pairing and pair anew")
     c.add_argument("--phone", action="store_true",
                    help="no phone needed: run in the engine the app uses, under the app's rules")
     c.add_argument("--install", action="store_true",

@@ -9,5 +9,5 @@ One file, `hello.py`: the layout and what it does.
 | `carterkit check .` | Says what is wrong, if anything. |
 | `carterkit build .` | Writes the `.carter` file. |
 
-`carterkit repl hello.py` adds a live prompt (`await gauge.push(7)`).
+`carterkit run --prompt` adds a live prompt (`await gauge.push(7)`).
 Have a Connect+ hub credential? Save it as `secrets/hub.json` (git-ignored) to use the managed relay instead of your LAN.

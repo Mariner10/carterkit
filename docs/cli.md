@@ -7,7 +7,7 @@ carterkit new demo                # a starter project (hello.py, carter.toml, se
 carterkit run [PATH]              # run a script or project live on your phone (default: this folder)
 carterkit run --phone [PATH]      # the same in the app's engine, no phone (--use ID[=VALUE], --seconds N)
 carterkit new demo -t remote      # scaffold a starter kit (layout.json + hub.py; --list names them)
-carterkit repl hello.py           # live prompt with the hub connected, controls bound by id
+carterkit run --prompt           # live prompt with the hub connected, controls bound by id
 carterkit check|build DIR         # check a project folder; build it into a .carter package
 carterkit inspect|unpack FILE     # show what a .carter holds; turn it back into a folder
 carterkit catalog                 # list every control type

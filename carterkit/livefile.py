@@ -1,6 +1,6 @@
 """A live hub for a layout file: pair once, then every save reaches the phone.
 
-``carterkit repl hello.py`` (prompt) and ``python hello.py`` (no prompt, via
+``carterkit run --prompt`` (prompt) and ``python hello.py`` (no prompt, via
 ``livefile.main(__file__)``) both do this: import the file, serve its Layout on a hub
 (the file's own ``hub``, else ``secrets/hub.json``, else a LAN hub paired by QR),
 push the layout, run the file's optional ``async def run(hub)``, and watch the

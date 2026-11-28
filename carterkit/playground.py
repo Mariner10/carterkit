@@ -1,4 +1,4 @@
-"""The Playground: the layout ``carterkit start`` puts on a freshly paired phone.
+"""The Playground: the layout ``carterkit run`` puts on a freshly paired phone.
 
 Four controls that cover the two directions of a hub: values pushed from Python
 (``hello``, ``level``) and actions sent by the phone (``dial``, ``tap``). The REPL
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from .layout import Layout
 
-#: The layout id; stable so a second ``carterkit start`` updates the same layout.
+#: The layout id; stable so a second ``carterkit run`` updates the same layout.
 PLAYGROUND_ID = "carterkit-playground"
 
 #: Control ids, in the order they sit on the page.
