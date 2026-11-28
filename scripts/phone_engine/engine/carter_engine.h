@@ -16,8 +16,8 @@ extern "C" {
 typedef struct carter_engine carter_engine;
 
 // A script that runs this many steps without waiting (`await`) is stopped: it would
-// otherwise hold a processor core for good. About half a second of pure computation on
-// a phone; a handler normally takes a few thousand steps.
+// otherwise hold a processor core for good. About 1.3 seconds of pure computation on an
+// iPhone 11 Pro (15 million steps a second); a handler normally takes a few thousand steps.
 #define CARTER_TURN_STEPS 20000000L
 
 // One Python file the script may import (its own modules), by path: "util.py",

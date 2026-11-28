@@ -95,14 +95,31 @@ release gate should always have the binary.
 same frames, store and results. It also covers the package rules (declared hosts, no
 files or sockets, a memory limit).
 
+## Measured
+
+`scripts/phone_engine/bench.py` measures the engine with `tests/phone_engine/bench/main.py`;
+the app's package runs the same measurements on a phone (`DeviceBench`). On an iPhone 11 Pro
+(iOS 18.3, release build, 2026-11-28), carterkit's core built in as bytecode:
+
+| What | iPhone 11 Pro | Linux desktop |
+|---|---|---|
+| start a script, until its layout is ready | 30 ms (first ever: 86 ms) | 18 ms |
+| a handler that updates three controls, round trip | 0.06 ms (95th: 0.08) | 0.03 ms |
+| plain computation | 15 million steps a second | 45 million |
+| memory per running script | 2.2 MB (1.5 MB of its 4 MB heap in use) | 2.0 MB |
+| eight scripts started at once | 85 ms | 22 ms |
+| a script that loops without waiting is stopped after | 20 million steps (about 1.3 s) | 0.4 s |
+| the app stops a script | 0.01 to 0.02 ms | under 0.01 ms |
+| 40 starts and stops | no memory growth | none |
+
+Of the 1.5 MB in use, about 1.2 MB is the control vocabulary. Loading it one control type at
+a time would cut most of that.
+
 ## Not done yet
 
-- The engine has only been run on Linux. The iOS build and the app-side host are not built:
-  the app must answer the link's messages (`carterkit/script.py`) and build an engine that
-  contains exactly `ENGINE_MODULES`.
+- The CAR-TER app does not start scripts yet. The engine and its Swift face
+  (`Packages/CARTERScriptEngine` in the app's repository: `ScriptEngine`, `ScriptSession`,
+  `ScriptOutside`) build and pass their tests on Linux, macOS and an iPhone; nothing in the
+  app uses them.
 - The probe covers the main paths, not the whole test suite. More of the existing tests
   should move into it.
-- Memory and speed are measured on the Linux test engine only: with the core loaded from
-  source the engine holds about 2.1 MB (1.6 MB of it the control vocabulary) and a small
-  script runs in a 3 MB heap; loading takes about 0.2 s. Not measured on a phone. Loading
-  the vocabulary one control type at a time would cut most of the 1.6 MB.

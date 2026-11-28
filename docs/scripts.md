@@ -10,7 +10,8 @@ controls show over time. It is one Python file. The same file runs in three plac
 | Inside the CAR-TER app, from a `.carter` package | the app starts it | nothing: the script sits beside the layout |
 
 The CAR-TER app does not run package scripts yet. Everything on this page works today on a
-computer, including the engine the app will use.
+computer, in the engine the app will use; that engine has been run and measured on an
+iPhone (`docs/core-and-host.md`).
 
 ## The file
 
