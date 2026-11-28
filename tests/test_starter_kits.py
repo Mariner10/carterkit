@@ -188,7 +188,7 @@ def test_kit_runs_with_python_and_prints_the_qr(tmp_path, kit):
     d = tmp_path / "demo"
     scaffold.scaffold(str(d), template=kit)
     env = {"PYTHONPATH": os.getcwd(), "PATH": "", "CARTERKIT_HOST": "127.0.0.1",
-           "CARTERKIT_PAIR_TIMEOUT": "1"}
+           "CARTERKIT_PAIR_TIMEOUT": "1", "CARTERKIT_PORT": str(_free_port())}
     r = subprocess.run([sys.executable, str(d / "hub.py")], capture_output=True, text=True,
                        env=env, cwd=str(d), timeout=60)
     assert "Scan this with the CAR-TER app" in r.stdout, r.stdout + r.stderr
@@ -237,3 +237,11 @@ def test_push_force_resends_an_identical_frame(tmp_path):
         await hub.hub.push("volume", 30, force=True)
     asyncio.run(go())
     assert len(_frames(hub, "volume_state")) == 2
+
+
+def _free_port() -> int:
+    """A port nothing listens on: another test run on this machine may hold the usual 8765."""
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]

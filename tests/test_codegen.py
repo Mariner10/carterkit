@@ -307,7 +307,7 @@ def test_generated_hub_runs_with_python_and_prints_the_qr(tmp_path, kit):
     scaffold.scaffold(str(d), template=kit)
     assert cli.main(["codegen", str(d / "layout.json"), "-o", str(d / "generated.py")]) == 0
     env = {"PYTHONPATH": os.getcwd(), "PATH": "", "CARTERKIT_HOST": "127.0.0.1",
-           "CARTERKIT_PAIR_TIMEOUT": "1"}
+           "CARTERKIT_PAIR_TIMEOUT": "1", "CARTERKIT_PORT": str(_free_port())}
     r = subprocess.run([sys.executable, str(d / "generated.py")], capture_output=True, text=True,
                        env=env, cwd=str(d), timeout=60, check=False)
     assert "Scan this with the CAR-TER app" in r.stdout, r.stdout + r.stderr
@@ -377,3 +377,11 @@ def test_generate_hub_covers_every_hub_facing_kind():
     assert 'hub.fill("pkg", children)' in code and 'runs expand on group "pkg"' in code
     assert 'round(random.random(), 2)' in code and '# await hub.push("chart"' in code
     assert 'if value not in ["Low", "High"]:' in code
+
+
+def _free_port() -> int:
+    """A port nothing listens on: another test run on this machine may hold the usual 8765."""
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]

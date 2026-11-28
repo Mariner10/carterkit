@@ -97,7 +97,7 @@ def test_hello_without_credential_prints_the_qr_and_waits(tmp_path):
     scaffold.scaffold(str(d))
     import os
     env = {"PYTHONPATH": os.getcwd(), "PATH": "", "CARTERKIT_HOST": "127.0.0.1",
-           "CARTERKIT_PAIR_TIMEOUT": "1"}
+           "CARTERKIT_PAIR_TIMEOUT": "1", "CARTERKIT_PORT": str(_free_port())}
     r = subprocess.run([sys.executable, str(d / "hello.py")], capture_output=True, text=True,
                        env=env, cwd=str(d), timeout=60)
     assert (d / ".carterkit" / "session.json").is_file()     # the pairing lives in the project
@@ -162,3 +162,11 @@ def test_unknown_template_refused(tmp_path, capsys):
 def test_new_without_name_or_list_is_usage_error(capsys):
     assert cli.main(["new"]) == 2
     assert "--list" in capsys.readouterr().err
+
+
+def _free_port() -> int:
+    """A port nothing listens on: another test run on this machine may hold the usual 8765."""
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
