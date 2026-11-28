@@ -1,23 +1,29 @@
 # Core and host
 
-carterkit is one package with two halves.
+carterkit is one package in three layers. A layer uses the ones above it in this list and
+never the ones below.
 
-**Core** is what a layout needs: build it, describe its logic and data, check it. The core
-runs on a computer and inside the CAR-TER app, from the same files. A script in a `.carter`
-package uses it exactly as a script on a computer does.
+| Layer | What it is | Runs |
+|---|---|---|
+| **core** | what a layout needs: build it, describe its logic and data, check it, drive its controls | on a computer and inside the CAR-TER app, from the same files |
+| **host** | serving a layout from a computer to a phone: the hub, the relay, the direct link, encryption | on a computer |
+| **tools** | the command line and what it calls: project folders, `.carter` files, starters, generators, the explorer, tutorials, the pager | on a computer |
 
-**Host** is what a computer adds: the hub server, the relay, the direct link, encryption,
-the command line, the pager and the other tools. It runs on a computer only.
+A script in a `.carter` package uses the core exactly as a script on a computer does.
 
-`pip install carterkit` gives both. `import carterkit` loads nothing until you use it, so a
-script that only builds a layout never loads the hub or the network code.
+`pip install carterkit` gives all three. `import carterkit` loads nothing until you use it,
+so a script that only builds a layout never loads the hub or the network code.
 
 ## Which module is which
 
-`carterkit/_core.py` lists the core modules. Today that is the layout builder and typed
-controls, the validator, derive, conditions, forms, local data, bindings, glance, patches,
-canonical JSON, notification targets, and the script side of a hub (`hubcore`, `link`,
-`script`). Everything else is host.
+`carterkit/_core.py` names every module's layer (`CORE`, `HOST`, `TOOLS`), and
+`tests/test_core_boundary.py` fails when a module is in none, or when one reaches down:
+core never imports tools, and loads host code only when asked to serve; host never imports
+tools. A new module has to say where it belongs.
+
+The core today: the layout builder and typed controls, the validator, derive, conditions,
+forms, local data, bindings, glance, patches, canonical JSON, notification targets, and the
+script side of a hub (`hubcore`, `link`, `script`).
 
 Two authoring modules cannot run in the app (`COMPUTER_ONLY` says why): `declare`, whose
 class style needs class keyword arguments, and `drive`, which checks demo scripts at
