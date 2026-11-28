@@ -72,6 +72,15 @@ def _size(value) -> int:
         raise PeerError("only JSON values can be sent to peers (numbers, text, lists, dicts)")
 
 
+def _version(text: str) -> list:
+    """``"1.10.2"`` as ``[1, 10, 2]``, for comparing; parts that are not numbers count as 0."""
+    out = []
+    for part in text.split("."):
+        digits = "".join(ch for ch in part if "0" <= ch <= "9")
+        out.append(int(digits) if digits else 0)
+    return out
+
+
 async def _call(fn, *args):
     r = fn(*args)
     if is_awaitable(r):
@@ -168,7 +177,8 @@ class Peers:
 
     def on_version(self, fn):
         """``fn(info)`` once for each copy of this package that runs another build:
-        ``{"id", "name", "version", "build"}``. Its messages are not delivered."""
+        ``{"id", "name", "version", "build", "newer"}`` (``newer``: its version number is higher
+        than this copy's). Its messages are not delivered."""
         self._versions.append(fn)
         self._ensure()
         return fn
@@ -264,7 +274,9 @@ class Peers:
             key = sender + "\n" + str(env.get("b"))
             if key not in self._reported:
                 self._reported[key] = True
-                info = {"id": sender, "name": name, "version": str(env.get("ver") or ""), "build": str(env.get("b") or "")}
+                theirs = str(env.get("ver") or "")
+                info = {"id": sender, "name": name, "version": theirs, "build": str(env.get("b") or ""),
+                        "newer": _version(theirs) > _version(str(ident.get("version") or ""))}
                 for fn in list(self._versions):
                     await self._safely(fn, info)
             return

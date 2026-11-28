@@ -411,6 +411,7 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
         return self
 
     async def close(self) -> None:
+        self._stop_timers()
         await self.surfaces.stop_live()
         await self._direct_stop()
         await self._audio_stop()

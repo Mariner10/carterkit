@@ -223,6 +223,17 @@ class FileStore:
         return {}
 
 
+def clock(now: float | None = None) -> dict:
+    """The answer to ``time.now``: the moment, and what the clock on the wall of this device
+    shows (the engine in the app has no time zones of its own)."""
+    import time
+    epoch = time.time() if now is None else now
+    local = time.localtime(epoch)
+    return {"epoch": epoch, "offset": local.tm_gmtoff or 0, "year": local.tm_year, "month": local.tm_mon,
+            "day": local.tm_mday, "hour": local.tm_hour, "minute": local.tm_min, "second": local.tm_sec,
+            "weekday": local.tm_wday}                    # Monday is 0
+
+
 #: The largest package file a script can read, in bytes.
 MAX_FILE = 256 * 1024
 
@@ -269,4 +280,6 @@ async def call(op: str, args: dict, *, store: FileStore | None = None, fetch_hos
         return store.call(op, args)
     if op.startswith("file."):
         return (files or PackageFiles()).call(op, args)
+    if op == "time.now":
+        return clock()
     raise OutsideError(f"unknown request {op}")

@@ -483,6 +483,86 @@ class HubCore:
                 self._demux.setdefault(ev, []).append(fn)
         return fn
 
+    # ─── time: now, every, daily ─────────────────────────────────────────────
+    async def now(self) -> dict:
+        """The moment and the clock on the wall of the device the script runs on:
+        ``{"epoch", "offset", "year", "month", "day", "hour", "minute", "second", "weekday"}``
+        (``offset``: seconds east of UTC; ``weekday``: Monday is 0)."""
+        return await self._hub_call("time.now", {})
+
+    def every(self, seconds: float, fn=None, *, now: bool = False):
+        """``@hub.every(60)``: run ``fn()`` every that many seconds while the layout is open
+        (at least 1). ``now=True`` also runs it once at the start. A run that raises is
+        reported and the next one still happens; a run that takes longer than the interval
+        delays the next one, it never overlaps itself."""
+        seconds = float(seconds)
+        if seconds < 1:
+            raise HubError("hub.every: at least 1 second between runs")
+
+        def register(f):
+            async def loop():
+                if now:
+                    await self._timer_run(f, "hub.every")
+                while True:
+                    await asyncio.sleep(seconds)
+                    await self._timer_run(f, "hub.every")
+            self._timers().append(asyncio.create_task(loop()))
+            return f
+        return register if fn is None else register(fn)
+
+    def daily(self, at: str, fn=None):
+        """``@hub.daily("07:30")``: run ``fn()`` at that time on the device's clock, each day
+        the layout is open at that moment. The clock is asked again after every run, so a
+        new time zone or the change to summer time is followed."""
+        try:
+            hour, minute = [int(part) for part in str(at).split(":")]
+            if not (0 <= hour < 24 and 0 <= minute < 60):
+                raise ValueError
+        except ValueError:
+            raise HubError("hub.daily: the time is \"HH:MM\", like \"07:30\"")
+
+        def register(f):
+            async def loop():
+                while True:
+                    clock = await self.now()
+                    wait = ((hour - clock["hour"]) * 60 + (minute - clock["minute"])) * 60 - clock["second"]
+                    if wait <= 0:
+                        wait += 24 * 3600
+                    # in steps: a device that slept, or a clock that was set, is noticed within a minute
+                    while wait > 60:
+                        await asyncio.sleep(60)
+                        clock = await self.now()
+                        wait = ((hour - clock["hour"]) * 60 + (minute - clock["minute"])) * 60 - clock["second"]
+                        if wait <= -60:
+                            wait += 24 * 3600
+                    await asyncio.sleep(max(0, wait))
+                    await self._timer_run(f, "hub.daily")
+                    await asyncio.sleep(61)              # past the minute, so one day gets one run
+            self._timers().append(asyncio.create_task(loop()))
+            return f
+        return register if fn is None else register(fn)
+
+    def _timers(self) -> list:
+        if getattr(self, "_timer_tasks", None) is None:
+            self._timer_tasks = []
+        return self._timer_tasks
+
+    async def _timer_run(self, fn, what: str) -> None:
+        try:
+            r = fn()
+            if is_awaitable(r):
+                await r
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            from ._compat import format_error
+            self._hub_problem("timer", what + ": " + type(e).__name__ + ": " + str(e), format_error(e))
+
+    def _stop_timers(self) -> None:
+        for task in self._timers():
+            cancel_task(task)
+        self._timer_tasks = []
+
     def sensor(self, name: str, fn=None):
         """``@hub.sensor("heading")``: ``fn(reading)`` for each reading of that sensor of the
         phone the layout runs on. The layout asks for it with ``ui.publisher("heading")``
@@ -627,7 +707,11 @@ class HubCore:
 
     def _peer_problem(self, text: str, trace: str = "") -> None:
         """A peer handler raised, or the pipe failed."""
-        log.warning("%s", text)
+        self._hub_problem("peers", text, trace)
+
+    def _hub_problem(self, where: str, text: str, trace: str = "") -> None:
+        """Something the script started in the background raised (a timer, a peer handler)."""
+        log.warning("%s: %s", where, text)
 
 
 # ─── confirm, paged lists, sheets ────────────────────────────────────────────

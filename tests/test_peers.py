@@ -168,7 +168,12 @@ def test_only_the_same_build_is_listened_to():
         await room.settle()
         assert got == ["b"] and a.shared.get("who") == "b"
         assert [p["id"] for p in a.peers.present] == ["a", "b"]
-        assert seen == [{"id": "old", "name": "OLD", "version": "1.0.0", "build": "build-0"}]     # once, not per message
+        assert seen == [{"id": "old", "name": "OLD", "version": "1.0.0", "build": "build-0", "newer": False}]   # once
+        ahead = LinkHub(ui(), room.link("n"), peers=room.identity("n", build="build-2", version="1.10.0"))
+        await ahead.peers.send("wave", {})
+        await room.settle()
+        assert seen[-1]["newer"] is True and seen[-1]["version"] == "1.10.0"      # 1.10 is after 1.9, and after 1.0.0
+        await ahead.close()
         # the pipe says who sent it; what a message claims about itself does not matter
         await a.peers.receive("b", {"v": 1, "p": room.package, "b": room.build, "k": "msg", "t": "wave", "n": "A"})
         await a.peers.receive("", {"v": 1, "p": room.package, "b": room.build, "k": "msg", "t": "wave"})

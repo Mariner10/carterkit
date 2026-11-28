@@ -51,7 +51,8 @@ peer       ``to`` (an id, or None for every other copy), ``data``: one message f
            other copies of this package (:mod:`carterkit.peers`)
 call       ``id``, ``op``, ``args``. Ops: ``fetch``, ``store.get``, ``store.set``,
            ``store.delete``, ``store.keys``, ``file.read`` (args ``path``; result ``text``),
-           ``file.list`` (result ``files``), and ``route`` (args ``type``, ``payload``):
+           ``file.list`` (result ``files``), ``time.now`` (result: ``epoch``, ``offset`` and the
+           local ``year`` ``month`` ``day`` ``hour`` ``minute`` ``second`` ``weekday``), and ``route`` (args ``type``, ``payload``):
            hand one routed message to the app, as a relay would (``prompt``, ``sheet``,
            ``progress``, ``toast``, ``haptic``, ``log``); the reply's ``result`` is the
            app's answer to it, for example ``{"ok": true}``
@@ -163,6 +164,9 @@ class RecordingLink(Link):
                 result = {}
             elif op == "store.keys":
                 result = {"keys": sorted(self.stored)}
+            elif op == "time.now":
+                from .outside import clock        # a test sets answers["time.now"] to choose the moment
+                result = clock()
             elif op == "file.list":
                 result = {"files": sorted(self.files)}
             elif op == "file.read":
@@ -221,6 +225,7 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
         return self
 
     async def close(self) -> None:
+        self._stop_timers()
         if getattr(self, "_peers_obj", None) is not None:
             await self._peers_obj.close()
         for slot in list(self._calls.values()):      # nobody will answer now
@@ -256,8 +261,8 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
     async def _hub_peer_out(self, to, envelope: dict) -> None:
         self.link.post({"t": "peer", "to": to, "data": envelope})
 
-    def _peer_problem(self, text: str, trace: str = "") -> None:
-        self.link.post({"t": "error", "where": "peers", "text": text, "trace": trace})
+    def _hub_problem(self, where: str, text: str, trace: str = "") -> None:
+        self.link.post({"t": "error", "where": where, "text": text, "trace": trace})
 
     #: Seconds a script waits for the outside to answer a call before it gets a HubError.
     #: A fetch waits its own timeout plus this much.

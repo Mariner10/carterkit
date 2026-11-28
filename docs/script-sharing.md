@@ -53,6 +53,23 @@ async def _(reading):                 # {"sensor", "device", "ts_ms", "value", .
 
 `hub.readings["heading"]` is the newest reading at any time.
 
+## Time: `hub.now`, `hub.every`, `hub.daily`
+
+```python
+clock = await hub.now()               # {"epoch", "offset", "year", ..., "hour", "minute", "weekday"}
+
+@hub.every(60, now=True)              # every minute while the layout is open, and once at the start
+async def _():
+    await refresh()
+
+@hub.daily("07:30")                   # at that time on the device's clock
+async def _():
+    await hub.shared.set("today", [])
+```
+
+Timers run while the layout is open. A run that raises is reported and the next one still
+happens.
+
 ## Other copies of the package: `hub.peers`
 
 When a layout is shared, the script on each device can talk to the scripts on the others. Every
@@ -111,7 +128,7 @@ A copy that runs another build of the same package is not listened to. It is rep
 
 ```python
 @hub.peers.on_version
-async def _(other):                   # {"id", "name", "version", "build"}
+async def _(other):                   # {"id", "name", "version", "build", "newer"}
     await hub.toast(other["name"] + " has version " + other["version"])
 ```
 
