@@ -30,16 +30,16 @@ checks demo scripts when a package is built. A package ships what it produces.
 
 ## One hub, two transports
 
-A script's hub is core. `hubcore` (push, on, fill, fetch, store), `hubcore_extras`
-(`confirm`, `pages`, `open_sheet`, `close_sheet`) and `hubcore_surfaces` (`progress`,
-`toast`, `haptic`, `log`) are one implementation that both hubs inherit: `carterkit.Hub` on
+A script's hub is core. `hubcore` holds it all: push, on, fill, fetch, store,
+`confirm`, `pages`, `open_sheet`, `close_sheet`, and the surfaces (`progress`,
+`toast`, `haptic`, `log`). It is one implementation that both hubs inherit: `carterkit.Hub` on
 a computer and `carterkit.link.LinkHub` beside the layout (in the app, under
 `carterkit run --phone`, in tests). They differ in a few hooks, for example `_hub_route`,
 "hand this message to the app and give me its reply": the computer's hub sends it through
 the relay, the script's hub posts a `route` call on its link. A script cannot tell which
 hub it has. See `docs/scripts.md`.
 
-What stays on the computer's hub only (`hub_extras`, `hub_surfaces`): the `*_sync` calls
+What stays on the computer's hub only (`hub.py`): the `*_sync` calls
 for other threads, `LogStream.handler()` for Python's `logging`, the resend on reconnect,
 and the customization store.
 

@@ -4,7 +4,7 @@ A hub can ask the app to draw four more things, on the same terms as `hub.confir
 `hub.open_sheet()`: a **progress** task (pill, sheet, Dynamic Island and Lock Screen), a **toast**,
 a **haptic** and a live **log** console. Frames follow the CAR-TER spec
 `docs/superpowers/specs/2026-11-06-hub-surfaces.md`; carterkit builds them in
-`carterkit/hub_surfaces.py`, mixed into `Hub`. All data below is placeholder.
+`carterkit/hubcore.py`, mixed into both hubs. All data below is placeholder.
 
 ```python
 async with hub.progress("Installing Example package", total=48_000_000, unit="bytes",
@@ -44,7 +44,7 @@ await log.close()
 | `hub.resend_surfaces()` | | What a reconnect runs; callable by hand |
 
 A script inside a `.carter` package has the same calls with the same payloads (they are
-one implementation, `carterkit/hubcore_surfaces.py`), except the three rows that need a
+one implementation, `carterkit/hubcore.py`), except the three rows that need a
 computer: `LogStream.handler()`, the `*_sync` calls, and the automatic resend on reconnect
 (`hub.resend_surfaces()` itself is there). `carterkit run --phone` prints each one as a
 `route` line.

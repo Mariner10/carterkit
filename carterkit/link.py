@@ -40,17 +40,14 @@ reply      ``id`` and ``result`` (or ``error``): the answer to a ``call``
 :class:`LinkHub` has the same ``push``, ``on``, ``fill``, ``fetch`` and ``store`` as
 :class:`carterkit.Hub`; both get them from :mod:`carterkit.hubcore`. It also has the same
 ``confirm``, ``pages``, ``open_sheet`` / ``close_sheet``, ``progress``, ``toast``,
-``haptic`` and ``log``, from :mod:`carterkit.hubcore_extras` and
-:mod:`carterkit.hubcore_surfaces`.
+``haptic`` and ``log``, from the same module.
 """
 from __future__ import annotations
 
 import asyncio
 
 from ._compat import format_error, is_awaitable
-from .hubcore import HubCore, HubError
-from .hubcore_extras import CoreExtras
-from .hubcore_surfaces import CoreSurfaces
+from .hubcore import CoreExtras, CoreSurfaces, HubCore, HubError
 
 
 class Link:

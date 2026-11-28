@@ -35,6 +35,7 @@ automatically, via CarterClient).
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json as _json
 from pathlib import Path
 
@@ -43,11 +44,14 @@ import logging
 from .client import CarterClient
 from .connection import Connection
 from .contract import is_group
-from .hub_extras import HubExtras
-from .hub_surfaces import HubSurfaces
 from .history import HubHistory
 from .direct import HubDirect
-from .hubcore import HubCore, HubError, _set_path, _walk_children, index_controls  # noqa: F401
+from . import hubcore as _core
+from .hubcore import (  # noqa: F401
+    HAPTICS, LEVELS, LOG_BATCH_S, LOG_LINES_PER_S, LOG_QUEUE_MAX, PROGRESS_MIN_INTERVAL, SHOWS,
+    STATES, STYLES, TASK_HAPTICS, TERMINAL, UNITS, CoreExtras, CoreSurfaces, HubCore, HubError,
+    _TOKENS, _enum, _err, _id, _maybe, _num, _page_frame, _set_path, _text, _walk_children,
+    index_controls)
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +107,202 @@ def fill_room_placeholders(layout, connection):
 
 from .peer_caps import BASELINE_APP, filter_layout  # noqa: E402
 from .validate import _is_app_version, _version_newer  # noqa: E402
+
+
+# ─── what a computer adds to CoreExtras: confirm_sync, customization storage ──
+
+class HubExtras(CoreExtras):
+    """Mixin: CoreExtras plus confirm_sync() and customization storage."""
+
+    def confirm_sync(self, *args, **kw) -> str:
+        """Blocking :meth:`confirm` for code on another thread than the hub's event
+        loop (the loop the hub started on)."""
+        loop = self.__dict__.get("_loop")
+        if loop is None or not loop.is_running():
+            raise HubError("confirm_sync needs a started hub whose event loop is running")
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            raise HubError("confirm_sync would block the hub's own loop; await confirm()")
+        return asyncio.run_coroutine_threadsafe(self.confirm(*args, **kw), loop).result()
+
+    # ─── phone customization write-back (customize_save → customize_ack) ─────
+    def customize_store(self, path=None):
+        """The overlay storage. Default: ``<script>.customize.json`` beside the running
+        script. Pass a path (or an object with ``load(layout_id)`` / ``save(layout_id,
+        rev, overlay)``) to move it. Returns the store."""
+        from .customize import OverlayStore
+        if path is not None:
+            self._customize_store = path if hasattr(path, "save") else OverlayStore(path)
+        elif self.__dict__.get("_customize_store") is None:
+            self._customize_store = OverlayStore.beside_script()
+        return self._customize_store
+
+    def on_customize(self, handler=None):
+        """Take over storing the phone's customizations. ``handler(overlay, layout_id,
+        rev)`` (sync or async) is called for every ``customize_save``; it returns the
+        overlay it now holds (``None`` means the overlay as received). The hub then acks
+        and applies that overlay to later pushes. Usable as a decorator."""
+        if handler is None:
+            return self.on_customize
+        self._customize_handler = handler
+        return handler
+
+    def _customize_state(self):
+        """``(overlay, rev)`` to apply to outgoing UI, or ``(None, 0)`` when the layout
+        does not opt in. Reads the store once, then keeps it in memory."""
+        from .customize import layout_customize
+        d = self.__dict__
+        if layout_customize(self.layout)[0] == "none":
+            return None, 0
+        if "_customize_held" not in d:
+            overlay, rev = None, 0
+            if d.get("_customize_handler") is None:
+                lid = (self.layout or {}).get("id") or (self.layout or {}).get("name")
+                overlay, rev = self.customize_store().load(lid)
+            self._customize_held = (overlay, rev)
+        return self._customize_held
+
+    def with_overlay(self, layout: dict) -> dict:
+        """``layout`` with the phone's saved customizations applied (idempotent)."""
+        from .customize import apply_overlay
+        overlay, rev = self._customize_state()
+        if not overlay:
+            return layout
+        return apply_overlay(layout, overlay, rev)
+
+    def deck_with_overlay(self, children, owner=None):
+        """A dynamic deck's ``children`` with the saved customizations applied."""
+        from .customize import apply_to_children, layout_customize
+        overlay, _ = self._customize_state()
+        if not overlay:
+            return children
+        return apply_to_children(children, overlay, layout_customize(self.layout)[0], owner)
+
+    async def _on_customize_save(self, data) -> bool:
+        """Handle the phone's ``customize_save``: sanitize, store, ack. Returns True when
+        it acked (the layout opts in to save and the overlay was valid)."""
+        from .customize import layout_customize, sanitize_overlay
+        if not isinstance(data, dict):
+            return False
+        mode, save = layout_customize(self.layout)
+        lid = (self.layout or {}).get("id") or (self.layout or {}).get("name")
+        if mode == "none" or not save or data.get("layout") != lid:
+            log.warning("customize_save ignored: layout %r does not opt in to save", data.get("layout"))
+            return False
+        try:
+            rev = int(data.get("rev"))
+            overlay = sanitize_overlay(data.get("overlay"))
+        except (TypeError, ValueError) as e:
+            log.warning("customize_save ignored: %s", e)
+            return False
+        handler = self.__dict__.get("_customize_handler")
+        if handler is not None:
+            held = handler(overlay, lid, rev)
+            if inspect.isawaitable(held):
+                held = await held
+            if held is not None:
+                overlay = sanitize_overlay(held)
+        else:
+            self.customize_store().save(lid, rev, overlay)
+        self._customize_held = (overlay, rev)
+        self._last_layout_push = None            # the next push carries the new edits
+        await self.broadcast("customize_ack", {"layout": lid, "rev": rev})
+        return True
+
+
+# ─── what a computer adds to CoreSurfaces: *_sync, logging handler, resend ────
+
+class Progress(_core.Progress):
+    __doc__ = _core.Progress.__doc__
+
+    def update_sync(self, **fields):
+        """:meth:`update` for code on another thread than the hub's loop."""
+        return self.hub._run_sync(self.update(**fields))
+
+
+class LogStream(_core.LogStream):
+    __doc__ = _core.LogStream.__doc__
+
+    def handler(self, level: int = logging.INFO) -> logging.Handler:
+        """A :class:`logging.Handler` that writes records to this stream (thread-safe)."""
+        return _LogStreamHandler(self, level)
+
+
+class _LogStreamHandler(logging.Handler):
+    _MAP = ((logging.ERROR, "error"), (logging.WARNING, "warn"),
+            (logging.INFO, "info"), (0, "debug"))
+
+    def __init__(self, stream: LogStream, level: int):
+        super().__init__(level)
+        self.stream = stream
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            level = next(n for t, n in self._MAP if record.levelno >= t)
+            msg = self.format(record)
+            loop = self.stream.hub.__dict__.get("_loop")
+            try:
+                here = asyncio.get_running_loop()
+            except RuntimeError:
+                here = None
+            if loop is not None and loop.is_running() and here is not loop:
+                loop.call_soon_threadsafe(self.stream._enqueue, msg, level)   # another thread
+            else:
+                self.stream._enqueue(msg, level)
+        except Exception:
+            self.handleError(record)
+
+
+class HubSurfaces(CoreSurfaces):
+    """Mixin: CoreSurfaces plus the ``*_sync`` calls and the reconnect resend."""
+
+    _progress_class = Progress
+    _log_class = LogStream
+
+    def _run_sync(self, coro):
+        loop = self.__dict__.get("_loop")
+        if loop is None or not loop.is_running():
+            coro.close()
+            raise _err("the *_sync calls need a started hub whose event loop is running")
+        try:
+            running = asyncio.get_running_loop()
+        except RuntimeError:
+            running = None
+        if running is loop:
+            coro.close()
+            raise _err("a *_sync call would block the hub's own loop; await the async form")
+        return asyncio.run_coroutine_threadsafe(coro, loop).result()
+
+    # ─── reconnect: resend what is live ──────────────────────────────────────
+    def _install_surface_resend(self) -> None:
+        sock = self.client._sock
+        previous = getattr(sock, "on_reconnect_callback", None)
+
+        async def on_reconnect():
+            if previous is not None:
+                await _maybe(previous)
+            await self.resend_surfaces()
+
+        sock.on_reconnect_callback = on_reconnect
+
+        # The phone coming back: the app broadcasts control_sync_request when a layout
+        # (re)joins. Resend what is running so a resumed task is not "unmentioned".
+        async def on_phone_back(_frame):
+            await self.resend_surfaces()
+
+        hooks = self.client._join_hooks
+        if on_phone_back not in hooks:
+            hooks.append(on_phone_back)
+
+    def toast_sync(self, *args, **kw) -> dict:
+        """Blocking :meth:`toast` for code on another thread."""
+        return self._run_sync(self.toast(*args, **kw))
+
+    def haptic_sync(self, pattern: str) -> bool:
+        return self._run_sync(self.haptic(pattern))
 
 
 class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubCore):

@@ -28,13 +28,13 @@ CORE = (
     "_compat", "_resources", "typed", "controls", "bind", "conditions", "forms", "sections",
     "grid", "derive", "local", "local_compute", "localdata", "contract", "links",
     "secrets_lint", "notifications", "glance", "palette", "buffer", "canonical", "patch",
-    "validate", "layout", "dynamic", "peer_caps", "hubcore", "hubcore_extras",
-    "hubcore_surfaces", "link", "script",
+    "validate", "layout", "dynamic", "peer_caps", "hubcore",
+    "link", "script",
 )
 
 #: Serving a layout from a computer to a phone.
 HOST = (
-    "hub", "hub_extras", "hub_surfaces", "client", "connection", "relay", "direct", "e2ee",
+    "hub", "client", "connection", "relay", "direct", "e2ee",
     "history", "ambient", "surfaces", "customize", "outside", "catalog",
 )
 
