@@ -104,19 +104,17 @@ the app's package runs the same measurements on a phone (`DeviceBench`). On an i
 
 | What | iPhone 11 Pro | Linux desktop |
 |---|---|---|
-| start a script, until its layout is ready | 30 ms (first ever: 86 ms) | 18 ms |
+| start a script, until its layout is ready | 4.7 ms (first ever: 10 ms) | 2.7 ms |
 | a handler that updates three controls, round trip | 0.06 ms (95th: 0.08) | 0.03 ms |
 | plain computation | 15 million steps a second | 45 million |
-| memory per running script | 2.2 MB (1.5 MB of its 4 MB heap in use) | 2.0 MB |
-| eight scripts started at once | 85 ms | 22 ms |
+| memory per running script | 0.6 MB (0.33 MB of its 4 MB heap in use) | 0.5 MB |
+| eight scripts started at once | 14 ms | 3.2 ms |
 | a script that loops without waiting is stopped after | 20 million steps (about 1.3 s) | 0.4 s |
-| the app stops a script | 0.01 to 0.02 ms | under 0.01 ms |
+| the app stops a script | under 0.01 ms | under 0.01 ms |
 | 40 starts and stops | no memory growth | none |
 
-Those numbers are from before the control vocabulary was loaded one control type at a time.
-Since then a script reads only the types it uses, and on the Linux desktop the same
-measurements give: start 2.7 ms (was 18), 0.33 MB of the heap in use (was 1.5), 0.5 MB per
-running script (was 2.0). Not yet measured again on a phone.
+A script reads only the control types it uses from the vocabulary. When it read the whole
+vocabulary, the same phone took 30 ms to start a script and 2.2 MB per script.
 
 ## Not done yet
 
