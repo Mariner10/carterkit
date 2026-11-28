@@ -128,3 +128,18 @@ def test_a_layer_never_uses_a_layer_below_it():
         assert not below, f"core module {name} imports tools: {sorted(below)}"
         eager = _kit_imports(name, top_level_only=True) & set(HOST)
         assert not eager, f"core module {name} loads host code at import: {sorted(eager)}"
+
+
+def test_the_catalog_loads_as_one_file():
+    """The app's scripts/gen-capabilities.py loads carterkit/catalog.py by path, outside the package."""
+    import importlib.util
+    from pathlib import Path
+    import carterkit
+    path = Path(carterkit.__file__).parent / "catalog.py"
+    spec = importlib.util.spec_from_file_location("carterkit_catalog_alone", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    for name in ("resolved_frontmatter", "load_shared", "introduced", "load_taxonomy", "load_profiles",
+                 "profile_manifest", "profile_lint"):
+        assert hasattr(mod, name), name
+    assert mod.IO_TYPES == carterkit.catalog.IO_TYPES

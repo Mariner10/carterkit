@@ -37,7 +37,14 @@ from __future__ import annotations
 
 import json
 import re
-from ._compat import merged
+try:
+    from ._compat import merged
+except ImportError:      # loaded as one file, outside the package (the app's gen-capabilities.py does)
+    def merged(*dicts):
+        out = {}
+        for d in dicts:
+            out.update(d)
+        return out
 from pathlib import Path
 from typing import Optional
 
