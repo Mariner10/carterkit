@@ -121,14 +121,12 @@ memory. A bare script has declared no hosts, so `hub.fetch` is refused until you
 `--fetch-host api.example.com`; `--allow-private` lets it reach a server on this computer
 (the app never allows that).
 
-The test engine is a desktop build. carterkit takes sockets, files and this computer's
-environment away from it so a script behaves as it will in the app, but that is a check
-for honest scripts, not a wall. The wall is the app's own engine build, which does not
-contain those modules at all. A script that imports something the engine lacks, raises, or runs out of memory
+The engine on a computer is built from the same C sources as the one in the app, and
+contains the same modules: no sockets, no files, none of this computer's environment. A script that imports something the engine lacks, raises, or runs out of memory
 is reported with the script's own line number.
 
-The engine is a MicroPython binary. Set `CARTERKIT_MICROPYTHON` to it;
-`scripts/phone_engine/build-test-engine.sh` builds it (needs git, make and a C compiler).
+The engine is the `carter-engine` binary. Set `CARTERKIT_MICROPYTHON` to it;
+`scripts/phone_engine/build-engine.sh` builds it (needs git, make and a C compiler).
 
 ## Testing a script
 

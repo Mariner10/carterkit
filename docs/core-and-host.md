@@ -70,7 +70,7 @@ The app runs the core on MicroPython, which is a smaller Python. Core code:
   `tests/test_phone_re.py` checks the replacement against CPython on every pattern in
   the package.
 - `_boot.py`, run first: built-in names MicroPython lacks.
-- One engine patch, `scripts/phone_engine/ordered-dict.patch`: dicts keep insertion order.
+- One engine patch, `scripts/phone_engine/engine.patch`: dicts keep insertion order.
   Without it results differ (link query order, patch diffs). It makes lookups in very
   large dicts slower (a 2,000-key dict: about 4x); a proper ordered hash can replace it.
 - The control vocabulary, compiled on a computer by `_resources.compile_vocabulary()`
@@ -83,9 +83,9 @@ The app runs the core on MicroPython, which is a smaller Python. Core code:
 line: bindings, forms, glance, conditions, derive, patches, canonical JSON and digests, a
 layout built with `Layout`, and full validation of the starter kits.
 
-It needs a MicroPython binary:
+It needs the engine (`scripts/phone_engine/README.md`):
 
-    scripts/phone_engine/build-test-engine.sh        # prints the path
+    scripts/phone_engine/build-engine.sh             # prints the path
     CARTERKIT_MICROPYTHON=<path> pytest tests/test_phone_engine.py
 
 Without one the test is skipped, so a difference between the engines can go unseen. The

@@ -4,12 +4,25 @@ Every line printed is a value computed by carterkit's core. Dicts are printed th
 ``show`` (sorted keys, fixed number format) so the comparison is about carterkit's answers,
 not about how each engine prints.
 """
+import json
 import sys
 
-if sys.argv[1]:
+try:
+    import _carterhost                     # the engine: it has no files, so the host hands everything over
+except ImportError:
+    _carterhost = None
+
+if _carterhost is None:
     sys.path.insert(0, sys.argv[1])
+    with open(sys.argv[2]) as f:
+        VOCABULARY = f.read()
+    LAYOUTS = []
+    for _path in sys.argv[3:]:
+        with open(_path) as f:
+            LAYOUTS.append([_path, f.read()])
 else:
-    import _boot           # the phone runtime's first step (carterkit/_phone/_boot.py)
+    VOCABULARY = _carterhost.vocabulary()
+    LAYOUTS = json.loads(_carterhost.options())["layouts"]
 
 
 def show(v):
@@ -38,13 +51,10 @@ def attempt(name, fn):
         line(name + "!", type(e).__name__ + ": " + str(e))
 
 
-import json
-
 from carterkit import _core, _resources
 
 # The control vocabulary: compiled on a computer, handed to both engines the same way.
-with open(sys.argv[2]) as f:
-    _resources.set_provider(_resources.Compiled(json.load(f)))
+_resources.set_provider(_resources.Compiled(json.loads(VOCABULARY)))
 
 for name in _core.CORE:
     __import__("carterkit." + name)
@@ -127,9 +137,8 @@ bad = {"name": "Bad", "columns": 4, "rows": 4, "tabs": [{"name": "T", "children"
 line("bad-findings", carterkit.validate_layout(bad))
 
 # -- real layouts: the starter kits and tutorials, validated in full --------------------------
-for path in sys.argv[3:]:
-    with open(path) as f:
-        doc = json.load(f)
+for path, text in LAYOUTS:
+    doc = json.loads(text)
     name = "/".join(path.split("/")[-2:])
     line("validate " + name, carterkit.validate_layout(doc))
     attempt("digest " + name, lambda: canonical.content_digest(doc))

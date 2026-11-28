@@ -7,8 +7,9 @@ rules, accepts what the script routes to the app (``hub.confirm``, ``hub.toast``
 ``hub.progress``...), and can send the script what a control would send. A script that runs here runs in
 the app; one that needs a module the engine lacks fails here first.
 
-The engine is a MicroPython binary: ``CARTERKIT_MICROPYTHON=<path>``, or ``micropython`` on
-PATH. ``scripts/phone_engine/build-test-engine.sh`` in the carterkit repository builds it.
+The engine is the ``carter-engine`` binary: ``CARTERKIT_MICROPYTHON=<path>``, or
+``carter-engine`` on PATH. ``scripts/phone_engine/build-engine.sh`` in the carterkit
+repository builds it, from the same sources the app compiles.
 """
 from __future__ import annotations
 
@@ -31,7 +32,7 @@ class PhoneError(Exception):
 
 def find_engine() -> str | None:
     """The MicroPython binary to use, or None."""
-    return os.environ.get("CARTERKIT_MICROPYTHON") or shutil.which("micropython")
+    return os.environ.get("CARTERKIT_MICROPYTHON") or shutil.which("carter-engine")
 
 
 def vocabulary_file() -> str:
@@ -166,7 +167,8 @@ def own_modules(root: str) -> list:
         full = os.path.join(root, name)
         if name.endswith(".py") and os.path.isfile(full):
             out.append(name[:-3])
-        elif os.path.isdir(full) and name.isidentifier():
+        elif (os.path.isdir(full) and name.isidentifier()
+              and any(n.endswith(".py") for n in os.listdir(full))):
             out.append(name)
     return out
 
@@ -198,7 +200,7 @@ class PhoneRun:
         self.engine = engine or find_engine()
         if not self.engine:
             raise PhoneError("no MicroPython engine: set CARTERKIT_MICROPYTHON to the binary "
-                             "(scripts/phone_engine/build-test-engine.sh builds it)")
+                             "(scripts/phone_engine/build-engine.sh builds it)")
         self.target = target(path)
         if fetch_hosts is not None:
             self.target["fetch_hosts"] = list(fetch_hosts)
@@ -249,19 +251,20 @@ class PhoneRun:
         with open(options, "w", encoding="utf-8") as f:
             json.dump({"layout": self.target["layout"], "fetch_hosts": self.target["fetch_hosts"],
                        "name": os.path.basename(self.target["script"])}, f)
-        phone = os.path.join(PKG, "_phone")
-        # The engine sees carterkit, the stand-ins and the script's own folder: nothing
-        # else that happens to be installed beside carterkit on this computer.
-        lib = os.path.join(self._tmp, "lib")
-        os.mkdir(lib)
-        os.symlink(PKG, os.path.join(lib, "carterkit"))
+        # The engine has no files of its own. It is handed carterkit (this copy, so the
+        # engine and the package cannot disagree), the stand-ins, and the script's own
+        # modules: nothing else that happens to be installed on this computer.
+        root = self.target["root"]
+        handed = ["--dev", "--files", os.path.join(PKG, "_phone"), "--files", PKG + "=carterkit"]
+        for name in own_modules(root):
+            full = os.path.join(root, name)
+            handed += ["--files", full + "=" + name] if os.path.isdir(full) else ["--files", full + ".py"]
         # The engine gets no environment of ours: secrets live there (CARTER_SECRET_*).
-        env = {"MICROPYPATH": os.pathsep.join([".frozen", phone, lib, self.target["root"]])}
         self._proc = await asyncio.create_subprocess_exec(
-            self.engine, "-X", "heapsize=" + self.heap, os.path.join(phone, "_stdio.py"),
+            self.engine, "--heap", self.heap, *handed,
             vocabulary_file(), self.target["script"], options,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE, env=env, limit=8 * 1024 * 1024)
+            stderr=asyncio.subprocess.PIPE, env={}, limit=8 * 1024 * 1024)
         self._reader = asyncio.create_task(self._read())
         self._errs = asyncio.create_task(self._read_stderr())
         try:

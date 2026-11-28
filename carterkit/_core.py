@@ -54,9 +54,8 @@ COMPUTER_ONLY = {
 
 #: Every module a package script can import in the CAR-TER app. The engine built into the
 #: app contains these and nothing else: no files, no sockets, no threads, no processes.
-#: ``carterkit check`` refuses a script that imports anything else, and ``carterkit run
-#: --phone`` enforces the same list on the test engine (which, being a desktop build, has
-#: more).
+#: ``carterkit check`` refuses a script that imports anything else. ``carterkit run
+#: --phone`` uses an engine built from the same sources (``scripts/phone_engine``).
 ENGINE_MODULES = frozenset((
     # the engine's own
     "array", "asyncio", "binascii", "builtins", "cmath", "collections", "errno", "gc", "hashlib",
