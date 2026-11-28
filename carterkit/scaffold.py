@@ -1,6 +1,7 @@
 """``carterkit new <name> [--template <kit>]``: write a starter project.
 
-Without a template it is ``hello.py`` (a layout built in Python). A starter kit is a
+Without a template it is ``hello.py`` (a layout and its behaviour in one file) and a
+``carter.toml``, so the folder also builds into a ``.carter`` file. A starter kit is a
 ``layout.json`` (the layout, ``carterkit validate`` clean), a ``hub.py`` that serves it
 (``python hub.py``: pair by QR, push, handle, every save reaches the phone) and a
 README; ``carterkit new --list`` names them.
@@ -19,7 +20,7 @@ _COMMON = (
 )
 
 #: The default project: (template file, destination)
-_FILES = (("hello.py", "hello.py"), ("README.md", "README.md")) + _COMMON
+_FILES = (("hello.py", "hello.py"), ("carter.toml", "carter.toml"), ("README.md", "README.md")) + _COMMON
 
 #: Starter kits, in `--list` order: name -> what it shows. Each is
 #: scaffold_templates/kits/<name>/ with these files.

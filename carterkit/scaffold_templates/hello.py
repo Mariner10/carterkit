@@ -1,12 +1,14 @@
 """__NAME__: a CAR-TER layout with one gauge and one button, live.
 
-Run:  python hello.py
+Run:  carterkit run        (or: python hello.py)
 Scan the QR it prints with the CAR-TER app (layout list -> Scan, or
 Settings -> Studio Session -> Open Scanner). The layout lands on the phone, the
 gauge starts moving, and every save of this file is pushed to the phone: change a
 label, add a control, edit run() below.
 
-`carterkit repl hello.py` does the same with a live prompt (`await gauge.push(7)`).
+`carterkit run --phone` runs this file without a phone, in the engine the app uses;
+`carterkit build` packs it into a .carter file.
+`carterkit repl hello.py` adds a live prompt (`await gauge.push(7)`).
 Have a Connect+ hub credential? Save it as secrets/hub.json to use the managed relay.
 """
 import asyncio

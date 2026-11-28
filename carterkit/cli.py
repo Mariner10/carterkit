@@ -370,10 +370,10 @@ def _cmd_new(args) -> int:
         print(f"carterkit new: {e}", file=sys.stderr)
         return 1
     if args.project:
-        print(f"created {args.name}/  -> cd {args.name} && carterkit check && carterkit build")
+        print(f"created {args.name}/  -> cd {args.name} && carterkit run . --phone   (then: carterkit build)")
         return 0
-    entry = "hub.py" if args.template else "hello.py"
-    print(f"created {args.name}/  -> cd {args.name} && python {entry}  (then scan the QR with the app)")
+    target = "hub.py" if args.template else "."
+    print(f"created {args.name}/  -> cd {args.name} && carterkit run {target}   (then scan the QR with the app)")
     return 0
 
 
@@ -381,10 +381,18 @@ def _cmd_run(args) -> int:
     import asyncio
     from . import phone
     if not args.phone:
-        print("carterkit run: say --phone to run in the app's engine "
-              "(to serve a script to a real phone, use `python script.py` or `carterkit repl`)",
-              file=sys.stderr)
-        return 2
+        # the same script, served from this computer to a real phone
+        import os
+        from . import livefile
+        if not os.path.exists(args.path):
+            print(f"carterkit run: no such file or folder {args.path!r}", file=sys.stderr)
+            return 2
+        for flag, given in (("--use", args.use), ("--seconds", args.seconds),
+                            ("--fetch-host", args.fetch_host), ("--allow-private", args.allow_private)):
+            if given:
+                print(f"carterkit run: {flag} goes with --phone", file=sys.stderr)
+                return 2
+        return livefile.main(args.path, install=args.install)
     try:
         return asyncio.run(phone.run_cli(args.path, seconds=args.seconds, use=args.use, heap=args.heap,
                                              fetch_hosts=args.fetch_host, allow_private=args.allow_private))
@@ -605,11 +613,51 @@ def _cmd_version(args) -> int:
     return 0
 
 
+#: What `carterkit` and `carterkit --help` print. Four commands carry a project from an empty
+#: folder to a .carter file; the rest are grouped by what you came to do. `carterkit help all`
+#: lists every command with its one-line description.
+SHORT_HELP = """\
+carterkit: build and drive CAR-TER layouts.
+
+Start here
+  carterkit new NAME      a starter project (one Python file: the layout and what it does)
+  carterkit run           run it live on your phone (scan the QR it prints)
+  carterkit run --phone   run it without a phone, in the engine the app uses
+  carterkit check         say what is wrong, if anything
+  carterkit build         write the .carter file
+
+Look things up
+  carterkit catalog       every control
+  carterkit doc TYPE      one control's documentation; `examples TYPE` for its examples
+
+More, by what you came to do
+  on the phone      start  repl  demo  push  share  add-hub  local  relay
+  layout files      validate  codegen  explore  drive
+  .carter files     inspect  unpack
+  learning          tutorial  studio
+  other             pager  version
+
+`carterkit COMMAND -h` explains one command. `carterkit help all` lists them all.
+"""
+
+#: The commands SHORT_HELP names; a test keeps it equal to the parser's list.
+SHORT_HELP_COMMANDS = ("new run check build catalog doc examples start repl demo push share add-hub "
+                       "local relay validate codegen explore drive inspect unpack tutorial studio "
+                       "pager version").split()
+
+
+class _Parser(argparse.ArgumentParser):
+    full_help = False
+
+    def format_help(self) -> str:
+        return super().format_help() if self.full_help else SHORT_HELP
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="carterkit", description="Build and drive CAR-TER layouts.")
+    p = _Parser(prog="carterkit", description="Build and drive CAR-TER layouts.")
     import carterkit
     p.add_argument("--version", action="version", version=f"carterkit {carterkit.__version__}")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = p.add_subparsers(dest="cmd", required=True, parser_class=argparse.ArgumentParser)
 
     c = sub.add_parser("catalog", help="list the control catalog")
     c.add_argument("--type", help="restrict to one control type")
@@ -770,9 +818,14 @@ def build_parser() -> argparse.ArgumentParser:
                    help="keep the file's layout in the phone's layouts (default: linked, transient)")
     c.set_defaults(fn=_cmd_repl)
 
-    c = sub.add_parser("run", help="run a script (or a project folder) in the app's engine, on this computer")
-    c.add_argument("path", help="a script file, or a project folder with carter.toml")
-    c.add_argument("--phone", action="store_true", help="run in the MicroPython engine the app uses")
+    c = sub.add_parser("run", help="run a script or a project folder: live on your phone, or with "
+                       "--phone in the app's engine on this computer")
+    c.add_argument("path", nargs="?", default=".",
+                   help="a script file, or a project folder with carter.toml (default: this folder)")
+    c.add_argument("--phone", action="store_true",
+                   help="no phone needed: run in the engine the app uses, under the app's rules")
+    c.add_argument("--install", action="store_true",
+                   help="keep the layout in the phone's layouts (default: linked, updated in place)")
     c.add_argument("--seconds", type=float, default=None, help="stop after this long (default: until run() returns or Ctrl-C)")
     c.add_argument("--use", action="append", metavar="ID[=VALUE]",
                    help="use a control after start, as a tap or a change would (repeatable)")
@@ -858,6 +911,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if not argv or argv[0] == "help":
+        parser = build_parser()
+        parser.full_help = argv[1:2] == ["all"]
+        if len(argv) > 1 and not parser.full_help:
+            return main([argv[1], "-h"])
+        print(parser.format_help(), end="")
+        return 0
     args = build_parser().parse_args(argv)
     return args.fn(args)
 

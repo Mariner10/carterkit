@@ -85,3 +85,44 @@ def test_compiled_vocabulary_answers_like_the_bundled_docs():
     assert compiled.catalog(True) == catalog.build_catalog(controldocs_dir(), include_theme=True)
     with pytest.raises(OSError):
         compiled.text("nope.md")
+
+
+def _kit_imports(name, top_level_only=False):
+    import carterkit
+    """The carterkit modules ``name`` imports (anywhere in the file, or at import time)."""
+    import ast
+    from pathlib import Path
+    pkg = Path(carterkit.__file__).parent
+    mods = {p.stem for p in pkg.glob("*.py")}
+    tree = ast.parse((pkg / (name + ".py")).read_text(encoding="utf-8"))
+    nodes = tree.body if top_level_only else list(ast.walk(tree))
+    out = set()
+    for n in nodes:
+        if isinstance(n, ast.ImportFrom) and n.level == 1:
+            out |= {n.module.split(".")[0]} if n.module else {a.name for a in n.names}
+        elif isinstance(n, ast.ImportFrom) and (n.module or "").split(".")[0] == "carterkit":
+            parts = n.module.split(".")
+            out |= {parts[1]} if len(parts) > 1 else {a.name for a in n.names}
+    return out & mods
+
+
+def test_every_module_is_in_exactly_one_layer():
+    import carterkit
+    from pathlib import Path
+    from carterkit._core import CORE, HOST, TOOLS
+    listed = list(CORE) + list(HOST) + list(TOOLS)
+    assert len(listed) == len(set(listed)), sorted(n for n in set(listed) if listed.count(n) > 1)
+    on_disk = {p.stem for p in Path(carterkit.__file__).parent.glob("*.py")} - {"__init__", "_core"}
+    assert on_disk == set(listed), (sorted(on_disk - set(listed)), sorted(set(listed) - on_disk))
+
+
+def test_a_layer_never_uses_a_layer_below_it():
+    from carterkit._core import CORE, HOST, TOOLS
+    for name in HOST:
+        below = _kit_imports(name) & set(TOOLS)
+        assert not below, f"host module {name} imports tools: {sorted(below)}"
+    for name in CORE:
+        below = _kit_imports(name) & set(TOOLS)
+        assert not below, f"core module {name} imports tools: {sorted(below)}"
+        eager = _kit_imports(name, top_level_only=True) & set(HOST)
+        assert not eager, f"core module {name} loads host code at import: {sorted(eager)}"

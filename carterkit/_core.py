@@ -1,10 +1,17 @@
-"""Which parts of carterkit are the core.
+"""The three layers of carterkit, and which module is in which.
 
-The **core** is everything a layout or a package script needs: build a layout, describe
-its logic and data, check it. It runs on a computer (CPython) and inside the CAR-TER app
-(MicroPython), from the same files. Everything else is the **host**: the hub server, the
-relay, the direct link, encryption, the command line and the other tools. Host code runs
-on a computer only and may use anything.
+* **core**: everything a layout or a package script needs: build a layout, describe its
+  logic and data, check it, drive its controls. It runs on a computer (CPython) and inside
+  the CAR-TER app (MicroPython), from the same files.
+* **host**: serving a layout from a computer to a phone: the hub, the relay, the direct
+  link, encryption. Computer only.
+* **tools**: the command line and what it calls: project folders and `.carter` files,
+  starters, code generation, the explorer, tutorials, the pager. Computer only.
+
+A layer uses the layers above it in this list and never the ones below: core knows nothing
+of host or tools (it reaches the hub only when asked to serve, inside a function), and host
+knows nothing of tools. ``tests/test_core_boundary.py`` enforces this and that every module
+is in exactly one layer, so a new module has to say where it belongs.
 
 Rules for a core module, enforced by ``tests/test_core_boundary.py``:
 
@@ -23,6 +30,20 @@ CORE = (
     "secrets_lint", "notifications", "glance", "palette", "buffer", "canonical", "patch",
     "validate", "layout", "dynamic", "peer_caps", "hubcore", "hubcore_extras",
     "hubcore_surfaces", "link", "script",
+)
+
+#: Serving a layout from a computer to a phone.
+HOST = (
+    "hub", "hub_extras", "hub_surfaces", "client", "connection", "relay", "direct", "e2ee",
+    "history", "ambient", "surfaces", "customize", "outside", "catalog", "declare",
+)
+
+#: The command line and what it calls.
+TOOLS = (
+    "cli", "__main__", "project", "bundle", "phone", "drive", "scaffold", "livefile", "repl",
+    "start", "playground", "share", "provision", "qr", "codegen", "infer", "theming", "tune",
+    "layout_schema", "explore", "explore_html", "testing", "tutorials",
+    "pager", "pager_escalations", "pager_hook", "pager_install", "pager_poll",
 )
 
 #: Modules for writing a layout on a computer that cannot run in the app, and why. A

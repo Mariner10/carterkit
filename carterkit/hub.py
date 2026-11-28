@@ -427,6 +427,8 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubCore):
 
     #: Where ``hub.store`` keeps its values; default ``.carterkit/store/<layout>.json``.
     store_path = None
+    #: `outside.Secrets` that fill `{{secret:name}}` in a fetch; None = no secrets
+    secrets = None
 
     async def _hub_call(self, op: str, args: dict) -> dict:
         from . import outside
@@ -434,7 +436,7 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubCore):
             self._file_store = outside.FileStore(self.store_path or outside.default_store_path(self.layout))
         try:
             return await outside.call(op, args, store=self._file_store, fetch_hosts=self.fetch_hosts,
-                                      allow_private=True)
+                                      allow_private=True, secrets=self.secrets)
         except outside.OutsideError as e:
             raise HubError(f"{op}: {e}") from None
 
