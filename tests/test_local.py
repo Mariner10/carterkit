@@ -119,8 +119,8 @@ def test_fixture_layout_lints_clean_and_cli_exit_codes(tmp_path):
     bad = tmp_path / "broken.json"
     bad.write_text(json.dumps(broken))
     from carterkit.cli import main
-    assert main(["validate", str(FIXTURE)]) == 0
-    assert main(["validate", str(bad)]) == 1
+    assert main(["check", str(FIXTURE)]) == 0
+    assert main(["check", str(bad)]) == 1
 
 
 def test_local_source_type_accepted_and_unknown_type_still_rejected():

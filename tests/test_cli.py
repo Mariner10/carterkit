@@ -27,7 +27,7 @@ def test_doc_unknown(capsys):
 
 
 def test_examples_list(capsys):
-    assert cli.main(["examples", "button"]) == 0
+    assert cli.main(["doc", "button", "--examples"]) == 0
     assert "•" in capsys.readouterr().out
 
 
@@ -52,7 +52,7 @@ def test_validate_clean(tmp_path):
     b.add_control(carterkit.build.gauge(id="cpu", min=0, max=100), default_span=[2, 2])
     f = tmp_path / "layout.json"
     f.write_text(json.dumps(b.layout))
-    assert cli.main(["validate", str(f)]) == 0
+    assert cli.main(["check", str(f)]) == 0
 
 
 def test_gen_emits_hub_service(tmp_path, capsys):

@@ -12,9 +12,9 @@ carterkit check|build DIR         # check a project folder; build it into a .car
 carterkit inspect|unpack FILE     # show what a .carter holds; turn it back into a folder
 carterkit catalog                 # list every control type
 carterkit doc gauge               # print a control's documentation
-carterkit examples button         # list a control's examples (--name to print one)
+carterkit doc button --examples   # list a control's examples (--example NAME prints one)
 carterkit tutorial [steps ID | --start ID DIR | --check ID --step N]   # tutorials with checks
-carterkit validate layout.json    # lint a layout (exit 1 on errors)
+carterkit check layout.json    # lint a layout (exit 1 on errors)
 carterkit codegen layout.json -o hub.py  # write the hub script for a layout
 carterkit explore layout.json     # live, typed endpoint explorer (--device, --lan, --port)
 carterkit share layout.json       # serve a layout for 10 minutes + QR to import it

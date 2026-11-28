@@ -5,7 +5,7 @@ Ready-made starting points beyond `carterkit new NAME`.
 ## Starter kits
 
 Seven small, complete projects to start from: each is a `layout.json` (clean under
-`carterkit validate`), a `hub.py` that serves it, and a README saying what it shows and
+`carterkit check`), a `hub.py` that serves it, and a README saying what it shows and
 what to change first. The data is placeholder (`Item 1`, `Thing 2`, `Option A`).
 
 ```bash

@@ -147,7 +147,7 @@ def test_template_writes_the_kit(tmp_path, capsys, kit):
 def test_kit_layout_validates_clean(tmp_path, capsys, kit):
     d = tmp_path / "k"
     scaffold.scaffold(str(d), template=kit)
-    assert cli.main(["validate", str(d / "layout.json")]) == 0
+    assert cli.main(["check", str(d / "layout.json")]) == 0
     assert "No issues found" in capsys.readouterr().out
 
 

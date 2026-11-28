@@ -2,7 +2,7 @@
 
 Without a template it is ``hello.py`` (a layout and its behaviour in one file) and a
 ``carter.toml``, so the folder also builds into a ``.carter`` file. A starter kit is a
-``layout.json`` (the layout, ``carterkit validate`` clean), a ``hub.py`` that serves it
+``layout.json`` (the layout, ``carterkit check`` clean), a ``hub.py`` that serves it
 (``python hub.py``: pair by QR, push, handle, every save reaches the phone) and a
 README; ``carterkit new --list`` names them.
 """

@@ -73,8 +73,29 @@ def io_help(control: str) -> str | None:
     return "\n".join(lines)
 
 
+def _doc_examples(args) -> int:
+    import carterkit
+    if args.example:
+        from carterkit import catalog, controldocs_dir
+        ex = catalog.find_example(controldocs_dir(), args.control, args.example)
+        if not ex:
+            print(f"no example {args.example!r} for {args.control!r}", file=sys.stderr)
+            return 1
+        print(ex["json"])
+        return 0
+    exs = carterkit.examples(args.control)
+    if not exs:
+        print(f"no examples for {args.control!r}", file=sys.stderr)
+        return 1
+    for ex in exs:
+        print("•", ex["name"])
+    return 0
+
+
 def _cmd_doc(args) -> int:
     import carterkit
+    if args.examples or args.example:
+        return _doc_examples(args)
     if getattr(args, "field", None):
         text = field_help(args.control, args.field)
         if text is None:
@@ -103,28 +124,10 @@ def _cmd_demo(args) -> int:
         return 0
 
 
-def _cmd_examples(args) -> int:
+def _check_layout_file(path: str) -> int:
+    """`carterkit check layout.json`: lint one layout file."""
     import carterkit
-    if args.name:
-        from carterkit import catalog, controldocs_dir
-        ex = catalog.find_example(controldocs_dir(), args.control, args.name)
-        if not ex:
-            print(f"no example {args.name!r} for {args.control!r}", file=sys.stderr)
-            return 1
-        print(ex["json"])
-        return 0
-    exs = carterkit.examples(args.control)
-    if not exs:
-        print(f"no examples for {args.control!r}", file=sys.stderr)
-        return 1
-    for ex in exs:
-        print("•", ex["name"])
-    return 0
-
-
-def _cmd_validate(args) -> int:
-    import carterkit
-    with open(args.file) as f:
+    with open(path) as f:
         layout = json.load(f)
     findings = carterkit.validate_layout(layout)
     print(carterkit.format_findings(findings))
@@ -315,6 +318,8 @@ def _cmd_run(args) -> int:
 def _cmd_check(args) -> int:
     import os
     from . import project
+    if os.path.isfile(args.dir) and args.dir.endswith(".json"):
+        return _check_layout_file(args.dir)
     if not os.path.isfile(os.path.join(args.dir, "carter.toml")) and not (
             os.path.isfile(args.dir) and args.dir.endswith(".toml")):
         print(f"carterkit check: no carter.toml in {args.dir}", file=sys.stderr)
@@ -511,24 +516,24 @@ Start here
   carterkit new NAME      a starter project (one Python file: the layout and what it does)
   carterkit run           run it live on your phone (scan the QR it prints)
   carterkit run --phone   run it without a phone, in the engine the app uses
-  carterkit check         say what is wrong, if anything
+  carterkit check         say what is wrong, if anything (also takes one layout.json)
   carterkit build         write the .carter file
 
 Look things up
   carterkit catalog       every control
-  carterkit doc TYPE      one control's documentation; `examples TYPE` for its examples
+  carterkit doc TYPE      one control's documentation (--examples lists its examples)
 
 More, by what you came to do
   on the phone      start  repl  demo  push  add-hub  local  relay
-  layout files      validate  codegen  drive
+  layout files      codegen  drive
   .carter files     inspect  unpack
 
 `carterkit COMMAND -h` explains one command; `carterkit --version` prints the version. `carterkit help all` lists them all.
 """
 
 #: The commands SHORT_HELP names; a test keeps it equal to the parser's list.
-SHORT_HELP_COMMANDS = ("new run check build catalog doc examples start repl demo push add-hub "
-                       "local relay validate codegen drive inspect unpack").split()
+SHORT_HELP_COMMANDS = ("new run check build catalog doc start repl demo push add-hub "
+                       "local relay codegen drive inspect unpack").split()
 
 
 class _Parser(argparse.ArgumentParser):
@@ -553,6 +558,8 @@ def build_parser() -> argparse.ArgumentParser:
     c = sub.add_parser("doc", help="print a control's documentation")
     c.add_argument("control")
     c.add_argument("--field", help="print one field's full help")
+    c.add_argument("--examples", action="store_true", help="list the control's examples")
+    c.add_argument("--example", metavar="NAME", help="print the JSON of the named example")
     c.set_defaults(fn=_cmd_doc)
 
     c = sub.add_parser("demo", help="serve a hub and push a control's example to the paired phone")
@@ -563,11 +570,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--fresh", action="store_true", help="pair anew")
     c.add_argument("--timeout", type=float)
     c.set_defaults(fn=_cmd_demo)
-
-    c = sub.add_parser("examples", help="list a control's examples, or print one with --name")
-    c.add_argument("control")
-    c.add_argument("--name", help="print the JSON of the named example")
-    c.set_defaults(fn=_cmd_examples)
 
     c = sub.add_parser("drive", help="a control driver script: check, compile, default (from the docs), scene, play (on the phone)")
     c.add_argument("action", choices=["check", "compile", "default", "scene", "play"])
@@ -580,10 +582,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--fresh", action="store_true", help="play: pair anew")
     c.add_argument("--timeout", type=float, help="play: seconds to wait for the phone")
     c.set_defaults(fn=_cmd_drive)
-
-    c = sub.add_parser("validate", help="lint a layout JSON file (exit 1 on errors)")
-    c.add_argument("file")
-    c.set_defaults(fn=_cmd_validate)
 
     c = sub.add_parser("codegen",
                        help="write the hub script for a layout: handlers, pages, confirms, pushes")
@@ -683,8 +681,8 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--list", action="store_true", help="list the starter kits")
     c.set_defaults(fn=_cmd_new)
 
-    c = sub.add_parser("check", help="check a project folder (carter.toml); exit 1 on errors")
-    c.add_argument("dir", nargs="?", default=".", help="the project folder (default .)")
+    c = sub.add_parser("check", help="check a project folder, or one layout JSON file; exit 1 on errors")
+    c.add_argument("dir", nargs="?", default=".", help="the project folder (default .) or a layout .json")
     c.set_defaults(fn=_cmd_check)
 
     c = sub.add_parser("build", help="build a project folder into a .carter file")

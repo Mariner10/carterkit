@@ -12,7 +12,7 @@ Haptic buttons play `hub.toast(...)` and `hub.haptic(...)` on their own.
 
 ```bash
 python hub.py              # prints a QR: in CAR-TER open the layout list, tap Scan
-carterkit validate layout.json
+carterkit check layout.json
 ```
 
 The pairing is kept in `.carterkit/session.json`, so the next run reconnects without a
