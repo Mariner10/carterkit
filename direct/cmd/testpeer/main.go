@@ -29,6 +29,9 @@ func main() {
 	flag.Parse()
 
 	se := webrtc.SettingEngine{}
+	if os.Getenv("CARTERKIT_DIRECT_LOOPBACK") == "1" {
+		se.SetIncludeLoopbackCandidate(true)
+	}
 	if *tcp {
 		se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeTCP4})
 	}

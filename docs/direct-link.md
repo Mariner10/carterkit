@@ -181,6 +181,10 @@ at home audio still plays over the local connection). Allow `carter-direct` (and
 runs the hub) in that filter, incoming and outgoing, once. The sidecar keeps answering while a
 filter holds one of its sends: it gives each send 50 ms and drops the packet.
 
+To test with a phone simulator on the hub's own machine without touching the filter, start the hub
+with `CARTERKIT_DIRECT_LOOPBACK=1`: the sidecar then also offers `127.0.0.1`, the one address such
+a filter leaves alone. It is off by default; a real phone has no use for it.
+
 ## Lifecycle
 
 - The link closes 30 s after the last lease.

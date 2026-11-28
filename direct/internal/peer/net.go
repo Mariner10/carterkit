@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -102,6 +103,11 @@ func (n *Net) apply(se *webrtc.SettingEngine) {
 		types = append(types, webrtc.NetworkTypeTCP4, webrtc.NetworkTypeTCP6)
 	}
 	se.SetNetworkTypes(types)
+	// A phone simulator on the hub's own machine: offer 127.0.0.1 too, the one address a firewall or
+	// network filter on that machine leaves alone.
+	if os.Getenv("CARTERKIT_DIRECT_LOOPBACK") == "1" {
+		se.SetIncludeLoopbackCandidate(true)
+	}
 }
 
 // SetExtra sets (or with nil removes) the public candidate known under key.

@@ -429,8 +429,14 @@ func pathOf(pc *webrtc.PeerConnection) string {
 	if err != nil || pair == nil || pair.Remote == nil {
 		return "internet"
 	}
-	if pair.Remote.Typ == webrtc.ICECandidateTypeHost {
-		if a, err := netip.ParseAddr(pair.Remote.Address); err == nil && (a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast()) {
+	return pathFor(pair.Remote.Typ, pair.Remote.Address)
+}
+
+// pathFor: "lan" when the phone's address is on a private network and the hub has it first hand: a
+// host candidate, or one the hub saw itself (peer-reflexive, as over TCP). Anything else is "internet".
+func pathFor(typ webrtc.ICECandidateType, address string) string {
+	if typ == webrtc.ICECandidateTypeHost || typ == webrtc.ICECandidateTypePrflx {
+		if a, err := netip.ParseAddr(address); err == nil && (a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast()) {
 			return "lan"
 		}
 	}
