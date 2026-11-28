@@ -718,3 +718,18 @@ def test_player_action_and_sync_need_known_names():
     findings = validate.validate_layout(layout, CAT)
     assert any(f["kind"] == "bad_action" and f["severity"] == "error" for f in findings)
     assert any(f["kind"] == "bad_sync" for f in findings)
+
+
+def test_a_model3d_may_carry_a_small_model_inline():
+    """The app takes a `model` data: URL under its picture cap (LayoutSanitizer); so does the kit."""
+    import carterkit
+    from carterkit import validate as v
+
+    def kinds(model):
+        layout = {"name": "M", "version": 1, "tabs": [{"name": "T", "rows": 2, "columns": 2, "children": [
+            {"type": "model3d", "id": "m", "position": [0, 0], "size": [2, 2], "model": model}]}]}
+        return [f["kind"] for f in carterkit.validate_layout(layout) if f["kind"] in ("long_string", "inline_blob")]
+
+    assert kinds("data:model/obj;base64," + "A" * 100000) == []
+    assert kinds("data:model/obj;base64," + "A" * (v.MAX_DATA_IMAGE + 1)) == ["inline_blob"]
+    assert kinds("not a file " * 500) == ["long_string"]

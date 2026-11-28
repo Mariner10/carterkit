@@ -1,8 +1,9 @@
-"""A fake hub for tests: your hub.py against no relay and no phone.
+"""A fake hub for tests and tutorial checks: your hub.py against no relay and no phone.
 
 ``FakeHub`` serves a layout with the socket stubbed by a recording fake, so a hub's
 handlers can be driven with ``await fake.dispatch({...})`` and what it broadcast read back
-with ``fake.frames("metrics")``. It is the fake the starter kits' tests use.
+with ``fake.frames("metrics")``. It is the one fake the starter kits' tests, the
+tutorial lint and ``carterkit tutorial --check`` share.
 
     from carterkit.testing import FakeHub, load_hub_module
 

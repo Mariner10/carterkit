@@ -1,6 +1,6 @@
 # Every command
 
-`carterkit` alone prints this list in short. There are fourteen commands.
+`carterkit` alone prints this list in short. There are seventeen commands.
 
 ```bash
 carterkit new NAME                # a starter project (hello.py, carter.toml); -t KIT for a starter kit, --list names them
@@ -12,6 +12,9 @@ carterkit run --phone [PATH]      # no phone: the app's engine on this computer 
 carterkit check [DIR|layout.json] # check a project folder, or lint one layout file (exit 1 on errors)
 carterkit build [DIR]             # build the project into a .carter file
 carterkit inspect|unpack FILE     # show what a .carter holds; turn it back into a folder
+carterkit validate layout.json    # the same as `check layout.json` (the name the app's tutorials and docs use)
+carterkit share layout.json       # serve a layout for 10 minutes and show a QR that imports it in the app
+carterkit tutorial                # the app's tutorials in the terminal: list, steps ID, --start ID DIR, --check ID --step N
 carterkit catalog                 # list every control type
 carterkit doc gauge               # a control's documentation (--examples lists them, --example NAME prints one)
 carterkit codegen layout.json -o hub.py  # write the hub script for a layout
