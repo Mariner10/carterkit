@@ -127,3 +127,49 @@ def test_a_session_takes_the_pair_the_phone_moves_to(fake_bin, tmp_path, monkeyp
     assert [r["pair"] for r in rows][-1] == "udp4 host-host"
     assert sum(r["pair"] == "udp4 host-host" for r in rows) == 1
     assert direct.summarize_stats(stats)["pairs"] == {"udp4 host-host": 1}
+
+
+def test_a_restart_the_sidecar_no_longer_holds_is_refused_and_forgotten(fake_bin, monkeypatch):
+    """The sidecar was started again: the phone's ICE restart gets `session_gone` (it dials fresh
+    at once) and the kit drops the session it still listed."""
+
+    async def body(hub):
+        await _offer(hub)
+        await _until(lambda: hub.direct_sessions["s1"]["state"] == "connected")
+        st = hub._dx()
+        real = st["sidecar"].send
+
+        async def send(msg, *a, **k):               # the new sidecar: it never had s1
+            if msg.get("op") == "offer":
+                assert msg["restart"] is True
+                asyncio.get_running_loop().call_soon(lambda: asyncio.ensure_future(
+                    _frame(hub, {"op": "error", "session": "s1", "code": "session_gone"})))
+                return True
+            return await real(msg, *a, **k)
+        monkeypatch.setattr(st["sidecar"], "send", send)
+        fut = asyncio.ensure_future(_offer(hub, restart=True))
+        r = await fut
+        assert r["error"] == "session_gone"
+        assert "s1" not in hub.direct_sessions
+    _run(body)
+
+
+def test_hello_says_whether_the_phones_session_is_still_held(fake_bin, monkeypatch):
+    """A phone that hears nothing asks. After the sidecar died the answer is no, at once (an iPhone
+    11 Pro waited 20 s for video after a sidecar restart)."""
+
+    async def hello(hub, sender="phone", **kw):
+        return await hub.client.dispatch_request("direct_hello", {"v": 1, **kw}, {"_relayFrom": sender},
+                                                 sealed=False)
+
+    async def body(hub):
+        await _offer(hub)
+        await _until(lambda: hub.direct_sessions["s1"]["state"] == "connected")
+        assert "session_live" not in await hello(hub)                 # the plain hello is unchanged
+        assert (await hello(hub, session="s1"))["session_live"] is True
+        assert (await hello(hub, session="s1"))["video"] == (await hello(hub))["video"]
+        assert (await hello(hub, session="nobody-has-this"))["session_live"] is False
+        assert (await hello(hub, sender="intruder", session="s1"))["session_live"] is False
+        hub._dx_fail_all()                                            # what a sidecar exit does
+        assert (await hello(hub, session="s1"))["session_live"] is False
+    _run(body)

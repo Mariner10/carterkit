@@ -143,6 +143,7 @@ func main() {
 				if raw, err := json.Marshal(h["want"]); err == nil {
 					_ = json.Unmarshal(raw, &want)
 				}
+				want.Restart, _ = h["restart"].(bool)
 				ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 				defer cancel()
 				sdp, err := mgr.Answer(ctx, sid, str(h, "peer"), str(h, "sdp"), want)

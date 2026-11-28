@@ -304,7 +304,17 @@ class HubDirect:
 
     # handlers (run through CarterClient.on, so MeshSocket path = sealed, routed)
     async def _dx_hello(self, data):
-        return self.direct_capabilities()
+        caps = self.direct_capabilities()
+        # A phone that hears nothing on its link asks whether its session is still held here. After
+        # the sidecar was started again it is not, and the phone dials fresh at once instead of
+        # waiting about 18 s for its own ICE to give up.
+        session = data.get("session") if isinstance(data, dict) else None
+        if isinstance(session, str):
+            s = self._dx()["sessions"].get(session)
+            live = (s is not None and s["peer"] == data.get(RELAY_SENDER_KEY)
+                    and s["state"] in ("offered", "connected"))
+            caps = {**caps, "session_live": live}
+        return caps
 
     async def _dx_offer(self, data):
         st = self._dx()
@@ -372,6 +382,8 @@ class HubDirect:
             return err("busy")
         if res.get("error"):
             forget()
+            if res["error"] == "session_gone":      # the sidecar started again and no longer has it
+                st["sessions"].pop(session, None)
             return {**err(res["error"]), "hubNet": self._dx_hub_net()}
         return {"msg_type": "direct_answer", "session": session, "sdp": res["sdp"],
                 "hubNet": self._dx_hub_net()}

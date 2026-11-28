@@ -29,6 +29,11 @@ var ErrCameraUnavailable = errors.New("camera_unavailable")
 // ErrNoRoute is returned when the hub has no address at all to offer (no network).
 var ErrNoRoute = errors.New("no_route")
 
+// ErrSessionGone is returned for an ICE restart of a session this process does not hold (it was
+// started again since). A new connection under the old id could never match the phone's half, so
+// the phone is told at once and dials fresh instead of waiting for its own ICE to give up.
+var ErrSessionGone = errors.New("session_gone")
+
 // Cameras supplies video tracks; release must be called when the viewer is gone.
 type Cameras interface {
 	Track(id string) (*webrtc.TrackLocalStaticRTP, func(), error)
@@ -47,6 +52,9 @@ func ErrorCode(err error) string {
 	if errors.Is(err, ErrNoRoute) {
 		return "no_route"
 	}
+	if errors.Is(err, ErrSessionGone) {
+		return "session_gone"
+	}
 	return "unsupported"
 }
 
@@ -54,6 +62,8 @@ func ErrorCode(err error) string {
 type Want struct {
 	Video []string `json:"video"`
 	Data  bool     `json:"data"`
+	// Restart: the kit holds this session as live, so the offer is an ICE restart of it.
+	Restart bool `json:"-"`
 }
 
 // Config tunes the Manager.
@@ -220,6 +230,9 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 		if sdp, err := m.renegotiate(ctx, live, offerSDP, cfg); err == nil {
 			return sdp, nil
 		}
+	}
+	if want.Restart && live == nil {
+		return "", ErrSessionGone
 	}
 
 	se := webrtc.SettingEngine{}

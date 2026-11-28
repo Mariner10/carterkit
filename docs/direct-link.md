@@ -56,6 +56,11 @@ asyncio.run(main())
 while it is running. The hub tells the phone which cameras exist (`direct_hello`),
 each with a status: `ok`, `idle`, `starting`, `needs_ffmpeg` or `unreachable`.
 
+A `direct_hello` that carries a `session` is also answered with `session_live` (true or false): a
+phone whose link went silent asks, and when the hub no longer holds the session (its sidecar was
+started again) the phone dials fresh at once instead of waiting about 18 s for its own ICE to give
+up. An ICE restart offer for a session the sidecar never had is refused with `session_gone`.
+
 The encoder runs only while someone watches: one ffmpeg per camera however many
 viewers there are, started on the first viewer and stopped 10 s after the last one
 leaves. Keyframes come every second. A `video` control in a layout is a Pro control.
