@@ -95,11 +95,3 @@ def test_save_layout_old_phone_installs_and_refuses_base():
     h = hub_with([], "2.0.1")
     with pytest.raises(StudioError, match="needs CAR-TER >= 2.1"):
         run(h.save_layout(base="v1"))
-
-
-def test_guide_prints_and_matches_sibling(capsys):
-    assert cli.main(["studio", "guide"]) == 0
-    assert "get-device-info" in capsys.readouterr().out
-    sib = Path(__file__).resolve().parents[2] / "CAR-TER" / "docs" / "STUDIO.md"
-    if sib.exists():
-        assert sib.read_text(encoding="utf-8") == cli.studio_guide_text()

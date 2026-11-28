@@ -6,7 +6,7 @@
 * **host**: serving a layout from a computer to a phone: the hub, the relay, the direct
   link, encryption. Computer only.
 * **tools**: the command line and what it calls: project folders and `.carter` files,
-  starters, code generation, the explorer, tutorials, the pager. Computer only.
+  starters, code generation. Computer only.
 
 A layer uses the layers above it in this list and never the ones below: core knows nothing
 of host or tools (it reaches the hub only when asked to serve, inside a function), and host
@@ -41,8 +41,8 @@ HOST = (
 #: The command line and what it calls.
 TOOLS = (
     "cli", "__main__", "project", "bundle", "phone", "drive", "scaffold", "livefile", "repl",
-    "start", "playground", "share", "provision", "qr", "codegen", "infer", "theming", "tune",
-    "layout_schema", "explore", "explore_html", "testing", "tutorials",
+    "start", "playground", "provision", "qr", "codegen",
+    "layout_schema", "testing",
     "pager", "pager_escalations", "pager_hook", "pager_install", "pager_poll",
 )
 

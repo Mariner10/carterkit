@@ -40,8 +40,7 @@ def test_every_core_module_loads_on_the_phone_engine(tmp_path):
 
 def _layouts():
     pkg = ROOT / "carterkit"
-    return [str(p) for p in sorted(pkg.glob("scaffold_templates/kits/*/layout.json"))
-            + sorted(pkg.glob("tutorials/*.layout.json"))]
+    return [str(p) for p in sorted(pkg.glob("scaffold_templates/kits/*/layout.json"))]
 
 
 def test_core_answers_match_between_engines(tmp_path):
@@ -52,7 +51,7 @@ def test_core_answers_match_between_engines(tmp_path):
     vocab = tmp_path / "vocabulary.json"
     vocab.write_text(json.dumps(_resources.compile_vocabulary(), separators=(",", ":")))
     layouts = _layouts()
-    assert len(layouts) >= 8
+    assert len(layouts) >= 7
     desktop = subprocess.run([sys.executable, str(PROBE), str(ROOT), str(vocab), *layouts],
                              capture_output=True, text=True, timeout=120)
     assert desktop.returncode == 0, desktop.stderr[-2000:]

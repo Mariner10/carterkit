@@ -1,6 +1,6 @@
 """Command-line interface: ``carterkit <command>`` (also ``python -m carterkit``).
 
-Commands: catalog · doc · demo · examples · validate · gen · explore · repl · new · share · studio · local · relay · pager · version.
+`carterkit` alone prints the short command list (SHORT_HELP below).
 """
 from __future__ import annotations
 
@@ -131,39 +131,6 @@ def _cmd_validate(args) -> int:
     return 1 if any(f["severity"] == "error" for f in findings) else 0
 
 
-def _cmd_tutorial(args) -> int:
-    from . import tutorials
-    try:
-        if args.start:
-            tid, dest = args.start
-            written = tutorials.start(tid, dest)
-            print(f"Started {tid} in {dest}/ ({', '.join(written[:3])}, ...)")
-            print(f"Follow the steps: carterkit tutorial steps {tid}")
-            print(f"Check your work: carterkit tutorial --check {tid} --step N --dir {dest}")
-            return 0
-        if args.check:
-            if args.step is None:
-                print("--check needs --step N (the step you just finished)", file=sys.stderr)
-                return 2
-            text, ok = tutorials.check_text(args.check, args.step, args.dir)
-            print(text)
-            return 0 if ok else 1
-        words = args.words or ["list"]
-        if words[0] == "list" and len(words) == 1:
-            print("\n".join(tutorials.list_lines()))
-            return 0
-        tid = words[1] if words[0] == "steps" and len(words) == 2 else (words[0] if len(words) == 1 else None)
-        if tid is None:
-            print("usage: carterkit tutorial [list | steps ID | ID] | --start ID DIR | --check ID --step N",
-                  file=sys.stderr)
-            return 2
-        print(tutorials.steps_text(tid))
-        return 0
-    except (tutorials.TutorialError, FileExistsError, ValueError) as e:
-        print(f"carterkit tutorial: {e}", file=sys.stderr)
-        return 1
-
-
 def _cmd_gen(args) -> int:
     import os
     import carterkit
@@ -188,41 +155,6 @@ def _cmd_gen(args) -> int:
     print(f"wrote {args.output}: {len(spec['commands'])} handler(s), "
           f"{len(spec['pages'])} paged list(s), {len(spec['pushes'])} pushed control(s). "
           f"Run: python {args.output}")
-    return 0
-
-
-def _cmd_explore(args) -> int:
-    import asyncio
-    import webbrowser
-    from .explore import build_explorer
-
-    overrides = {k: v for k, v in (("channel", args.channel), ("token", args.token))
-                 if v is not None}
-    explorer = build_explorer(args.source, device=args.device, port=args.port,
-                              host="0.0.0.0" if args.lan else "127.0.0.1", **overrides)
-
-    def ready(ex):
-        url = f"http://127.0.0.1:{ex.port}"
-        print(f"Layout Link → {url}")
-        conn = ex.hub.connection
-        if conn.kind in ("local", "selfhosted"):
-            print(f"pair the phone (CAR-TER → Settings → Studio Session → scan):")
-            payload = ex.hub.qr_json()
-            from .qr import encode as qr_encode
-            print(qr_encode(payload, ecc="M").ascii())
-            print(f"  {payload}")
-            if conn.is_loopback_relay():
-                print("  (relay bound to 127.0.0.1 — a phone on the LAN cannot reach it; "
-                      "pass --lan)", file=sys.stderr)
-        if ex.pull is not None and ex.hub.layout is None:
-            print("waiting for the phone to join — the layout appears the moment it does")
-        if not args.no_open:
-            webbrowser.open(url)
-
-    try:
-        asyncio.run(explorer.run(ready=ready))
-    except KeyboardInterrupt:
-        print("\nbye")
     return 0
 
 
@@ -479,24 +411,6 @@ def _cmd_inspect(args) -> int:
     return 0
 
 
-def _cmd_share(args) -> int:
-    from . import share
-    return share.share(args.file, https_url=args.https_url)
-
-
-def studio_guide_text() -> str:
-    """The vendored Studio guide (CAR-TER docs/STUDIO.md)."""
-    from pathlib import Path
-    return (Path(__file__).with_name("docs") / "STUDIO.md").read_text(encoding="utf-8")
-
-
-def _cmd_studio(args) -> int:
-    if args.what == "guide":
-        sys.stdout.write(studio_guide_text())
-        return 0
-    return 2
-
-
 def _hub_for(args, layout=None):
     """A Hub on the paired phone's channel: --connection, else secrets/hub.json."""
     import os
@@ -616,18 +530,17 @@ Look things up
   carterkit doc TYPE      one control's documentation; `examples TYPE` for its examples
 
 More, by what you came to do
-  on the phone      start  repl  demo  push  share  add-hub  local  relay
-  layout files      validate  codegen  explore  drive
+  on the phone      start  repl  demo  push  add-hub  local  relay
+  layout files      validate  codegen  drive
   .carter files     inspect  unpack
-  learning          tutorial  studio
   other             pager
 
 `carterkit COMMAND -h` explains one command; `carterkit --version` prints the version. `carterkit help all` lists them all.
 """
 
 #: The commands SHORT_HELP names; a test keeps it equal to the parser's list.
-SHORT_HELP_COMMANDS = ("new run check build catalog doc examples start repl demo push share add-hub "
-                       "local relay validate codegen explore drive inspect unpack tutorial studio "
+SHORT_HELP_COMMANDS = ("new run check build catalog doc examples start repl demo push add-hub "
+                       "local relay validate codegen drive inspect unpack "
                        "pager").split()
 
 
@@ -693,26 +606,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--stub", action="store_true",
                    help="the older Hub(...) service stub instead of a live-file hub script")
     c.set_defaults(fn=_cmd_gen)
-
-    c = sub.add_parser(
-        "explore",
-        help="serve a live, typed endpoint explorer for a layout (Layout Link)")
-    c.add_argument("source", nargs="?",
-                   help="a layout JSON to explore offline, a pairing/device JSON, "
-                        "or a ws:// relay URL; omit for the zero-config local relay")
-    c.add_argument("--device", nargs="?", const="current", default=None,
-                   metavar="FILE_OR_NAME",
-                   help="pull a layout off the paired phone: a saved layout's "
-                        "file/name, or (bare) whatever is live right now")
-    c.add_argument("--channel", help="mesh channel to join")
-    c.add_argument("--token", help="relay auth token / shared key (visible in `ps`; "
-                   "prefer a pairing/device JSON file)")
-    c.add_argument("--port", type=int, default=8770, help="explorer web port")
-    c.add_argument("--no-open", action="store_true",
-                   help="don't auto-open the browser")
-    c.add_argument("--lan", action="store_true",
-                   help="bind the embedded relay on 0.0.0.0 so a phone on the LAN can pair")
-    c.set_defaults(fn=_cmd_explore)
 
     c = sub.add_parser("local", help="read or seed the paired phone's local store "
                                      "(studio socket; the owner approves on the phone)")
@@ -847,27 +740,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("file", help="the .carter file")
     c.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     c.set_defaults(fn=_cmd_inspect)
-
-    c = sub.add_parser("tutorial", help="step-by-step tutorials with checks (list, steps ID, "
-                       "--start ID DIR, --check ID --step N)")
-    c.add_argument("words", nargs="*", metavar="list|steps ID|ID",
-                   help="`list` (default), `steps ID`, or just an ID, to read a tutorial")
-    c.add_argument("--start", nargs=2, metavar=("ID", "DIR"),
-                   help="scaffold the tutorial's starter kit as it stands before step 1")
-    c.add_argument("--check", metavar="ID", help="run steps 1 to --step N's checks against the fake hub")
-    c.add_argument("--step", type=int, metavar="N", help="with --check: the last step to check")
-    c.add_argument("--dir", default=".", help="with --check: the project folder (default .)")
-    c.set_defaults(fn=_cmd_tutorial)
-
-    c = sub.add_parser("share", help="serve a layout for 10 minutes and show a QR to import it")
-    c.add_argument("file", help="layout JSON file")
-    c.add_argument("--https-url", help="use this hosted URL instead of serving locally")
-    c.set_defaults(fn=_cmd_share)
-
-    c = sub.add_parser("studio", help="Studio agent guide: `carterkit studio guide` prints "
-                       "the verbs, push vs save and failure table")
-    c.add_argument("what", choices=["guide"])
-    c.set_defaults(fn=_cmd_studio)
 
     c = sub.add_parser("push", help="push any layout JSON to the paired phone's Studio Session")
     c.add_argument("file", help="layout JSON file")
