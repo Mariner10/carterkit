@@ -11,26 +11,26 @@ friendlyName: Choice
 oneLiner: Pick one of a few options
 aliases: [tabs, tab bar, choice, options, radio, switcher]
 addRank: 6
-starterPreset: {"options": ["One","Two","Three"]}
+starterPreset: {"options": ["Low","Medium","High"]}
 io:
   - emits: value
     when: pick
     title: When you pick a choice
     type: string
     says: the stored value of the choice you tapped (not its friendly label)
-    example: "One"
+    example: "Low"
     also: Tapping the choice that is already selected sends nothing
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: string
     from: [hub, mqtt, http, store, default]
     says: the stored value of the choice to select
     reacts: that segment lights up without sending anything; a value that matches no choice stays shown until you pick one
-    example: "One"
-    since: next
-  - sample: One
-    next: Two
+    example: "Low"
+    since: "2.0.1"
+  - sample: Low
+    next: Medium
 fields:
   - name: animation
     tab: style
@@ -97,16 +97,28 @@ fields:
   - name: haptic
     tab: action
     type: enum
-    values: [light, medium, heavy, { value: rigid, since: next }, { value: soft, since: next }, success, warning, error, selection]
+    values: [light, medium, heavy, { value: rigid, since: "2.0.1" }, { value: soft, since: "2.0.1" }, success, warning, error, selection, { value: none, since: "2.0.1" }]
     default: selection
     description: Default haptic on change
     summary: The tap feel when you change choice
     does: Plays this haptic on the phone each time a different segment is selected.
-    valueHelp: {"rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "light": "a small soft tap", "medium": "a medium tap", "heavy": "a strong thump", "success": "a confirming double pulse", "warning": "an alert pulse", "error": "a sharp failure buzz", "selection": "a tiny tick like scrolling a picker"}
-    valueTitles: {"rigid": "Rigid", "soft": "Soft", "light": "Light", "medium": "Medium", "heavy": "Heavy", "success": "Success", "warning": "Warning", "error": "Error", "selection": "Selection"}
-    valueSymbols: {"rigid": "square.fill", "soft": "cloud.fill", "light": "circle", "medium": "circle.fill", "heavy": "circle.inset.filled", "success": "checkmark.circle", "warning": "exclamationmark.triangle", "error": "xmark.octagon", "selection": "hand.tap"}
+    valueHelp: {"rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "light": "a small soft tap", "medium": "a medium tap", "heavy": "a strong thump", "success": "a confirming double pulse", "warning": "an alert pulse", "error": "a sharp failure buzz", "selection": "a tiny tick like scrolling a picker", "none": "no vibration"}
+    valueTitles: {"rigid": "Rigid", "soft": "Soft", "light": "Light", "medium": "Medium", "heavy": "Heavy", "success": "Success", "warning": "Warning", "error": "Error", "selection": "Selection", "none": "None"}
+    valueSymbols: {"rigid": "square.fill", "soft": "cloud.fill", "light": "circle", "medium": "circle.fill", "heavy": "circle.inset.filled", "success": "checkmark.circle", "warning": "exclamationmark.triangle", "error": "xmark.octagon", "selection": "hand.tap", "none": "nosign"}
   - use: confirm
     does: After each change a pill naming it with an Undo button shows for 3 seconds.
+  - name: label
+    edit: inline
+    depth: surface
+    since: "2.0.1"
+    title: Title
+    type: string
+    description: Header label
+    summary: The name shown above the choices
+    does: Writes this text in the title line above the choices.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so only the choices show.
 themeFields:
   - use: cornerRadius
     summary: How round the outer bar is
@@ -182,31 +194,31 @@ colorSlots:
   - slot: fill
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The highlight color on pills and stars
     does: Tints the chosen pill and the filled stars; until set it follows the primary role.
   - slot: track
     default: "#48484A"
     alias: theme.trackColor
-    since: next
+    since: "2.0.1"
     summary: The color behind the segments
     does: Fills the bar behind the segments; until set it keeps the segmented theme's track color, light or dark.
   - slot: selected
     default: "#636366"
     alias: theme.selectedColor
-    since: next
+    since: "2.0.1"
     summary: The color of the chosen segment
     does: Fills the chosen segment; until set it keeps the segmented theme's pill color, light or dark.
   - slot: text
     default: "#FFFFFF99"
     alias: theme.textColor
-    since: next
+    since: "2.0.1"
     summary: The words of choices not picked
     does: Colors the labels of segments that are not chosen; until set it keeps the segmented theme's text color.
   - slot: selectedText
     default: "#FFFFFF"
     alias: theme.selectedTextColor
-    since: next
+    since: "2.0.1"
     summary: The words of the picked choice
     does: Colors the chosen segment's label; until set it takes black or white, whichever reads on the chosen segment.
 ---

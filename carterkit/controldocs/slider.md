@@ -21,7 +21,7 @@ io:
     example: 42
     whenBy: {"continuous": {"false": "release"}}
     also: With Send while dragging off, it sends once, when you let go
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: number
@@ -29,7 +29,7 @@ io:
     says: a number to move the handle to
     reacts: the handle glides to it; your next slide replaces it
     example: 42
-    since: next
+    since: "2.0.1"
   - sample: 40
     next: 70
 fields:
@@ -141,10 +141,10 @@ fields:
     title: Number format
     simple: hide
     tab: data
-    type: enum
+    type: string
     values: [decimal, time, percent, none]
     default: decimal
-    description: Value display format
+    description: "Value display format: one of the values below, or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each"
     summary: How the number is written
     does: "Changes how the readout is written, such as 72, 3:45 or 80%, or hides it."
     valueHelp: {"decimal": "a plain number like 72 or 3.5", "time": "minutes and seconds like 3:45, from a total in seconds", "percent": "a whole percentage like 80%", "none": "no number shown"}
@@ -238,7 +238,7 @@ fields:
     valueHelp: {"horizontal": "lies flat; drag left and right", "vertical": "stands upright; drag up and down, top is the highest value"}
     valueTitles: {"horizontal": "Flat", "vertical": "Upright"}
     valueSymbols: {"horizontal": "slider.horizontal.3", "vertical": "slider.vertical.3"}
-    since: next
+    since: "2.0.1"
   - name: track
     edit: part
     depth: hold
@@ -254,7 +254,7 @@ fields:
     valueHelp: {"shown": "the track and its fill are drawn", "hidden": "only the handle is drawn"}
     valueTitles: {"shown": "Shown", "hidden": "Hidden"}
     valueSymbols: {"shown": "slider.vertical.3", "hidden": "circle"}
-    since: next
+    since: "2.0.1"
   - name: valueLabel
     edit: look
     depth: hold
@@ -270,7 +270,7 @@ fields:
     valueHelp: {"above": "the number sits over the slider", "below": "the number sits under the slider", "none": "no number is shown"}
     valueTitles: {"above": "Above", "below": "Below", "none": "None"}
     valueSymbols: {"above": "arrow.up.to.line", "below": "arrow.down.to.line", "none": "eye.slash"}
-    since: next
+    since: "2.0.1"
   - use: confirm
     does: "Shows a pill naming the change with an Undo button for 3 seconds after you set a value."
 themeFields:
@@ -378,19 +378,19 @@ colorSlots:
   - slot: fill
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the filled part
     does: Fills the done part of the bar, the radial arc and the mini scrubber; until the layout picks a color it follows the primary role.
   - slot: track
     default: "#48484A"
     alias: theme.trackColor
-    since: next
+    since: "2.0.1"
     summary: The color of the empty part
     does: Paints the empty part of the bar; until set it keeps the slider theme's track color, the theme track color on the radial dial and a faint ink on the mini scrubber.
   - slot: thumb
     default: "#FFFFFF"
     alias: theme.thumbColor
-    since: next
+    since: "2.0.1"
     summary: The color of the grab handle
     does: Fills the grab handle on every style; until set it keeps the slider theme's handle color, white.
 ---
@@ -475,7 +475,7 @@ Shows the default look with an action: dragging sets a room's brightness from 0 
   "type": "slider",
   "id": "lr-brightness",
   "position": [1, 0],
-  "span": [1, 3],
+  "span": [2, 3],
   "min": 0,
   "max": 100,
   "step": 1,
@@ -557,7 +557,7 @@ Shows a thin upright slider for a strip of EQ bands: one column wide, four rows 
 
 ```json
 {
-  "type": "slider", "id": "eq-60hz", "position": [0, 0], "span": [1, 4],
+  "type": "slider", "id": "eq-60hz", "position": [0, 0], "span": [4, 1],
   "label": "60", "min": -12, "max": 12, "step": 1, "defaultValue": 0,
   "orientation": "vertical", "style": "scrubber", "valueLabel": "below",
   "track": "shown", "hideBackground": true
@@ -588,6 +588,6 @@ Shows `theme` overrides: a tall track, a large square-ish handle with no shadow,
 
 ## Related
 - [[shared-properties]] — Base fields
-- [[style-properties#Slider Fields]] — Full field reference
+- [[#Relevant Fields]] — Full field reference
 - [[actions]] — `{{value}}` substitution
 - [[sync]] — Value sync from network

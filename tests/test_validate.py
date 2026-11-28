@@ -685,7 +685,9 @@ def test_capability_since_reads_the_vendored_manifest():
     from carterkit.validate import capability_since, capabilities_manifest
     assert capabilities_manifest()["capabilities"]
     assert capability_since("control.gauge") == "2.0"
-    assert capability_since("accordion.colors.chevron") is None   # `next`: unreleased
+    assert capability_since("accordion.colors.chevron") == "2.0.1"
+    unreleased = [k for k, v in capabilities_manifest()["capabilities"].items() if v["since"] == "next"]
+    assert all(capability_since(k) is None for k in unreleased)   # `next`: no version yet
     assert capability_since("no.such.id") is None
 
 
@@ -733,3 +735,8 @@ def test_a_model3d_may_carry_a_small_model_inline():
     assert kinds("data:model/obj;base64," + "A" * 100000) == []
     assert kinds("data:model/obj;base64," + "A" * (v.MAX_DATA_IMAGE + 1)) == ["inline_blob"]
     assert kinds("not a file " * 500) == ["long_string"]
+
+
+def test_a_number_fits_a_control_that_takes_a_scalar():
+    """A control whose doc says it receives `scalar` (a word or a number) takes a number."""
+    assert "scalar" in validate._FITS["number"]

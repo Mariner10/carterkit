@@ -10,7 +10,7 @@ pickerCategory: Inputs
 friendlyName: Sort board
 oneLiner: Drag cards between columns
 aliases: [kanban, drag, reorder, sort, buckets, ranking]
-starterPreset: {"label": "Board", "sortboardConfig": {"items": [{"id": "item-1", "label": "Item 1"}, {"id": "item-2", "label": "Item 2"}, {"id": "item-3", "label": "Item 3"}], "zones": [{"id": "column-1", "label": "Column 1"}, {"id": "column-2", "label": "Column 2"}]}}
+starterPreset: {"label": "Board", "sortboardConfig": {"items": [{"id": "item-1", "label": "Paint fence"}, {"id": "item-2", "label": "Mow lawn"}, {"id": "item-3", "label": "Clean gutters"}], "zones": [{"id": "column-1", "label": "To do"}, {"id": "column-2", "label": "Done"}]}}
 io:
   - emits: pickup
     when: lift
@@ -22,7 +22,7 @@ io:
     tokens: {"item": "the card's id", "from": "the column it left"}
     hub: {"item": "item-1", "from": "palette"}
     also: The options area has the column id palette
-    since: next
+    since: "2.0.1"
   - emits: place
     when: drop
     title: When you drop a card
@@ -32,7 +32,7 @@ io:
     example: "item-1"
     tokens: {"item": "the card's id", "from": "the column it left", "to": "the column it landed in", "index": "its place in that column, counting from 0"}
     hub: {"item": "item-1", "from": "palette", "to": "column-1", "index": 0}
-    since: next
+    since: "2.0.1"
   - emits: layout
     when: settle
     title: When the board settles
@@ -41,7 +41,7 @@ io:
     says: every column's cards in order, plus the move that just happened
     example: {"zones": {"palette": [], "column-1": ["item-1"]}, "changed": {"item": "item-1", "from": "palette", "to": "column-1", "index": 0}}
     also: Keys you add to this action's payload are sent along with the arrangement
-    since: next
+    since: "2.0.1"
   - receives: arrangement
     role: follow
     type: json
@@ -50,8 +50,8 @@ io:
     says: which cards sit in which column
     reacts: cards move to the columns it names; ids the board does not know are dropped and cards it leaves out go back to the options area
     example: {"zones": {"column-1": ["item-2"]}}
-    since: next
-  - sample: {"items": [{"id": "item-1", "label": "Item 1"}, {"id": "item-2", "label": "Item 2"}, {"id": "item-3", "label": "Item 3"}], "zones": [{"id": "column-1", "label": "Column 1"}, {"id": "column-2", "label": "Column 2"}]}
+    since: "2.0.1"
+  - sample: {"items": [{"id": "item-1", "label": "Paint fence"}, {"id": "item-2", "label": "Mow lawn"}, {"id": "item-3", "label": "Clean gutters"}], "zones": [{"id": "column-1", "label": "To do"}, {"id": "column-2", "label": "Done"}]}
     into: sortboardConfig
   - sample: {"zones": {"column-1": ["item-1", "item-2"], "column-2": ["item-3"]}}
     for: arrangement
@@ -165,17 +165,17 @@ fields:
 colorSlots:
   - slot: card
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of the cards
     does: Fills and outlines each card that has no tint of its own; until the layout picks a color it follows the primary role.
   - slot: zone
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of the columns
     does: Washes and outlines each column that has no tint of its own, and the option area; until set it follows the primary role.
   - slot: text
     default: neutral
-    since: next
+    since: "2.0.1"
     summary: The color of the card words
     does: Colors the card labels and the column titles; until set it follows the neutral role, the text color.
 ---

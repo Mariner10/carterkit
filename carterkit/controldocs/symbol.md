@@ -18,18 +18,21 @@ io:
     title: When you tap the symbol
     type: string
     says: the name of the symbol being shown
-    example: "Sample A"
-    since: next
+    example: "leaf.fill"
+    since: "2.0.1"
   - receives: value
     role: show
-    type: string
+    type: scalar
     from: [hub, mqtt, http, store, default]
     says: a symbol name to show, a state word to match, or a number that fills the symbol
     reacts: the symbol swaps, tints or fills to match it, and plays its effect when active
-    example: "Sample A"
-    since: next
+    example: "leaf.fill"
+    since: "2.0.1"
   - sample: "true"
     next: "false"
+  - sample: 60
+    next: 90
+    in: Signal strength — a number fills the bars
 fields:
   - name: systemName
     chip: Symbol
@@ -329,13 +332,13 @@ colorSlots:
   - slot: glyph
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the symbol
     does: Colors the symbol when no color map or layer palette applies; until set it follows the neutral role, the text color.
   - slot: particles
     default: neutral
     alias: symbolConfig.particleColor
-    since: next
+    since: "2.0.1"
     summary: The color of the rain, snow or sparkles
     does: Colors the particle effect; until set it follows the second layer color, the multicolor weather colors or the symbol's color.
 ---
@@ -607,7 +610,7 @@ the synced state — it runs while the workout is on.
   "systemName": "wifi",
   "label": "Wi-Fi",
   "tint": "#30D158",
-  "defaultValue": 72,
+  "defaultValue": 50,
   "symbolConfig": { "renderingMode": "hierarchical", "variableMin": 0, "variableMax": 100 },
   "sync": [{ "method": "meshsocket", "type": "listen", "event": "broadcast", "filter": { "msg_type": "net" }, "valuePath": "rssi_pct" }]
 }

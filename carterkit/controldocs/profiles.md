@@ -4,23 +4,23 @@ title: Editor profiles
 profiles:
   - name: all
     title: Everything
-    since: next
+    since: "2.0.1"
     categories: [card, text, colour, look, motion, feedback, confirm, data, layout, content, behaviour]
     json: true
   - name: simple
     title: Simple
-    since: next
+    since: "2.0.1"
     extends: all
     json: false
   - name: first-look
     title: First look
-    since: next
+    since: "2.0.1"
     categories: [text, colour, card]
     petals: 2
     rows: false
   - name: binding-only
     title: Wiring
-    since: next
+    since: "2.0.1"
     categories: [data]
     chips: []
     binding: [emits, receives]

@@ -4,7 +4,7 @@ label: Hub Surfaces
 icon: dot.radiowaves.left.and.right
 category: system
 depth: complete
-since: next
+since: "2.0.1"
 fields:
   - name: progress
     type: bool

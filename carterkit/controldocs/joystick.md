@@ -19,7 +19,7 @@ io:
     says: the stick position as x and y, each from -1 to 1 (up is positive y)
     example: {"x": 0.5, "y": -0.25}
     also: Sends at the send rate while the stick is outside the deadzone; on release it sends one last position, which is x 0 and y 0 unless the stick is sticky
-    since: next
+    since: "2.0.1"
   - receives: none
 fields:
   - name: label
@@ -79,14 +79,14 @@ fields:
     under: deadzone
     title: Send rate
     tab: action
-    min: 0.1
+    min: 0.02
     max: 10
-    step: 0.1
+    step: 0.01
     type: number
     default: 0.1
     description: Throttle interval in seconds for action firing
     summary: How often it sends
-    does: Sets the minimum seconds between sends while you hold the stick outside the dead zone (0.1-10, default 0.1).
+    does: Sets the minimum seconds between sends while you hold the stick outside the dead zone (0.02-10, default 0.1).
   - name: hideLabel
     edit: part
     depth: hold
@@ -97,7 +97,7 @@ fields:
     summary: Hide the name and readout
     does: When on, hides the label and the x/y readout under the stick.
   - name: hideBackground
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: No background card
@@ -149,7 +149,7 @@ colorSlots:
   - slot: fill
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the stick
     does: Colors the ring, the well and the stick; until set it follows the primary role.
 ---

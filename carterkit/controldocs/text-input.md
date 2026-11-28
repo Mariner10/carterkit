@@ -18,19 +18,19 @@ io:
     title: When you press Return or Send
     type: string
     says: the text in the field
-    example: "Sample A"
+    example: "Water the ferns"
     also: With clear on submit the field empties right after sending
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: string
     from: [hub, mqtt, http, store, default]
     says: the text to put in the field
     reacts: the field shows that text without sending it; your next Return or Send replaces it
-    example: "Sample A"
-    since: next
-  - sample: Sample A
-    next: Sample B
+    example: "Water the ferns"
+    since: "2.0.1"
+  - sample: Water the ferns
+    next: Feed the cat
 fields:
   - name: placeholder
     edit: inline
@@ -80,7 +80,7 @@ fields:
     summary: Make this a search box that filters lists as you type
     does: "Draws a magnifier and a clear button, sends the text while you type, and lets Table and Cards lists follow it."
     valueHelp: {"search": "a live search box that other lists can follow"}
-    since: next
+    since: "2.0.1"
   - name: cancel
     depth: hold
     under: role
@@ -90,7 +90,7 @@ fields:
     description: "With role: search, adds a Cancel button that clears the box and closes the keyboard."
     summary: Add a Cancel button to a search box
     does: "Shows Cancel beside the box while it is in use; tapping it empties the box and puts the keyboard away."
-    since: next
+    since: "2.0.1"
   - name: sendButton
     edit: switch
     title: Send button
@@ -218,7 +218,7 @@ colorSlots:
   - slot: text
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the typing
     does: Colors the typed text, the caret and the icons; until set it follows the neutral role, the text color.
 ---

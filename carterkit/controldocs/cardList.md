@@ -10,7 +10,7 @@ friendlyName: Cards
 oneLiner: A stack of cards
 aliases: [cards, feed, tiles, items, results, stack]
 starterPreset: {}
-card: {"draws": "each", "padding": "10", "says": "There is no outer card: the search box and every row are cards, and the Background chip shapes each of them.", "since": "next"}
+card: {"draws": "each", "padding": "10", "says": "There is no outer card: the search box and every row are cards, and the Background chip shapes each of them.", "since": "2.0.1"}
 depth: complete
 io:
   - emits: row
@@ -20,7 +20,7 @@ io:
     says: the tapped card's id
     example: "item-1"
     also: It goes through the list's action; a card's own onTap goes first, and a list with no action opens the card's page instead (a Help guide, a demo doc page)
-    since: next
+    since: "2.0.1"
   - receives: nodes
     role: show
     type: json
@@ -28,8 +28,8 @@ io:
     from: [hub, mqtt, http, store]
     says: "nodes: an id with an optional name, category and icon each (links between nodes are ignored)"
     reacts: the cards are rebuilt under their category headers; the search box keeps filtering them
-    example: {"nodes": [{"id": "item-1", "label": "Item 1", "group": "Row 1"}], "edges": []}
-    since: next
+    example: {"nodes": [{"id": "item-1", "label": "Water ferns", "group": "Today"}], "edges": []}
+    since: "2.0.1"
   - receives: rows
     role: show
     type: json
@@ -37,16 +37,16 @@ io:
     from: [hub, mqtt, http, store]
     says: "rows: card rows for itemTemplate, a store's rows, or hub pages (paging)"
     reacts: one card per row, grouped by categoryField
-    example: [{"id": "item-1", "title": "Item 1"}]
-    since: next
-  - sample: {"nodes": [{"id": "item-1", "label": "Item 1", "group": "Row 1"}, {"id": "item-2", "label": "Item 2", "group": "Row 1"}, {"id": "item-3", "label": "Item 3", "group": "Row 2"}], "edges": []}
-    next: {"nodes": [{"id": "item-1", "label": "Item 1", "group": "Row 1"}, {"id": "item-2", "label": "Item 2", "group": "Row 2"}, {"id": "item-3", "label": "Item 3", "group": "Row 2"}, {"id": "item-4", "label": "Item 4", "group": "Row 2"}], "edges": []}
+    example: [{"id": "item-1", "title": "Water ferns"}]
+    since: "2.0.1"
+  - sample: {"nodes": [{"id": "item-1", "label": "Water ferns", "group": "Today"}, {"id": "item-2", "label": "Feed fish", "group": "Today"}, {"id": "item-3", "label": "Take out bins", "group": "This week"}], "edges": []}
+    next: {"nodes": [{"id": "item-1", "label": "Water ferns", "group": "Today"}, {"id": "item-2", "label": "Feed fish", "group": "This week"}, {"id": "item-3", "label": "Take out bins", "group": "This week"}, {"id": "item-4", "label": "Sweep porch", "group": "This week"}], "edges": []}
 fields:
   - name: itemTemplate
     chip: Cards
     edit: template
     depth: surface
-    since: next
+    since: "2.0.1"
     title: Card template
     type: object
     description: "A group definition ({grid, children}) drawn once per card; {{item.<field>}} in its children is replaced from that row. With grid.scale auto a card whose group is 1x5 holding a 3x15 inner grid draws its children at 1/3. Absent: the docs-browser card."
@@ -55,7 +55,7 @@ fields:
   - name: cardColumns
     edit: scrub
     depth: hold
-    since: next
+    since: "2.0.1"
     title: Columns
     type: number
     min: 1
@@ -68,28 +68,29 @@ fields:
     edit: look
     depth: hold
     under: itemTemplate
-    since: next
+    since: "2.0.1"
     title: Card look
-    type: string
+    type: enum
     values: [tile, glass, hero]
     valueTitles: {"tile": "Tile", "glass": "Glass", "hero": "Hero"}
     valueSymbols: {"tile": "square", "glass": "square.fill.on.square.fill", "hero": "photo.on.rectangle"}
+    valueHelp: {"tile": "a solid tinted card, a small symbol top left and the name bottom left", "glass": "a translucent card with a light rim, the symbol centred and the name under it", "hero": "a tall card, a large symbol on a gradient and the name over a scrim"}
     default: tile
-    description: "The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols; the template controls and bindings stay."
+    description: "The card look: tile (solid tinted card, small symbol top-left, name bottom-left), glass (translucent card with a light rim, symbol centred, name under it) or hero (tall card, large symbol on a gradient, name over a scrim). Cards drawn from an itemTemplate take the look too: the card chrome (fill, material, rim, shadow, corners) and the colour of the template images' symbols (an image that names its own colour, its tint, keeps it); the template controls and bindings stay."
     summary: The look of each card
     does: Switches every card between the tile, glass and hero looks.
   - name: categoryField
     depth: hold
-    since: next
+    since: "2.0.1"
     title: Group by
     type: string
-    description: "The row field cards are grouped under, with a header per value (docs browser: group)."
+    description: "The row field cards are grouped under, with a header per value (docs browser: group). A header keeps the value's words, raising only a lowercase first letter (due today reads Due today)."
     summary: The field that makes category headers
     does: Puts a header above each run of cards that share this field.
   - name: itemSpacing
     edit: scrub
     depth: hold
-    since: next
+    since: "2.0.1"
     title: Card spacing
     type: number
     min: 0
@@ -102,7 +103,7 @@ fields:
   - name: search
     edit: pick-control
     depth: hold
-    since: next
+    since: "2.0.1"
     title: Search source
     type: string
     values: [builtin, none]
@@ -113,7 +114,7 @@ fields:
   - name: placeholder
     edit: inline
     depth: surface
-    since: next
+    since: "2.0.1"
     title: Search hint
     type: string
     default: Search
@@ -123,12 +124,12 @@ fields:
 colorSlots:
   - slot: icon
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of the card symbols
     does: Colors the symbol a card shows when it has no live example; until the layout picks a color it follows the primary role.
   - slot: text
     default: neutral
-    since: next
+    since: "2.0.1"
     summary: The color of the card names
     does: Colors each card's name and the faint tile behind its symbol; until set it follows the neutral role, the text color. Descriptions and category names keep the softer text color.
 ---

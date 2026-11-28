@@ -12,7 +12,7 @@ aliases: [switch, on off, checkbox, enable, flip, boolean]
 addRank: 2
 depth: complete
 starterPreset: {"label": "Switch"}
-card: {"draws": "card", "says": "In the button and icon styles the card lights with a wash of the colour while the switch is on.", "since": "next"}
+card: {"draws": "card", "says": "In the button and icon styles the card lights with a wash of the colour while the switch is on.", "since": "2.0.1"}
 io:
   - emits: value
     when: change
@@ -21,7 +21,7 @@ io:
     says: true when it is now on, false when it is now off
     example: true
     also: A tap flips it, and a drag across the track sends once when you let go past halfway
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: bool
@@ -29,7 +29,7 @@ io:
     says: on or off; text such as "on", "yes", "true" or "1" and any number except 0 count as on
     reacts: the switch slides to match without sending anything; your next flip replaces it
     example: true
-    since: next
+    since: "2.0.1"
   - sample: true
     next: false
 fields:
@@ -122,14 +122,14 @@ fields:
     title: Vibration on tap
     tab: action
     type: enum
-    values: [light, medium, heavy, rigid, success, warning, error, selection]
+    values: [light, medium, heavy, rigid, success, warning, error, selection, { value: soft, since: "2.0.1" }, { value: none, since: "2.0.1" }]
     default: rigid
     description: Default haptic on toggle
     summary: The buzz you feel on a tap
     does: Plays this haptic on the phone each time the control flips.
-    valueHelp: {"light": "a small soft tap", "medium": "a medium tap", "heavy": "a strong thud", "rigid": "a firm sharp click", "success": "the double tap of a success", "warning": "a two-pulse warning", "error": "a sharp triple buzz of an error", "selection": "the faint tick of picking an item"}
-    valueTitles: {"light": "Light", "medium": "Medium", "heavy": "Heavy", "rigid": "Rigid", "success": "Success", "warning": "Warning", "error": "Error", "selection": "Selection"}
-    valueSymbols: {"light": "circle", "medium": "circle.fill", "heavy": "circle.inset.filled", "rigid": "square.fill", "success": "checkmark.circle", "warning": "exclamationmark.triangle", "error": "xmark.octagon", "selection": "hand.tap"}
+    valueHelp: {"light": "a small soft tap", "medium": "a medium tap", "heavy": "a strong thud", "rigid": "a firm sharp click", "success": "the double tap of a success", "warning": "a two-pulse warning", "error": "a sharp triple buzz of an error", "selection": "the faint tick of picking an item", "soft": "a gentle cushioned tap", "none": "no vibration"}
+    valueTitles: {"light": "Light", "medium": "Medium", "heavy": "Heavy", "rigid": "Rigid", "success": "Success", "warning": "Warning", "error": "Error", "selection": "Selection", "soft": "Soft", "none": "None"}
+    valueSymbols: {"light": "circle", "medium": "circle.fill", "heavy": "circle.inset.filled", "rigid": "square.fill", "success": "checkmark.circle", "warning": "exclamationmark.triangle", "error": "xmark.octagon", "selection": "hand.tap", "soft": "cloud.fill", "none": "nosign"}
   - name: trackLength
     edit: scrub
     depth: hold
@@ -185,6 +185,9 @@ fields:
     summary: How round the sliding knob is
     does: Rounds the knob corners from 0 (square) to 13.5 pt (a circle).
   - use: confirm
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so only the switch shows.
 themeFields:
   - use: cornerRadius
     summary: How round the card corners are
@@ -251,7 +254,7 @@ themeFields:
     summary: How wide the switch is
     does: Sets the track width from 30 to 100 pt (default 51).
   - name: knobActiveColor
-    since: next
+    since: "2.0.1"
     edit: color
     depth: hold
     under: tint
@@ -299,31 +302,31 @@ colorSlots:
   - slot: lit
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color it lights up with
     does: Lights the switch, the icon and the card glow while on; until set it follows the track-on color.
   - slot: trackOn
     default: primary
     alias: theme.trackActiveColor
-    since: next
+    since: "2.0.1"
     summary: The switch color when on
     does: Fills the switch track while on when no on color is set; until set it follows the primary role, or the toggle theme's on color when the layout chose one.
   - slot: track
     default: "#48484A"
     alias: theme.trackColor
-    since: next
+    since: "2.0.1"
     summary: The switch color when off
     does: Fills the switch track while off; until set it keeps the toggle theme's track color, light or dark.
   - slot: knob
     default: "#FFFFFF"
     alias: theme.knobColor
-    since: next
+    since: "2.0.1"
     summary: The color of the sliding knob
     does: Fills the knob; until set it keeps the toggle theme's knob color, white.
   - slot: knobOn
     default: "#FFFFFF"
     alias: theme.knobActiveColor
-    since: next
+    since: "2.0.1"
     summary: The knob's color when on
     does: Blends the knob to this color as the switch turns on; until set the knob keeps one color.
 ---
@@ -441,19 +444,6 @@ Shows the confirm option and a chosen haptic, with no background card. Intended 
 }
 ```
 
-### Conditionally visible toggle
-Shows the visible rule: the control appears only while another control has a given value. Intended effect: the Oscillate switch is hidden until the fan power switch is on.
-```json
-{
-  "type": "toggle",
-  "id": "fan-oscillate",
-  "position": [1, 1],
-  "label": "Oscillate",
-  "defaultValue": false,
-  "visible": { "when": "fan-power", "operator": "eq", "value": true }
-}
-```
-
 ### Toggle with long-press detail
 Shows a long-press group opening a detail panel from the toggle. Intended effect: tap flips the heater, holding it opens a small panel of extra readouts.
 ```json
@@ -475,6 +465,25 @@ Shows a long-press group opening a detail panel from the toggle. Intended effect
 }
 ```
 
+## Shown only while another switch is on
+
+A `visible` rule names another control, so this lives beside the examples rather than among them (an example is one toggle). Intended effect: the Oscillate switch shows only while the Fan switch is on (it starts on here; switch it off and Oscillate goes).
+```json
+{
+  "type": "group",
+  "id": "fan",
+  "position": [1, 0],
+  "span": [2, 4],
+  "hideBackground": true,
+  "grid": { "columns": 2, "rows": 2 },
+  "children": [
+    { "type": "toggle", "id": "fan-power", "position": [0, 0], "span": [2, 1], "label": "Fan", "defaultValue": true },
+    { "type": "toggle", "id": "fan-oscillate", "position": [0, 1], "span": [2, 1], "label": "Oscillate", "defaultValue": false,
+      "visible": { "when": "fan-power", "operator": "eq", "value": true } }
+  ]
+}
+```
+
 ## Track geometry and interaction
 
 Switch styles support `trackLength` (31–400 pt at the default theme), `trackCurvature` (−180° to 180°), `trackRadius`, and `knobRadius`. Length is measured along the path. Positive curvature bows up; negative bows down. Tight curves are limited to keep the inner track edge from collapsing. Lengthen the track to allow a larger bend.
@@ -487,7 +496,7 @@ Knob size is always 27/31 of the themed track height. Radii clamp to half their 
 
 ## Related
 - [[shared-properties]] — Base fields
-- [[style-properties#Toggle Styles]] — Style details
+- [[#Styles]] — Style details
 - [[actions]] — `{{value}}` substitution
 - [[sync]] — Live state sync
 - [[conditional-visibility]] — The `visible` field

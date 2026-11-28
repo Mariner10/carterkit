@@ -22,7 +22,7 @@ io:
     says: a state word such as online, degraded or offline
     reacts: the light takes the color listed for that word in the status colors (or its own color when the word is not listed), and the badge shape spells the word out
     example: "online"
-    since: next
+    since: "2.0.1"
   - sample: online
     next: offline
 fields:
@@ -92,7 +92,7 @@ fields:
     step: 0.05
     type: number
     default: 0.3
-    description: Halo strength behind the light, 0 (none) to 1 (full). The badge style tints its pill by the same amount.
+    description: Halo strength behind the light, 0 (none) to 1 (full). The badge style tints its pill at half that strength.
     summary: A soft halo around the light
     does: Sets the halo strength from 0 (flat) to 1 (full); in the badge shape it sets how strongly the pill is tinted.
   - name: pulse
@@ -105,13 +105,16 @@ fields:
     default: false
     description: Pulse animation when active
     summary: Whether the light breathes
-    does: Makes the light fade in and out continuously while true; false keeps it steady.
+    does: Makes the light fade in and out continuously while true (with Reduce Motion it holds a steady full glow); false keeps it steady.
   - name: defaultValue
     title: Starting status
     type: string
     description: Initial state key
     summary: The status shown before any update arrives
     does: Picks which statusColors entry the light shows at first, until a synced value or a live update replaces it.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so only the light and its state show.
 themeFields:
   - use: cornerRadius
     summary: How round the card corners are
@@ -141,7 +144,7 @@ colorSlots:
   - slot: light
     default: statusOK
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the light
     does: Colors the dot, its glow and its icon when no status color matches the value; until set it keeps the theme's OK green.
 ---
@@ -163,7 +166,7 @@ Inherits all [[shared-properties]]. Key fields:
 | `statusColors` | object | — | Map state strings to hex colors |
 | `size` | string | `"default"` | `"small"` (8pt), `"default"` (12pt), `"large"` (18pt) |
 | `style` | string | `"dot"` | `"dot"` (circle) or `"badge"` (pill with state text) |
-| `glow` | number | `0.3` | Halo strength behind the light, 0–1 (the badge style tints its pill by the same amount) |
+| `glow` | number | `0.3` | Halo strength behind the light, 0–1 (the badge style tints its pill at half that strength) |
 | `pulse` | bool | `false` | Pulse animation when active |
 | `defaultValue` | string | — | Initial state key |
 
@@ -209,7 +212,7 @@ Shows the pill shape: the light becomes a capsule that spells out the current st
 ```
 
 ### Pulsing look
-Shows the pulsing look: the dot breathes continuously to draw the eye to something that needs watching.
+Shows the pulsing look: the dot breathes continuously to draw the eye to something that needs watching. With Reduce Motion on, it holds a steady full glow instead.
 ```json
 {
   "type": "statusLight",
@@ -258,6 +261,8 @@ Shows a live binding: the server broadcasts `{"msg_type": "server_health", "stat
 
 ## Notes
 The status light has no tap, long-press or detail action; it only displays state. Every hinted editor field (Title, Color, Size, Shape, Glow, Pulse) changes something visible on screen.
+
+With Reduce Motion on (Settings > Accessibility > Motion), a pulsing light does not breathe: it holds its full glow, so it still stands out without moving.
 
 ## Related
 - [[shared-properties]] — Base fields

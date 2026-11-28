@@ -23,21 +23,13 @@ io:
     says: a number to point the dial at
     reacts: the arc and number glide to it; a value past either end sits at that end, and anything that is not a number shows the lowest value
     example: 40
-    since: next
+    since: "2.0.1"
   - sample: 40
     next: 75
 fields:
-  - name: animation
-    title: Motion
-    tab: style
-    type: enum
-    values: [smooth, snappy, bouncy, gentle, instant]
-    description: Motion profile for value changes
+  - use: animation
     summary: How the dial moves when the number changes
     does: The needle or arc eases to each new value; instant jumps with no travel.
-    valueHelp: {"smooth": "an even ease", "snappy": "a quick move that settles fast", "bouncy": "overshoots slightly then springs back", "gentle": "a slow and soft glide", "instant": "jumps straight to the new value with no travel"}
-    valueTitles: {"smooth": "Smooth", "snappy": "Snappy", "bouncy": "Bouncy", "gentle": "Gentle", "instant": "Instant"}
-    valueSymbols: {"smooth": "water.waves", "snappy": "bolt.fill", "bouncy": "arrow.up.and.down.circle", "gentle": "wind", "instant": "forward.end.fill"}
   - name: min
     chip: Range
     edit: range
@@ -241,7 +233,13 @@ fields:
     description: "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
     summary: The unit when the number is 1
     does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
-    since: next
+    since: "2.0.1"
+  - use: formatValue
+    since: "2.0.1"
+    does: Writes the dial's number in this format, for example decimal:1 or suffix:°C.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the dial takes the whole card.
 themeFields:
   - use: cornerRadius
   - use: controlPadding
@@ -265,12 +263,12 @@ colorSlots:
   - slot: arc
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the filled arc
     does: Paints the filled part of the arc when there are no color zones; until the layout picks a color it follows the primary role.
   - slot: track
     default: neutral@0.12
-    since: next
+    since: "2.0.1"
     summary: The color of the empty track
     does: Paints the unfilled track behind the arc, by default the neutral role at 12%.
 ---

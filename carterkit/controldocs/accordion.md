@@ -20,7 +20,7 @@ io:
     says: the position of the section you opened, counting from 0 (-1 when you collapse it)
     example: 1
     also: In multi mode sections open independently and the value is only the last one you toggled
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: number
@@ -28,10 +28,10 @@ io:
     says: the position of the section to open, counting from 0 (-1 closes all)
     reacts: that section opens (in single mode, stepping through the sections in between); multi mode keeps its own open set
     example: 1
-    since: next
+    since: "2.0.1"
   - sample: 0
     next: 1
-card: {"draws": "each", "says": "Each section is a card of its own: the Background chip's padding, corners, border and shadow shape every section, and a section's own Background off drops its card.", "since": "next"}
+card: {"draws": "each", "says": "Each section is a card of its own: the Background chip's padding, corners, border and shadow shape every section, and a section's own Background off drops its card.", "since": "2.0.1"}
 fields:
   - name: accordionMode
     effect: behavior
@@ -65,7 +65,7 @@ fields:
     does: Shows or hides the arrow at the end of each heading; hidden leaves just the heading text.
   - name: panels
     chip: Panels
-    type: object
+    type: object[]
     description: The panel groups this container pages through (group defs with children)
     summary: The headings and the content under each
     does: Each entry becomes one heading row that expands to show its own controls.
@@ -139,12 +139,12 @@ themeFields:
 colorSlots:
   - slot: title
     default: neutral
-    since: next
+    since: "2.0.1"
     summary: The color of the section headings
     does: Colors each section's heading; until the layout picks a color it follows the neutral role, the text color.
   - slot: chevron
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of the open and close arrows
     does: Colors the arrow beside each heading; until set it follows the primary role, the accent.
 ---

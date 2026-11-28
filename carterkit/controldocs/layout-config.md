@@ -142,13 +142,13 @@ fields:
     summary: Sensors to set up
     does: Lists the device sensors and permissions the layout asks the user to turn on.
   - name: background
-    since: next
+    since: "2.0.1"
     type: object[]
     description: "Background event registrations the layout asks for (see background); replaces sensorSetup, which still works and is read as the same thing"
     summary: Background work to allow
     does: Asks to run location, music and sensor work in the background, with where each reading goes; the user allows each one.
   - name: audio
-    since: next
+    since: "2.0.1"
     type: object
     description: "Hub audio: at most one per layout, only hub required (see audio); the hub streams its music to this phone and iOS shows it in Now Playing"
     summary: Music from your hub
@@ -159,7 +159,7 @@ fields:
     summary: Preview numbers
     does: Gives controls stand-in values that show until real data arrives; they are never sent.
   - name: hubSurfaces
-    since: next
+    since: "2.0.1"
     tab: advanced
     type: object
     edit: surfaces
@@ -190,7 +190,7 @@ fields:
     valueHelp: {"pair": "connects to a single other device", "room": "joins a shared room with many devices"}
   - name: customize
     group: connection
-    since: next
+    since: "2.0.1"
     tab: advanced
     type: object
     description: "What the phone may change in hub-served UI: none (default), look (colours, fonts, sizes, spacing, card style) or arrange (look, plus move, resize, hide). A string, or {\"mode\": \"arrange\", \"save\": true}; save opts in to sending edits back to the hub, and rev is the newest overlay revision the hub's own design already includes (see [[#Hub customization]], Write-back). The phone's edits are kept as an overlay and re-applied on every push; they never change sync, actions or wiring. The layout is the ceiling: an inner customize cannot widen it. See [[#Hub customization]]."
@@ -305,8 +305,8 @@ Controls visual styling — colors, fonts, spacing, and per-control type themes.
 | `surfaceTertiary` | string | — | Tertiary surface color |
 | `pageBackground` | string | — | Page background color |
 | `pageBackgroundGradient` | string[] | — | Page background gradient |
-| `headerBackground` | string | — | Header bar background color |
-| `headerBackgroundGradient` | string[] | — | Header bar gradient |
+| `headerBackground` | string | — | Header tint color, when the layout's `appearance.header` gives none |
+| `headerBackgroundGradient` | string[] | — | Header tint gradient, when the layout's `appearance.header` gives none (before `headerBackground`) |
 | `tabBarBackground` | string | — | Tab bar background color |
 | `tabBarTint` | string | — | Tab bar icon tint |
 | `cornerRadius` | number | `12` | Control corner radius |
@@ -412,6 +412,8 @@ keys tell the older app what to do.
 Feature names: `control.<type>` (e.g. `control.gauge`), `sync.<method>`
 (`meshsocket`, `mqtt`, `http`, `sensor`, `derive`), `action.<method>` (`meshsocket`, `mqtt`,
 `http`), and `layout.requires` / `layout.fallback` / `layout.derive`. An unknown name is unmet.
+The local store, the hub audio player and `open` can't be named yet: `sync.local`, `sync.player`,
+`action.player` and `action.open` count as unmet even on an app that has them, so leave them out of `features`.
 
 `requires` is a **soft gate**. When the app is older than `app`, or lacks a
 feature, the layout still loads: it renders everything it can and shows one
@@ -574,7 +576,7 @@ held whenever *either* path says so.
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `keepAwake` | bool | `false` | Hold the screen on while this layout is open, unless the user vetoed layout requests |
-| `liveness` | object | none | `{ "staleAfter": seconds }`: layout-wide staleness default for every sync binding; see [Liveness](#liveness) |
+| `liveness` | object | none | `{ "staleAfter": seconds }`: layout-wide staleness default for every sync binding; see [[#Liveness\|Liveness]] |
 | `batchPublishers` | bool | `false` | Publish sensors as one `sensor_batch` frame per tick of the fastest interval — see [[publishers]] |
 
 Battery note: a held screen drains fast off the charger. Reserve it for layouts
@@ -613,9 +615,10 @@ open dead. A sample is **display only**:
 
 - It shows on a control that has nothing of its own when the layout opens: no
   `defaultValue`, no value the app kept from the last visit. A control the
-  phone's own store feeds never shows one (its rows arrive at once).
+  phone's own store feeds shows one too: the store answers at once, and an
+  answer with no rows only means nothing has been recorded on this phone yet.
 - The control's first value of any kind replaces it: a hub frame, a poll, a
-  derive, or the person's own touch.
+  derive, the person's own touch, or the first row in the phone's own store.
 - It is never sent, saved or published: no action, form, hub request, widget,
   alert or derive sees it. A button tapped while it shows sends what it would
   with no sample, and a `visible` / `enabled` rule sees no value.
@@ -630,7 +633,7 @@ without a tap. One exception asks first: a sample holding a link (any string
 with `://`), since showing it could fetch or open that link.
 
 ```json
-"sampleValues": { "lamp": 40, "rows": [{ "id": "row-1", "name": "Item 1" }] }
+"sampleValues": { "lamp": 40, "rows": [{ "id": "row-1", "name": "Basil" }] }
 ```
 
 ## Glance surfaces
@@ -662,4 +665,4 @@ auto-derived glance. Full reference: [[glance]].
 
 ### Write-back
 
-A hub that wants to keep the phone's edits sets `connection.customize` to `{"mode": "arrange", "save": true}`. Only then, after the person saves in the editor, the phone sends one layout-socket message: `{"msg_type": "customize_save", "layout": "<layout id>", "rev": 3, "overlay": {"patches": {...}, "order": {...}}}`. `rev` is a per-layout counter that goes up on every save; the overlay holds only the allow-listed look and arrange keys. The hub stores it and answers `{"msg_type": "customize_ack", "layout": "<layout id>", "rev": 3}`. Until acked, the phone sends the same message again on every reconnect and layout load. After the ack the phone keeps its overlay until a push arrives whose `connection.customize.rev` is at least that `rev` (the hub's design now includes the edits), then drops it; a push with a lower `rev` is still patched by the overlay. Applying the overlay is idempotent by id, so a push that already carries the edits does not double them. With `save` off (the default) nothing is ever sent. (since: next)
+A hub that wants to keep the phone's edits sets `connection.customize` to `{"mode": "arrange", "save": true}`. Only then, after the person saves in the editor, the phone sends one layout-socket message: `{"msg_type": "customize_save", "layout": "<layout id>", "rev": 3, "overlay": {"patches": {...}, "order": {...}}}`. `rev` is a per-layout counter that goes up on every save; the overlay holds only the allow-listed look and arrange keys. The hub stores it and answers `{"msg_type": "customize_ack", "layout": "<layout id>", "rev": 3}`. Until acked, the phone sends the same message again on every reconnect and layout load. After the ack the phone keeps its overlay until a push arrives whose `connection.customize.rev` is at least that `rev` (the hub's design now includes the edits), then drops it; a push with a lower `rev` is still patched by the overlay. Applying the overlay is idempotent by id, so a push that already carries the edits does not double them. With `save` off (the default) nothing is ever sent. (since: 2.0.1)

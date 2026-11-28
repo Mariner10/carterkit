@@ -18,19 +18,19 @@ io:
     title: When you pick an option
     type: string
     says: the option you picked, as its stored value
-    example: "Item 1"
+    example: "Heat"
     also: Picking the option already chosen sends nothing
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: string
     from: [hub, mqtt, http, store, default]
     says: the stored value of the option to select
     reacts: that option becomes the selected one without sending; your next pick replaces it
-    example: "Item 1"
-    since: next
-  - sample: "Item 1"
-    next: "Item 2"
+    example: "Heat"
+    since: "2.0.1"
+  - sample: "Heat"
+    next: "Cool"
 fields:
   - name: animation
     title: Motion
@@ -113,16 +113,16 @@ fields:
     title: Tap feel
     tab: action
     type: enum
-    values: [light, medium, heavy, { value: rigid, since: next }, { value: soft, since: next }, success, warning, error, selection]
+    values: [light, medium, heavy, { value: rigid, since: "2.0.1" }, { value: soft, since: "2.0.1" }, success, warning, error, selection, { value: none, since: "2.0.1" }]
     default: selection
     description: Default haptic on change
     summary: The buzz felt when you change the choice
     does: "Plays this haptic on the phone each time a new choice is picked (default selection)."
-    valueHelp: {"rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "light": "a faint tap", "medium": "a firm tap", "heavy": "a strong thud", "success": "a happy double tap", "warning": "a cautionary buzz", "error": "a sharp triple buzz", "selection": "a tiny tick like scrolling a wheel"}
-    valueTitles: {"rigid": "Rigid", "soft": "Soft", "light": "Light", "medium": "Medium", "heavy": "Heavy", "success": "Success", "warning": "Warning", "error": "Error", "selection": "Selection"}
-    valueSymbols: {"rigid": "square.fill", "soft": "cloud.fill", "light": "circle", "medium": "circle.fill", "heavy": "circle.inset.filled", "success": "checkmark.circle", "warning": "exclamationmark.triangle", "error": "xmark.octagon", "selection": "hand.tap"}
+    valueHelp: {"rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "light": "a faint tap", "medium": "a firm tap", "heavy": "a strong thud", "success": "a happy double tap", "warning": "a cautionary buzz", "error": "a sharp triple buzz", "selection": "a tiny tick like scrolling a wheel", "none": "no vibration"}
+    valueTitles: {"rigid": "Rigid", "soft": "Soft", "light": "Light", "medium": "Medium", "heavy": "Heavy", "success": "Success", "warning": "Warning", "error": "Error", "selection": "Selection", "none": "None"}
+    valueSymbols: {"rigid": "square.fill", "soft": "cloud.fill", "light": "circle", "medium": "circle.fill", "heavy": "circle.inset.filled", "success": "checkmark.circle", "warning": "exclamationmark.triangle", "error": "xmark.octagon", "selection": "hand.tap", "none": "nosign"}
   - name: hideLabel
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: Title shown
@@ -132,7 +132,7 @@ fields:
     summary: Hide the title
     does: Hides the label text above the control.
   - name: hideBackground
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: No background card
@@ -184,7 +184,7 @@ colorSlots:
   - slot: fill
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The highlight color
     does: Tints the menu, wheel and inline choices; until set it follows the primary role.
 ---
@@ -239,7 +239,7 @@ Shows the default menu look with an action: picking a room broadcasts a `switch_
   "type": "picker",
   "id": "room-select",
   "position": [0, 0],
-  "span": [1, 2],
+  "span": [2, 2],
   "options": ["Living Room", "Bedroom", "Kitchen", "Bathroom", "Office", "Garage", "Patio"],
   "defaultValue": "Living Room",
   "label": "Room",

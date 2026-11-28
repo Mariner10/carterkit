@@ -19,7 +19,7 @@ io:
     type: date
     says: the date and time you set, as an ISO 8601 string
     example: "2026-01-01T00:00:00Z"
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: date
@@ -27,7 +27,7 @@ io:
     says: an ISO 8601 date and time to show
     reacts: the picker jumps to that date and time without sending anything; your next change replaces it
     example: "2026-01-01T00:00:00Z"
-    since: next
+    since: "2.0.1"
   - sample: "2026-01-01T09:00:00Z"
     next: "2026-06-01T18:30:00Z"
 fields:
@@ -95,14 +95,14 @@ fields:
     title: Vibration on change
     tab: action
     type: enum
-    values: [light, medium, heavy, { value: rigid, since: next }, { value: soft, since: next }, success, warning, error, selection]
+    values: [light, medium, heavy, { value: rigid, since: "2.0.1" }, { value: soft, since: "2.0.1" }, success, warning, error, selection, { value: none, since: "2.0.1" }]
     default: selection
     description: Default haptic on change
     summary: The buzz you feel when the value changes
     does: "Plays this haptic on the phone each time a new date or time is chosen."
-    valueHelp: {"rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "light": "a small soft tap", "medium": "a medium tap", "heavy": "a strong thud", "success": "the double tap of a success", "warning": "a two-pulse warning", "error": "a sharp triple buzz of an error", "selection": "the faint tick of picking an item"}
+    valueHelp: {"rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "light": "a small soft tap", "medium": "a medium tap", "heavy": "a strong thud", "success": "the double tap of a success", "warning": "a two-pulse warning", "error": "a sharp triple buzz of an error", "selection": "the faint tick of picking an item", "none": "no vibration"}
   - name: hideLabel
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: Title shown
@@ -112,7 +112,7 @@ fields:
     summary: Hide the title
     does: Hides the label text above the control.
   - name: animation
-    since: next
+    since: "2.0.1"
     title: Motion
     tab: style
     type: enum
@@ -166,7 +166,7 @@ colorSlots:
   - slot: fill
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The highlight color
     does: Tints the calendar and the wheels; until set it follows the primary role.
 ---
@@ -195,11 +195,11 @@ Inherits all [[shared-fields]]. Key fields:
 
 ## Styles
 
-| Value | Description |
-|-------|-------------|
-| `"compact"` | Inline date display that expands on tap (default) |
-| `"wheel"` | Spinning wheel picker |
-| `"graphical"` | Calendar view for date selection |
+| Value | Description | Room it needs |
+|-------|-------------|---------------|
+| `"compact"` | Inline date display that expands on tap (default) | 2 rows (one row draws it smaller) |
+| `"wheel"` | Spinning wheel picker | 5 rows at full width |
+| `"graphical"` | Calendar view for date selection | 7 rows at full width, for a whole month |
 
 ## Modes
 
@@ -218,7 +218,7 @@ Shows time-only mode with an action. Intended effect: picking a time sends it as
   "type": "datePicker",
   "id": "alarm-time",
   "position": [0, 0],
-  "span": [1, 2],
+  "span": [2, 2],
   "datePickerMode": "time",
   "datePickerStyle": "compact",
   "label": "Wake Up",
@@ -233,7 +233,7 @@ Shows the graphical calendar with `dateMin` and `dateMax`. Intended effect: a fu
   "type": "datePicker",
   "id": "vacation-start",
   "position": [0, 0],
-  "span": [2, 4],
+  "span": [7, 4],
   "datePickerMode": "date",
   "datePickerStyle": "graphical",
   "label": "Start Date",
@@ -249,7 +249,7 @@ Shows the `wheel` look in `dateAndTime` mode with a starting value. Intended eff
   "type": "datePicker",
   "id": "meeting-wheel",
   "position": [0, 0],
-  "span": [2, 4],
+  "span": [5, 4],
   "datePickerMode": "dateAndTime",
   "datePickerStyle": "wheel",
   "label": "Meeting",

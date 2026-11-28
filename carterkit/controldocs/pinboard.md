@@ -10,7 +10,7 @@ pickerCategory: Inputs
 friendlyName: Pin board
 oneLiner: Pin things onto a picture
 aliases: [board, notes, sticky, pins, corkboard, cards]
-starterPreset: {"label": "Pin board", "pinboardConfig": {"items": [{"id": "item-1", "label": "Item 1", "x": 0.3, "y": 0.4}, {"id": "item-2", "label": "Item 2"}, {"id": "item-3", "label": "Item 3"}]}}
+starterPreset: {"label": "Pin board", "pinboardConfig": {"items": [{"id": "item-1", "label": "Buy milk", "x": 0.3, "y": 0.4}, {"id": "item-2", "label": "Fix gate"}, {"id": "item-3", "label": "Pay bills"}]}}
 io:
   - emits: pickup
     when: lift
@@ -21,7 +21,7 @@ io:
     example: "item-1"
     tokens: {"item": "the pin's id", "from": "palette when it came from the options area, else surface"}
     hub: {"item": "item-1", "from": "palette"}
-    since: next
+    since: "2.0.1"
   - emits: place
     when: drop
     title: When you drop a pin
@@ -32,7 +32,7 @@ io:
     tokens: {"item": "the pin's id", "x": "how far across, 0 to 1", "y": "how far down, 0 to 1"}
     hub: {"item": "item-1", "x": 0.5, "y": 0.5}
     also: Sends when you place a new pin or move a placed one; dragging a pin back to the options area removes it and sends only the layout
-    since: next
+    since: "2.0.1"
   - emits: layout
     when: settle
     title: When the board settles
@@ -41,7 +41,7 @@ io:
     says: every placed pin's position, plus the move that just happened
     example: {"points": {"item-1": {"x": 0.5, "y": 0.5}}, "changed": {"item": "item-1", "x": 0.5, "y": 0.5}}
     also: Keys you add to this action's payload are sent along with the arrangement; a removal sends no changed part
-    since: next
+    since: "2.0.1"
   - emits: pin
     when: tap
     title: When you tap a placed pin
@@ -50,7 +50,7 @@ io:
     says: the tapped pin's id
     example: "item-1"
     also: Each pin carries its own action; a pin with none sends nothing
-    since: next
+    since: "2.0.1"
   - receives: arrangement
     role: follow
     type: json
@@ -59,8 +59,8 @@ io:
     says: where each pin sits on the surface, as a fraction across and down
     reacts: pins move to the positions it names; ids the board does not know are ignored
     example: {"points": {"item-1": {"x": 0.5, "y": 0.5}}}
-    since: next
-  - sample: {"items": [{"id": "item-1", "label": "Item 1", "x": 0.3, "y": 0.4}, {"id": "item-2", "label": "Item 2"}, {"id": "item-3", "label": "Item 3"}]}
+    since: "2.0.1"
+  - sample: {"items": [{"id": "item-1", "label": "Buy milk", "x": 0.3, "y": 0.4}, {"id": "item-2", "label": "Fix gate"}, {"id": "item-3", "label": "Pay bills"}]}
     into: pinboardConfig
   - sample: {"points": {"item-1": {"x": 0.3, "y": 0.4}, "item-2": {"x": 0.6, "y": 0.5}}}
     for: arrangement
@@ -176,17 +176,17 @@ fields:
 colorSlots:
   - slot: pin
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of the pins
     does: Fills each pin, and its card in the option area, when it has no tint of its own; until the layout picks a color it follows the primary role.
   - slot: outline
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of the drop outline
     does: Draws the dashed edge of the picture and the wash of the option area, brighter while something is dragged over them; until set it follows the primary role.
   - slot: text
     default: neutral
-    since: next
+    since: "2.0.1"
     summary: The color of the pin words
     does: Colors the card labels and the captions under the pins; until set it follows the neutral role, the text color.
 ---
@@ -199,7 +199,7 @@ item onto the surface to **place** it, drag a marker to **reposition**, drag it 
 the palette to **remove**, and **tap** a placed marker to fire its action.
 
 The second spatial (Pattern-3) drag control: placements ride normalized x/y
-([[CARSpatialPlacementState]]) and round-trip through the synced value, so a server can
+(see [[#Events]]) and round-trip through the synced value, so a server can
 seed or push a layout.
 
 ## Type
@@ -233,7 +233,7 @@ In a `mode: "flow"` grid set `controlHeight` (e.g. 560); in a 2-D grid give it a
 ## Events
 
 Placing/moving a marker fires `place` `{ item, x, y }` and `layout`
-`{ points: { id: {x,y} }, changed }` (see [[DragEventActions]]). Tapping a placed marker
+`{ points: { id: {x,y} }, changed }`. Tapping a placed marker
 fires that item's `action`. Removing a marker (drag back to the palette) fires `layout`.
 
 ## Accessibility

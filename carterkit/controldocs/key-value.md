@@ -20,7 +20,7 @@ io:
     tokens: {"key": "the row's key, dot path included", "value": "the row's raw value"}
     example: 1
     also: Only when an action is set; with no action the table is read-only
-    since: next
+    since: "2.0.1"
   - receives: items
     role: show
     type: json
@@ -28,8 +28,8 @@ io:
     from: [hub, mqtt, http, store]
     says: one object whose keys become labeled rows (or a list of key and value pairs to fix the order)
     reacts: every push replaces the whole table, so send the full object each time
-    example: {"Item 1": 1, "Item 2": 2}
-    since: next
+    example: {"Kitchen": 1, "Porch": 2}
+    since: "2.0.1"
   - sample: {"cpu": 41, "temp": 52.5, "uptime": 86400, "ip": "10.0.0.7", "online": true}
     next: {"cpu": 38, "temp": 51.5, "uptime": 90000, "ip": "10.0.0.7", "online": false}
 fields:
@@ -159,6 +159,24 @@ fields:
     description: Draw without the card surface
     summary: The card behind the table
     does: When on the fill and border are removed so the readings sit straight on the page.
+  - name: defaultValue
+    since: "2.0.1"
+    tab: data
+    type: object
+    description: Rows shown before the first data arrives, written as the data itself (an object of label to value, or a list of rows)
+    summary: The rows shown before data arrives
+    does: Fills the table with these rows until the first real data replaces them.
+  - name: haptic
+    since: "2.0.1"
+    title: Tap feel
+    tab: action
+    type: enum
+    values: [light, medium, heavy, rigid, soft, success, warning, error, selection, { value: none, since: "2.0.1" }]
+    default: selection
+    description: Haptic played when a row is tapped
+    summary: The buzz felt when you tap a row
+    does: Plays this haptic on the phone each time a row is tapped (default selection).
+    valueHelp: {"rigid": "a firm sharp click", "soft": "a gentle cushioned tap", "light": "a faint tap", "medium": "a firm tap", "heavy": "a strong thud", "success": "a happy double tap", "warning": "a cautionary buzz", "error": "a sharp triple buzz", "selection": "a tiny tick like scrolling a wheel", "none": "no vibration"}
 themeFields:
   - use: cornerRadius
     does: Rounds the card's corners from square (0) to 30 points.
@@ -191,19 +209,19 @@ colorSlots:
   - slot: text
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the title and values
     does: Colors the title and the values (unless value is set); until set it follows the neutral role, the text color.
   - slot: key
     default: secondaryColor
     alias: keyTint
-    since: next
+    since: "2.0.1"
     summary: The color of the key names
     does: Colors the key names; until set it keeps the theme's secondary text color.
   - slot: value
     default: neutral
     alias: valueTint
-    since: next
+    since: "2.0.1"
     summary: The color of the values
     does: Colors the values when no color map matches; until set it follows the text color.
 ---

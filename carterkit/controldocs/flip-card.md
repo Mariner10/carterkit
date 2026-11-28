@@ -22,7 +22,7 @@ io:
     example: 1
     whenBy: {"flipTrigger": {"longPress": "hold"}}
     also: Faces flip in order and wrap round to the first
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: number
@@ -30,10 +30,10 @@ io:
     says: the number of the face to show, counting from 0
     reacts: the card flips to that face, turning once for each face it passes
     example: 1
-    since: next
+    since: "2.0.1"
   - sample: 0
     next: 1
-card: {"draws": "each", "says": "Each face is a card of its own: the Background chip's padding, corners, border and shadow shape every face, and a face's own Background off drops its card.", "since": "next"}
+card: {"draws": "each", "says": "Each face is a card of its own: the Background chip's padding, corners, border and shadow shape every face, and a face's own Background off drops its card.", "since": "2.0.1"}
 fields:
   - name: flipTrigger
     effect: behavior
@@ -64,7 +64,7 @@ fields:
     valueSymbols: {"horizontal": "arrow.left.and.right", "vertical": "arrow.up.and.down"}
   - name: panels
     chip: Panels
-    type: object
+    type: object[]
     description: The panel groups this container pages through (group defs with children)
     summary: The faces of the card
     does: Lists the faces the card flips through, each a group with its own controls.
@@ -130,7 +130,7 @@ themeFields:
 colorSlots:
   - slot: title
     default: neutral
-    since: next
+    since: "2.0.1"
     summary: The color of the face titles
     does: Colors the title at the top of each face; until the layout picks a color it follows the neutral role, the text color.
 ---

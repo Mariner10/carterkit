@@ -491,7 +491,7 @@ _DOC_DEFS = json.loads((Path(__file__).with_name("controldocs") / "controldocs.s
 # Words the app's schema has that this vendored copy (pinned in controldocs/SOURCE) doesn't carry yet, accepted
 # until a re-vendor brings them. tests/test_app_parity_derived.py fails once the vendored schema has one, so each
 # entry leaves with the re-vendor that makes it redundant.
-_IO_TYPES_AHEAD = ("scalar",)   # a word or a number (CAR-TER aif-kh645.173; in the schema from batch 25)
+_IO_TYPES_AHEAD = ()   # words the app's schema has before the vendored copy does; none now (`scalar` is in it)
 
 
 def _with_ahead(words, ahead) -> tuple:

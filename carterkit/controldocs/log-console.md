@@ -20,8 +20,8 @@ io:
     from: [hub, mqtt, http, store, default]
     says: one log line per message, a text and an optional level
     reacts: each message adds a line at the bottom, colored by its level; the oldest lines drop off past the line limit, and the view follows the newest line unless auto-scroll is off
-    example: {"text": "Sample A"}
-    since: next
+    example: {"text": "Backup finished"}
+    since: "2.0.1"
   - sample: {"text": "Backup finished"}
     next: {"text": "Door closed"}
 fields:
@@ -119,7 +119,7 @@ fields:
     tab: style
     type: color
     default: "#FFFFFF"
-    changes: [{in: next, note: "Colors the lines with no level (the text color slot)"}]
+    changes: [{in: "2.0.1", note: "Colors the lines with no level (the text color slot)"}]
     description: Color of the lines with no level
     summary: The color of the text
     does: Colors the lines with no level, or a level no color names; lines with a level keep their level color.
@@ -128,6 +128,9 @@ fields:
     description: Seed lines shown before the first sync (strings, or objects with text and level)
     summary: Starting messages shown until new ones arrive
     does: Fills the console with these lines before any synced line arrives.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the lines start at the top of the card.
 themeFields:
   - use: cornerRadius
     summary: How round the corners are
@@ -144,6 +147,9 @@ themeFields:
   - use: secondaryColor
     summary: Softer text color
     does: Colors the header label and the timestamps.
+  - use: tertiaryColor
+    since: "2.0.1"
+    does: Colors the line count beside the title; with the title hidden (hideLabel, or no label) there is no count.
   - use: borderColor
     summary: The outline color
     does: Draws the card outline in this color.
@@ -161,7 +167,7 @@ colorSlots:
   - slot: text
     default: neutral
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the text
     does: Colors the lines with no level, or a level no color names; until set it follows the neutral role, the text color. Level colors (logColors, then the theme's error, warning, info and success colors) still win.
 ---

@@ -436,7 +436,7 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
       "icon": "clock.fill",
       "grid": {
         "columns": 4,
-        "rows": 7
+        "rows": 8
       },
       "children": [
         {
@@ -448,12 +448,12 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
             0
           ],
           "span": [
-            4,
+            5,
             4
           ],
           "grid": {
             "columns": 4,
-            "rows": 3
+            "rows": 4
           },
           "children": [
             {
@@ -464,7 +464,7 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Pump Starts",
@@ -491,7 +491,7 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
                 2
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Pump Stops",
@@ -514,7 +514,7 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
               "type": "slider",
               "id": "ps-setpoint",
               "position": [
-                1,
+                2,
                 0
               ],
               "span": [
@@ -555,7 +555,7 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
               "type": "picker",
               "id": "ps-body",
               "position": [
-                2,
+                3,
                 0
               ],
               "span": [
@@ -604,7 +604,7 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
           "id": "ps-lighting",
           "label": "Lighting",
           "position": [
-            4,
+            5,
             0
           ],
           "span": [

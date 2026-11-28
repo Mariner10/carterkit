@@ -2185,7 +2185,8 @@ def _sync_produces(s: dict):
     return "number" if op in ("count", "sum", "avg", "min", "max", "distinct") else None
 
 
-_FITS = {"number": ("number", "string", "json"), "json": ("json",)}
+# `scalar` is a word or a number (control-def.md: "a bool, number or string"), so a number fits it.
+_FITS = {"number": ("number", "string", "json", "scalar"), "json": ("json",)}
 
 
 def io_findings(layout: dict, catalog: dict) -> list[dict]:

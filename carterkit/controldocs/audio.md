@@ -1,19 +1,19 @@
 ---
 type: audio
 depth: complete
-since: next
+since: "2.0.1"
 label: Audio
 icon: music.note
 category: system
 fields:
   - name: hub
-    since: next
+    since: "2.0.1"
     type: string
     description: "Required. The hub's target_name: it serves the audio and receives commands"
     summary: Which hub plays music
     does: Names the hub that serves the files and gets the transport commands.
   - name: mode
-    since: next
+    since: "2.0.1"
     type: enum
     values: [listen, remote]
     default: listen
@@ -22,64 +22,64 @@ fields:
     does: In listen mode the phone plays and shows Now Playing; in remote mode the hub plays and the phone is a remote (no Now Playing).
     valueHelp: {"listen": "the phone plays the audio", "remote": "the hub plays; the phone only controls it"}
   - name: quality
-    since: next
+    since: "2.0.1"
     type: object
     description: "Rule per network: { local, wifi, cellular }, each best | lossless | lossy or an ordered list of rendition ids. Low Data Mode counts as cellular"
     summary: Quality per network
     does: Picks which rendition of a track starts, by the network in use; it never changes mid-track.
   - name: commands
-    since: next
+    since: "2.0.1"
     type: object
     description: "hub (every command the hub lists in capabilities) or an object of slots: play, pause, toggle, next, previous, seek, skipForward, skipBackward, like, dislike, shuffle, repeat"
     summary: Lock-screen and headset commands
     does: Chooses which lock-screen, AirPods, Watch and Siri commands are live and what each one does.
   - name: nowPlaying
-    since: next
+    since: "2.0.1"
     type: object
     description: "{ title, subtitle } templates over the current item's fields, e.g. {{title}}, {{artist}}"
     summary: Now Playing text
     does: Sets the title and subtitle iOS shows on the lock screen and in Control Center.
   - name: normalize
-    since: next
+    since: "2.0.1"
     type: bool
     default: false
     description: Apply each item's gain (dB) so tracks play at the same loudness
     summary: Even out loudness
     does: Applies the gain the hub lists for each track.
 playerKeys:
-  - { key: state, since: next }
-  - { key: title, since: next }
-  - { key: artist, since: next }
-  - { key: album, since: next }
-  - { key: artwork, since: next }
-  - { key: position, since: next }
-  - { key: duration, since: next }
-  - { key: progress, since: next }
-  - { key: buffered, since: next }
-  - { key: format, since: next }
-  - { key: quality, since: next }
-  - { key: route, since: next }
-  - { key: airplay, since: next }
-  - { key: shuffle, since: next }
-  - { key: repeat, since: next }
-  - { key: liked, since: next }
-  - { key: live, since: next }
-  - { key: next.title, since: next }
-  - { key: next.artist, since: next }
-  - { key: next.artwork, since: next }
+  - { key: state, since: "2.0.1" }
+  - { key: title, since: "2.0.1" }
+  - { key: artist, since: "2.0.1" }
+  - { key: album, since: "2.0.1" }
+  - { key: artwork, since: "2.0.1" }
+  - { key: position, since: "2.0.1" }
+  - { key: duration, since: "2.0.1" }
+  - { key: progress, since: "2.0.1" }
+  - { key: buffered, since: "2.0.1" }
+  - { key: format, since: "2.0.1" }
+  - { key: quality, since: "2.0.1" }
+  - { key: route, since: "2.0.1" }
+  - { key: airplay, since: "2.0.1" }
+  - { key: shuffle, since: "2.0.1" }
+  - { key: repeat, since: "2.0.1" }
+  - { key: liked, since: "2.0.1" }
+  - { key: live, since: "2.0.1" }
+  - { key: next.title, since: "2.0.1" }
+  - { key: next.artist, since: "2.0.1" }
+  - { key: next.artwork, since: "2.0.1" }
 commandSlots:
-  - { slot: play, since: next }
-  - { slot: pause, since: next }
-  - { slot: toggle, since: next }
-  - { slot: next, since: next }
-  - { slot: previous, since: next }
-  - { slot: seek, since: next }
-  - { slot: skipForward, since: next }
-  - { slot: skipBackward, since: next }
-  - { slot: like, since: next }
-  - { slot: dislike, since: next }
-  - { slot: shuffle, since: next }
-  - { slot: repeat, since: next }
+  - { slot: play, since: "2.0.1" }
+  - { slot: pause, since: "2.0.1" }
+  - { slot: toggle, since: "2.0.1" }
+  - { slot: next, since: "2.0.1" }
+  - { slot: previous, since: "2.0.1" }
+  - { slot: seek, since: "2.0.1" }
+  - { slot: skipForward, since: "2.0.1" }
+  - { slot: skipBackward, since: "2.0.1" }
+  - { slot: like, since: "2.0.1" }
+  - { slot: dislike, since: "2.0.1" }
+  - { slot: shuffle, since: "2.0.1" }
+  - { slot: repeat, since: "2.0.1" }
 ---
 
 A layout turns into a music system with a top-level `audio` block: at most one per layout,

@@ -23,21 +23,13 @@ io:
     says: a number between the lowest and highest value
     reacts: the ring or bar fills to it; a value past either end sits at that end
     example: 40
-    since: next
+    since: "2.0.1"
   - sample: 40
     next: 75
 fields:
-  - name: animation
-    title: Motion
-    tab: style
-    type: enum
-    values: [smooth, snappy, bouncy, gentle, instant]
-    description: Motion profile for value changes
+  - use: animation
     summary: How the ring moves when the number changes
     does: The fill eases to each new value; instant jumps with no travel.
-    valueHelp: {"smooth": "an even ease", "snappy": "a quick move that settles fast", "bouncy": "overshoots slightly then springs back", "gentle": "a slow and soft glide", "instant": "jumps straight to the new value with no travel"}
-    valueTitles: {"smooth": "Smooth", "snappy": "Snappy", "bouncy": "Bouncy", "gentle": "Gentle", "instant": "Instant"}
-    valueSymbols: {"smooth": "water.waves", "snappy": "bolt.fill", "bouncy": "arrow.up.and.down.circle", "gentle": "wind", "instant": "forward.end.fill"}
   - name: min
     chip: Range
     edit: range
@@ -176,9 +168,9 @@ fields:
     title: Hide the number
     type: bool
     default: false
-    description: Show just the arc — hide the center value
+    description: "Hide the number: the ring's centre readout, or the bar's readout beside its label"
     summary: Arc only, no number
-    does: Removes the centre number when on, leaving just the arc.
+    does: "Removes the number when on: the ring's centre readout, or the bar's readout beside its label, leaving just the arc or bar."
   - name: forecast
     title: Look ahead
     tab: data
@@ -207,7 +199,14 @@ fields:
     description: "The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words."
     summary: The unit when the number is 1
     does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors.
-    since: next
+    since: "2.0.1"
+  - use: formatValue
+    since: "2.0.1"
+    default: percent
+    does: Writes the ring's number in this format; with no unit the ring shows how full it is as a percent.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the ring or bar takes the whole card.
 themeFields:
   - use: cornerRadius
     summary: How round the control's corners are
@@ -232,18 +231,48 @@ themeFields:
     does: Sets the border thickness in points, 0 to 5; 0 hides it.
   - use: labelFontSize
     does: Sets the title text size in points, 8 to 24.
+  - name: trackColor
+    title: Track color
+    type: color
+    since: "2.0.1"
+    description: Color of the empty part of the ring or bar
+    summary: The empty part of the ring or bar
+    does: Colors the empty part of the ring or bar unless the control sets colors.track. A layout-wide track color reaches only the bar.
+  - name: trackHeight
+    title: Track height
+    unit: pt
+    min: 2
+    max: 40
+    step: 1
+    type: number
+    since: "2.0.1"
+    description: Thickness of the bar look in points
+    summary: How thick the bar is
+    does: On the bar look, sets the bar's thickness from 2 to 40 points unless the control sets its Thickness; the ring ignores it.
+  - name: trackRadius
+    title: Track roundness
+    unit: pt
+    min: 0
+    max: 30
+    step: 1
+    type: number
+    since: "2.0.1"
+    description: Corner radius of the bar look in points
+    summary: How round the bar's corners are
+    does: On the bar look, rounds the bar's corners by 0 to 30 points unless the control sets its Bar roundness; Line ends of butt or square end the bar flat. The ring ignores it.
 colorSlots:
   - slot: fill
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the filled part
     does: Fills the done part of the ring or bar when no color zone applies; until the layout picks a color it follows the primary role.
   - slot: track
     default: trackColor
-    since: next
+    alias: theme.trackColor
+    since: "2.0.1"
     summary: The color of the empty part
-    does: Paints the empty part of the ring or bar; until set it keeps the theme's track color.
+    does: Paints the empty part of the ring or bar; until set it takes this control's Track color, then on the bar the layout's progress-bar track color, then the theme's faint track color.
 ---
 
 # Progress Ring
@@ -269,7 +298,7 @@ Inherits all [[shared-properties]]. Key fields:
 | `arcThickness` | number | auto | Ring stroke width or bar height, in points (2–40). Absent scales with the control |
 | `label` | string | — | Center text (ring) or header text (bar) |
 | `icon` | string | — | SF Symbol in center (ring only) |
-| `hideValue` | bool | `false` | Show just the arc — hide the center value (pairs with `hideBackground` for a compact glyph) |
+| `hideValue` | bool | `false` | Hide the number: the ring's centre readout, or the bar's beside its label (pairs with `hideBackground` for a compact glyph) |
 | `unit` | string | — | Measurement unit of the value ([[values#Units]]). With a unit the readout is the value itself, converted to the device locale (`180` `"celsius"` reads 356°F in the US), not the fill percentage. `min`/`max` stay in this unit |
 | `unitOne` | string | — | The unit's words when the number shows exactly 1: `"unit": "errors", "unitOne": "error"` reads 1 error, 0 errors, 2 errors. Only for a unit shown as written (a measurement unit converts and has no plural); nothing adds an s for you |
 | `forecast` | enum | — | `"countdown"` (the value is a time; count down to it) or `"reach"` (expected to arrive at `forecastTarget`). Shown on widgets and Live Activities, marked "about"; the next real value replaces it, and past its end the value reads stale |

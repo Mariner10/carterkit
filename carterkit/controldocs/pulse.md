@@ -17,7 +17,7 @@ fields:
     default: "#34C759"
     description: Ring colour
     summary: Ring color
-    does: Colors the flashing ring and the glow along the border (default green).
+    does: Colors the flashing ring (default green).
   - name: direction
     type: enum
     values: ["outward", "inward"]
@@ -32,9 +32,9 @@ fields:
     step: 0.05
     type: number
     default: "0.1"
-    description: Ring travel as a fraction of the group's size (0.1 = 10%)
+    description: "How far the ring travels: spread x 220 points, the same on every edge (0.1 is about 22 points)"
     summary: How far the ring travels
-    does: Sets how far the ring moves as a fraction of the group's size, 0 to 1 (default 0.1 is 10%).
+    does: Sets how far the ring moves from the border, 0 to 1 times 220 points on every side (the default 0.1 is about 22 points).
   - name: duration
     min: 0.1
     max: 10
@@ -60,17 +60,20 @@ fields:
     does: Limits the pulse to events whose payload contains these key/value pairs, so other events are ignored.
 ---
 
-A **pulse** is a decorative ring that flashes around a container the moment
-live data lands on it — a zero-wiring way to *see* events arriving. The ring
-expands **outward** (data collected / leaving) or contracts **inward** (data
-arriving / stored), with a brief glow along the resting border, then fades. It
-never intercepts touches and is invisible at rest.
+A **pulse** **(Pro)** is a decorative ring that flashes around a container the
+moment live data lands on it — a zero-wiring way to *see* events arriving. The
+ring expands **outward** (data collected / leaving) or contracts **inward** (data
+arriving / stored), fading as it goes. It never intercepts touches and is
+invisible at rest. Without Pro the group draws no ring. With Reduce Motion on,
+the ring does not travel or bounce: it flashes on the group's border and fades
+with a plain ease.
 
 Use the preview above to tune the **colour**, **direction**, **ring width**,
 **curve**, **spread**, and **duration**, then tap **Fire Pulse** — or flip
 **Auto Pulse** to watch it repeat as though readings were streaming in. The
 `curve` reuses the app's [[animations|animation presets]]: `gentle` is a calm
-ease, while `bouncy`/`smooth`/`snappy` give the ring a springy overshoot.
+ease, while `bouncy`/`smooth`/`snappy` give the ring a springy overshoot
+(except under Reduce Motion, where every curve is a plain fade).
 
 ## On a group
 
@@ -89,7 +92,7 @@ A green ring flashes outward whenever an iCloud reading arrives.
   "id": "gps-collector",
   "label": "Live GPS",
   "grid": { "columns": 2, "rows": 2 },
-  "children": [],
+  "children": [{ "type": "label", "id": "gps-fix", "position": [0, 0], "span": [2, 2], "text": "Last fix 2 min ago" }],
   "pulse": {
     "event": "broadcast",
     "filter": { "msg_type": "iCloudListen" },
@@ -111,7 +114,7 @@ An inward blue ring marks data being stored, with a calm ease.
   "id": "buffer",
   "label": "Buffer",
   "grid": { "columns": 2, "rows": 2 },
-  "children": [],
+  "children": [{ "type": "label", "id": "buffer-count", "position": [0, 0], "span": [2, 2], "text": "12 readings waiting" }],
   "pulse": { "event": "flush", "direction": "inward", "color": "5AC8FA", "duration": 1.2, "curve": "gentle" }
 }
 ```
@@ -125,16 +128,10 @@ No filter, so every broadcast flashes a wide, quick ring.
   "id": "inbox",
   "label": "Inbox",
   "grid": { "columns": 2, "rows": 2 },
-  "children": [],
+  "children": [{ "type": "label", "id": "inbox-count", "position": [0, 0], "span": [2, 2], "text": "3 new messages" }],
   "pulse": { "event": "broadcast", "color": "FF9500", "spread": 0.3, "duration": 0.5, "curve": "snappy" }
 }
 ```
-
-## In the app
-
-The **Location Metrics** screen uses the same effect directly: the live-payload
-card pulses green outward each time a reading is collected, and the buffer card
-pulses inward each time the queue is flushed to the server.
 
 ## Related
 - [[group-def]] — attach a pulse to a container

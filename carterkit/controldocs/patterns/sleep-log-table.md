@@ -82,7 +82,7 @@ Derived from `layout-library/intermediate/baby-monitor`. Decodes as a full layou
             0
           ],
           "span": [
-            1,
+            2,
             4
           ],
           "label": "Gentle Wake",
@@ -103,11 +103,11 @@ Derived from `layout-library/intermediate/baby-monitor`. Decodes as a full layou
           "type": "chart",
           "id": "baby-monitor-sleep-chart",
           "position": [
-            1,
+            2,
             0
           ],
           "span": [
-            4,
+            3,
             4
           ],
           "label": "Nightly Sleep",
@@ -163,7 +163,7 @@ Derived from `layout-library/intermediate/baby-monitor`. Decodes as a full layou
             {
               "key": "wakes",
               "label": "Wakes",
-              "format": "number"
+              "format": "decimal:0"
             }
           ],
           "defaultValue": "[{\"night\":\"Tue 23\",\"down\":\"19:42\",\"up\":\"06:18\",\"hours\":9.6,\"wakes\":2},{\"night\":\"Mon 22\",\"down\":\"19:55\",\"up\":\"05:47\",\"hours\":8.9,\"wakes\":3},{\"night\":\"Sun 21\",\"down\":\"19:30\",\"up\":\"06:40\",\"hours\":10.4,\"wakes\":1},{\"night\":\"Sat 20\",\"down\":\"20:12\",\"up\":\"06:05\",\"hours\":9.1,\"wakes\":2},{\"night\":\"Fri 19\",\"down\":\"19:48\",\"up\":\"06:22\",\"hours\":9.8,\"wakes\":1},{\"night\":\"Thu 18\",\"down\":\"19:37\",\"up\":\"05:30\",\"hours\":8.6,\"wakes\":4},{\"night\":\"Wed 17\",\"down\":\"19:45\",\"up\":\"06:10\",\"hours\":9.7,\"wakes\":2}]",

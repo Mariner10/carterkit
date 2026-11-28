@@ -19,9 +19,9 @@ io:
     fallback: action
     type: json
     says: the task as its name, its place in the list and its progress from 0 to 1
-    example: {"name": "Item 1", "index": 0, "progress": 0.5}
+    example: {"name": "Dig beds", "index": 0, "progress": 0.5}
     also: With Editable on it also sends when you let go after dragging a bar to set progress
-    since: next
+    since: "2.0.1"
   - receives: rows
     role: show
     type: json
@@ -29,10 +29,10 @@ io:
     from: [hub, mqtt, http, store, default]
     says: tasks with a name, a start and an end (dates or plain numbers, not mixed) and optional progress, color or milestone flag
     reacts: the bars are redrawn on the new time axis; a milestone shows as a single point
-    example: {"tasks": [{"name": "Item 1", "start": 0, "end": 3, "progress": 0.5}]}
-    since: next
-  - sample: {"tasks": [{"name": "Item 1", "start": 0, "end": 3, "progress": 1}, {"name": "Item 2", "start": 2, "end": 6, "progress": 0.4}, {"name": "Item 3", "start": 5, "end": 8, "progress": 0}]}
-    next: {"tasks": [{"name": "Item 1", "start": 0, "end": 3, "progress": 1}, {"name": "Item 2", "start": 2, "end": 6, "progress": 0.8}, {"name": "Item 3", "start": 5, "end": 8, "progress": 0.2}]}
+    example: {"tasks": [{"name": "Dig beds", "start": 0, "end": 3, "progress": 0.5}]}
+    since: "2.0.1"
+  - sample: {"tasks": [{"name": "Dig beds", "start": 0, "end": 3, "progress": 1}, {"name": "Plant", "start": 2, "end": 6, "progress": 0.4}, {"name": "Harvest", "start": 5, "end": 8, "progress": 0}]}
+    next: {"tasks": [{"name": "Dig beds", "start": 0, "end": 3, "progress": 1}, {"name": "Plant", "start": 2, "end": 6, "progress": 0.8}, {"name": "Harvest", "start": 5, "end": 8, "progress": 0.2}]}
 fields:
   - name: haptic
     tab: action
@@ -188,6 +188,12 @@ fields:
     summary: "What a tap or drag sends"
     does: "The action fired when a task is tapped or a progress drag ends; {{value}} carries the task as JSON."
     group: ganttConfig
+  - use: animation
+    since: "2.0.1"
+    does: The task bars ease to new dates and progress; instant redraws them at once.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the timeline takes the whole card.
 themeFields:
   - use: cornerRadius
   - use: surfacePrimary
@@ -224,17 +230,17 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The gantt's own primary color
     does: Colors the first task bar, and every primary entry of the series colors; until the layout picks a color it follows the primary role.
   - slot: series
     default: [primary, secondary, tertiary, "#34C759", "#FF9500", "#FF6B6B", "#4D96FF", "#BF5AF2", "#FFD93D"]
-    since: next
+    since: "2.0.1"
     summary: The colors the task bars take in turn
     does: Gives task bars one, two, three and so on these colors in order unless the gantt colors list is set, and a color on a task itself wins; secondary and tertiary join once a palette sets them.
   - slot: today
     default: "#FF6B6B"
-    since: next
+    since: "2.0.1"
     summary: The color of the now line
     does: Colors the dashed line that marks the current time; until set it is a soft red.
 ---

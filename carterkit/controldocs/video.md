@@ -3,7 +3,7 @@ type: video
 label: Video
 icon: video
 category: controls
-since: next
+since: "2.0.1"
 defaultSpan: [4, 3]
 addIntent: show
 pickerCategory: Media
@@ -44,7 +44,7 @@ states:
     shows: Which hub?
 fields:
   - name: label
-    since: next
+    since: "2.0.1"
     edit: inline
     depth: surface
     title: Title
@@ -53,7 +53,7 @@ fields:
     summary: The name shown above the picture
     does: Shows this text above the video in the label font size (8-24 pt, default 12); with no label no header row appears.
   - name: source
-    since: next
+    since: "2.0.1"
     chip: Camera
     edit: inline
     depth: surface
@@ -63,12 +63,12 @@ fields:
     summary: Which of the hub's cameras this shows
     does: Names the hub camera to play, by the id the hub advertises. Left empty it shows the hub's first camera. While the phone connects it says Connecting; a camera that is off or unknown shows Camera unavailable.
   - name: fit
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: Fit
-    type: string
-    values: [{ value: fill, since: next }, { value: fit, since: next }]
+    type: enum
+    values: [{ value: fill, since: "2.0.1" }, { value: fit, since: "2.0.1" }]
     default: fill
     valueTitles: {"fill": "Fill", "fit": "Fit"}
     valueHelp: {"fill": "the picture covers the whole cell, cropping the edges", "fit": "the whole picture shows, with bars where the shapes differ"}
@@ -76,7 +76,7 @@ fields:
     summary: Crop to fill, or show the whole picture
     does: Fill scales the picture to cover the cell and crops what overflows; fit keeps the whole picture visible with empty bars.
   - name: hideLabel
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: Hide title
@@ -107,7 +107,7 @@ themeFields:
 colorSlots:
   - slot: label
     default: secondaryColor
-    since: next
+    since: "2.0.1"
     summary: The color of the title
     does: Colors the label above the video; until set it keeps the theme's secondary text color.
 ---

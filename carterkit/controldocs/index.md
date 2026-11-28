@@ -5,7 +5,7 @@ icon: book.fill
 category: system
 fields:
   - name: overview
-    type: section
+    type: string
     description: What CAR-TER is and how it works
 ---
 

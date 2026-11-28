@@ -467,7 +467,7 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
       "icon": "person.3.fill",
       "grid": {
         "columns": 4,
-        "rows": 8
+        "rows": 9
       },
       "children": [
         {
@@ -478,7 +478,7 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
             0
           ],
           "span": [
-            1,
+            2,
             4
           ],
           "label": "Sprint review",
@@ -500,7 +500,7 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
           "type": "sparkline",
           "id": "sb-throughput",
           "position": [
-            1,
+            2,
             0
           ],
           "span": [
@@ -525,7 +525,7 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
           "type": "logConsole",
           "id": "sb-activity",
           "position": [
-            3,
+            4,
             0
           ],
           "span": [

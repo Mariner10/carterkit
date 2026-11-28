@@ -1,31 +1,31 @@
 ---
 type: background
 depth: complete
-since: next
+since: "2.0.1"
 label: Background
 icon: moon.stars.fill
 category: system
 fields:
   - name: type
-    since: next
+    since: "2.0.1"
     type: string
     description: "Catalog type to register for, e.g. location.visits, sensors.motion, audio.playback (see the catalog below)"
     summary: What to run in the background
     does: Names the background event type the layout asks for; the user allows each one.
   - name: send
-    since: next
+    since: "2.0.1"
     type: object
     description: "Where readings go: { hub: the hub's target_name, event: the msg_type }"
     summary: Where readings are sent
     does: Delivers each reading to a hub with the given message type.
   - name: store
-    since: next
+    since: "2.0.1"
     type: string
     description: Local-store collection to write each reading into (alone or with send)
     summary: Where readings are kept
     does: Writes each reading into a collection on this phone.
   - name: interval
-    since: next
+    since: "2.0.1"
     type: number
     min: 1
     max: 3600
@@ -34,29 +34,29 @@ fields:
     summary: Seconds between readings
     does: Sets how often a sensor reading is taken while it runs.
   - name: keepAlive
-    since: next
+    since: "2.0.1"
     type: bool
     description: "Connect+: keep audio.playback or a sensor registration running after the layout is closed"
     summary: Keep going after close
     does: Keeps that channel running after the layout is closed (needs Connect+).
   - name: places
-    since: next
+    since: "2.0.1"
     type: object[]
     description: "For location.places: [{ name, latitude, longitude, radius }]; 20 regions app-wide"
     summary: Places to watch
     does: Lists the places to watch for arrivals and departures, within the 20-place limit across the app.
 eventTypes:
-  - { type: location.visits, since: next }
-  - { type: location.travel, since: next }
-  - { type: location.places, since: next }
-  - { type: location.continuous, since: next }
-  - { type: audio.playback, since: next }
-  - { type: sensors.motion, since: next }
-  - { type: sensors.barometer, since: next }
-  - { type: sensors.heading, since: next }
-  - { type: sensors.device, since: next }
-  - { type: hub.push, since: next }
-  - { type: refresh, since: next }
+  - { type: location.visits, since: "2.0.1" }
+  - { type: location.travel, since: "2.0.1" }
+  - { type: location.places, since: "2.0.1" }
+  - { type: location.continuous, since: "2.0.1" }
+  - { type: audio.playback, since: "2.0.1" }
+  - { type: sensors.motion, since: "2.0.1" }
+  - { type: sensors.barometer, since: "2.0.1" }
+  - { type: sensors.heading, since: "2.0.1" }
+  - { type: sensors.device, since: "2.0.1" }
+  - { type: hub.push, since: "2.0.1" }
+  - { type: refresh, since: "2.0.1" }
 ---
 
 A layout asks for background work in a top-level `background` block. It replaces

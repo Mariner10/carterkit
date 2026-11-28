@@ -10,7 +10,7 @@ friendlyName: Free canvas
 oneLiner: Place things anywhere on a surface
 aliases: [draw, drawing, sketch, paint, shapes, freeform]
 depth: complete
-starterPreset: {"label": "Canvas", "canvasConfig": {"items": [{"id": "item-1", "x": 0.05, "y": 0.1, "w": 0.4, "h": 0.3, "control": {"type": "label", "id": "item-1-label", "text": "Item 1"}}, {"id": "item-2", "x": 0.5, "y": 0.5, "w": 0.4, "h": 0.3, "control": {"type": "label", "id": "item-2-label", "text": "Item 2"}}]}}
+starterPreset: {"label": "Canvas", "canvasConfig": {"items": [{"id": "item-1", "x": 0.05, "y": 0.1, "w": 0.4, "h": 0.3, "control": {"type": "label", "id": "item-1-label", "text": "Lamp"}}, {"id": "item-2", "x": 0.5, "y": 0.5, "w": 0.4, "h": 0.3, "control": {"type": "label", "id": "item-2-label", "text": "Fan"}}]}}
 io:
   - emits: place
     when: drop
@@ -19,9 +19,9 @@ io:
     type: json
     tokens: {"item": "the card's id", "x": "its left edge, 0 to 1", "y": "its top edge, 0 to 1", "w": "its width, 0 to 1", "h": "its height, 0 to 1"}
     says: the card you dropped and its new position and size
-    example: {"item": "Item 1", "x": 0.25, "y": 0.5, "w": 0.25, "h": 0.25}
+    example: {"item": "item-1", "x": 0.25, "y": 0.5, "w": 0.25, "h": 0.25}
     also: Only when Editable is on; a layout event with every card's frame follows, and lifting a card sends a pickup first
-    since: next
+    since: "2.0.1"
   - receives: arrangement
     role: follow
     type: json
@@ -29,10 +29,10 @@ io:
     from: [hub, mqtt, http, store]
     says: a frame (position and size, as fractions from 0 to 1) for each card id
     reacts: the cards move to their new frames; ids that are not on the canvas are ignored and cards left out stay where they were configured
-    example: {"frames": {"Item 1": {"x": 0.25, "y": 0.5, "w": 0.25, "h": 0.25}}}
-    since: next
-  - sample: {"frames": {"Item 1": {"x": 0.1, "y": 0.1, "w": 0.4, "h": 0.3}, "Item 2": {"x": 0.5, "y": 0.5, "w": 0.4, "h": 0.3}}}
-    next: {"frames": {"Item 1": {"x": 0.5, "y": 0.1, "w": 0.4, "h": 0.3}, "Item 2": {"x": 0.1, "y": 0.5, "w": 0.4, "h": 0.3}}}
+    example: {"frames": {"item-1": {"x": 0.25, "y": 0.5, "w": 0.25, "h": 0.25}}}
+    since: "2.0.1"
+  - sample: {"frames": {"item-1": {"x": 0.1, "y": 0.1, "w": 0.4, "h": 0.3}, "item-2": {"x": 0.5, "y": 0.5, "w": 0.4, "h": 0.3}}}
+    next: {"frames": {"item-1": {"x": 0.5, "y": 0.1, "w": 0.4, "h": 0.3}, "item-2": {"x": 0.1, "y": 0.5, "w": 0.4, "h": 0.3}}}
 fields:
   - name: haptic
     title: Feel
@@ -144,12 +144,12 @@ fields:
 colorSlots:
   - slot: selection
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of a picked-up card
     does: Outlines the card being moved; until the layout picks a color it follows the primary role.
   - slot: grid
     default: neutral@0.12
-    since: next
+    since: "2.0.1"
     summary: The color of the grid and edge
     does: Colors the dot grid and the canvas edge; until set it follows the neutral role, faintly.
 ---
@@ -188,7 +188,7 @@ In a `mode: "flow"` grid set `controlHeight` (e.g. 560); in a 2-D grid give it a
 | `showGrid` | bool | Faint dot lattice (spatial affordance for editable boards). |
 | `snap` | number | Normalized drop-snap increment; 0/absent = free placement. |
 | `maxZoom` | number | Max pinch-zoom scale (default 3; 1 disables zoom/pan). |
-| `events` | object | `pickup` / `place` / `layout` fired on drag (see [[DragEventActions]]). |
+| `events` | object | `pickup` / `place` / `layout` fired on drag (see [[#Events]]). |
 
 ### Item `{ id, x, y, w, h, locked?, control }`
 

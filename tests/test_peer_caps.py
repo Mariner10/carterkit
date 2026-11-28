@@ -2,14 +2,18 @@ from carterkit import peer_caps
 from carterkit.validate import capabilities_manifest
 
 caps = capabilities_manifest()["capabilities"]
-NEXT = next(k for k, v in caps.items() if v["since"] == "next" and "." in k
+# A field newer than the 2.0 baseline (the app stamps `next` with a version at each release, so the
+# list may hold no `next` at all), and one from the baseline.
+NEXT = next(k for k, v in sorted(caps.items()) if v["since"] not in ("2.0", "next") and "." in k
             and not k.startswith("control.") and k.count(".") == 1)
+SINCE = caps[NEXT]["since"]
 OLD = next(k for k, v in caps.items() if v["since"] == "2.0" and k.count(".") == 1
            and not k.startswith("control."))
 
 
-def test_next_unsupported_released_supported():
-    assert not peer_caps.field_supported(NEXT, "9.9")
+def test_newer_unsupported_released_supported():
+    assert not peer_caps.field_supported(NEXT, "2.0")
+    assert peer_caps.field_supported(NEXT, SINCE)
     assert peer_caps.field_supported(OLD, "2.0")
     assert not peer_caps.field_supported(OLD, "1.9")
     assert peer_caps.field_supported(NEXT, None)

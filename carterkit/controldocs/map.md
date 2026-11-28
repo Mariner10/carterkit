@@ -21,7 +21,7 @@ io:
     says: pins, each a coordinate with an optional label and color, paths through several points, and an optional center
     reacts: the pins and paths are redrawn and the camera refits to show them, until you pan or zoom yourself; a pin marked ripple pulses to ask for attention
     example: {"markers": [{"coordinate": [0, 0], "label": "Pin 1"}]}
-    since: next
+    since: "2.0.1"
   - sample: {"markers": [{"coordinate": [0, 0], "label": "Pin 1"}, {"coordinate": [0.02, 0.03], "label": "Pin 2"}, {"coordinate": [-0.01, 0.05], "label": "Pin 3"}]}
     next: {"markers": [{"coordinate": [0, 0], "label": "Pin 1"}, {"coordinate": [0.04, 0.03], "label": "Pin 2"}, {"coordinate": [-0.01, 0.05], "label": "Pin 3"}]}
 fields:
@@ -86,7 +86,7 @@ fields:
     summary: Teach the map a feed
     does: Tells the map which properties of your data set pin size, color, label and ripple.
   - name: markerStyle
-    since: next
+    since: "2.0.1"
     group: mapConfig
     edit: look
     depth: hold
@@ -102,7 +102,7 @@ fields:
     valueTitles: {"dot": "Dot", "symbol": "Symbol", "puck": "Puck"}
     valueSymbols: {"dot": "circle.fill", "symbol": "airplane", "puck": "mappin.circle.fill"}
   - name: recenter
-    since: next
+    since: "2.0.1"
     group: mapConfig
     edit: look
     depth: hold
@@ -121,24 +121,24 @@ fields:
     edit: key
     depth: hold
     title: Pin size
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: string
     description: Numeric feed property that drives pin size (mapConfig.markerSizeProperty), scaled from markerSizeDomain into markerSizeRange
     summary: Which number in your feed sets each pin's size
     does: Sizes each pin from this number in your data, so bigger readings draw bigger pins.
   - name: markerSizeDomain
-    since: next
+    since: "2.0.1"
     group: mapConfig
-    type: number[]
+    type: array
     default: [0, 10]
     description: Input range [low, high] of markerSizeProperty (mapConfig.markerSizeDomain)
     summary: The lowest and highest reading to expect
     does: Treats readings at the low end as the smallest pin and at the high end as the largest.
   - name: markerSizeRange
-    since: next
+    since: "2.0.1"
     group: mapConfig
-    type: number[]
+    type: array
     default: [8, 30]
     description: Output pin diameter range [smallest, largest] in points (mapConfig.markerSizeRange)
     summary: How small and how large pins can get
@@ -147,7 +147,7 @@ fields:
     edit: key
     depth: hold
     title: Pin colour
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: string
     description: Feed property holding a hex color for each pin (mapConfig.markerColorProperty)
@@ -157,7 +157,7 @@ fields:
     edit: key
     depth: hold
     title: Pin label
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: string
     description: Feed property used as each pin's label (mapConfig.markerLabelProperty)
@@ -167,14 +167,14 @@ fields:
     edit: key
     depth: hold
     title: Ripple on
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: string
     description: Numeric feed property that decides which pins ripple (mapConfig.rippleProperty)
     summary: Which number in your feed makes a pin pulse
     does: Pulses a ring around every pin whose reading here reaches the ripple threshold.
   - name: rippleThreshold
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: number
     bounds: none
@@ -183,14 +183,14 @@ fields:
     summary: How high a reading must be to pulse
     does: Pulses only the pins whose reading is at least this number.
   - name: ripple
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: object
     description: "Ring styling for rippling pins: color, period (s, default 1.6), radius (pt, default 44) (mapConfig.ripple)"
     summary: How the pulsing ring looks
     does: Sets the ring's color, how long one pulse takes, and how wide it grows.
   - name: maxMarkers
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: number
     min: 1
@@ -200,9 +200,9 @@ fields:
     summary: The most pins the map draws
     does: Draws at most this many pins, so a huge feed stays smooth.
   - name: center
-    since: next
+    since: "2.0.1"
     group: mapConfig
-    type: number[]
+    type: array
     description: Fixed camera centre [lat, lng] instead of fitting the data; combines with recenter (mapConfig.center)
     summary: A fixed spot the map always looks at
     does: Points the map at this latitude and longitude instead of framing the pins.
@@ -210,7 +210,7 @@ fields:
     edit: key
     depth: hold
     title: Places list
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: string
     description: Dot-path to the array of point objects in a non-GeoJSON payload, e.g. "ac" (mapConfig.markersPath)
@@ -220,7 +220,7 @@ fields:
     edit: key
     depth: hold
     title: Latitude
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: string
     description: Property holding latitude on each point object, e.g. "lat"; switches to object-array mode (mapConfig.markerLatProperty)
@@ -230,7 +230,7 @@ fields:
     edit: key
     depth: hold
     title: Longitude
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: string
     description: Property holding longitude on each point object, e.g. "lon" (mapConfig.markerLngProperty)
@@ -240,14 +240,14 @@ fields:
     edit: key
     depth: hold
     title: Pin identity
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: string
     description: Property giving each pin a stable identity across updates; needed for smooth motion (mapConfig.markerIdProperty)
     summary: Which value tells pins apart between updates
     does: Keeps each pin the same pin across updates, so it glides instead of jumping.
   - name: coordinateOrder
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: enum
     values: [lnglat, latlng]
@@ -259,7 +259,7 @@ fields:
     valueTitles: {"lnglat": "Lng, Lat", "latlng": "Lat, Lng"}
     valueSymbols: {"lnglat": "arrow.right", "latlng": "arrow.down"}
   - name: minWeight
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: number
     bounds: none
@@ -267,7 +267,7 @@ fields:
     summary: The weakest reading still worth a pin
     does: Leaves out points whose weight is below this number, keeping the strongest ones.
   - name: markerSymbol
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: string
     description: Default SF Symbol name for the symbol and puck pin styles, e.g. "airplane" (mapConfig.markerSymbol)
@@ -277,14 +277,14 @@ fields:
     edit: key
     depth: hold
     title: Pin symbol
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: string
     description: Per-object property naming an SF Symbol, overriding markerSymbol (mapConfig.markerSymbolProperty)
     summary: Which value in your feed picks each pin's symbol
     does: Gives each pin the symbol named under this value in your data.
   - name: motion
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: bool
     default: false
@@ -292,7 +292,7 @@ fields:
     summary: Pins glide to their new spot
     does: Moves each pin smoothly to its new position when fresh data arrives.
   - name: motionDuration
-    since: next
+    since: "2.0.1"
     group: mapConfig
     type: number
     min: 0
@@ -302,7 +302,7 @@ fields:
     summary: How long each glide takes
     does: Takes this many seconds to move a pin to its new spot.
   - name: hideLabel
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: Hide title
@@ -355,12 +355,12 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The color of the pins
     does: Colors the markers and the center dot, unless a marker has its own color; until a palette sets primary it keeps the map's own blue (667EEA).
   - slot: route
     default: "#FF0000"
-    since: next
+    since: "2.0.1"
     summary: The color of the routes
     does: Draws every path that has no color of its own; until set it is red.
 ---

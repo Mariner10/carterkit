@@ -6,7 +6,7 @@ icon: square.dashed.inset.filled
 category: models
 fields:
   - name: type
-    values: [button, toggle, slider, label, textInput, stepper, segmentedControl, colorPicker, image, gauge, sparkline, progressRing, map, picker, datePicker, graph, chat, list, statusLight, logConsole, divider, spacer, webView, joystick, qrCode, carousel, flipCard, accordion, cardList, camera, chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, sortboard, compass, pinboard, canvas, symbol, statTile, keyValue, { value: airplay, since: next }, { value: video, since: next }, { value: model3d, since: next }]
+    values: [button, toggle, slider, label, textInput, stepper, segmentedControl, colorPicker, image, gauge, sparkline, progressRing, map, picker, datePicker, graph, chat, list, statusLight, logConsole, divider, spacer, webView, joystick, qrCode, carousel, flipCard, accordion, cardList, camera, chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, sortboard, compass, pinboard, canvas, symbol, statTile, keyValue, { value: airplay, since: "2.0.1" }, { value: video, since: "2.0.1" }, { value: model3d, since: "2.0.1" }]
     type: enum
     description: Control type (required); decides which per-type fields apply
     summary: What kind of control this is
@@ -99,7 +99,7 @@ fields:
     does: Changes theme values such as colors and corner roundness for this control only.
   - name: colors
     type: object
-    since: next
+    since: "2.0.1"
     description: Colour slots set to a role, a theme colour or a colour, or an ordered list for the series slot (see theming Colour roles)
     summary: Which colour goes where on this control
     does: Points each of the control's colour slots at a palette role such as primary, a theme colour or a literal colour, overriding the slot's default.
@@ -130,7 +130,7 @@ fields:
     does: Holds this control type's own settings; it only affects a control of the matching type.
   - name: model3dConfig
     type: object
-    since: next
+    since: "2.0.1"
     description: Config object for the matching control type; its keys are the model3dConfig group fields in that control's doc
     summary: The extra settings for this control
     does: Holds this control type's own settings; it only affects a control of the matching type.
@@ -296,6 +296,10 @@ Every control — regardless of type — shares the same base fields. A control 
 | `span` | [rowSpan, colSpan] | `[1, 1]` | Grid cells occupied. `colSpan` sets width; in a 2-D grid `rowSpan` sets height (`rowSpan × rowHeight`). Make a control bigger by spanning more cells. See [[grid-dimensions]]. |
 | `landscape` | `{position, span}` or `{hidden: true}` | — | Where this control sits when an iPhone is on its side; ignored in portrait. Also writable in the document's `placements` section. See [[grid-dimensions#Landscape and iPad]] |
 | `regular` | `{position, span}` or `{hidden: true}` | — | Where this control sits on an iPad-width page. See [[grid-dimensions#Landscape and iPad]] |
+| `min` | number | — | The bottom of a numeric control's range (see its own page). On **any** control `min` and `max` also set its [[glance]] range: a gauge, ring or bar tile's scale and the step of the Control Center buttons derived from it; with them even a text-ish control reads as a number there |
+| `max` | number | — | The top of that range; see `min` |
+| `step` | number | — | A numeric control's step (see its own page). On **any** control it also sets the decimals its [[glance]] tile shows (as many as the step has: 0.1 shows one) |
+| `valueMap` | object | — | Value to the text shown for it. Controls that list it map their own display; on **any** control it also maps the text of its [[glance]] tile, and a picker's or segmented control's big sheet labels its options with it |
 | `controlHeight` | number | — | **Override** the grid-derived height with an exact point value. Rarely needed: in a 2-D grid the cell (`rowSpan × rowHeight`) is the height, and in a `flow` grid shaped controls auto-size to their aspect. Use it to pin a height the grid wouldn't otherwise give. See [[grid-dimensions]]. |
 | `name` | string | — | Readable name the editor shows for this control (e.g. `"Water level"`). Never used for identity or on the wire; omit it and the editor shows `label`, then the type |
 | `label` | string | — | Display label for the control |
@@ -373,6 +377,9 @@ Controls store their value as one of three types:
 | Number | `42`, `3.14` | slider, stepper, gauge, progressRing, sparkline |
 | String | `"text"` | label, textInput, segmentedControl, picker, datePicker, colorPicker, image, map, camera (last scanned value) |
 
+Write them as JSON (`true`, `42`, `"text"`). The app also reads a number or a bool written as
+text (`"42"`, `"true"`), which is how many hubs send them, but a layout writes the JSON form.
+
 ### defaultValue per type
 
 `defaultValue` is what a control shows before its first sync, in the shape that sync
@@ -381,26 +388,35 @@ would deliver:
 | Control | `defaultValue` |
 |---------|----------------|
 | scalar controls (toggle, slider, stepper, gauge, progressRing, label, picker, …) | a bool, number or string |
-| sparkline | a number, or an **array of numbers** that seeds the series (`[41, 40, 39]`; trimmed to `sparklinePoints`; the readout shows the last point) |
+| sparkline | a number (a flat line at that value until data arrives), or an **array of numbers** that seeds the series (`[41, 40, 39]`; trimmed to `sparklinePoints`; the readout shows the last point) |
 | list | an **array of row objects**, the rows shown until the first sync |
 | logConsole | an **array of lines** (strings or `{text, level}` objects) |
-| chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, graph, cardList, sortboard, pinboard, canvas, map | the control's dataset, as JSON (`{"series": […]}`) or as that JSON encoded in a string |
+| chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, graph, cardList, sortboard, pinboard, canvas, map, model3d | the control's dataset, as JSON (`{"series": […]}`) or as that JSON encoded in a string |
 | keyValue | the table: an object (`{"cpu": 41, "temp": 52.5}`) or an array of `{key, value}` pairs, as its sync delivers |
 
+**Which form to write.** A seed or dataset loads in two forms: a string holding the JSON
+(`"defaultValue": "[41, 40, 39]"`), which every release of the app reads, or the plain JSON
+(`"defaultValue": [41, 40, 39]`), which the app reads from 2.0; 1.2.5 and earlier refuse it and
+the layout does not load there. Write the string form when a layout may meet an older app;
+carterkit and carter-mcp accept both.
+
 A seed may be at most 4 KB once encoded (the string cap). Saving keeps it exactly as
-written: an array stays an array. A seed on any other control, or
+written: an array stays an array, a string stays a string. A seed on any other control, or
 a seed of the wrong shape (a sparkline array with no numbers), is dropped with a
 "Repaired on load" note: one control's `defaultValue` never stops a layout loading.
 
 ## Value Formatters
 
-`formatValue` formats numeric values for `label`, `gauge`, `progressRing`, `slider`, and `stepper`.
+`formatValue` sets how a control writes its numbers. Every control whose doc lists a `formatValue` field reads it.
 
 | Format | Example input | Output |
 |--------|---------------|--------|
 | `percent` | `50.8` | `50.8%` — printed as-is with one decimal and a `%`; **not** multiplied by 100, so a 0–1 fraction `0.5` reads `0.5%`: scale to 0–100 first (a [[derive]] `mul` by 100). A progressRing without `formatValue` is the exception: it multiplies its own 0–1 fill by 100 and then applies `percent` |
+| `decimal` | `3.14159` | `3.1`: whole numbers stay whole (`72`), others get one decimal, or the `step`'s decimals; the same as no `formatValue` |
+| `number` | `3.14159` | `3.1`: another name for `decimal`, the automatic format; the editor writes it on a list column it binds to a store |
 | `decimal:N` | `3.14159` | `decimal:2` → `3.14`; N clamps to 0–12 |
 | `suffix:X` | `63.5` | `suffix:°C` → `63.5°C` |
+| `prefix:X` | `-160` | `prefix:$` → `-$160`: the sign comes before the unit |
 | `bytes` | `1048576` | `1.00 MB` |
 | `bytesKB` | `873740` | source is **KB** → `853.26 MB` |
 | `bps` | `1500000` | `1.50 Mbps` |
@@ -410,6 +426,7 @@ a seed of the wrong shape (a sparkline array with no numbers), is dropped with a
 | `relative:day` | `"2026-09-25"` | `Yesterday` — whole local calendar days; no date → `placeholder` (`Never`) |
 | `date` | `"2026-09-25"` | `Sep 25, 2026` — the date itself (label); no date → `placeholder` |
 | `date:time` | `"2026-09-25T14:03:00Z"` | `Sep 25, 2026 at 2:03 PM` (label) |
+| `none` | `42` | nothing: the number is hidden, and the rest of the control still draws |
 
 Numeric readouts preserve positive step precision (for example, `step: 0.01` shows `0.12`, and `step: 0.25` shows `0.25`). Precision is capped at 12 decimal places. Non-finite values display `—`; `none` still hides them. Negative time and duration values use one leading minus sign. Times outside the integer range display seconds in scientific notation instead of failing conversion.
 

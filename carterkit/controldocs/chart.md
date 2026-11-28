@@ -10,7 +10,7 @@ pickerCategory: Charts
 friendlyName: Chart
 oneLiner: Lines or bars over time
 aliases: [graph, plot, line chart, bar chart, trend, timeline]
-starterPreset: {"label": "Chart", "defaultValue": "{\"categories\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\"],\"series\":[{\"name\":\"Series 1\",\"values\":[3,5,2,6]}]}"}
+starterPreset: {"label": "Chart", "defaultValue": "{\"categories\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\"],\"series\":[{\"name\":\"kWh\",\"values\":[3,5,2,6]}]}"}
 io:
   - receives: series
     role: show
@@ -19,8 +19,8 @@ io:
     from: [hub, mqtt, http, store, default]
     says: "series: a list of numbers (or [x, y] pairs) each, with optional category names"
     reacts: the lines and bars redraw to the new numbers; a missing number leaves a gap
-    example: {"categories": ["Item 1", "Item 2", "Item 3"], "series": [{"name": "Series 1", "values": [1, 3, 2]}]}
-    since: next
+    example: {"categories": ["Mon", "Tue", "Wed"], "series": [{"name": "kWh", "values": [1, 3, 2]}]}
+    since: "2.0.1"
   - emits: datum
     when: tap
     title: When you tap a bar or point
@@ -28,10 +28,10 @@ io:
     fallback: action
     type: json
     says: the tapped bar or point, as JSON with its series, category, index and numbers
-    example: {"index": 1, "y": 3, "series": "Series 1", "category": "Item 2"}
-    since: next
-  - sample: {"categories": ["Item 1", "Item 2", "Item 3"], "series": [{"name": "Series 1", "values": [1, 3, 2]}]}
-    next: {"categories": ["Item 1", "Item 2", "Item 3"], "series": [{"name": "Series 1", "values": [3, 1, 2]}]}
+    example: {"index": 1, "y": 3, "series": "kWh", "category": "Tue"}
+    since: "2.0.1"
+  - sample: {"categories": ["Mon", "Tue", "Wed"], "series": [{"name": "kWh", "values": [1, 3, 2]}]}
+    next: {"categories": ["Mon", "Tue", "Wed"], "series": [{"name": "kWh", "values": [3, 1, 2]}]}
 fields:
   - name: haptic
     tab: action
@@ -63,10 +63,7 @@ fields:
     description: First-series color and palette seed
     summary: "The main color of the chart"
     does: "Colors the first series and seeds the colors of the rest, as any hex color."
-  - name: formatValue
-    tab: data
-    type: string
-    description: Formatter for axis/readout numbers (see control-def)
+  - use: formatValue
     summary: "How numbers are written on the axis and readout"
     does: "Formats the axis labels and the selection readout, for example with units or fixed decimals."
   - name: barCornerRadius
@@ -98,7 +95,7 @@ fields:
     valueHelp: {"bar": "vertical bars", "line": "a line joining the points", "area": "a line with the space beneath it filled", "scatter": "loose dots at x and y positions", "histogram": "raw samples grouped into frequency bars", "waterfall": "bars that step up and down from a running level"}
     valueTitles: {"bar": "Bar", "line": "Line", "area": "Area", "scatter": "Scatter", "histogram": "Histogram", "waterfall": "Waterfall"}
     valueSymbols: {"bar": "chart.bar.fill", "line": "chart.xyaxis.line", "area": "chart.line.uptrend.xyaxis", "scatter": "circle.grid.2x2.fill", "histogram": "chart.bar.xaxis", "waterfall": "chart.bar.doc.horizontal"}
-    since: next
+    since: "2.0.1"
     group: chartConfig
   - name: bins
     edit: scrub
@@ -206,7 +203,7 @@ fields:
     description: "A time range asked of the hub's history (carterkit hub.history / hub.record): {hub, series, ranges, default, limit}. When the chart appears and when a range is picked it sends history_query for each series and draws the reply as [t, v] points on a time axis; streamed appends extend it. No reply keeps what the chart shows. See [[#Hub history]]."
     summary: Load past readings from the hub
     does: "Asks the hub for the chosen time range of each named series when the chart appears, draws it along a time axis, and keeps adding live readings to its end."
-    since: next
+    since: "2.0.1"
   - name: hub
     group: history
     title: Hub
@@ -216,7 +213,7 @@ fields:
     description: "The hub's target_name the query is routed to. Absent: the one hub on the layout's channel; with several hubs on the channel, name it."
     summary: Which hub keeps the history
     does: "Sends the history request to the hub with this name instead of the only hub on the channel."
-    since: next
+    since: "2.0.1"
   - name: series
     group: history
     edit: list
@@ -227,7 +224,7 @@ fields:
     description: "Hub series ids (hub.history / hub.record names), up to 4; each is drawn as the chart series of the same name, keeping its type and color from the dataset. A bare string is one series."
     summary: Which of the hub's recorded series to draw
     does: "Draws one line per listed hub series, e.g. temp and humidity, named as the hub records them."
-    since: next
+    since: "2.0.1"
   - name: ranges
     group: history
     edit: list
@@ -238,7 +235,7 @@ fields:
     description: "The ranges offered in a row under the plot, written as a number and a unit: m minutes, h hours, d days, w weeks, y years (15m, 1h, 1d, 7d, 30d). One range or none hides the row."
     summary: The time ranges you can switch between
     does: "Shows these ranges as a row of segments under the chart; picking one loads that span from the hub."
-    since: next
+    since: "2.0.1"
   - name: default
     group: history
     title: First range
@@ -249,7 +246,7 @@ fields:
     description: "The range shown before one is picked, in the same form as ranges. Absent: the first of ranges, else 1d."
     summary: The range shown when the chart opens
     does: "Loads this span first, e.g. 1d for the last day, until another range is picked."
-    since: next
+    since: "2.0.1"
   - name: limit
     group: history
     edit: scrub
@@ -265,7 +262,7 @@ fields:
     description: "Points asked for per series; the hub averages the range into this many buckets (10-5000)."
     summary: How detailed the loaded line is
     does: "Asks the hub for at most this many points per series, so a long range arrives averaged rather than in full."
-    since: next
+    since: "2.0.1"
   - name: negativeColor
     tab: style
     type: color
@@ -433,7 +430,7 @@ fields:
     does: "Paints that series in this hex color, overriding the color list."
   - name: values
     group: data.series
-    type: number[]
+    type: array
     description: Y values at implicit x = 0, 1, 2 (aligned with categories); null is a gap. Histogram - raw samples to bin; waterfall - signed deltas
     summary: "The numbers to plot"
     does: "Gives the height at each position in order lined up with the categories; null leaves a gap."
@@ -445,16 +442,22 @@ fields:
     does: "Places each mark at its own x and y pair, for scatter or unevenly spaced data."
   - name: sizes
     group: data.series
-    type: number[]
+    type: array
     description: Per-point size multipliers (bubble scatter)
     summary: "Dot sizes for a bubble plot"
     does: "Scales each scatter dot by the matching multiplier, so 2 draws twice the normal size."
   - name: totals
     group: data.series
-    type: number[]
+    type: array
     description: "Waterfall only: indices drawn as running totals from zero"
     summary: "Which waterfall steps are totals"
     does: "Draws the bars at these positions as running totals from zero instead of changes."
+  - use: animation
+    since: "2.0.1"
+    does: Lines, bars and points ease to new data; instant redraws them at once.
+  - use: hideLabel
+    since: "2.0.1"
+    does: Removes the title line so the chart takes the whole card.
 themeFields:
   - use: cornerRadius
     does: "Rounds the chart card corners from square (0) to 30 points."
@@ -487,30 +490,30 @@ colorSlots:
   - slot: main
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The chart's own primary color
     does: Colors the first series, and every primary entry of the series colors; until the layout picks a color it follows the primary role.
   - slot: series
     default: [primary, secondary, tertiary, "#34C759", "#FF9500", "#FF6B6B", "#4D96FF", "#BF5AF2", "#FFD93D"]
-    since: next
+    since: "2.0.1"
     summary: The colors the series take in turn
     does: Gives series one, two, three and so on these colors in order unless the series colors list is set, and a color on a series itself wins; secondary and tertiary join once a palette sets them.
   - slot: positive
     default: "#34C759"
     alias: chartConfig.positiveColor
-    since: next
+    since: "2.0.1"
     summary: The color of a waterfall rise
     does: Colors the waterfall bars that go up; until set it is green, whatever the palette.
   - slot: negative
     default: "#FF6B6B"
     alias: chartConfig.negativeColor
-    since: next
+    since: "2.0.1"
     summary: The color of a waterfall fall
     does: Colors the waterfall bars that go down; until set it is a soft red, whatever the palette.
   - slot: total
     default: primary
     alias: chartConfig.totalColor
-    since: next
+    since: "2.0.1"
     summary: The color of a waterfall total
     does: Colors the waterfall's total bars; until set they take their series' color.
 ---
@@ -807,7 +810,7 @@ Demonstrates `scrub`, `yMin`, `yMax` and `formatValue`: dragging shows a dashed 
   "span": [3, 4],
   "label": "Battery",
   "haptic": "selection",
-  "formatValue": "%.0f%%",
+  "formatValue": "suffix:%",
   "chartConfig": { "scrub": true, "yMin": 0, "yMax": 100, "showGrid": false },
   "defaultValue": "{\"series\":[{\"type\":\"line\",\"values\":[92,88,80,71,65,52]}]}"
 }
@@ -837,7 +840,7 @@ Demonstrates `history`: the chart loads the last day of the hub's `temp` series 
   "position": [0, 0],
   "span": [3, 4],
   "label": "Temperature",
-  "formatValue": "%.1f°",
+  "formatValue": "suffix:°",
   "chartConfig": { "defaultType": "line", "smooth": true },
   "history": { "series": ["temp"], "ranges": ["1h", "1d", "7d", "30d"], "default": "1d" },
   "defaultValue": "{\"series\":[{\"name\":\"temp\",\"type\":\"line\"}]}",

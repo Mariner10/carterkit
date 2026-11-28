@@ -19,7 +19,7 @@ io:
     type: number
     says: the position of the page you landed on, counting from 0
     example: 1
-    since: next
+    since: "2.0.1"
   - receives: value
     role: follow
     type: number
@@ -27,10 +27,10 @@ io:
     says: the position of the page to show, counting from 0
     reacts: the carousel pages to it with animation, riffling through any pages in between
     example: 1
-    since: next
+    since: "2.0.1"
   - sample: 0
     next: 1
-card: {"draws": "each", "says": "Each page is a card of its own: the Background chip's padding, corners, border and shadow shape every page, and a page's own Background off drops its card.", "since": "next"}
+card: {"draws": "each", "says": "Each page is a card of its own: the Background chip's padding, corners, border and shadow shape every page, and a page's own Background off drops its card.", "since": "2.0.1"}
 fields:
   - name: carouselMode
     effect: behavior
@@ -51,7 +51,7 @@ fields:
     depth: surface
     title: Indicator
     type: enum
-    values: [dots, bars, { value: numeric, since: next }, none]
+    values: [dots, bars, { value: numeric, since: "2.0.1" }, none]
     default: dots
     description: Page indicator style
     summary: The little marks that show which page you are on
@@ -60,7 +60,7 @@ fields:
     valueTitles: {"dots": "Dots", "bars": "Bars", "numeric": "Number", "none": "None"}
     valueSymbols: {"dots": "ellipsis", "bars": "minus", "numeric": "number", "none": "eye.slash"}
   - name: carouselPeek
-    since: next
+    since: "2.0.1"
     edit: scrub
     depth: hold
     under: carouselMode
@@ -74,7 +74,7 @@ fields:
     summary: How much of the next page peeks in at the edge
     does: "In paged style, shows a sliver of the neighbouring pages at the sides (0 none, 0.3 a wide peek)."
   - name: carouselStyle
-    since: next
+    since: "2.0.1"
     edit: look
     depth: surface
     title: Page look
@@ -107,18 +107,18 @@ fields:
     does: "On, swiping past the last page returns to the first and the reverse; off, the ends resist with a rubber-band."
   - name: panels
     chip: Panels
-    type: object
+    type: object[]
     description: The panel groups this container pages through (group defs with children)
     summary: The pages themselves
     does: "Supplies the list of pages; each group definition becomes one swipeable page holding its own controls."
   - name: itemsFrom
-    since: next
+    since: "2.0.1"
     type: string
     description: Id of the list control the hub fills with the items to page through
     summary: Makes one page for every item the hub sends
     does: "Draws one page per row the named list control holds, each from the carousel's itemTemplate with its {{item.field}} filled in; with no items yet the static pages stay."
   - name: itemTemplate
-    since: next
+    since: "2.0.1"
     type: object
     description: The page drawn for every hub item (a group whose controls use {{item.field}})
     summary: The shape every hub-fed page takes
@@ -177,7 +177,7 @@ themeFields:
     summary: How thick the page outline is
     does: "Sets the outline width around each page card in points (0 hides it, 5 is heavy)."
   - use: controlPadding
-    since: next
+    since: "2.0.1"
     summary: The side room of the page count chip
     does: "Sets the left and right room inside the numeric \"2 / 5\" page chip, 0 to 24 pt (default 8)."
   - name: cardPadding
@@ -200,17 +200,17 @@ themeFields:
 colorSlots:
   - slot: title
     default: neutral
-    since: next
+    since: "2.0.1"
     summary: The color of the page titles
     does: Colors the title at the top of each page; until the layout picks a color it follows the neutral role, the text color.
   - slot: current
     default: primary
-    since: next
+    since: "2.0.1"
     summary: The color of the current page mark
     does: Colors the dot or bar for the page you are on; until set it follows the primary role, the accent.
   - slot: indicator
     default: secondaryColor
-    since: next
+    since: "2.0.1"
     summary: The color of the other page marks
     does: Colors the dots or bars for the other pages, faintly, and the page count; until set it keeps the theme's secondary text color.
 ---
@@ -236,8 +236,8 @@ fires **actions**, and a jump of several pages riffles through the intermediate 
 | `loop` | bool | `false` | Wrap past the ends |
 | `defaultValue` | number | `0` | Initial page index |
 | `carouselPeek` | number | `0` | Paged: how much of each neighbour shows, 0 to 0.3 of the width |
-| `itemsFrom` | string | — | Hub pages: id of the list control holding the items (since: next) |
-| `itemTemplate` | object | — | Hub pages: the page drawn for each item, with `{{item.field}}` (since: next) |
+| `itemsFrom` | string | — | Hub pages: id of the list control holding the items (since: 2.0.1) |
+| `itemTemplate` | object | — | Hub pages: the page drawn for each item, with `{{item.field}}` (since: 2.0.1) |
 | `containerAnimation` | object | — | Motion customization (see [[animations]] and below) |
 
 The active page is a `.number` value. An incoming [[sync]] sets the page (animated);
@@ -246,7 +246,7 @@ swiping fires the [[actions|action]] with the new index as `{{value}}`.
 ## Modes
 
 ### `paged` (default)
-One panel at a time on the native paging scroller (since: next): pages settle without bounce
+One panel at a time on the native paging scroller (since: 2.0.1): pages settle without bounce
 or jitter, and with `carouselPeek` the neighbours show at the sides. `loop` goes round the
 ends.
 
@@ -260,7 +260,7 @@ Panels stack in front of/behind each other with depth; the front card swipes awa
 the next. Tune with `containerAnimation.deckVisibleCount`, `deckScaleStep`, `deckOffsetStep`,
 `deckRotation`.
 
-## Hub pages (since: next)
+## Hub pages (since: 2.0.1)
 
 Pages can come from the hub instead of `panels`:
 
@@ -359,7 +359,16 @@ Shows `deck` with the bars indicator, `autoAdvance` and `loop`: the front card s
   "autoAdvance": 4,
   "loop": true,
   "containerAnimation": { "deckVisibleCount": 4, "deckOffsetStep": 18, "deckRotation": 3 },
-  "panels": []
+  "panels": [
+    { "id": "promo-1", "label": "Basil", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+      "children": [ { "type": "label", "id": "promo-1-l", "position": [0,0], "text": "Basil is ready to pick" } ] },
+    { "id": "promo-2", "label": "Tomatoes", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+      "children": [ { "type": "label", "id": "promo-2-l", "position": [0,0], "text": "Tomatoes need water today" } ] },
+    { "id": "promo-3", "label": "Compost", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+      "children": [ { "type": "label", "id": "promo-3-l", "position": [0,0], "text": "Turn the compost this week" } ] },
+    { "id": "promo-4", "label": "Seeds", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+      "children": [ { "type": "label", "id": "promo-4-l", "position": [0,0], "text": "Sow the peas by Friday" } ] }
+  ]
 }
 ```
 
@@ -373,19 +382,33 @@ Shows `indicator: none` with `loop` off: no page marks, and the ends rubber-band
   "indicator": "none",
   "loop": false,
   "containerAnimation": { "profile": "instant", "multiStep": false },
-  "panels": []
+  "panels": [
+    { "id": "step-1", "label": "Chop", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+      "children": [ { "type": "label", "id": "step-1-l", "position": [0,0], "text": "Chop the onions" } ] },
+    { "id": "step-2", "label": "Simmer", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+      "children": [ { "type": "label", "id": "step-2-l", "position": [0,0], "text": "Simmer for 20 minutes" } ] },
+    { "id": "step-3", "label": "Serve", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+      "children": [ { "type": "label", "id": "step-3-l", "position": [0,0], "text": "Serve with rice" } ] }
+  ]
 }
 ```
 
 ### Themed glass pages with square edges
-Shows the theme fields: a darker tinted card, a green current-page mark, sharper corners, a thicker border and tighter inner spacing.
+Shows the theme fields: a dark green glass card that keeps the white text readable on a light or dark page, a green current-page mark, sharper corners, a thicker border and tighter inner spacing.
 ```json
 {
   "type": "carousel",
   "id": "themed",
   "position": [0, 0],
-  "theme": { "accentColor": "#34C759", "surfacePrimary": "#00000040", "cornerRadius": 4, "borderWidth": 2, "borderColor": "#34C75966", "cardPadding": 6, "blurEnabled": false, "foregroundColor": "#FFFFFF", "secondaryColor": "#FFFFFF80" },
-  "panels": []
+  "theme": { "accentColor": "#34C759", "surfacePrimary": "#10301CCC", "cornerRadius": 4, "borderWidth": 2, "borderColor": "#34C75966", "cardPadding": 6, "blurEnabled": false, "foregroundColor": "#FFFFFF", "secondaryColor": "#FFFFFF80" },
+  "panels": [
+    { "id": "room-1", "label": "Living room", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+      "children": [ { "type": "label", "id": "room-1-l", "position": [0,0], "text": "Living room 21°" } ] },
+    { "id": "room-2", "label": "Kitchen", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+      "children": [ { "type": "label", "id": "room-2-l", "position": [0,0], "text": "Kitchen 23°" } ] },
+    { "id": "room-3", "label": "Bedroom", "position": [0,0], "grid": { "columns": 1, "rows": 1 },
+      "children": [ { "type": "label", "id": "room-3-l", "position": [0,0], "text": "Bedroom 19°" } ] }
+  ]
 }
 ```
 

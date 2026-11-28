@@ -7,7 +7,7 @@ category: system
 fields:
   - name: longPressAction
     tab: action
-    type: action
+    type: object
     description: Action fired on long press (no popup)
     summary: What happens when you hold
     does: Runs this action when the control is held down, with no popup.
