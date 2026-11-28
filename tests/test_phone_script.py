@@ -555,3 +555,26 @@ def test_more_review_findings(tmp_path, monkeypatch):
     (proj / "main.py").write_text("import os\nopen('leak.txt', 'w').write(os.environ.get('CARTER_SECRET_OTHER', ''))\n")
     assert any("uses 'os'" in f["detail"] or "os" in f["detail"] for f in project.check(str(proj)))
     assert not (proj / "leak.txt").exists()
+
+
+def test_a_script_that_never_waits_is_stopped(tmp_path):
+    """A handler that loops without `await` would hold a core for good; the engine stops the
+    script (the same limit in the app, CARTER_TURN_STEPS)."""
+    src = ("from carterkit import Layout\nwith Layout('x', id='x') as ui:\n"
+           "    b = ui.button('b', label='B', send='b')\n"
+           "async def run(hub):\n    @b.on\n    async def on_b(frame):\n        while True:\n            pass\n")
+
+    async def go():
+        r = PhoneRun(write(tmp_path, src))
+        await r.start()
+        await r.use("b", wait=False)
+        for _ in range(600):
+            if r.returncode is not None:
+                break
+            await asyncio.sleep(0.05)
+        await r.stop()
+        return r
+
+    r = run(go())
+    assert r.returncode == 3
+    assert "ran too long without waiting" in r.errors[-1]["text"]

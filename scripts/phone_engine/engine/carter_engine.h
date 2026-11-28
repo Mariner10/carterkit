@@ -15,6 +15,11 @@ extern "C" {
 
 typedef struct carter_engine carter_engine;
 
+// A script that runs this many steps without waiting (`await`) is stopped: it would
+// otherwise hold a processor core for good. About half a second of pure computation on
+// a phone; a handler normally takes a few thousand steps.
+#define CARTER_TURN_STEPS 20000000L
+
 // One Python file the script may import (its own modules), by path: "util.py",
 // "parts/__init__.py".
 typedef struct {
@@ -44,7 +49,7 @@ typedef void (*carter_engine_out)(void *user, int kind, const char *bytes, size_
 typedef struct {
     size_t heap_bytes;            // the script's whole memory; 0: 4 MB
     size_t stack_bytes;           // the engine thread's stack; 0: 1 MB
-    long turn_steps;              // most steps between two waits; 0: no limit
+    long turn_steps;              // most steps between two waits; 0: CARTER_TURN_STEPS; negative: no limit
     const carter_file *files;     // the script's own modules
     size_t n_files;
     int files_first;              // look in `files` before the built-in modules (tests only)

@@ -120,7 +120,7 @@ void carter_vm_tick(void) {
     e->steps++;
     if (e->stop) {
         mp_sched_vm_abort();
-    } else if (e->config.turn_steps && ++e->turn > e->config.turn_steps) {
+    } else if (e->config.turn_steps > 0 && ++e->turn > e->config.turn_steps) {
         e->exit_reason = "the script ran too long without waiting";
         e->stop = 1;
         mp_sched_vm_abort();
@@ -466,6 +466,9 @@ carter_engine *carter_engine_start(const carter_engine_config *config) {
         e->config.heap_bytes = 4u * 1024 * 1024;
     }
     e->stack_bytes = config->stack_bytes ? config->stack_bytes : 1024u * 1024;
+    if (e->config.turn_steps == 0) {
+        e->config.turn_steps = CARTER_TURN_STEPS;
+    }
     e->heap = malloc(e->config.heap_bytes);
     if (!e->heap) {
         free(e);
