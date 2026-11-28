@@ -11,9 +11,10 @@ sdist/wheel builds have no app repo and skip. Overrides:
 - ``CARTER_APP_CONTROLDOCS_REF``: compare against another git ref of the app repo
   (for example a release tag). Set it empty to compare the working tree.
 
-The default compares the app repo's COMMITTED ``master`` (the kit tracks app trunk),
-so another session's uncommitted app edits never count. A non-git sibling compares
-its files; a git sibling without a ``master`` ref skips.
+The default compares the app repo's COMMITTED branch that this kit follows (``branch:``
+in ``carterkit/controldocs/SOURCE``; ``origin/<branch>`` when the checkout has it), so
+another session's uncommitted app edits never count. A non-git sibling compares its
+files; a git sibling without that ref skips.
 """
 import os
 import subprocess
@@ -50,7 +51,15 @@ def _app_docs_at_ref(docs_dir, ref):
             for n in names if n.endswith((".md", ".schema.json"))}
 
 
-DEFAULT_REF = "master"
+def _pinned_branch():
+    """The app branch this kit follows: `branch:` in carterkit/controldocs/SOURCE."""
+    for line in (VENDORED / "SOURCE").read_text().splitlines():
+        if line.startswith("branch:"):
+            return line.split(":", 1)[1].strip()
+    return "master"
+
+
+DEFAULT_REF = _pinned_branch()
 
 
 def _is_git(docs_dir):
@@ -69,7 +78,11 @@ def _resolve_ref(docs_dir, env=None):
     env = os.environ if env is None else env
     if "CARTER_APP_CONTROLDOCS_REF" in env:
         return env["CARTER_APP_CONTROLDOCS_REF"] or None
-    return DEFAULT_REF if _is_git(docs_dir) else None
+    if not _is_git(docs_dir):
+        return None
+    # What Gitea has is newer than a local branch nobody has pulled.
+    remote = "origin/" + DEFAULT_REF
+    return remote if _ref_exists(docs_dir, remote) else DEFAULT_REF
 
 
 def _docs(directory):
@@ -201,7 +214,7 @@ def test_check_against_a_git_ref_ignores_the_working_tree(tmp_path):
     assert "unknown app ref" in bad.stderr
 
 
-def _app_repo(tmp_path, branch="master"):
+def _app_repo(tmp_path, branch=DEFAULT_REF):
     """A git app checkout with the vendored docs committed on `branch`."""
     repo = tmp_path / "app"
     docs = repo / "CAR-TER" / "ControlDocs"
@@ -221,8 +234,8 @@ def test_default_ref_is_committed_master_and_ignores_a_dirty_tree(tmp_path, monk
     first.write_bytes(b"uncommitted edit\n")
     monkeypatch.delenv("CARTER_APP_CONTROLDOCS_REF", raising=False)
     monkeypatch.setenv("CARTER_APP_CONTROLDOCS", str(docs))
-    assert _resolve_ref(docs) == "master"
-    test_vendored_controldocs_match_the_app()          # passes: master matches
+    assert _resolve_ref(docs) == DEFAULT_REF
+    test_vendored_controldocs_match_the_app()          # passes: the committed branch matches
     monkeypatch.setenv("CARTER_APP_CONTROLDOCS_REF", "")   # empty = working tree
     assert _resolve_ref(docs) is None
     with pytest.raises(AssertionError):
@@ -233,7 +246,7 @@ def test_missing_default_ref_skips(tmp_path, monkeypatch):
     docs = _app_repo(tmp_path, branch="trunk")
     monkeypatch.delenv("CARTER_APP_CONTROLDOCS_REF", raising=False)
     monkeypatch.setenv("CARTER_APP_CONTROLDOCS", str(docs))
-    with pytest.raises(pytest.skip.Exception, match="master"):
+    with pytest.raises(pytest.skip.Exception, match=DEFAULT_REF):
         test_vendored_controldocs_match_the_app()
 
 
@@ -244,7 +257,7 @@ def test_non_git_sibling_uses_the_working_tree(tmp_path):
 
 
 def test_check_defaults_to_master(tmp_path):
-    docs = _app_repo(tmp_path)
+    docs = _app_repo(tmp_path, branch="master")
     first = sorted(docs.glob("*.md"))[0]
     first.write_bytes(b"uncommitted edit\n")
     assert _check(docs).returncode == 0                  # no ref given: committed master

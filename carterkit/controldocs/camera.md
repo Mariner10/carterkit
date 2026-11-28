@@ -342,7 +342,7 @@ A hub layout can render the photo with an [[image]] control listening for `site_
 - Detections are highlighted in the viewfinder; `auto` mode sends them as they stabilize, `tap` mode waits for a tap
 - The same value re-fires only after `debounce` seconds
 - Requires camera permission (prompted on first start) and a device with a camera + A12 or later; the cell shows a friendly message otherwise
-- Snapshots are size-capped (~500 KB JPEG) so they always fit a mesh frame; expect ~1 MB base64 on the wire
+- Snapshots are size-capped (~500 KB JPEG) so they always fit a mesh frame; expect ~1 MB base64 on the wire. A picture that cannot be made that small is not sent, and the caption says "Couldn't take the picture. Try again."
 
 ## Related
 - [[shared-properties]] — Base fields

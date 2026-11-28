@@ -103,8 +103,13 @@ def build_pure(out: Path) -> Path:
         # build in place when setuptools is here (offline workers); else let pip fetch it
         # (Python 3.12+ environments ship without setuptools)
         isolation = [] if importlib.util.find_spec("setuptools") is None else ["--no-build-isolation"]
-        subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", *isolation,
-                        "-q", "-w", str(out), str(src)], check=True)
+        if importlib.util.find_spec("pip") is not None:
+            subprocess.run([sys.executable, "-m", "pip", "wheel", "--no-deps", *isolation,
+                            "-q", "-w", str(out), str(src)], check=True)
+        elif shutil.which("uv"):       # an environment made by uv has no pip
+            subprocess.run(["uv", "build", "--wheel", "-q", "-o", str(out), str(src)], check=True)
+        else:
+            sys.exit("building the wheel needs pip or uv")
     new = set(out.glob("*.whl")) - before
     if len(new) != 1:
         sys.exit(f"expected one pure wheel, got {new}")

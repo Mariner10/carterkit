@@ -37,10 +37,24 @@ states:
     by: {"set": {"model": "hub://item"}}
     says: The model is a file on the hub, which this version can't fetch yet.
     shows: Hub files aren’t available yet
-  - state: failed
-    by: {"phase": "failed"}
-    says: The model file could not be opened (too large, unreadable, or the server refused it).
-    shows: Couldn’t open the model
+  - state: offline
+    by: {"phase": "failedOffline"}
+    says: The phone has no connection, so a model at a web address can't download; it says so rather than blame the file.
+    shows: You’re offline, so the model can’t download
+  - state: unreachable
+    by: {"phase": "failedUnreachable"}
+    says: The phone is online but the model's server did not answer (no such host, timed out, or a secure connection failed).
+    shows: Couldn’t reach the model’s server
+  - state: refused
+    by: {"phase": "failedRefused"}
+    says: The server answered with an error, such as 404 for a file that is not there; the control names the code.
+  - state: tooLarge
+    by: {"phase": "failedTooLarge"}
+    says: The file is over the 64 MB a model may be.
+  - state: badFile
+    by: {"phase": "failedBadFile"}
+    says: The file arrived but is not a model this app reads (or the address is not one it can fetch).
+    shows: Couldn’t read the model file
 fields:
   - name: label
     edit: inline
@@ -410,8 +424,9 @@ Demonstrates `tint` and `hideBackground`: an orange STL floating on the layout w
   35° stay crisp. The card and colors follow the layout's theme in light and dark.
 - Points are unlit, so a scan's colors read as captured.
 - A fast feed redraws this control alone, not the rest of the grid.
-- `hub://` files show "Hub files aren't available yet"; a file that fails to load shows
-  "Couldn't open the model".
+- `hub://` files show "Hub files aren't available yet". A file that fails to load says why: the phone is offline,
+  the server could not be reached, the server refused it (with its error code), it is over 64 MB, or it is not a
+  model file this app reads.
 - VoiceOver reads the title and "3D model".
 
 ## Related

@@ -55,8 +55,8 @@ eventTypes:
   - { type: sensors.barometer, since: "2.0.1" }
   - { type: sensors.heading, since: "2.0.1" }
   - { type: sensors.device, since: "2.0.1" }
-  - { type: hub.push, since: "2.0.1", deprecated: next }
-  - { type: refresh, since: "2.0.1", deprecated: next }
+  - { type: hub.push, since: "2.0.1", deprecated: "2.0.1" }
+  - { type: refresh, since: "2.0.1", deprecated: "2.0.1" }
 ---
 
 A layout asks for background work in a top-level `background` block. It replaces

@@ -686,7 +686,8 @@ def test_capability_since_reads_the_vendored_manifest():
     assert capabilities_manifest()["capabilities"]
     assert capability_since("control.gauge") == "2.0"
     assert capability_since("accordion.colors.chevron") == "2.0.1"
-    assert capability_since("slider.style.wheel") is None   # `next`: unreleased
+    unreleased = [k for k, v in capabilities_manifest()["capabilities"].items() if v["since"] == "next"]
+    assert all(capability_since(k) is None for k in unreleased)   # `next`: no version yet
     assert capability_since("no.such.id") is None
 
 
@@ -735,3 +736,28 @@ def test_a_grouped_field_inside_its_group_is_clean():
     layout = _layout([{"type": "pinboard", "id": "plan", "position": [0, 0], "span": [4, 4],
                        "pinboardConfig": {"items": [{"id": "lamp", "label": "Lamp"}], "surfaceAspect": 2}}])
     assert [f for f in validate.validate_layout(layout, CAT) if f["kind"] == "misplaced_field"] == []
+
+
+def test_a_model3d_may_carry_a_small_model_inline():
+    """The app takes a `model` data: URL under its picture cap (LayoutSanitizer); so does the kit."""
+    import carterkit
+    from carterkit import validate as v
+
+    def kinds(model):
+        layout = {"name": "M", "version": 1, "tabs": [{"name": "T", "rows": 2, "columns": 2, "children": [
+            {"type": "model3d", "id": "m", "position": [0, 0], "size": [2, 2], "model": model}]}]}
+        return [f["kind"] for f in carterkit.validate_layout(layout) if f["kind"] in ("long_string", "inline_blob")]
+
+    assert kinds("data:model/obj;base64," + "A" * 100000) == []
+    assert kinds("data:model/obj;base64," + "A" * (v.MAX_DATA_IMAGE + 1)) == ["inline_blob"]
+    assert kinds("not a file " * 500) == ["long_string"]
+
+
+def test_a_number_fits_a_control_that_takes_a_scalar():
+    """label.md says a label receives `scalar` (a word or a number): a sync that delivers a number fits."""
+    import carterkit
+    layout = _layout([{"type": "label", "id": "n", "position": [0, 0], "span": [1, 2], "text": "-",
+                       "sync": [{"method": "local", "collection": "visits", "aggregate": "count"}]}])
+    assert validate._sync_produces(layout["tabs"][0]["children"][0]["sync"][0]) == "number"
+    kinds = [f["kind"] for f in carterkit.validate_layout(layout)]
+    assert "io_sync_shape" not in kinds

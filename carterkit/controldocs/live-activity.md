@@ -69,7 +69,7 @@ fields:
     step: 1
   - name: live.activity.priority
     type: enum
-    deprecated: next
+    deprecated: "2.0.1"
     values: [immediate, opportunistic]
     description: Not shipped. Read and ignored
     summary: Not used

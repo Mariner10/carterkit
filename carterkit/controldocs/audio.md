@@ -67,10 +67,10 @@ playerKeys:
   - { key: next.title, since: "2.0.1" }
   - { key: next.artist, since: "2.0.1" }
   - { key: next.artwork, since: "2.0.1" }
-  - { key: link, since: next }
-  - { key: output, since: next }
-  - { key: volume, since: next }
-  - { key: note, since: next }
+  - { key: link, since: "2.0.1" }
+  - { key: output, since: "2.0.1" }
+  - { key: volume, since: "2.0.1" }
+  - { key: note, since: "2.0.1" }
 commandSlots:
   - { slot: play, since: "2.0.1" }
   - { slot: pause, since: "2.0.1" }
@@ -90,7 +90,9 @@ A layout turns into a music system with a top-level `audio` block: at most one p
 only `hub` required. The hub sends the audio and artwork straight to the phone: over the layout's
 own connection when that is on your local network, else over the direct link (the peer-to-peer
 connection [[video]] uses). Audio never travels through Connect+: where neither path exists the
-player's controls say "Can't connect from this network". The phone buffers, decodes and plays it, and iOS shows it on the lock screen, in Control
+queue and the buttons still work and the `note` reading says why nothing plays (see "Where it plays").
+An item the hub lists with a public https URL (a radio stream, a file on the web) plays on the phone
+straight from that URL, on any network. The phone buffers, decodes and plays it, and iOS shows it on the lock screen, in Control
 Center, the Dynamic Island, on Apple Watch, on AirPods and over AirPlay. CAR-TER has no
 player screen: controls in the layout (labels, an image, a slider, buttons) bind to the
 player, and iOS surfaces carry the rest. Playing needs the Audio background mode and runs in
@@ -182,6 +184,20 @@ with speakers of its own (it lists `remote`) can take over: a button with
 `{ "method": "player", "verb": "output", "value": "hub" }` starts it there, and `note` then reads
 "Playing on …". The hub never switches to its own speakers by itself. While the hub plays, the
 phone fetches nothing; `state`, `position` and the titles are the hub's.
+
+An item with a `url` (an https stream or file the hub lists) plays on the phone from that URL on
+every network, with no bytes from the hub. A live one (radio) plays through iOS's own streaming
+player and starts again at the live edge after a pause.
+
+A hub that does not answer (its audio server is not running) shows as `state` `error` after 10
+seconds, the controls say "music isn't answering. Check that the hub is running.", and the phone
+keeps asking every 10 seconds, so starting the hub is enough.
+
+### In the editor
+
+`...` › Audio player turns the block on or off and sets `hub`, `mode` (This phone or The hub's
+speakers) and the Wi-Fi and mobile-data `quality` (Best, Lossless, Smaller). `commands`,
+`nowPlaying` and a list of rendition ids are edited in the layout's JSON.
 
 ```json
 { "type": "label", "id": "why", "sync": [{ "method": "player", "key": "note" }] }

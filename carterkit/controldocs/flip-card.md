@@ -172,6 +172,8 @@ until the half-way point, so it never renders mirrored. Customize via `container
 | `stepInterval` | number | `0.12` | Seconds between chained flips |
 | `flipPerspective` | number | `0.5` | 3D perspective amount |
 
+For VoiceOver the showing face is a group named for it ("Back, face 2 of 3") whose controls are each their own element; the "Flip" action, on the face and on anything inside it, turns the card whatever `flipTrigger` is.
+
 With Reduce Motion on, the face changes without the turn. A flip that is interrupted (the card scrolls away, or the value changes back mid-turn) always comes to rest face-on.
 
 ## Examples

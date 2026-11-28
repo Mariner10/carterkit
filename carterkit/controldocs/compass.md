@@ -46,6 +46,9 @@ states:
     by: {"status": "unavailable", "detail": "This device has no compass."}
     says: The device has no compass, so a heading bound to the sensor never arrives and the control says why.
     shows: This device has no compass.
+  - state: locationOff
+    by: {"status": "permissionDenied", "detail": "heading"}
+    says: iOS reports Location as off and gives no heading, so the control says Location is off with an Open Settings button. The next heading clears it.
 fields:
   - name: haptic
     edit: look
@@ -242,8 +245,9 @@ The needle is driven by the control's **own value** — bind the compass sensor:
 "sync": [{ "method": "sensor", "sensor": "heading" }]
 ```
 
-The bound value is the heading in degrees (0 = N, clockwise). No compass hardware (e.g.
-the simulator)? Set a `defaultValue` (a number) to render a static needle for testing.
+The bound value is the heading in degrees (0 = N, clockwise). The compass asks for no permission of its own, but
+iOS gives no heading while Location Services are off: the control then says Location is off and offers Settings. No compass hardware (e.g. the simulator)? Set a `defaultValue` (a number) to render a static needle
+for testing.
 
 ## Sizing
 

@@ -41,6 +41,11 @@ io:
     since: "2.0.1"
   - sample: {"nodes": [{"id": "item-1", "label": "Water ferns", "group": "Today"}, {"id": "item-2", "label": "Feed fish", "group": "Today"}, {"id": "item-3", "label": "Take out bins", "group": "This week"}], "edges": []}
     next: {"nodes": [{"id": "item-1", "label": "Water ferns", "group": "Today"}, {"id": "item-2", "label": "Feed fish", "group": "This week"}, {"id": "item-3", "label": "Take out bins", "group": "This week"}, {"id": "item-4", "label": "Sweep porch", "group": "This week"}], "edges": []}
+states:
+  - state: unreadable
+    by: {"value": "{}"}
+    says: A value came with no nodes list (rows need an itemTemplate), so the list says it could not read it; nodes with no edges read fine.
+    shows: "Couldn't read the value: it needs a list of nodes"
 fields:
   - name: itemTemplate
     chip: Cards

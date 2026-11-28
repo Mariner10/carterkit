@@ -129,7 +129,7 @@ fields:
     title: Look
     tab: style
     type: enum
-    values: [default, scrubber, radial, { value: wheel, since: next }]
+    values: [default, scrubber, radial, { value: wheel, since: "2.0.1" }]
     default: default
     description: Display style
     summary: Which kind of slider it is
@@ -283,7 +283,7 @@ fields:
     valueHelp: {"none": "no ticks and no end bump", "soft": "a light tick at each step", "firm": "a sharp, mechanical click at each step"}
     valueTitles: {"none": "None", "soft": "Soft", "firm": "Firm"}
     valueSymbols: {"none": "nosign", "soft": "circle", "firm": "circle.fill"}
-    since: next
+    since: "2.0.1"
   - name: wheelMagnet
     title: Wheel magnet
     styles: [wheel]
@@ -295,7 +295,7 @@ fields:
     description: How strongly a stepped wheel pulls into the nearest step, from 0 to 1
     summary: How hard the wheel snaps to its steps
     does: "Sets how much a slow drag sticks at each step and how quickly the wheel snaps onto one when you let go; 0 only eases onto the step at the end."
-    since: next
+    since: "2.0.1"
   - name: wheelWeight
     title: Wheel weight
     styles: [wheel]
@@ -307,7 +307,7 @@ fields:
     description: How long a flicked wheel keeps turning, from 0 (stops dead) to 1 (a long spin)
     summary: How far a flick carries the wheel
     does: "Sets how long the wheel coasts after a flick; 0 stops the moment you lift your finger."
-    since: next
+    since: "2.0.1"
   - name: wheelEnds
     title: Wheel ends
     styles: [wheel]
@@ -320,7 +320,7 @@ fields:
     valueHelp: {"stop": "a hard stop with one firm bump", "soft": "stretches past the end, then springs back", "wrap": "endless; turning past the highest value comes round to the lowest"}
     valueTitles: {"stop": "Stop", "soft": "Soft", "wrap": "Endless"}
     valueSymbols: {"stop": "stop.fill", "soft": "arrow.left.and.right", "wrap": "arrow.triangle.2.circlepath"}
-    since: next
+    since: "2.0.1"
   - name: wheelFace
     title: Wheel face
     tab: style
@@ -334,7 +334,7 @@ fields:
     valueHelp: {"ridges": "a ridged wheel with no numbers", "numbers": "a plain drum of values that grow as they reach the middle and fade as they turn away", "both": "the values printed on the ridged wheel, rolling with it"}
     valueTitles: {"ridges": "Ridges", "numbers": "Numbers", "both": "Both"}
     valueSymbols: {"ridges": "line.3.horizontal", "numbers": "number", "both": "list.number"}
-    since: next
+    since: "2.0.1"
   - name: wheelTravel
     title: Wheel travel
     unit: pt
@@ -346,7 +346,7 @@ fields:
     description: Points of drag that turn the wheel through its whole range; for a wheel with no steps, or when wheelSpacing is left out (wheelSpacing wins on a stepped wheel)
     summary: How far you drag to cross the whole range
     does: "Sets how many points of dragging take a smooth wheel from its lowest to its highest value, from 60 to 4000; on a stepped wheel set the line spacing instead."
-    since: next
+    since: "2.0.1"
   - name: wheelFinish
     title: Wheel finish
     tab: style
@@ -360,7 +360,7 @@ fields:
     valueHelp: {"ribbed": "straight ribs across the wheel", "knurled": "a cross-cut diamond grip", "glass": "a smooth glass bar with hairline marks; the current step glows"}
     valueTitles: {"ribbed": "Ribbed", "knurled": "Knurled", "glass": "Glass"}
     valueSymbols: {"ribbed": "line.3.horizontal", "knurled": "circle.grid.3x3.fill", "glass": "capsule"}
-    since: next
+    since: "2.0.1"
   - name: wheelNumberStyle
     title: Wheel numbers
     tab: style
@@ -374,7 +374,7 @@ fields:
     valueHelp: {"printed": "flat, high-contrast paint in the text color", "engraved": "cut into the surface, dark on a pale wheel and pale on a dark one", "lit": "glowing in the fill color, brightest at the mark"}
     valueTitles: {"printed": "Printed", "engraved": "Engraved", "lit": "Lit"}
     valueSymbols: {"printed": "textformat", "engraved": "square.and.pencil", "lit": "lightbulb.fill"}
-    since: next
+    since: "2.0.1"
   - name: wheelIndex
     title: Wheel mark
     tab: style
@@ -388,7 +388,7 @@ fields:
     valueHelp: {"notch": "a small notch either side of the wheel", "line": "a thin line in from both rims, broken around the number", "window": "a framed window that shows the value"}
     valueTitles: {"notch": "Notches", "line": "Line", "window": "Window"}
     valueSymbols: {"notch": "arrow.right.to.line", "line": "minus", "window": "rectangle"}
-    since: next
+    since: "2.0.1"
   - name: wheelWidth
     unit: pt
     title: Wheel width
@@ -401,7 +401,7 @@ fields:
     description: How wide the wheel is across its travel, from 24 to 120 points; left out, it takes what the cell allows, up to 72
     summary: How wide the wheel is
     does: "Sets the wheel's width across its travel from 24 to 120 points, never wider than its cell."
-    since: next
+    since: "2.0.1"
   - name: wheelSpacing
     unit: pt
     title: Line spacing
@@ -414,7 +414,7 @@ fields:
     description: Points between adjacent steps of a wheel at its middle, from 4 to 80; times the number of steps, this is how far you drag to cross the range
     summary: How far apart the wheel's lines are
     does: "Sets the distance between the wheel's lines from 4 to 80 points: wider means fewer lines on screen and more finger travel for each step."
-    since: next
+    since: "2.0.1"
   - name: wheelFine
     title: Fine dialing
     styles: [wheel]
@@ -423,7 +423,7 @@ fields:
     description: Sliding the finger sideways off a wheel while dragging zooms in for fine dialing
     summary: Slide off the wheel's side to dial finely
     does: "On, sliding your finger away from the wheel's side while you drag spreads its lines and makes it turn up to five times more slowly; off, the wheel turns the same wherever your finger is."
-    since: next
+    since: "2.0.1"
   - name: wheelFineStep
     title: Fine step
     bounds: none
@@ -432,7 +432,7 @@ fields:
     description: A smaller step that appears between the wheel's steps while fine dialing; it must divide step a whole number of times (2 to 100)
     summary: The smaller step you can reach by fine dialing
     does: "Adds finer steps of this size between the wheel's steps, reachable only while fine dialing; the wheel then rests on them and sends their values."
-    since: next
+    since: "2.0.1"
   - use: confirm
     does: "Shows a pill naming the change with an Undo button for 3 seconds after you set a value."
 themeFields:

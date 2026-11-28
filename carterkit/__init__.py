@@ -12,7 +12,7 @@ Quick map:
   - ``LayoutBuffer`` — incrementally build a layout (auto-placement, dedupe)
   - ``validate_layout()`` — schema + grid lint against the bundled catalog
   - ``lint_dynamic_traffic()`` — check ``dynamic=`` groups against observed broadcasts
-  - ``codegen`` — write the hub script for a layout
+  - ``infer`` / ``codegen`` / ``theming`` / ``tune`` — generate layouts, servers, themes
   - ``Connection`` — ONE parser for every connection artifact (relay URL, pairing
     QR JSON, Connect+ Add-Device credential, layout connection block)
   - ``glance`` — ``tile``/``scene``/``widget``/``island``/``live``/``cc_*`` builders
@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 # stack, and the layout-building half of the package can be loaded by the phone engine
 # (MicroPython), which has no asyncio hub, sockets or files. See docs/core-and-host.md.
 if TYPE_CHECKING:                                     # what editors and type checkers see
-    from . import catalog, grid, codegen, dynamic, contract
+    from . import catalog, grid, codegen, infer, theming, tune, dynamic, contract
     from .contract import extract_contract
     from .sections import to_inline, to_sectioned, is_sectioned
     from .buffer import LayoutBuffer, BufferError
@@ -87,8 +87,11 @@ _SUBMODULES = frozenset((
     "glance",
     "grid",
     "history",
+    "infer",
     "localdata",
     "patch",
+    "theming",
+    "tune",
 ))
 
 #: Public name -> (submodule, attribute there).
@@ -276,7 +279,7 @@ __all__ = [
     "build", "control", "bind", "derive", "Layout", "Fragment", "Control", "Condition", "CompoundCondition",
     "Connection", "Hub", "HubError", "HubDirect", "history",
     "Session",
-    "catalog", "grid", "codegen", "dynamic",
+    "catalog", "grid", "codegen", "infer", "theming", "tune", "dynamic",
     "contract", "extract_contract", "to_inline", "to_sectioned", "is_sectioned",
     "localdata", "LocalDataError", "LocalChangeEvent", "parse_local_event",
 ]

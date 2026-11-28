@@ -67,7 +67,7 @@ fields:
     summary: Which of the hub's cameras this shows
     does: Names the hub camera to play, by the id the hub advertises. Left empty it shows the hub's first camera. While the phone connects it says Connecting; a camera that is off or unknown shows Camera unavailable.
   - name: hub
-    since: next
+    since: "2.0.1"
     edit: part
     depth: hold
     title: Hub

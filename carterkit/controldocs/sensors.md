@@ -120,6 +120,11 @@ against it, so a key added in code without a row here fails the tests.
 - `heading`, `motion`, and `device` need no permission.
 - `barometer` asks for Motion & Fitness; `audio` for the microphone; `location`
   for While-Using access. iOS prompts once, on first use.
+- A refused permission shows on the bound control: "Location is off — Open Settings",
+  "Microphone is off", or "Motion is off" for the barometer. The compass needs no
+  permission, but if iOS stops it because Location is refused it shows "Location is off" too.
+  A device without the hardware says so ("This device has no barometer."), and a barometer
+  that stops answering says "The barometer isn't answering right now."
 - Hardware runs while a bound layout is on screen. When the app goes to the
   background, a sensor keeps running only if the layout registered it in a
   [[background]] block (`sensors.motion`, `.barometer`, `.heading`, `.device`)
