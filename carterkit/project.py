@@ -636,8 +636,10 @@ def _script_connection(project: Project) -> None:
 
 #: When the app may run a script whose layout is not open (``[script] wake``). ``refresh``: now and
 #: then in the background, when the phone decides it is a good moment, for a few seconds.
-#: ``daily``: the same, at most once a day.
-WAKE = ("refresh", "daily")
+#: ``daily``: the same, at most once a day. ``push``: when the layout's hub or the relay sends the
+#: phone a silent push for this layout. ``places``: when the phone arrives at or leaves one of the
+#: places the layout watches (its ``background`` block, ``location.places``).
+WAKE = ("refresh", "daily", "push", "places")
 
 
 def script_data(project) -> dict:

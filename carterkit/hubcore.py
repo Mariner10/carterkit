@@ -488,12 +488,29 @@ class HubCore:
         """``@hub.on_wake``: ``fn(reason)`` when the app runs the script in the background
         while its layout is not open (``[script] wake = ["refresh"]`` in carter.toml). The
         script is started, ``run`` runs up to its first wait as always, the wake handlers run,
-        and the script is stopped again: a few seconds in all, so fetch, store and notify;
-        there is no layout on screen to push to. The phone decides when; it is not a clock."""
+        and the script is stopped again: a few seconds in all, so fetch, store and notify.
+        What it pushes is kept for the layout's widgets and its next opening. ``reason`` is
+        ``refresh``, ``daily``, ``push``, or ``arrive:<place>`` / ``leave:<place>``. The phone
+        decides when; it is not a clock.
+
+        On a hub the same handlers run when a sleeping phone says it woke (the layout's
+        ``background`` entry of type ``refresh``): push and publish what it should fetch."""
         if getattr(self, "_wake_handlers", None) is None:
             self._wake_handlers = []
+            # A hub (not in the app) is told by the phone: a layout's `background` entry of type
+            # `refresh` names the message the sleeping phone sends on a wake. The same handlers run.
+            for entry in (self.layout or {}).get("background") or []:
+                send = entry.get("send") if isinstance(entry, dict) else None
+                if isinstance(send, dict) and entry.get("type") == "refresh" and isinstance(send.get("event"), str):
+                    self._hub_routed(send["event"], self._woken_by_phone)
+                    self._demux.setdefault(send["event"], []).append(self._woken_by_phone)
         self._wake_handlers.append(fn)
         return fn
+
+    async def _woken_by_phone(self, frame):
+        reason = frame.get("reason") if isinstance(frame, dict) else None
+        ran = await self._wake(str(reason or "refresh"))
+        return {"ok": True, "handlers": ran}
 
     async def _wake(self, reason: str) -> int:
         ran = 0

@@ -62,3 +62,29 @@ def test_the_same_in_the_engine_and_wake_is_checked(tmp_path):
             return first, second, json.loads((tmp_path / "s.json").read_text())
     first, second, stored = asyncio.run(go())
     assert first == second == {"handlers": 2} and stored == {"woken": 2, "reason": "refresh"}
+
+
+def test_a_hub_runs_the_same_handlers_when_a_sleeping_phone_says_it_woke():
+    """The layout's `background` refresh entry names the message; `on_wake` answers it."""
+    from carterkit import Layout
+    from carterkit.script import LinkHub
+
+    async def go():
+        with Layout("Hall", id="hall", cols=1, rows=1) as ui:
+            ui.label("temp", listen="temp")
+        ui.layout["background"] = [{"type": "refresh", "send": {"hub": "pi", "event": "phone_awake"}},
+                                   {"type": "location.visits", "send": {"hub": "pi", "event": "visit"}}]
+        hub = LinkHub(ui, RecordingLink())
+        seen = []
+
+        @hub.on_wake
+        async def _(reason):
+            seen.append(reason)
+            await hub.push("temp", 21.5)
+
+        await hub.handle({"t": "event", "routed": "phone_awake", "frame": {"reason": "refresh"}, "id": 1})
+        await hub.handle({"t": "event", "frame": {"msg_type": "phone_awake"}})          # also as a broadcast
+        await hub.handle({"t": "event", "routed": "visit", "frame": {"place": "home"}})  # another entry: not a wake
+        assert seen == ["refresh", "refresh"] and hub.link.frames()[-1]["temp"] == 21.5
+        assert hub.link.of("result")[-1]["value"] == {"ok": True, "handlers": 1}
+    asyncio.run(go())
