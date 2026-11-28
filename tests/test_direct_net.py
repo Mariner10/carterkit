@@ -104,3 +104,26 @@ def test_session_outcomes_are_logged_and_summed(fake_bin, tmp_path, monkeypatch)
     assert s["reasons"] == {"checks_timed_out": 1}
     assert s["pairs"]["udp4 host-srflx"] == 1 and s["paths"] == {"lan": 1, "internet": 1}
     assert direct.summarize_stats(tmp_path / "none.jsonl")["sessions"] == 0
+
+
+def test_a_session_takes_the_pair_the_phone_moves_to(fake_bin, tmp_path, monkeypatch):
+    """An iPhone on a LAN nominates the TCP pair first and UDP about 150 ms later (seen on an
+    iPhone 11 Pro): the session and the outcomes file carry the pair it settled on, one row per change."""
+    stats = tmp_path / "stats.jsonl"
+    monkeypatch.setenv("CARTERKIT_DIRECT_STATS", str(stats))
+
+    async def body(hub):
+        await _offer(hub, session="p")
+        await _frame(hub, {"op": "session", "session": "p", "state": "connected", "path": "lan",
+                           "pair": "tcp4 host-host"})
+        await _until(lambda: hub.direct_sessions["p"].get("pair") == "tcp4 host-host")
+        for _ in range(2):                              # the sidecar may say the same pair twice
+            await _frame(hub, {"op": "session", "session": "p", "state": "connected", "path": "lan",
+                               "pair": "udp4 host-host"})
+        await _until(lambda: hub.direct_sessions["p"].get("pair") == "udp4 host-host")
+    _run(body)
+    rows = [json.loads(x) for x in stats.read_text().splitlines() if '"p"' in x]
+    assert [r["pair"] for r in rows if r["pair"] != "udp4 host-host"][-1:] == ["tcp4 host-host"]
+    assert [r["pair"] for r in rows][-1] == "udp4 host-host"
+    assert sum(r["pair"] == "udp4 host-host" for r in rows) == 1
+    assert direct.summarize_stats(stats)["pairs"] == {"udp4 host-host": 1}

@@ -400,12 +400,15 @@ class HubDirect:
         elif op == "session":
             s = st["sessions"].get(h.get("session"))
             if s is not None:
+                was = (s["state"], s["path"], s.get("pair"))
                 s["state"] = h.get("state", s["state"])
                 s["path"] = h.get("path") or s["path"]
                 for key in ("pair", "reason"):
                     if h.get(key):
                         s[key] = h[key]
-                if s["state"] in ("connected", "failed"):
+                # the sidecar says "connected" again when the phone moves to another pair: one
+                # row per change, not per message
+                if s["state"] in ("connected", "failed") and (s["state"], s["path"], s.get("pair")) != was:
                     record_stat(h.get("session"), s, self._dx_hub_net())
                 elif s["state"] == "closed":    # the sidecar dropped it (it failed and stayed so)
                     st["sessions"].pop(h.get("session"), None)

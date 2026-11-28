@@ -294,6 +294,19 @@ func (m *Manager) Answer(ctx context.Context, sid, peerID, offerSDP string, want
 		}
 	})
 
+	// The phone may nominate a second pair a moment after the first (an iPhone on a LAN takes the TCP
+	// pair first and moves to UDP about 150 ms later): say so, or the session keeps the first pair's label.
+	if sc := pc.SCTP(); sc != nil {
+		sc.Transport().ICETransport().OnSelectedCandidatePairChange(func(*webrtc.ICECandidatePair) {
+			m.mu.Lock()
+			cur := m.sessions[sid]
+			m.mu.Unlock()
+			if (cur == nil || cur == s) && pc.ConnectionState() == webrtc.PeerConnectionStateConnected {
+				m.emit(State{Session: sid, State: "connected", Path: pathOf(pc), Pair: pairOf(pc)})
+			}
+		})
+	}
+
 	if err := pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeOffer, SDP: offerSDP}); err != nil {
 		return fail(err)
 	}
