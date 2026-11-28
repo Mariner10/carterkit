@@ -70,6 +70,26 @@ async def _():
 Timers run while the layout is open. A run that raises is reported and the next one still
 happens.
 
+## Waking while the layout is closed: `hub.on_wake`
+
+```toml
+[script]
+wake = ["refresh"]
+```
+
+```python
+@hub.on_wake
+async def _(reason):                  # "refresh" or "daily"
+    weather = (await hub.fetch("https://api.example.com/today")).json()
+    await hub.store.set("today", weather)
+```
+
+Now and then the phone gives the app a few seconds in the background. The app then starts the
+scripts of the person's pinned layouts that asked for it, all at once, runs their wake handlers
+and stops them again. The phone picks the moment: it can be an hour or a day apart, and it does
+not happen while the person has switched background refresh off. Use it to have fresh values
+ready when the layout is opened, never as an alarm clock.
+
 ## Other copies of the package: `hub.peers`
 
 When a layout is shared, the script on each device can talk to the scripts on the others. Every

@@ -73,6 +73,8 @@ event      ``frame``: what a control sent; ``routed`` when it was a routed messa
            ``toast_reply``, ``sheet_closed``)
 reply      ``id`` and ``result`` (or ``error``): the answer to a ``call``
 peer       ``from`` (the sender's id, vouched for by the outside), ``data``
+wake       ``reason`` (``refresh``), ``id``: the script was started in the background; its
+           ``on_wake`` handlers run and a ``result`` with ``{"handlers": n}`` follows
 peers      ``identity``: this copy's ``{"id", "name", "package", "build", "version"}``
            once the layout is shared, or None when it no longer is
 =========  ==========================================================================
@@ -309,6 +311,15 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
                 slot[1] = message
                 slot[0].set()
             return
+        if t == "wake":                              # run in the background, the layout is not open
+            waited = 0.0                             # the handlers are registered inside run(): give it its start
+            while not getattr(self, "_wake_handlers", None) and not getattr(self, "_run_over", False) and waited < 3:
+                await asyncio.sleep(0.02)
+                waited += 0.02
+            ran = await self._wake(str(message.get("reason") or "refresh"))
+            if message.get("id") is not None:
+                self.link.post({"t": "result", "id": message["id"], "value": {"handlers": ran}})
+            return
         if t == "peer":                              # from another copy of this package
             await self.peers.receive(message.get("from"), message.get("data"))
             return
@@ -413,6 +424,7 @@ class Session:
         ``run`` (``@button.on`` needs the hub, which exists only from here on)."""
         self.link.post({"t": "layout", "layout": self.layout})
         if self.script.run is None:
+            self.hub._run_over = True
             self.finished.set()
         else:
             self._task = asyncio.create_task(self._main())
@@ -429,6 +441,7 @@ class Session:
             self.link.post({"t": "error", "where": "run", "text": type(e).__name__ + ": " + str(e),
                             "trace": format_error(e)})
         finally:
+            self.hub._run_over = True
             self.finished.set()
 
     async def handle(self, message: dict) -> None:

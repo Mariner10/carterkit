@@ -634,6 +634,12 @@ def _script_connection(project: Project) -> None:
                      "does not run the packaged script; remove the connection to have the script drive it")
 
 
+#: When the app may run a script whose layout is not open (``[script] wake``). ``refresh``: now and
+#: then in the background, when the phone decides it is a good moment, for a few seconds.
+#: ``daily``: the same, at most once a day.
+WAKE = ("refresh", "daily")
+
+
 def script_data(project) -> dict:
     """The files the script can read with ``hub.files``: what ``[script] files`` picks, minus the
     Python. Keyed by the path the script uses (the path in the project folder)."""
@@ -894,6 +900,9 @@ def _check_semantics(project: Project, out: list) -> None:
                          "engine does not have (carterkit, asyncio, json, math, random, re, time and "
                          "the script's own files are available)")
     # privacy
+    for when in (toml.get("script") or {}).get("wake") or []:
+        if when not in WAKE:
+            _add(out, "error", "script.wake", f"'{when}' is not a time a script can wake; use one of {list(WAKE)}")
     fetch = (toml.get("script") or {}).get("fetch_hosts") or []
     addrs = [(n, c["address"]) for n, c in sorted(conns.items()) if c.get("address")]
     if "privacy" in toml:

@@ -483,6 +483,33 @@ class HubCore:
                 self._demux.setdefault(ev, []).append(fn)
         return fn
 
+    # ─── waking while the layout is closed ───────────────────────────────────
+    def on_wake(self, fn):
+        """``@hub.on_wake``: ``fn(reason)`` when the app runs the script in the background
+        while its layout is not open (``[script] wake = ["refresh"]`` in carter.toml). The
+        script is started, ``run`` runs up to its first wait as always, the wake handlers run,
+        and the script is stopped again: a few seconds in all, so fetch, store and notify;
+        there is no layout on screen to push to. The phone decides when; it is not a clock."""
+        if getattr(self, "_wake_handlers", None) is None:
+            self._wake_handlers = []
+        self._wake_handlers.append(fn)
+        return fn
+
+    async def _wake(self, reason: str) -> int:
+        ran = 0
+        for fn in list(getattr(self, "_wake_handlers", None) or []):
+            ran += 1
+            try:
+                r = fn(reason)
+                if is_awaitable(r):
+                    await r
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                from ._compat import format_error
+                self._hub_problem("wake", type(e).__name__ + ": " + str(e), format_error(e))
+        return ran
+
     # ─── time: now, every, daily ─────────────────────────────────────────────
     async def now(self) -> dict:
         """The moment and the clock on the wall of the device the script runs on:

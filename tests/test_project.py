@@ -66,7 +66,7 @@ updated = "2026-11-27T01:00:00Z"
 [script]
 entry = "main.py"
 fetch_hosts = ["api.example.com"]
-wake = ["push"]
+wake = ["refresh"]
 store_kb = 64
 required = false
 [connections.api]
@@ -177,7 +177,7 @@ def test_full_project_sections(tmp_path):
     assert sorted(b["sections"]["gallery"]["entries"]) == ["gallery/README.md", "gallery/cover.png"]
     assert m["app"] == {"designedFor": "2.0.2", "minimum": "2.0.1"}
     block = m["project"]
-    assert block["script"] == {"entry": "main.py", "fetchHosts": ["api.example.com"], "wake": ["push"],
+    assert block["script"] == {"entry": "main.py", "fetchHosts": ["api.example.com"], "wake": ["refresh"],
                                "storeKb": 64, "required": False}
     assert block["update"] == {"layoutEdits": "replace", "notes": "hello", "rows": "merge"}
     assert block["assets"] == {"for": {"pic.png": "lbl"}}

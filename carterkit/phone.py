@@ -389,6 +389,21 @@ class PhoneRun:
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    async def wake(self, reason: str = "refresh", timeout: float = 10.0):
+        """Run the script's ``on_wake`` handlers as the app does in the background. Returns
+        ``{"handlers": n}`` once they finished (None if they did not in ``timeout``)."""
+        self._next += 1
+        slot = [asyncio.Event(), None]
+        self._results[self._next] = slot
+        await self._send({"t": "wake", "reason": reason, "id": self._next})
+        try:
+            await asyncio.wait_for(slot[0].wait(), timeout)
+        except asyncio.TimeoutError:
+            return None
+        finally:
+            self._results.pop(self._next, None)
+        return slot[1]
+
     async def peer(self, sender: str, data: dict) -> None:
         """One message from another copy of the package."""
         await self._send({"t": "peer", "from": sender, "data": data})
