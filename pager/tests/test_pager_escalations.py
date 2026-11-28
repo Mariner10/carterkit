@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
-from carterkit.pager import SUMMARY_MAX
-from carterkit.pager_escalations import escalations
+from carterkit_pager.pager import SUMMARY_MAX
+from carterkit_pager.pager_escalations import escalations
 
 NOW = datetime(2026, 10, 11, 12, 0, tzinfo=timezone.utc)
 

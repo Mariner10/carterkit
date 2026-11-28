@@ -64,11 +64,11 @@ def test_core_answers_match_between_engines(tmp_path):
 
 
 def test_computer_only_modules_are_refused_in_a_package_script():
-    """`declare` and `drive` cannot run in the app; a script that imports one is told so."""
+    """`drive` cannot run in the app; a script that imports it is told so."""
     from carterkit import _core
     from carterkit.phone import import_problems
-    assert set(_core.COMPUTER_ONLY) == {"declare", "drive"} and not set(_core.COMPUTER_ONLY) & set(_core.CORE)
-    src = ("from carterkit.declare import Screen\nfrom carterkit import drive, Layout, Hub\n"
+    assert set(_core.COMPUTER_ONLY) == {"drive"} and not set(_core.COMPUTER_ONLY) & set(_core.CORE)
+    src = ("import json\nfrom carterkit import drive, Layout, Hub\n"
            "import carterkit.relay\nfrom carterkit.layout import Layout\nfrom carterkit import HubError, bind\n")
-    assert import_problems(src, "main.py") == [(1, "carterkit.declare"), (2, "carterkit.Hub"), (2, "carterkit.drive"),
+    assert import_problems(src, "main.py") == [(2, "carterkit.Hub"), (2, "carterkit.drive"),
                                                (3, "carterkit.relay")]

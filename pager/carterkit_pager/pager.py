@@ -431,7 +431,7 @@ class AgentPager:
         baked into each pushed button. Ids derive from the nonce, so a re-fill keeps
         the same controls and a resolved request's buttons disappear. Empty queue =
         one placeholder label."""
-        from .layout import Fragment
+        from carterkit.layout import Fragment
         active = sorted(self._active.values(), key=lambda r: r.activated or 0)
         frag = Fragment(cols=4, rows=QUEUE_ROWS)
         if not active:
@@ -738,7 +738,7 @@ def build_pager_layout(connection=None, *, msg_type="pager", queue_event=QUEUE_E
                   "children": children}],
     }
     if connection is not None:
-        from .connection import Connection
+        from carterkit.connection import Connection
         conn = connection if isinstance(connection, Connection) else Connection.parse(connection)
         if conn.kind != "local":
             layout["connection"] = conn.layout_block(name="Agents")

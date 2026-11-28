@@ -35,7 +35,7 @@ CORE = (
 #: Serving a layout from a computer to a phone.
 HOST = (
     "hub", "hub_extras", "hub_surfaces", "client", "connection", "relay", "direct", "e2ee",
-    "history", "ambient", "surfaces", "customize", "outside", "catalog", "declare",
+    "history", "ambient", "surfaces", "customize", "outside", "catalog",
 )
 
 #: The command line and what it calls.
@@ -43,15 +43,12 @@ TOOLS = (
     "cli", "__main__", "project", "bundle", "phone", "drive", "scaffold", "livefile", "repl",
     "start", "playground", "provision", "qr", "codegen",
     "layout_schema", "testing",
-    "pager", "pager_escalations", "pager_hook", "pager_install", "pager_poll",
 )
 
 #: Modules for writing a layout on a computer that cannot run in the app, and why. A
 #: package ships what they produce (a layout, a checked demo script), not the module.
 #: ``carterkit check`` refuses a package script that imports one.
 COMPUTER_ONLY = {
-    "declare": "the class style (`class Main(Tab, icon=...)`) needs class keyword arguments, "
-               "which the app's engine does not have; ship the layout it builds, or use Layout",
     "drive": "checks and compiles demo scripts when a package is built; the app plays the result",
 }
 

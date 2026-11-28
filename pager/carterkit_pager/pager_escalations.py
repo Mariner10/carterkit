@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from carterkit.pager import SUMMARY_MAX, _clip
+from carterkit_pager.pager import SUMMARY_MAX, _clip
 
 STALL_AFTER = timedelta(hours=2)
 _QUESTION_STATUSES = {"open", "blocked", "in_progress"}

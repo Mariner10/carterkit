@@ -1,7 +1,7 @@
 import asyncio
 from datetime import datetime, timezone
 
-from carterkit.pager_poll import EscalationPoller
+from carterkit_pager.pager_poll import EscalationPoller
 
 NOW = datetime(2026, 10, 11, 12, 0, tzinfo=timezone.utc)
 
@@ -70,7 +70,7 @@ def test_failed_push_retried():
 
 def test_bd_list_json_omits_all(monkeypatch):
     import subprocess
-    from carterkit import pager_poll
+    from carterkit_pager import pager_poll
     seen = []
 
     class R:

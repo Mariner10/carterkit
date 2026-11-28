@@ -13,7 +13,7 @@ import json
 import logging
 import subprocess
 
-from carterkit.pager_escalations import escalations
+from carterkit_pager.pager_escalations import escalations
 
 log = logging.getLogger("carterkit.pager")
 DEFAULT_INTERVAL = 120.0

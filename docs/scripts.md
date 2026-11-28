@@ -77,8 +77,7 @@ script on your own computer:
   any other import. The list is `ENGINE_MODULES` in `carterkit/_core.py`.
 - **carterkit.** The core only: `Layout`, the typed controls, bindings, conditions, forms,
   derive, local data, validation, patches. Not `Hub`, the relay, the direct link or the
-  command line. Not `carterkit.declare` (its class style needs a Python feature the
-  engine lacks): build with `Layout`.
+  command line.
 - **Web.** `hub.fetch` reaches only the hosts in `[script].fetch_hosts`. A redirect to
   another host, another port, or from https to http is refused. Private and loopback addresses are refused. A reply over 1 MB
   is refused.

@@ -260,17 +260,6 @@ def _cmd_relay(args) -> int:
     return 0
 
 
-def _cmd_pager(args) -> int:
-    from . import pager_install
-    if args.pager_cmd == "install":
-        return pager_install.install(event=args.event, matcher=args.matcher,
-                                     timeout=args.timeout, settings=args.settings,
-                                     dry_run=args.dry_run, connection=args.connection)
-    if args.pager_cmd == "uninstall":
-        return pager_install.uninstall(settings=args.settings, dry_run=args.dry_run)
-    return pager_install.run(connection=args.connection, timeout=args.timeout)
-
-
 def _cmd_repl(args) -> int:
     from . import repl
     return repl.main(args.file, install=getattr(args, "install", False))
@@ -533,15 +522,13 @@ More, by what you came to do
   on the phone      start  repl  demo  push  add-hub  local  relay
   layout files      validate  codegen  drive
   .carter files     inspect  unpack
-  other             pager
 
 `carterkit COMMAND -h` explains one command; `carterkit --version` prints the version. `carterkit help all` lists them all.
 """
 
 #: The commands SHORT_HELP names; a test keeps it equal to the parser's list.
 SHORT_HELP_COMMANDS = ("new run check build catalog doc examples start repl demo push add-hub "
-                       "local relay validate codegen drive inspect unpack "
-                       "pager").split()
+                       "local relay validate codegen drive inspect unpack").split()
 
 
 class _Parser(argparse.ArgumentParser):
@@ -648,32 +635,6 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--insecure", action="store_true",
                    help="run with NO key — anyone reaching the port joins every channel")
     c.set_defaults(fn=_cmd_relay)
-
-    c = sub.add_parser("pager", help="approve Claude Code permission prompts from the phone")
-    psub = c.add_subparsers(dest="pager_cmd", required=True)
-    pi = psub.add_parser("install", help="install the hook + Agents layout, merge settings.json")
-    pi.add_argument("--event", choices=("PermissionRequest", "PreToolUse"),
-                    default="PermissionRequest",
-                    help="hook event (default PermissionRequest: only real prompts page)")
-    pi.add_argument("--matcher", default="*", help="tool-name matcher (default '*')")
-    pi.add_argument("--timeout", type=float, default=90.0,
-                    help="seconds before the pager auto-denies (default 90)")
-    pi.add_argument("--settings", default=None,
-                    help="Claude Code settings file (default ~/.claude/settings.json)")
-    pi.add_argument("--dry-run", action="store_true", help="show the diff, write nothing")
-    pi.add_argument("--connection", default=None,
-                    help="ws:// URL or credential/pairing JSON (non-room); omit for local")
-    pi.set_defaults(fn=_cmd_pager)
-    pu = psub.add_parser("uninstall", help="remove only the pager hook entry")
-    pu.add_argument("--settings", default=None)
-    pu.add_argument("--dry-run", action="store_true")
-    pu.set_defaults(fn=_cmd_pager)
-    pr = psub.add_parser("run", help="start the pager daemon")
-    pr.add_argument("--connection", default=None,
-                    help="default: the one given to install, else the local relay")
-    pr.add_argument("--timeout", type=float, default=None,
-                    help="auto-deny seconds (default: install's, else 90)")
-    pr.set_defaults(fn=_cmd_pager)
 
     c = sub.add_parser("start", help="pair a phone over the LAN with a QR, push the Playground "
                        "layout and open the live prompt (no credential needed)")

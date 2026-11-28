@@ -7,7 +7,7 @@ never the ones below.
 |---|---|---|
 | **core** | what a layout needs: build it, describe its logic and data, check it, drive its controls | on a computer and inside the CAR-TER app, from the same files |
 | **host** | serving a layout from a computer to a phone: the hub, the relay, the direct link, encryption | on a computer |
-| **tools** | the command line and what it calls: project folders, `.carter` files, starters, generators, the explorer, tutorials, the pager | on a computer |
+| **tools** | the command line and what it calls: project folders, `.carter` files, starters, generators | on a computer |
 
 A script in a `.carter` package uses the core exactly as a script on a computer does.
 
@@ -25,9 +25,8 @@ The core today: the layout builder and typed controls, the validator, derive, co
 forms, local data, bindings, glance, patches, canonical JSON, notification targets, and the
 script side of a hub (`hubcore`, `link`, `script`).
 
-Two authoring modules cannot run in the app (`COMPUTER_ONLY` says why): `declare`, whose
-class style needs class keyword arguments, and `drive`, which checks demo scripts at
-build time. A package ships what they produce.
+One build-time module cannot run in the app (`COMPUTER_ONLY` says why): `drive`, which
+checks demo scripts when a package is built. A package ships what it produces.
 
 ## One hub, two transports
 

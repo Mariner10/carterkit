@@ -1,4 +1,4 @@
-"""Tests for the pager hook script and `carterkit pager install|uninstall` (K3).
+"""Tests for the pager hook script and `carterkit-pager install|uninstall` (K3).
 
 Every test runs in a temporary HOME; nothing touches the real ~/.claude or ~/.carter.
 """
@@ -17,8 +17,8 @@ from pathlib import Path
 import pytest
 
 import carterkit
-from carterkit import cli, pager_hook, pager_install
-from carterkit.pager import AgentPager
+from carterkit_pager import cli, pager_hook, pager_install
+from carterkit_pager.pager import AgentPager
 
 HOOK = Path(pager_hook.__file__)
 PR_INPUT = {"session_id": "abc12345-6789", "hook_event_name": "PermissionRequest",
@@ -223,7 +223,7 @@ def _ours(settings):
 
 def test_install_backs_up_merges_and_keeps_other_hooks(home, capsys):
     p = _write_other(home)
-    assert cli.main(["pager", "install"]) == 0
+    assert cli.main(["install"]) == 0
     s = json.loads(p.read_text())
     assert s["model"] == "opus" and s["permissions"] == OTHER["permissions"]
     assert s["hooks"]["Stop"] == OTHER["hooks"]["Stop"]
@@ -245,9 +245,9 @@ def test_install_backs_up_merges_and_keeps_other_hooks(home, capsys):
 
 def test_install_is_idempotent(home):
     p = _write_other(home)
-    assert cli.main(["pager", "install"]) == 0
+    assert cli.main(["install"]) == 0
     first = p.read_text()
-    assert cli.main(["pager", "install"]) == 0
+    assert cli.main(["install"]) == 0
     assert p.read_text() == first
     assert len(list(p.parent.glob("settings.json.bak-*"))) == 1       # no-op wrote nothing
     assert len(_ours(json.loads(first))) == 1
@@ -255,8 +255,8 @@ def test_install_is_idempotent(home):
 
 def test_install_switching_event_moves_the_entry(home):
     p = _write_other(home)
-    assert cli.main(["pager", "install"]) == 0
-    assert cli.main(["pager", "install", "--event", "PreToolUse", "--matcher", "Bash",
+    assert cli.main(["install"]) == 0
+    assert cli.main(["install", "--event", "PreToolUse", "--matcher", "Bash",
                      "--timeout", "30"]) == 0
     s = json.loads(p.read_text())
     ours = _ours(s)
@@ -266,7 +266,7 @@ def test_install_switching_event_moves_the_entry(home):
 
 
 def test_install_creates_missing_settings(home):
-    assert cli.main(["pager", "install"]) == 0
+    assert cli.main(["install"]) == 0
     s = json.loads(_settings(home).read_text())
     assert len(_ours(s)) == 1
     assert not list(_settings(home).parent.glob("settings.json.bak-*"))
@@ -275,7 +275,7 @@ def test_install_creates_missing_settings(home):
 def test_dry_run_shows_diff_and_writes_nothing(home, capsys):
     p = _write_other(home)
     before = p.read_text()
-    assert cli.main(["pager", "install", "--dry-run"]) == 0
+    assert cli.main(["install", "--dry-run"]) == 0
     out = capsys.readouterr().out
     assert "+++" in out and "hook.py --event PermissionRequest" in out
     assert p.read_text() == before
@@ -287,16 +287,16 @@ def test_invalid_settings_json_is_left_alone(home):
     p = _settings(home)
     p.parent.mkdir(parents=True)
     p.write_text("{not json")
-    assert cli.main(["pager", "install"]) == 2
+    assert cli.main(["install"]) == 2
     assert p.read_text() == "{not json"
 
 
 def test_uninstall_removes_only_our_entry(home):
     p = _write_other(home)
-    assert cli.main(["pager", "install"]) == 0
-    assert cli.main(["pager", "uninstall"]) == 0
+    assert cli.main(["install"]) == 0
+    assert cli.main(["uninstall"]) == 0
     assert json.loads(p.read_text()) == OTHER
-    assert cli.main(["pager", "uninstall"]) == 0          # nothing left: no-op
+    assert cli.main(["uninstall"]) == 0          # nothing left: no-op
 
 
 def test_remove_entry_keeps_shared_group_siblings():
@@ -317,14 +317,14 @@ def test_remove_entry_keeps_shared_group_siblings():
 def test_room_credentials_refused(home, cred, capsys):
     f = home / "cred.json"
     f.write_text(json.dumps(cred))
-    assert cli.main(["pager", "install", "--connection", str(f)]) == 2
+    assert cli.main(["install", "--connection", str(f)]) == 2
     assert "room" in capsys.readouterr().err
     assert not _settings(home).exists() and not (home / ".carter").exists()
-    assert cli.main(["pager", "run", "--connection", str(f)]) == 2
+    assert cli.main(["run", "--connection", str(f)]) == 2
 
 
 def test_non_room_connection_embeds_block(home):
-    assert cli.main(["pager", "install", "--connection", "ws://10.0.0.2:8765"]) == 0
+    assert cli.main(["install", "--connection", "ws://10.0.0.2:8765"]) == 0
     lay = json.loads((home / ".carter" / "pager" / "agents-layout.json").read_text())
     assert lay["connection"]["url"] == "ws://10.0.0.2:8765"
     assert carterkit.validate_layout(lay) == []

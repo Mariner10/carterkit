@@ -1,4 +1,4 @@
-"""``carterkit pager install|uninstall|run`` — wire Claude Code to the AgentPager.
+"""``carterkit-pager install|uninstall|run`` — wire Claude Code to the AgentPager.
 
 ``install`` copies the stdlib hook (``pager_hook.py``) to ``~/.carter/pager/hook.py``,
 merges ONE command-hook entry into Claude Code's ``settings.json`` (backup first,
@@ -58,7 +58,7 @@ class RoomConnectionError(ValueError):
 
 def check_connection(source):
     """Parse ``source`` (None = local relay) and refuse room credentials."""
-    from .connection import Connection
+    from carterkit.connection import Connection
     conn = Connection.parse(source)
     if conn.e2ee_key and conn.room:
         raise RoomConnectionError(
@@ -227,7 +227,7 @@ def install(*, event=DEFAULT_EVENT, matcher=DEFAULT_MATCHER, timeout=_pager.DEFA
         return 2
     new_text = dump_settings(merged)
     layout = _pager.build_pager_layout(conn if connection is not None else None)
-    from . import validate_layout
+    from carterkit import validate_layout
     errors = [f for f in validate_layout(layout) if f.get("severity") == "error"]
     if errors:                                   # a bug in build_pager_layout, not user error
         _say(f"pager install: the Agents layout failed validation: {errors}", sys.stderr)
@@ -264,7 +264,7 @@ def install(*, event=DEFAULT_EVENT, matcher=DEFAULT_MATCHER, timeout=_pager.DEFA
     else:
         _say(f"settings: {settings_path} already up to date", out)
     _say("next:", out)
-    _say("  1. carterkit pager run" + (f" --connection {connection}" if connection else ""), out)
+    _say("  1. carterkit-pager run" + (f" --connection {connection}" if connection else ""), out)
     _say("  2. push the layout with the carter MCP: "
          f'push_layout(layout_path="{layout_path()}")', out)
     return 0
@@ -316,7 +316,7 @@ def run(*, connection=None, timeout=None, out=None) -> int:
         return 2
 
     async def main():
-        from .hub import Hub
+        from carterkit.hub import Hub
         layout = _pager.build_pager_layout(conn if connection else None)
         async with Hub(layout, connection=conn, name="carter-pager") as hub:
             pager = _pager.AgentPager(hub, timeout=timeout,

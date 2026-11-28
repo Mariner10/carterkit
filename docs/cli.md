@@ -21,7 +21,6 @@ carterkit share layout.json       # serve a layout for 10 minutes + QR to import
 carterkit local describe ws://HOST:PORT   # read/seed the paired phone's local store (describe|query|seed)
 carterkit relay --port 8765       # run the bundled MeshSocket relay (keyed, loopback)
 carterkit relay --lan --key s3cret  # let phones on the LAN join with that shared key
-carterkit pager install|uninstall|run   # approve Claude Code tool calls from the phone
 carterkit --version               # same, as "carterkit <version>"
 ```
 

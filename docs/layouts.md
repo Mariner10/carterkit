@@ -113,23 +113,6 @@ also dedupes `_cmd` ids — a re-delivered or replayed command never runs twice 
 the first ack again. The seen-set is saved beside the device.json credential (or
 `cmd_dedupe_path=`), so it survives a restart; token-only hubs keep it in memory.
 
-**Prefer a declarative style?** A class veneer compiles to the *same* layout — ids come
-from attribute names, tabs/groups are nested classes (great for fixed dashboards; the flat
-builder reads better for generated ones):
-
-```python
-from carterkit.declare import Screen, Tab, Connect, Gauge, Button, StatusLight
-
-class Dashboard(Screen, cols=4, rows=4):
-    relay = Connect("ws://192.168.1.50:8765", channel="home")
-    class Main(Tab, icon="gauge"):
-        cpu  = Gauge(label="CPU", min=0, max=100, span=(2, 2), listen="cpu")
-        warn = StatusLight(visible=cpu > 90)
-        refresh = Button(label="Refresh", send="refresh")
-
-Dashboard.save("dashboard.json")
-```
-
 ### Dynamic groups
 
 Generate controls in `for`/`if` loops (auto-placed in the group's own grid), or mark a

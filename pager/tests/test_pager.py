@@ -13,7 +13,7 @@ import time
 import pytest
 
 from carterkit import Layout
-from carterkit.pager import AgentPager, PendingStore, ask_via_socket
+from carterkit_pager.pager import AgentPager, PendingStore, ask_via_socket
 
 
 class FakeHub:
@@ -378,7 +378,7 @@ def test_store_is_0600_and_writes_are_atomic(short_dir, monkeypatch):
     assert stat.S_IMODE(os.stat(path).st_mode) == 0o600
     assert stat.S_IMODE(os.stat(os.path.dirname(path)).st_mode) == 0o700
     # a failure mid-write leaves the previous file intact and no temp litter
-    import carterkit.pager as pager_mod
+    import carterkit_pager.pager as pager_mod
     def boom(*a, **k):
         raise OSError("disk full")
     monkeypatch.setattr(pager_mod.os, "replace", boom)

@@ -12,7 +12,7 @@ import pytest
 
 from carterkit import validate_layout
 from carterkit.hub import Hub
-from carterkit.pager import (LOG_MSG_TYPE, QUEUE_EVENT, AgentPager, build_pager_layout)
+from carterkit_pager.pager import (LOG_MSG_TYPE, QUEUE_EVENT, AgentPager, build_pager_layout)
 
 
 def arun(fn):
@@ -254,7 +254,7 @@ def test_metrics_off_by_default(short_dir):
 
 @arun
 async def test_queue_fits_the_group_grid(short_dir):
-    from carterkit.pager import QUEUE_SHOWN
+    from carterkit_pager.pager import QUEUE_SHOWN
     p, hub = _pager(short_dir)
     reqs = [p.submit(f"agent{i}", "Bash", f"cmd {i}") for i in range(QUEUE_SHOWN + 2)]
     kids = p.queue_children()

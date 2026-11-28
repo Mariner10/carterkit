@@ -104,7 +104,7 @@ More: [docs/core-and-host.md](docs/core-and-host.md).
 | start from a kit, generate a hub for a layout, follow a tutorial | [docs/starters.md](docs/starters.md) |
 | connect away from home, and what is protected | [docs/connections.md](docs/connections.md), [docs/direct-link.md](docs/direct-link.md) |
 | widgets, Live Activities, the Dynamic Island | [docs/ios-surfaces.md](docs/ios-surfaces.md), [docs/film-island.md](docs/film-island.md) |
-| approve Claude Code tool calls from the phone | [docs/pager.md](docs/pager.md) |
+| approve Claude Code tool calls from the phone | [pager/](pager/README.md), a separate small package built on carterkit |
 | see every command | [docs/cli.md](docs/cli.md) |
 
 ## Built on

@@ -8,7 +8,7 @@ renders. So the docs never drift from the definitions; they are one and the same
 Quick map:
   - ``controls()`` / ``doc()`` / ``examples()`` — the docs-as-catalog surface
   - ``Layout`` / ``Fragment`` — the flat builder: controls as methods, live handles,
-    context-manager tabs/groups (``declare.Screen`` is the declarative-class veneer)
+    context-manager tabs/groups
   - ``LayoutBuffer`` — incrementally build a layout (auto-placement, dedupe)
   - ``validate_layout()`` — schema + grid lint against the bundled catalog
   - ``lint_dynamic_traffic()`` — check ``dynamic=`` groups against observed broadcasts

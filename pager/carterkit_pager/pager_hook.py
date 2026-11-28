@@ -2,7 +2,7 @@
 """CAR-TER pager hook for Claude Code (stdlib only — copied to ~/.carter/pager/hook.py).
 
 Claude Code runs this as a ``PermissionRequest`` (default) or ``PreToolUse`` command
-hook. It reads the hook JSON on stdin, asks the running ``carterkit pager run``
+hook. It reads the hook JSON on stdin, asks the running ``carterkit-pager run``
 daemon over its Unix socket, blocks up to ``--timeout`` + 5 s, and prints the hook
 decision JSON.
 

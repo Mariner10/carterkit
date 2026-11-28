@@ -1,6 +1,6 @@
 # Agent pager: approve Claude Code tool calls from your phone
 
-`carterkit.pager` turns CAR-TER into an approval pager for the Claude Code agents
+`carterkit_pager` turns CAR-TER into an approval pager for the Claude Code agents
 running on your Mac (for example tmux pane agents). A Claude Code permission hook
 asks a small local daemon; the daemon pages your phone with an Approve/Deny
 notification and shows the request in the **Agents** layout. It fails closed: only
@@ -12,14 +12,14 @@ allows. A timeout, a restart, a stale button or an unreachable daemon never does
 
 ```bash
 pip install carterkit
-carterkit pager install --dry-run --connection ~/.carter/pager/device.json  # shows the settings.json diff
-carterkit pager install --connection ~/.carter/pager/device.json            # backs up, then merges
+carterkit-pager install --dry-run --connection ~/.carter/pager/device.json  # shows the settings.json diff
+carterkit-pager install --connection ~/.carter/pager/device.json            # backs up, then merges
 ```
 
 `install` writes the hook to `~/.carter/pager/hook.py`, merges one hook entry into
 `~/.claude/settings.json` (a `settings.json.bak-<ts>` backup first; other hooks
 are kept; `--event PermissionRequest|PreToolUse`, `--timeout 90`), and writes the
-Agents layout to `~/.carter/pager/agents-layout.json`. `carterkit pager uninstall`
+Agents layout to `~/.carter/pager/agents-layout.json`. `carterkit-pager uninstall`
 removes only that entry.
 
 **2. Mint a personal, non-room credential.** In CAR-TER on the phone, Connect+ →
@@ -31,7 +31,7 @@ button frames are dropped, so every request would just time out and be denied.
 **3. Run the daemon and pin the layout**
 
 ```bash
-carterkit pager run --connection ~/.carter/pager/device.json
+carterkit-pager run --connection ~/.carter/pager/device.json
 ```
 
 Push `~/.carter/pager/agents-layout.json` to the phone (carter MCP
@@ -47,7 +47,7 @@ of requests queued behind each agent's active one, and a `pg-log` decision audit
 `state.acks` makes a press show pending until the daemon acks it. When the phone
 reconnects, the daemon re-pushes the status and re-fills the queue.
 
-**Metrics.** `carterkit pager run` appends one line per decision to
+**Metrics.** `carterkit-pager run` appends one line per decision to
 `~/.carter/pager/metrics.jsonl` (`0600`):
 `{ts, nonce, agent, tool, decision, source, latency, queued, timed_out}`.
 `latency` is the seconds from paging to the decision. The timeout share is
