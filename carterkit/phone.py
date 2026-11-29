@@ -84,7 +84,15 @@ def target(path: str) -> dict:
         raise PhoneError(f"{path}: no such file")
     # A bare script has declared no hosts, so, as in the app, it can fetch from none
     # (pass fetch_hosts= or --fetch-host to try one).
-    return {"script": os.path.abspath(path), "layout": None, "fetch_hosts": [],
+    hosts: list = []
+    if path.endswith(".py"):
+        # a file that builds a Layout names its own hosts, as `build` reads them
+        from . import project
+        try:
+            hosts = list(project.load(path).toml.get("script", {}).get("fetch_hosts") or [])
+        except project.ProjectError:
+            hosts = []
+    return {"script": os.path.abspath(path), "layout": None, "fetch_hosts": hosts,
             "store_kb": outside.DEFAULT_STORE_KB, "root": os.path.dirname(os.path.abspath(path)),
             "key_hosts": {}}
 

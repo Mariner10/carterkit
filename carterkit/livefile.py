@@ -285,7 +285,7 @@ def _smart_hub(path: str, session_path: str, layout_dict: dict):
     return hub, bool(session)
 
 
-async def serve_smart(path: str, mod, layout, *, timeout: float | None = None, session_path: str = SESSION,
+async def serve_smart(path: str, layout, *, timeout: float | None = None, session_path: str = SESSION,
                       out=None, install: bool = False) -> int:
     """Run a file that builds a smart ``Layout`` as a hub on this computer: the layout is served
     as ``<id>.hub`` and the handlers run here (``smart_run``), until Ctrl-C. A save reloads it."""
@@ -387,7 +387,7 @@ async def serve(path: str, *, repl: bool = False, timeout: float | None = None,
         live.first_module = load_module(live.path)
         smart = _smart_of(live.first_module)
         if smart is not None:
-            return await serve_smart(live.path, live.first_module, smart, timeout=timeout,
+            return await serve_smart(live.path, smart, timeout=timeout,
                                      session_path=session_path, out=out, install=install)
     ui, module_hub, run = live.load()
     hub, reused = live.make_hub(ui, module_hub)

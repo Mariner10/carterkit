@@ -191,3 +191,35 @@ def test_run_uses_hub_id(tmp_path, monkeypatch):
     assert pushed, lines
     assert pushed[0]["id"] == "water.hub"
     assert pushed[0]["name"] == "Water"
+
+
+WEB = WATER + '''
+
+@layout.ui.button("Go").on
+async def go():
+    await layout.fetch("https://api.open-meteo.com/v1/forecast")
+'''
+
+
+def test_web_example_builds_with_no_warnings(tmp_path):
+    path = write(tmp_path, WEB)
+    assert project.check(path) == []
+    p = project.load(path)
+    assert p.toml["privacy"] == {"reads": [], "sends": ["api.open-meteo.com"]}
+
+
+def test_toml_privacy_beside_the_file_wins(tmp_path):
+    (tmp_path / "carter.toml").write_text('[privacy]\nreads = []\nsends = ["elsewhere.example"]\n')
+    errs = [f for f in project.check(write(tmp_path, WEB)) if f["severity"] == "error"]
+    assert errs and "api.open-meteo.com" in errs[0]["detail"] and errs[0]["where"] == "privacy.sends"
+
+
+def test_only_the_layouts_own_name_counts(tmp_path):
+    src = WEB + '\n\ndef other(session):\n    session.fetch("https://other.example")\n'
+    assert project.load(write(tmp_path, src)).toml["script"]["fetch_hosts"] == ["api.open-meteo.com"]
+
+
+def test_run_phone_target_allows_the_files_hosts(tmp_path):
+    from carterkit import phone
+    assert phone.target(write(tmp_path, WEB))["fetch_hosts"] == ["api.open-meteo.com"]
+    assert phone.target(write(tmp_path, WATER, "w2.py"))["fetch_hosts"] == []

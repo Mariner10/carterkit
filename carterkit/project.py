@@ -622,9 +622,17 @@ def _literal_hosts(src: str, rel: str) -> tuple[list[str], list[str]]:
         return [], [f"line {e.lineno}: does not parse as Python"]
     hosts: list[str] = []
     loose: list[str] = []
+    # only calls on the name(s) the Layout is bound to: `session.fetch(...)` is someone else's
+    bound = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+            f = node.value.func
+            if (isinstance(f, ast.Name) and f.id == "Layout") or (isinstance(f, ast.Attribute) and f.attr == "Layout"):
+                bound.update(x.id for x in node.targets if isinstance(x, ast.Name))
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and node.func.attr in ("fetch", "feed")):
+                and node.func.attr in ("fetch", "feed")
+                and isinstance(node.func.value, ast.Name) and node.func.value.id in bound):
             continue
         arg = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "url"), None)
         if arg is None:
@@ -684,6 +692,8 @@ def _load_file(path) -> Project:
     for k in ("fetch_hosts", "wake"):
         if not sc[k]:
             del sc[k]
+    if not text and hosts:
+        doc["privacy"] = {"reads": [], "sends": hosts}      # the file's own hosts, said once
     problems = toml_problems(doc)
     if problems:
         raise _fail(problems)
