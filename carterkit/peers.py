@@ -66,8 +66,17 @@ class PeerError(RuntimeError):
 
 
 def _size(value) -> int:
+    """Bytes of ``value`` as compact JSON in UTF-8: the same number in CPython and in the app's engine.
+    (CPython escapes non-ASCII text by default and MicroPython counts characters, so a title in Japanese
+    measured twice as large on a computer as on a phone.)"""
     try:
-        return len(json.dumps(value))
+        try:
+            text = json.dumps(value, separators=(",", ":"), ensure_ascii=False)
+        except TypeError as e:
+            if "ensure_ascii" not in str(e) and "keyword" not in str(e):
+                raise
+            text = json.dumps(value, separators=(",", ":"))     # MicroPython: never escapes
+        return len(text.encode())
     except (TypeError, ValueError):
         raise PeerError("only JSON values can be sent to peers (numbers, text, lists, dicts)")
 
@@ -389,6 +398,21 @@ class Shared:
 
     def items(self) -> list:
         return [(k, self._data[k][0]) for k in self.keys()]
+
+    @property
+    def limit(self) -> int:
+        """Bytes all shared values can take together (UTF-8 of compact JSON, deleted keys included)."""
+        return MAX_SHARED
+
+    @property
+    def used(self) -> int:
+        """Bytes the shared values take now, measured as ``limit`` is."""
+        return _size(self._data)
+
+    @property
+    def room(self) -> int:
+        """Bytes still free. A ``set`` that would go past ``limit`` raises PeerError and changes nothing."""
+        return max(0, MAX_SHARED - self.used)
 
     def on_change(self, fn):
         """``fn(key, value, by)`` after a value changed, here or on another copy. ``value`` is

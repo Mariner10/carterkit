@@ -3,6 +3,7 @@
 The app's side of the pipe is tested in the app (ScriptPeerTests, with the real engine).
 """
 import asyncio
+import json
 
 import pytest
 
@@ -360,7 +361,7 @@ def test_values_that_do_not_fit_change_nothing_and_are_not_asked_for_again():
         await small.shared.set("keep", "mine")
         for i in range(5):
             await small.shared.set(f"a{i}", "x" * 8000)               # a holds 40 KB
-        await big.shared.set("keep", "theirs" + "z" * 9000)           # wins over a's (same counter, higher id), if it fits
+        await big.shared.set("keep", "theirs" + "z" * 10000)           # wins over a's (same counter, higher id), if it fits
         for i in range(4):
             await big.shared.set(f"b{i}", "y" * 9000)                 # b holds 40 KB of its own
         room.heal("b")
@@ -395,3 +396,40 @@ def test_two_phones_used_alone_and_shared_later_agree():
         assert a.shared.fingerprint() == b.shared.fingerprint()
         await a.close(), await b.close()
     run(go())
+
+
+def test_shared_values_are_measured_in_bytes_the_same_way_in_both_engines(tmp_path):
+    """A Japanese title measured twice as large on CPython (escaped) as in the engine (characters)."""
+    from carterkit import phone
+    value = {"t": "Amélie", "j": "千と千尋の神隠し", "n": [1, 2]}
+    assert P._size(value) == 56 == len(json.dumps(value, separators=(",", ":"), ensure_ascii=False).encode())
+
+    async def go():
+        hub = LinkHub(ui(), RecordingLink())
+        before = hub.shared.used
+        await hub.shared.set("film", value)
+        assert hub.shared.limit == P.MAX_SHARED and hub.shared.used > before
+        assert hub.shared.room == P.MAX_SHARED - hub.shared.used
+        return hub.shared.used
+    computer = run(go())
+    if not phone.find_engine():
+        pytest.skip("no MicroPython engine (CARTERKIT_MICROPYTHON)")
+    (tmp_path / "main.py").write_text("""
+from carterkit import Layout
+with Layout("T", id="t", cols=1, rows=1) as ui:
+    out = ui.label("out", listen="out")
+async def run(hub):
+    await hub.shared.set("film", {"t": "Amélie", "j": "千と千尋の神隠し", "n": [1, 2]})
+    await out.push({"used": hub.shared.used, "room": hub.shared.room})
+""")
+
+    async def engine():
+        async with phone.PhoneRun(str(tmp_path / "main.py"), store_path=str(tmp_path / "s.json")) as r:
+            for _ in range(150):
+                if r.frames():
+                    break
+                await asyncio.sleep(0.02)
+            assert not r.errors, r.errors
+            return r.frames()[-1]["out"]
+    got = run(engine())
+    assert got["used"] == computer and got["room"] == P.MAX_SHARED - computer
