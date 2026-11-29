@@ -105,3 +105,42 @@ async def run(hub):
             return [f["out"] for f in r.frames()]
     outs = asyncio.run(go())
     assert outs[0]["hour"] == time.localtime().tm_hour and [o["n"] for o in outs[:2]] == [1, 2]
+
+
+def test_day_numbers_and_back():
+    import datetime
+    from carterkit.script import LinkHub
+    for y, m, d in ((1970, 1, 1), (2000, 2, 29), (2024, 12, 31), (2026, 11, 29), (2100, 3, 1), (1969, 12, 31)):
+        n = LinkHub.day_number(y, m, d)
+        assert n == (datetime.date(y, m, d) - datetime.date(1970, 1, 1)).days
+        assert LinkHub.date_of(n) == (y, m, d, datetime.date(y, m, d).weekday())
+    assert LinkHub.day_number({"year": 2026, "month": 11, "day": 29}) - LinkHub.day_number(2026, 11, 22) == 7
+
+
+def test_on_day_fires_when_the_date_changes_also_late(monkeypatch):
+    async def go():
+        moment = [outside.clock(time.mktime((2026, 11, 28, 23, 59, 20, 0, 0, -1)))]
+        real_sleep = asyncio.sleep
+        jump = [0.0]
+
+        async def sleep(seconds):                               # the clock moves when the script waits
+            moment[0] = outside.clock(moment[0]["epoch"] + seconds + jump[0])
+            jump[0] = 0.0
+            await real_sleep(0)
+        monkeypatch.setattr(asyncio, "sleep", sleep)
+        hub = make({"time.now": lambda args: dict(moment[0])})
+        days = []
+        hub.on_day(lambda clock: days.append((clock["day"], clock["hour"])))
+        for _ in range(60):
+            await real_sleep(0)
+            if days:
+                break
+        assert days == [(29, 0)]                                 # midnight passed while it ran
+        jump[0] = 3 * 86400 + 5 * 3600                           # the phone slept for three days
+        for _ in range(60):
+            await real_sleep(0)
+            if len(days) == 2:
+                break
+        assert len(days) == 2 and days[1][0] == 2                # told once, late, with the new date (2 December)
+        await hub.close()
+    asyncio.run(go())

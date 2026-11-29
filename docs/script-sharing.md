@@ -87,7 +87,17 @@ async def _():
 ```
 
 Timers run while the layout is open. A run that raises is reported and the next one still
-happens.
+happens. `hub.daily` runs only when the layout is open at that moment; for "a new day began", use
+`hub.on_day`, which also fires late when the phone slept through midnight:
+
+```python
+@hub.on_day
+async def _(clock):                   # the date changed while the script runs
+    await start_today(hub.day_number(clock))
+
+today = hub.day_number(await hub.now())      # days since 1970: a history kept by day uses it as its key
+year, month, day, weekday = hub.date_of(today - 7)
+```
 
 ## Waking while the layout is closed: `hub.on_wake`
 

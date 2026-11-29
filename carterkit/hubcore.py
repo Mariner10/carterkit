@@ -23,7 +23,8 @@ import logging
 import math
 import time
 
-from ._compat import awaiting, cancel_task, is_awaitable, iso_utc, merged, monotonic, random_hex
+from ._compat import (awaiting, cancel_task, date_of, day_number, is_awaitable, iso_utc, merged, monotonic,
+                      random_hex)
 from .contract import is_group
 
 log = logging.getLogger("carterkit.hub")
@@ -634,6 +635,37 @@ class HubCore:
         ``{"epoch", "offset", "year", "month", "day", "hour", "minute", "second", "weekday"}``
         (``offset``: seconds east of UTC; ``weekday``: Monday is 0)."""
         return await self._hub_call("time.now", {})
+
+    @staticmethod
+    def day_number(clock_or_year, month=None, day=None) -> int:
+        """The days since 1970-01-01 of a date, or of what ``hub.now()`` returned. Subtract two to
+        count the days between them; use it as the key of a history kept by day."""
+        if isinstance(clock_or_year, dict):
+            return day_number(clock_or_year["year"], clock_or_year["month"], clock_or_year["day"])
+        return day_number(clock_or_year, month, day)
+
+    @staticmethod
+    def date_of(number: int) -> tuple:
+        """``(year, month, day, weekday)`` of a day number (Monday is 0)."""
+        return date_of(number)
+
+    def on_day(self, fn):
+        """``@hub.on_day``: ``fn(clock)`` when the date on the device's clock becomes another one
+        while the script runs: at midnight, after the phone slept through midnight (then when it
+        is next awake), or when the person changed the date or the time zone. For starting a new
+        day's count. What happened while the layout was closed is for the script to work out when
+        it starts (compare ``hub.day_number(await hub.now())`` with the day it stored)."""
+        async def watch():
+            today = self.day_number(await self.now())
+            while True:
+                await asyncio.sleep(30)
+                clock = await self.now()
+                number = self.day_number(clock)
+                if number != today:
+                    today = number
+                    await self._timer_run(lambda: fn(clock), "hub.on_day")
+        self._timers().append(asyncio.create_task(watch()))
+        return fn
 
     def every(self, seconds: float, fn=None, *, now: bool = False):
         """``@hub.every(60)``: run ``fn()`` every that many seconds while the layout is open
