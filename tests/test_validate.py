@@ -761,3 +761,12 @@ def test_a_number_fits_a_control_that_takes_a_scalar():
     assert validate._sync_produces(layout["tabs"][0]["children"][0]["sync"][0]) == "number"
     kinds = [f["kind"] for f in carterkit.validate_layout(layout)]
     assert "io_sync_shape" not in kinds
+
+
+def test_a_chart_is_not_warned_about_its_own_type():
+    """The chart doc has a series field named `type`; the control's own `type: chart` is not that field."""
+    import carterkit
+    layout = {"name": "T", "version": 1, "tabs": [{"id": "t", "title": "T", "children": [
+        {"type": "chart", "id": "c", "position": [0, 0], "span": [4, 4],
+         "defaultValue": {"categories": [], "series": [{"name": "A", "type": "bar", "values": []}]}}]}]}
+    assert not [f for f in carterkit.validate_layout(layout) if "chart.type" in str(f)]
