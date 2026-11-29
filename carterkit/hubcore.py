@@ -565,6 +565,25 @@ class HubCore:
                 self._demux.setdefault(ev, []).append(fn)
         return fn
 
+    #: Why the script is running: None when its layout was opened, or the reason of a background
+    #: wake (``refresh``, ``daily``, ``push``, ``arrive:<place>``...) when nobody is looking.
+    woken = None
+
+    def spawn(self, coroutine):
+        """Run ``coroutine`` beside the script, like ``asyncio.create_task``, but an error in it is
+        reported instead of lost, and it is stopped when the layout closes."""
+        async def guarded():
+            try:
+                await coroutine
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                from ._compat import format_error
+                self._hub_problem("task", type(e).__name__ + ": " + str(e), format_error(e))
+        task = asyncio.create_task(guarded())
+        self._timers().append(task)
+        return task
+
     # ─── waking while the layout is closed ───────────────────────────────────
     def on_wake(self, fn):
         """``@hub.on_wake``: ``fn(reason)`` when the app runs the script in the background

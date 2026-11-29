@@ -350,3 +350,48 @@ def test_a_copy_that_only_reads_shared_values_still_receives_them():
         assert [p["id"] for p in writer.peers.present] == ["a", "b"]                 # the reader said hello
         await writer.close(), await reader.close()
     run(go())
+
+
+def test_values_that_do_not_fit_change_nothing_and_are_not_asked_for_again():
+    async def go():
+        room = PeerRoom()
+        small, big = copy(room, "a"), copy(room, "b")
+        room.cut("b")                                                 # they fill up apart
+        await small.shared.set("keep", "mine")
+        for i in range(5):
+            await small.shared.set(f"a{i}", "x" * 8000)               # a holds 40 KB
+        await big.shared.set("keep", "theirs" + "z" * 9000)           # wins over a's (same counter, higher id), if it fits
+        for i in range(4):
+            await big.shared.set(f"b{i}", "y" * 9000)                 # b holds 40 KB of its own
+        room.heal("b")
+        await asyncio.sleep(0.4)
+        await room.settle()
+        # neither can take the other's values on top of its own: each keeps exactly what it had
+        assert small.shared.get("keep") == "mine" and small.shared.keys() == ["a0", "a1", "a2", "a3", "a4", "keep"]
+        assert big.shared.keys() == ["b0", "b1", "b2", "b3", "keep"]
+        assert any(m.get("where") == "shared" for m in small.link.of("error"))
+        sent = len([c for c in room.carried if c[2].get("k") == "set"])
+        await asyncio.sleep(0.5)
+        assert len([c for c in room.carried if c[2].get("k") == "set"]) == sent      # no endless resending
+        await small.close(), await big.close()
+    run(go())
+
+
+def test_two_phones_used_alone_and_shared_later_agree():
+    async def go():
+        room = PeerRoom()
+        a, b = LinkHub(ui(), room.link("a")), LinkHub(ui(), room.link("b"))       # not shared: no identity
+        await a.shared.set("title", "Alien")
+        await b.shared.set("title", "Arrival")                                   # same key, same counter
+        assert a.link.stored["_shared"]["title"][2] != b.link.stored["_shared"]["title"][2]   # their own writer ids
+        told = []
+        a.peers.on_shared(told.append)
+        for hub, name in ((a, "a"), (b, "b")):
+            await hub.handle({"t": "peers", "identity": room.identity(name)})
+            hub.peers.beat, hub.peers.gone = 0.05, 0.2
+        await asyncio.sleep(0.3)
+        await room.settle()
+        assert a.shared.get("title") == b.shared.get("title") and told == [True]
+        assert a.shared.fingerprint() == b.shared.fingerprint()
+        await a.close(), await b.close()
+    run(go())

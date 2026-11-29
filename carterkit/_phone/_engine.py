@@ -50,7 +50,8 @@ async def _serve(link, inbox, source, options):
     from carterkit.script import Session
     try:
         session = Session(source, link, layout=options.get("layout"), name=options.get("name") or "main.py",
-                          fetch_hosts=options.get("fetch_hosts"), peers=options.get("peers"))
+                          fetch_hosts=options.get("fetch_hosts"), peers=options.get("peers"),
+                          woken=options.get("woken"))
     except Exception as e:
         _fatal(link, "load", e)
         return 2

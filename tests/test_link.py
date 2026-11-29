@@ -514,3 +514,26 @@ async def run(hub):
         assert [f.get("count") for f in link.frames()] == ["pressed"]
         await s.stop()
     run(go())
+
+
+def test_a_spawned_task_that_raises_is_reported_and_stops_with_the_layout():
+    async def go():
+        with Layout("T", id="t", cols=1, rows=1) as layout:
+            layout.label("n", listen="n")
+        hub = LinkHub(layout, RecordingLink())
+        assert hub.woken is None and LinkHub(layout, RecordingLink(), woken="refresh").woken == "refresh"
+
+        async def broken():
+            raise ValueError("oops")
+
+        async def forever():
+            while True:
+                await asyncio.sleep(0.01)
+        hub.spawn(broken())
+        task = hub.spawn(forever())
+        await asyncio.sleep(0.03)
+        assert [(m["where"], m["text"]) for m in hub.link.of("error")] == [("task", "ValueError: oops")]
+        await hub.close()
+        await asyncio.sleep(0.02)
+        assert task.done()
+    run(go())

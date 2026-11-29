@@ -41,7 +41,7 @@ import asyncio
 import hashlib
 import json
 
-from ._compat import cancel_task, format_error, hexdigest, is_awaitable, monotonic
+from ._compat import cancel_task, format_error, hexdigest, is_awaitable, monotonic, random_hex
 
 #: The version of the messages below. A copy ignores messages of another version.
 PROTOCOL = 1
@@ -113,8 +113,15 @@ class Peers:
     # ─── who ─────────────────────────────────────────────────────────────────
     def _set_identity(self, identity) -> None:
         ok = isinstance(identity, dict) and isinstance(identity.get("id"), str) and identity["id"]
+        was = getattr(self, "_identity", None) is not None
         self._identity = dict(identity) if ok else None
         self._host = self.me
+        if was != (self._identity is not None):
+            for fn in list(getattr(self, "_shared_changed", [])):
+                try:
+                    asyncio.create_task(self._safely(fn, self._identity is not None))
+                except RuntimeError:
+                    pass
 
     @property
     def available(self) -> bool:
@@ -173,6 +180,14 @@ class Peers:
         """``fn(host_id)`` when the host changes (also to or from this device)."""
         self._host_changed.append(fn)
         self._ensure()
+        return fn
+
+    def on_shared(self, fn):
+        """``fn(shared)`` when the layout becomes shared with other people (True) or stops being
+        shared (False) while the script runs. ``available`` says how it is now."""
+        if getattr(self, "_shared_changed", None) is None:
+            self._shared_changed = []
+        self._shared_changed.append(fn)
         return fn
 
     def on_version(self, fn):
@@ -330,6 +345,7 @@ class Shared:
         self._data = {}              # key -> [value, counter, writer, deleted]
         self._clock = 0
         self._loading = None         # an Event once the first load began; set when it is done
+        self._solo = "solo"          # this phone's writer id while the layout is not shared (set in load)
         self._changed = []
         self._bound = {}             # key -> [(target, default)]
         peers._shared = self
@@ -346,6 +362,12 @@ class Shared:
         if self._loading is None:
             self._loading = asyncio.Event()
             try:
+                # Alone, every phone would write as the same name; two such phones that are shared later
+                # could then never tell whose change is whose. So each has an id of its own from the start.
+                self._solo = await self._hub.store.get(self.STORE_KEY + "_id", None)
+                if not isinstance(self._solo, str) or not self._solo:
+                    self._solo = "solo-" + random_hex(12)
+                    await self._hub.store.set(self.STORE_KEY + "_id", self._solo)
                 kept = await self._hub.store.get(self.STORE_KEY, None)
                 if isinstance(kept, dict):
                     for key, e in kept.items():
@@ -404,7 +426,8 @@ class Shared:
         if _size([key, value]) > MAX_MESSAGE - 1024:
             raise PeerError(f"one shared value can be at most {(MAX_MESSAGE - 1024) // 1024} KB")
         self._clock += 1
-        entry = [value, self._clock, self._peers.me, deleted]
+        writer = self._peers.me if self._peers.available else self._solo
+        entry = [value, self._clock, writer, deleted]
         before = self._data.get(key)
         self._data[key] = entry
         if _size(self._data) > MAX_SHARED:
@@ -413,7 +436,7 @@ class Shared:
             else:
                 self._data[key] = before
             raise PeerError(f"shared values can hold at most {MAX_SHARED // 1024} KB together")
-        await self._after([key], self._peers.me)
+        await self._after([key], writer)
         await self._peers._out("set", {"e": [[key] + entry], "s": self.fingerprint()})
 
     def _merge(self, key, e) -> bool:
@@ -452,18 +475,32 @@ class Shared:
     async def _heard(self, peer, env) -> None:
         await self.load()
         if env.get("k") == "set":
-            taken = []
+            taken, before = [], {}
             for row in env.get("e") or []:
-                if isinstance(row, list) and len(row) == 5 and self._merge(row[0], row[1:]):
-                    taken.append(row[0])
-            if taken and _size(self._data) > MAX_SHARED:        # never keep more than fits: drop the newcomers
+                if isinstance(row, list) and len(row) == 5 and isinstance(row[0], str):
+                    had = self._data.get(row[0])
+                    if self._merge(row[0], row[1:]):
+                        taken.append(row[0])
+                        before[row[0]] = had
+            if taken and _size(self._data) > MAX_SHARED:
+                # It does not fit: this message changes nothing here. What was here before stays as it
+                # was (a key that had a value keeps it), and that copy is not asked again until it or
+                # this one has something new.
                 for key in taken:
-                    self._data.pop(key, None)
+                    if before[key] is None:
+                        self._data.pop(key, None)
+                    else:
+                        self._data[key] = before[key]
                 taken = []
+                peer["refused"] = (env.get("s"), self.fingerprint())
+                self._hub._hub_problem("shared", "another copy holds more shared values than fit here ("
+                                       + str(MAX_SHARED // 1024) + " KB); its newer values were not taken")
             if taken:
                 await self._after(taken, peer["id"])
         theirs = env.get("s")
         if isinstance(theirs, str) and theirs != self.fingerprint():
+            if peer.get("refused") == (theirs, self.fingerprint()):
+                return                              # nothing changed on either side since it did not fit
             now = monotonic()
             if now - peer["sent"] >= RESEND:        # they lack something of ours, or we of theirs: both send
                 peer["sent"] = now

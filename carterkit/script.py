@@ -204,8 +204,9 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
     ``layout`` is a :class:`carterkit.Layout` or a layout dict; ``link`` is the outside.
     ``fetch_hosts`` is the list of hosts the script declared (None: any)."""
 
-    def __init__(self, layout, link: Link, *, name: str = "script", fetch_hosts=None, peers=None):
+    def __init__(self, layout, link: Link, *, name: str = "script", fetch_hosts=None, peers=None, woken=None):
         self._peer_identity = peers
+        self.woken = woken
         self._layout_obj = None
         if layout is not None and not isinstance(layout, dict):
             self._layout_obj = layout           # a carterkit.Layout: bind its handles
@@ -410,14 +411,14 @@ class Session:
     :meth:`handle`, and :meth:`stop` to end it."""
 
     def __init__(self, source: str, link: Link, *, layout: dict | None = None,
-                 name: str = "main.py", fetch_hosts=None, peers=None):
+                 name: str = "main.py", fetch_hosts=None, peers=None, woken=None):
         self.link = link
         self.script = Script(source, name)
         target = self.script.ui if self.script.ui is not None else layout
         if target is None:
             raise ScriptError(f"{name}: no layout to drive: define one with "
                               "`with Layout(\"Name\") as ui:` or ship a layout.json")
-        self.hub = LinkHub(target, link, name=name, fetch_hosts=fetch_hosts, peers=peers)
+        self.hub = LinkHub(target, link, name=name, fetch_hosts=fetch_hosts, peers=peers, woken=woken)
         self.finished = asyncio.Event()
         self.failed = None
         self._task = None
