@@ -83,9 +83,10 @@ from carterkit import Layout
 
 layout = Layout("__TITLE__")
 count = layout.ui.statTile("Count", value=0, keep=True)
+plus = layout.ui.button("+1")
 
 
-@layout.ui.button("+1").on
+@plus.on
 def add():
     count.value += 1
 '''

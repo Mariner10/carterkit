@@ -109,6 +109,12 @@ def target(path: str) -> dict:
 _NOT_FOR_SCRIPTS = ("__import__", "exec", "eval", "compile")
 
 
+#: What ``import_problems`` reports for a decorator the phone's Python cannot parse.
+DECORATOR = "@decorator"
+DECORATOR_TEXT = ("the phone's Python can't use this decorator; name the control first: "
+                  "plus = layout.ui.button(\"+1\") then @plus.on")
+
+
 def import_problems(source: str, name: str, own=()) -> list:
     """Imports in a script that the app's engine cannot satisfy: ``[(line, module)]``.
     That is a module the engine lacks (``socket``) or a part of carterkit that only runs
@@ -151,8 +157,21 @@ def import_problems(source: str, name: str, own=()) -> list:
             yield child
             yield from nodes(child)
 
+    def plain_decorator(d) -> bool:
+        """A name, a dotted name, or a call of one: all the phone's Python takes (no PEP 614)."""
+        if isinstance(d, ast.Call):
+            d = d.func
+        while isinstance(d, ast.Attribute):
+            d = d.value
+        return isinstance(d, ast.Name)
+
     out = []
     for node in nodes(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            for d in node.decorator_list:
+                if not plain_decorator(d):
+                    out.append((d.lineno, DECORATOR))
+            continue
         if isinstance(node, ast.Import):
             names = [(a.name, None) for a in node.names]
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
@@ -255,6 +274,8 @@ class PhoneRun:
         with open(script, encoding="utf-8") as f:
             missing = [(line, mod) for line, mod in
                        import_problems(f.read(), script, own_modules(self.target["root"])) if mod]
+        if missing and missing[0][1] == DECORATOR:
+            raise PhoneError(f"{script}: line {missing[0][0]}: {DECORATOR_TEXT}")
         if missing:
             line, mod = missing[0]
             what = (f"{mod} runs on a computer only" if mod.startswith("carterkit.")

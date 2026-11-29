@@ -13,18 +13,22 @@ from carterkit import Layout
 
 layout = Layout("Water")
 glasses = layout.ui.statTile("Glasses today", value=0, keep=True)
+plus = layout.ui.button("+1")
 
 
-@layout.ui.button("+1").on
+@plus.on
 def drink():
     glasses.value += 1
 '''
 
 LOOSE = WATER + """
-URL = "https://x.example/"
+URL = str(2)    # not written out: the host cannot be read from the file
 
 
-@layout.ui.button("Go").on
+go_button = layout.ui.button("Go")
+
+
+@go_button.on
 def go():
     layout.fetch(URL)
 """
@@ -60,7 +64,10 @@ def test_package_identity_comes_from_layout(tmp_path):
 def test_fetch_hosts_from_literals(tmp_path):
     src = WATER + '''
 
-@layout.ui.button("Go").on
+go_button = layout.ui.button("Go")
+
+
+@go_button.on
 def go():
     layout.fetch("https://api.Example.com/v1/x")
 
@@ -194,8 +201,10 @@ def test_run_uses_hub_id(tmp_path, monkeypatch):
 
 
 WEB = WATER + '''
+go_button = layout.ui.button("Go")
 
-@layout.ui.button("Go").on
+
+@go_button.on
 async def go():
     await layout.fetch("https://api.open-meteo.com/v1/forecast")
 '''
@@ -273,3 +282,45 @@ def test_import_forms_find_the_layout(tmp_path, head, make):
     assert project.load(str(tmp_path / "water.py")).toml["script"]["fetch_hosts"] == ["api.open-meteo.com"]
     from carterkit import phone
     assert phone.target(str(tmp_path / "water.py"))["fetch_hosts"] == ["api.open-meteo.com"]
+
+
+def test_a_decorator_the_phone_cannot_parse_is_an_error(tmp_path):
+    src = WATER.replace("plus = layout.ui.button(\"+1\")\n", "").replace("@plus.on", '@layout.ui.button("+1").on')
+    path = write(tmp_path, src)
+    errs = [f for f in project.check(path) if f["severity"] == "error"]
+    assert errs and "the phone's Python can't use this decorator; name the control first: " in errs[0]["detail"]
+    assert "plus = layout.ui.button" in errs[0]["detail"] and "line 7" in errs[0]["detail"]
+    with pytest.raises(project.ProjectError, match="can't use this decorator"):
+        project.build(path)
+    # a name, a dotted name and a call of one all stay fine
+    fine = WATER + '\n@layout.every(60)\ndef tick():\n    pass\n'
+    assert project.check(write(tmp_path, fine, "fine.py")) == []
+
+
+def test_host_from_a_module_constant(tmp_path):
+    src = WATER + '''
+URL = "https://api.example.com/v1/"
+FULL = URL + "x"
+
+
+@layout.feed(URL, every=900)
+def rain(data):
+    return {}
+
+
+@go.on
+def go_fn():
+    layout.fetch(FULL + "?q=1")
+    layout.fetch(URL + "y")
+    layout.fetch(f"{URL}z")
+'''.replace("@go.on", "@plus.on")
+    path = write(tmp_path, src)
+    assert not [f for f in project.check(path) if f["severity"] == "error"]
+    assert project.load(path).toml["script"]["fetch_hosts"] == ["api.example.com"]
+    still = WATER + '''
+
+@layout.feed(unknown_name(), every=900)
+def rain(data):
+    return {}
+'''
+    assert [f for f in project.check(write(tmp_path, still, "still.py")) if f["severity"] == "error"]

@@ -407,11 +407,12 @@ def _resolve_layout(root: str, toml: dict) -> tuple[dict, bytes]:
     if rel == entry and rel.endswith(".py"):
         # A package script is only run for its layout once it passes the script rules
         # (no os, no sockets...): a folder from someone else cannot use `check` to run more.
-        from .phone import import_problems, own_modules
+        from .phone import DECORATOR, DECORATOR_TEXT, import_problems, own_modules
         bad = import_problems(_read(root, rel).decode("utf-8", "replace"), rel, own_modules(root))
         if bad:
             line, mod = bad[0]
             raise ProjectError(f"{rel}: line {line}: " + ("does not parse as Python" if mod is None else
+                               DECORATOR_TEXT if mod == DECORATOR else
                                f"uses '{mod}', which a package script cannot; nothing was run"))
     raw = _run_layout_py(root, rel, as_main=rel != entry) if rel.endswith(".py") else _read(root, rel)
     obj = _parse_obj(raw, rel)
@@ -674,6 +675,38 @@ def _literal_hosts(src: str, rel: str) -> tuple[list[str], list[str]]:
     loose: list[str] = []
     # only calls on the name(s) the Layout is bound to: `session.fetch(...)` is someone else's
     bound = _layout_names(tree)
+    consts: dict = {}                    # module-level NAME = "https://..." (or a sum of such)
+
+    def text_of(n):
+        """The text an expression starts with when that is written out in the file, else None:
+        a string, a module-level constant, ``left + more`` (the left part), an f-string's first piece."""
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            return n.value
+        if isinstance(n, ast.Name):
+            return consts.get(n.id)
+        if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Add):
+            left = text_of(n.left)
+            right = text_of(n.right)
+            return left + right if left is not None and right is not None else left
+        if isinstance(n, ast.JoinedStr):
+            out = ""
+            for part in n.values:                       # the written-out start of an f-string
+                if isinstance(part, ast.Constant):
+                    out += str(part.value)
+                elif isinstance(part, ast.FormattedValue) and text_of(part.value) is not None:
+                    out += text_of(part.value)
+                else:
+                    break
+            return out or None
+        return None
+
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            got = text_of(node.value)
+            if got is not None and isinstance(node.value, (ast.Constant, ast.Name, ast.BinOp)):
+                consts[node.targets[0].id] = got
+            else:
+                consts.pop(node.targets[0].id, None)
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                 and node.func.attr in ("fetch", "feed") and isinstance(node.func.value, ast.Name)):
@@ -690,13 +723,12 @@ def _literal_hosts(src: str, rel: str) -> tuple[list[str], list[str]]:
         arg = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "url"), None)
         if arg is None:
             continue
-        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
-            host = (urlsplit(arg.value).hostname or "").lower()
-            if host:
-                hosts.append(host)
-            else:
-                loose.append(f"line {node.lineno}: '{arg.value[:40]}' has no host; write the whole address, "
-                             "https://host/path")
+        written = text_of(arg)
+        if written is not None and urlsplit(written).hostname:
+            hosts.append(urlsplit(written).hostname.lower())
+        elif written is not None and isinstance(arg, ast.Constant):
+            loose.append(f"line {node.lineno}: '{written[:40]}' has no host; write the whole address, "
+                         "https://host/path")
         else:
             loose.append(f"line {node.lineno}: the address is not written out, so the host is unknown; "
                          "name the host: Layout(..., web=(\"host\",))")
@@ -716,11 +748,12 @@ def _load_file(path) -> Project:
     path = os.path.abspath(str(path))
     root, rel = os.path.dirname(path), os.path.basename(path)
     source = _read(root, rel).decode("utf-8", "replace")
-    from .phone import import_problems, own_modules
+    from .phone import DECORATOR, DECORATOR_TEXT, import_problems, own_modules
     bad = import_problems(source, rel, own_modules(root))
     if bad:
         line, mod = bad[0]
         raise ProjectError(f"{rel}: line {line}: " + ("does not parse as Python" if mod is None else
+                           DECORATOR_TEXT if mod == DECORATOR else
                            f"uses '{mod}', which a package script cannot; nothing was run"))
     got = _parse_obj(_run_layout_py(root, rel, as_main=False, meta=True), rel)
     layout, meta = got["layout"], got["meta"]
@@ -1084,12 +1117,14 @@ def _check_semantics(project: Project, out: list) -> None:
             except UnicodeDecodeError:
                 _add(out, "error", rel, "a file for the script must be text (UTF-8); pictures belong in assets/")
     if scripts:
-        from .phone import import_problems
+        from .phone import DECORATOR, DECORATOR_TEXT, import_problems
         own = {rel.split("/")[0].removesuffix(".py") for rel in scripts}
         for rel, blob in sorted(scripts.items()):
             for line, mod in import_problems(blob.decode("utf-8", "replace"), rel, own):
                 if mod is None:
                     _add(out, "error", f"script:{rel}", f"line {line}: does not parse as Python")
+                elif mod == DECORATOR:
+                    _add(out, "error", f"script:{rel}", f"line {line}: {DECORATOR_TEXT}")
                 elif mod in ("__import__", "exec", "eval", "compile"):
                     _add(out, "error", f"script:{rel}", f"line {line}: {mod} is not available to a package script")
                 elif mod.startswith("carterkit."):
