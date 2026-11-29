@@ -453,8 +453,13 @@ class Shared:
         writer = self._peers.me if self._peers.available else self._solo
         entry = [value, self._clock, writer, deleted]
         before = self._data.get(key)
+        was = _size(self._data)
         self._data[key] = entry
-        if _size(self._data) > MAX_SHARED:
+        now = _size(self._data)
+        # Over the limit only refuses a change that makes it bigger: a delete or a shorter value is always
+        # taken, so a phone whose values are already over (kept under an older measure, or merged near the
+        # edge) can always free room.
+        if now > MAX_SHARED and now > was:
             if before is None:
                 del self._data[key]
             else:

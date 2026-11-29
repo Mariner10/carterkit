@@ -433,3 +433,21 @@ async def run(hub):
             return r.frames()[-1]["out"]
     got = run(engine())
     assert got["used"] == computer and got["room"] == P.MAX_SHARED - computer
+
+
+def test_a_delete_is_taken_even_when_the_values_are_already_over_the_limit():
+    async def go():
+        hub = LinkHub(ui(), RecordingLink())
+        await hub.shared.load()
+        for i in range(5):                                   # kept from before: over the limit as measured now
+            hub.shared._data[f"k{i}"] = ["x" * 10500, i + 1, "a", False]
+        hub.shared._clock = 5
+        assert hub.shared.used > hub.shared.limit
+        with pytest.raises(P.PeerError, match="48 KB together"):
+            await hub.shared.set("new", "y")                 # growing is refused
+        await hub.shared.delete("k0")                        # freeing room is not
+        await hub.shared.set("k1", "short")                  # nor is shrinking
+        assert hub.shared.keys() == ["k1", "k2", "k3", "k4"] and hub.shared.get("k1") == "short"
+        await hub.shared.set("new", "y")                     # now there is room again
+        assert hub.shared.used <= hub.shared.limit
+    run(go())
