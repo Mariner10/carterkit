@@ -293,3 +293,46 @@ def test_shared_hover_says_the_app_part_is_not_there_yet():
     text = (ROOT / "carterkit" / "smart_ui.pyi").read_text()
     assert "Sharing between phones needs the app's part, which is not in the app yet" in text
     assert "letters, digits, _ and -" in text
+
+
+# ---- 8: feed keyword typos --------------------------------------------------------------------
+def test_feed_keyword_typo_names_the_valid_ones():
+    layout = Layout("T")
+    with pytest.raises(LayoutError) as e:
+        layout.feed("https://api.example.com/x", evry=60)
+    msg = str(e.value)
+    assert "'evry'" in msg and all(k in msg for k in ("every", "name", "text", "headers", "empty", "into"))
+    layout.feed("https://api.example.com/x", every=60, name="x", text=True, headers={}, empty={})
+
+
+# ---- 9: a sensor handler makes the layout publish the sensor --------------------------------------
+def test_sensor_decorator_adds_the_publisher():
+    layout = Layout("T")
+    layout.ui.compass("Heading", value=0)
+
+    @layout.sensor("heading")
+    def on_heading(reading):
+        pass
+
+    @layout.sensor("heading")
+    def again(reading):
+        pass
+
+    layout.sensor("device")(lambda r: None)
+    assert layout.to_dict()["publishers"] == [{"sensor": "heading"}, {"sensor": "device"}]
+    with pytest.raises(LayoutError, match="heading, motion, barometer, device, audio, location"):
+        layout.sensor("compas")
+
+
+def test_sensor_layout_builds_clean_and_the_hub_finds_the_publisher(caplog):
+    layout = Layout("T")
+    layout.ui.compass("Heading", value=0)
+    layout.sensor("heading")(lambda r: None)
+
+    async def go():
+        hub = LinkHub(layout.to_dict(), RecordingLink())
+        await smart_run.attach(layout, hub)
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+    assert "does not publish it" not in caplog.text

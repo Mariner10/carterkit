@@ -52,6 +52,8 @@ class LayoutError(ValueError):
     """A layout that cannot be built as written; the message says what to change."""
 
 
+_FEED_KEYWORDS = ("every", "name", "text", "headers", "empty")     # what hub.feed takes
+_SENSORS = ("heading", "motion", "barometer", "device", "audio", "location")
 _OLD_BUILDER = ("cols", "rows", "columns", "accent", "connection", "target_app")
 _OLD_BUILDER_SAYS = ("this is the new Layout; the builder you used is now carterkit.layout.Layout "
                      "(from carterkit.layout import Layout)")
@@ -244,6 +246,7 @@ class Layout:
         self._runtime = None           # set while the layout runs (smart_run.attach)
         self._ran = False              # True once the layout has run: the seeds are then fixed
         self._controls = []            # every Control added, in order
+        self._sensors = []             # sensors a handler reads: written as `publishers`
         self._decorators = []          # (kind, args, fn, together) recorded before the layout runs
 
     def __enter__(self):
@@ -553,6 +556,10 @@ class Layout:
                 listens to the feed only, so do not also set its `.value`.
             **kw: `every` seconds (at least 60), `name`, `text`, `headers`, `empty`.
         """
+        for key in kw:
+            if key not in _FEED_KEYWORDS:
+                raise LayoutError("feed has no keyword '%s'; its keywords are: %s"
+                                  % (key, ", ".join(_FEED_KEYWORDS + ("together", "into"))))
         every = kw.get("every", 900)
         if not isinstance(every, (int, float)) or isinstance(every, bool) or every < 60:
             raise LayoutError("feed: at least 60 seconds between reads, not %r" % (every,))
@@ -578,6 +585,10 @@ class Layout:
         """
         if not isinstance(name, str) or not name:
             raise LayoutError("sensor: give the sensor's name, like \"heading\"")
+        if name not in _SENSORS:
+            raise LayoutError("sensor: no phone sensor '%s'; they are: %s" % (name, ", ".join(_SENSORS)))
+        if name not in self._sensors:
+            self._sensors.append(name)           # the layout publishes it: the app only sends what the layout asks for
         return self._bare_or_called("sensor", fn, together, (name,))
 
     # ---- the rest of the hub, once the layout runs ----------------------
@@ -662,6 +673,8 @@ class Layout:
                     out["accentColor"] = out["theme"]["accentColor"]
             if self._theme["appearance"]:
                 out["appearance"] = _clone(self._theme["appearance"])
+        if self._sensors:
+            out["publishers"] = [{"sensor": n} for n in self._sensors]
         out["tabs"] = [_clone(d) for _, d in self._tabs]
         return out
 
