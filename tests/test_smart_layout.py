@@ -2,6 +2,7 @@
 import pytest
 
 import carterkit
+from carterkit import bind
 from carterkit import catalog, controldocs_dir, validate
 from carterkit.smart import Layout, LayoutError, slug
 from carterkit.smart_kinds import KINDS
@@ -137,11 +138,11 @@ def test_needs_seed():
 def test_flat_settings_fold():
     seed = KINDS["chart"]["sample"]
     d = Layout("T").ui.chart("Sales", value=seed, showLegend=True)._d
-    assert d["chartConfig"]["showLegend"] is True and "showLegend" not in d
+    assert d["chartConfig"] == {"showLegend": True, "datumAction": bind.command("sales")} and "showLegend" not in d
     with pytest.raises(LayoutError, match="both"):
         Layout("T").ui.chart("Sales", value=seed, showLegend=True, chartConfig={"showLegend": False})
     d = Layout("T").ui.chart("Sales", value=seed, showLegend=True, chartConfig={"bins": 3})._d
-    assert d["chartConfig"]["bins"] == 3 and d["chartConfig"]["showLegend"] is True
+    assert d["chartConfig"] == {"bins": 3, "showLegend": True, "datumAction": bind.command("sales")}
 
 
 def test_theme_once():
@@ -177,7 +178,7 @@ def test_fold_does_not_touch_the_callers_dict():
         mine = {"bins": 3}
         kw = {"chartConfig": mine, "showLegend": True}
         d = Layout("T").ui.chart("S", value=seed, **{k: kw[k] for k in order})._d
-        assert d["chartConfig"]["bins"] == 3 and d["chartConfig"]["showLegend"] is True
+        assert d["chartConfig"] == {"bins": 3, "showLegend": True, "datumAction": bind.command("s")}
         assert mine == {"bins": 3} and d["chartConfig"] is not mine
 
 

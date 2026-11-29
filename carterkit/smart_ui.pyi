@@ -2,7 +2,7 @@
 
 Editor stubs for `layout.ui`: one method per control type, one handle class per type.
 """
-from typing import Any, Callable, Literal
+from typing import Any, Callable, Literal, overload
 
 # Aliases (a control type named `list` would otherwise shadow the builtin inside `UI`).
 _AnyList = list[Any]
@@ -40,11 +40,24 @@ class Accordion(Control):
     value: float
     """Its current value. Set it to change what is shown. The position of the section to open, counting from 0 (-1 closes all)."""
 
+    @overload
     def on(self, fn: Callable[[float], Any]) -> Callable[[float], Any]:
         """When you open or close a section: the position of the section you opened, counting from 0 (-1 when you collapse it)
         In multi mode sections open independently and the value is only the last one you toggled.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[float], Any]], Callable[[float], Any]]:
+        """When you open or close a section: the position of the section you opened, counting from 0 (-1 when you collapse it)
+        In multi mode sections open independently and the value is only the last one you toggled.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -58,11 +71,24 @@ class BoxPlot(Control):
     value: _Json
     """Its current value. Set it to change what is shown. A column of raw numbers per category (or ready-made quartile stats, which win when both are sent)."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """When you tap a box: the tapped category's five-number summary (index, min, q1, median, q3, max) as JSON
         Dragging with scrub on only moves the highlight; nothing sends until you tap.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """When you tap a box: the tapped category's five-number summary (index, min, q1, median, q3, max) as JSON
+        Dragging with scrub on only moves the highlight; nothing sends until you tap.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -72,6 +98,7 @@ class Button(Control):
     value: str
     """Its current value. Set it to change what is shown. A state to show, matched against the button's value, icon and color maps."""
 
+    @overload
     def on(self, fn: Callable[[], Any]) -> Callable[[], Any]:
         """When you tap it: the function you decorate runs; it takes no arguments.
         Holding it with Repeat while held on sends again on each repeat.
@@ -80,15 +107,40 @@ class Button(Control):
         """
         ...
 
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[], Any]], Callable[[], Any]]:
+        """When you tap it: the function you decorate runs; it takes no arguments.
+        Holding it with Repeat while held on sends again on each repeat.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
+        """
+        ...
+
 class Camera(Control):
     """Scanner: Scan a barcode or QR code"""
 
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When the camera reads a code or text: the decoded code or recognised text
         In auto mode a steady detection sends once, and the same value waits out the debounce before it can send again; in tap mode only the item you tap sends. The shutter, if on, sends the snapshot to its own action.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When the camera reads a code or text: the decoded code or recognised text
+        In auto mode a steady detection sends once, and the same value waits out the debounce before it can send again; in tap mode only the item you tap sends. The shutter, if on, sends the snapshot to its own action.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -98,11 +150,24 @@ class Canvas(Control):
     value: _Json
     """Its current value. Set it to change what is shown. A frame (position and size, as fractions from 0 to 1) for each card id."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """When you drop a card: the card you dropped and its new position and size
         Only when Editable is on; a layout event with every card's frame follows, and lifting a card sends a pickup first.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """When you drop a card: the card you dropped and its new position and size
+        Only when Editable is on; a layout event with every card's frame follows, and lifting a card sends a pickup first.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -112,11 +177,24 @@ class CardList(Control):
     value: _Json
     """Its current value. Set it to change what is shown. Nodes: an id with an optional name, category and icon each (links between nodes are ignored). Rows: card rows for itemTemplate, a store's rows, or hub pages (paging); a defaultValue of rows needs an itemTemplate, without one seed nodes."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you tap a card: the tapped card's id
         It goes through the list's action; a card's own onTap goes first, and a list with no action opens the card's page instead (a Help guide, a demo doc page).
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you tap a card: the tapped card's id
+        It goes through the list's action; a card's own onTap goes first, and a list with no action opens the card's page instead (a Help guide, a demo doc page).
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -126,10 +204,22 @@ class Carousel(Control):
     value: float
     """Its current value. Set it to change what is shown. The position of the page to show, counting from 0."""
 
+    @overload
     def on(self, fn: Callable[[float], Any]) -> Callable[[float], Any]:
         """When you swipe to another page: the position of the page you landed on, counting from 0
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[float], Any]], Callable[[float], Any]]:
+        """When you swipe to another page: the position of the page you landed on, counting from 0
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -139,10 +229,22 @@ class Chart(Control):
     value: _Json
     """Its current value. Set it to change what is shown. Series: a list of numbers (or [x, y] pairs) each, with optional category names."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """When you tap a bar or point: the tapped bar or point, as JSON with its series, category, index and numbers
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """When you tap a bar or point: the tapped bar or point, as JSON with its series, category, index and numbers
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -152,11 +254,24 @@ class Chat(Control):
     value: _Json
     """Its current value. Set it to change what is shown. A reply broadcast with its text and an optional sender name. A hub's streamed reply text, step and approval updates (chat_update), session state (chat_state) and session list (chat_sessions)."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you send a message: the message text
         It goes to the MeshSocket peer named in Target, or to the whole channel when Target is empty.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you send a message: the message text
+        It goes to the MeshSocket peer named in Target, or to the whole channel when Target is empty.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -166,11 +281,24 @@ class Chord(Control):
     value: _Json
     """Its current value. Set it to change what is shown. A name per group and a square grid of numbers, where row one column two is the flow from group one to group two."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """When you tap an arc: the tapped group's label and total flow, as JSON
         Dragging with scrub on only moves the spotlight; nothing sends until you tap.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """When you tap an arc: the tapped group's label and total flow, as JSON
+        Dragging with scrub on only moves the spotlight; nothing sends until you tap.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -180,11 +308,24 @@ class ColorPicker(Control):
     value: str
     """Its current value. Set it to change what is shown. A color to show on the swatch, as a hex code."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you choose a color: the color you chose, as a hex code
         The system color sheet sends as you drag through colors, so one visit can send several times; there is no transparency.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you choose a color: the color you chose, as a hex code
+        The system color sheet sends as you drag through colors, so one visit can send several times; there is no transparency.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -194,11 +335,24 @@ class Compass(Control):
     value: float
     """Its current value. Set it to change what is shown. A heading in degrees, 0 for north, turning clockwise."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you aim at a puck: the id of the puck you are aiming at
         It sends after the needle stays within Tolerance of the puck for the Hold time; with a hold of 0 it sends at once. Each puck carries its own action.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you aim at a puck: the id of the puck you are aiming at
+        It sends after the needle stays within Tolerance of the puck for the Hold time; with a hold of 0 it sends at once. Each puck carries its own action.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -208,10 +362,22 @@ class DatePicker(Control):
     value: str
     """Its current value. Set it to change what is shown. An ISO 8601 date and time to show."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you change the date or time: the date and time you set, as an ISO 8601 string
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you change the date or time: the date and time you set, as an ISO 8601 string
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -225,11 +391,24 @@ class FlipCard(Control):
     value: float
     """Its current value. Set it to change what is shown. The number of the face to show, counting from 0."""
 
+    @overload
     def on(self, fn: Callable[[float], Any]) -> Callable[[float], Any]:
         """When you flip it: the number of the face now showing, counting from 0
         Faces flip in order and wrap round to the first.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[float], Any]], Callable[[float], Any]]:
+        """When you flip it: the number of the face now showing, counting from 0
+        Faces flip in order and wrap round to the first.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -239,11 +418,24 @@ class Gantt(Control):
     value: _Json
     """Its current value. Set it to change what is shown. Tasks with a name, a start and an end (dates or plain numbers, not mixed) and optional progress, color or milestone flag."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """When you tap a task: the task as its name, its place in the list and its progress from 0 to 1
         With Editable on it also sends when you let go after dragging a bar to set progress.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """When you tap a task: the task as its name, its place in the list and its progress from 0 to 1
+        With Editable on it also sends when you let go after dragging a bar to set progress.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -259,11 +451,24 @@ class Graph(Control):
     value: _Json
     """Its current value. Set it to change what is shown. Nodes, each with an id and an optional label, group, color and size, and edges joining two node ids."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you tap a node: the id of the node you tapped
         A node's own tap behavior wins over this action.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you tap a node: the id of the node you tapped
+        A node's own tap behavior wins over this action.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -273,11 +478,24 @@ class Heatmap(Control):
     value: _Json
     """Its current value. Set it to change what is shown. A grid of numbers, with optional row and column labels (a bare list of lists works too)."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """When you edit a cell: the edited cell as row, column and new value
         Only when editable is on; each tapped or painted cell sends once. With sendMode matrix nothing is sent per cell; the whole grid goes out once, about 0.4 seconds after the edits stop.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """When you edit a cell: the edited cell as row, column and new value
+        Only when editable is on; each tapped or painted cell sends once. With sendMode matrix nothing is sent per cell; the whole grid goes out once, about 0.4 seconds after the edits stop.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -291,11 +509,24 @@ class Joystick(Control):
     """Joystick: Steer with your thumb"""
 
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """While you move the stick: the stick position as x and y, each from -1 to 1 (up is positive y)
         Sends at the send rate while the stick is outside the deadzone; on release it sends one last position, which is x 0 and y 0 unless the stick is sticky.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """While you move the stick: the stick position as x and y, each from -1 to 1 (up is positive y)
+        Sends at the send rate while the stick is outside the deadzone; on release it sends one last position, which is x 0 and y 0 unless the stick is sticky.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -305,11 +536,24 @@ class KeyValue(Control):
     value: _Json
     """Its current value. Set it to change what is shown. One object whose keys become labeled rows (or a list of key and value pairs to fix the order)."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """When you tap a row: the tapped row's value as text
         Only when an action is set; with no action the table is read-only.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """When you tap a row: the tapped row's value as text
+        Only when an action is set; with no action the table is read-only.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -325,11 +569,24 @@ class List(Control):
     value: _Json
     """Its current value. Set it to change what is shown. A list of rows, each with the values for its columns and an optional id."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you tap a row: the tapped row's id
         Only rows with a text id can be tapped; with no action set, a list bound to a My Data collection opens that row's entry sheet instead.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you tap a row: the tapped row's id
+        Only rows with a text id can be tapped; with no action set, a list bound to a My Data collection opens that row's entry sheet instead.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -357,11 +614,24 @@ class Picker(Control):
     value: str
     """Its current value. Set it to change what is shown. The stored value of the option to select."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you pick an option: the option you picked, as its stored value
         Picking the option already chosen sends nothing.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you pick an option: the option you picked, as its stored value
+        Picking the option already chosen sends nothing.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -371,11 +641,24 @@ class PieChart(Control):
     value: _Json
     """Its current value. Set it to change what is shown. Slices: a label and a number each (a missing number counts as 1)."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you tap a slice: the tapped slice's label
         On a wheel it sends when the spin stops, with the label the pointer lands on; tapping or flicking a wheel only spins it.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you tap a slice: the tapped slice's label
+        On a wheel it sends when the spin stops, with the label the pointer lands on; tapping or flicking a wheel only spins it.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -385,10 +668,22 @@ class Pinboard(Control):
     value: _Json
     """Its current value. Set it to change what is shown. Where each pin sits on the surface, as a fraction across and down."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you lift a pin: the lifted pin's id
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you lift a pin: the lifted pin's id
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -410,11 +705,24 @@ class Radar(Control):
     value: _Json
     """Its current value. Set it to change what is shown. Axes (the spokes) and series: a list of numbers, one per axis, each."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """When you let go of the shape: the axis names and the first series' numbers, as JSON
         Only when editing is on; dragging a corner redraws the shape live and sends once on release.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """When you let go of the shape: the axis names and the first series' numbers, as JSON
+        Only when editing is on; dragging a corner redraws the shape live and sends once on release.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -424,11 +732,24 @@ class Sankey(Control):
     value: _Json
     """Its current value. Set it to change what is shown. Nodes, and links between them each with an amount."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """When you tap a node: the tapped node's name with its total flow in and out
         Sends only when the tap selects a node, not when it clears the selection.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """When you tap a node: the tapped node's name with its total flow in and out
+        Sends only when the tap selects a node, not when it clears the selection.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -438,11 +759,24 @@ class SegmentedControl(Control):
     value: str
     """Its current value. Set it to change what is shown. The stored value of the choice to select."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you pick a choice: the stored value of the choice you tapped (not its friendly label)
         Tapping the choice that is already selected sends nothing.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you pick a choice: the stored value of the choice you tapped (not its friendly label)
+        Tapping the choice that is already selected sends nothing.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -452,11 +786,24 @@ class Slider(Control):
     value: float
     """Its current value. Set it to change what is shown. A number to move the handle to."""
 
+    @overload
     def on(self, fn: Callable[[float], Any]) -> Callable[[float], Any]:
         """When you slide it: the number you slid to
         With Send while dragging off, it sends once, when you let go.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[float], Any]], Callable[[float], Any]]:
+        """When you slide it: the number you slid to
+        With Send while dragging off, it sends once, when you let go.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -466,11 +813,24 @@ class Sortboard(Control):
     value: _Json
     """Its current value. Set it to change what is shown. Which cards sit in which column."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you lift a card: the lifted card's id
         The options area has the column id palette.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you lift a card: the lifted card's id
+        The options area has the column id palette.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -502,11 +862,24 @@ class Stepper(Control):
     value: float
     """Its current value. Set it to change what is shown. A number to show; text that reads as a number works too."""
 
+    @overload
     def on(self, fn: Callable[[float], Any]) -> Callable[[float], Any]:
         """When you tap plus or minus: the number it now shows
         Each step sends once; a step that changes nothing, such as plus at the highest value, sends nothing.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[float], Any]], Callable[[float], Any]]:
+        """When you tap plus or minus: the number it now shows
+        Each step sends once; a step that changes nothing, such as plus at the highest value, sends nothing.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -516,10 +889,22 @@ class Symbol(Control):
     value: float | str | bool
     """Its current value. Set it to change what is shown. A symbol name to show, a state word to match, or a number that fills the symbol."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you tap the symbol: the name of the symbol being shown
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you tap the symbol: the name of the symbol being shown
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -529,11 +914,24 @@ class TextInput(Control):
     value: str
     """Its current value. Set it to change what is shown. The text to put in the field."""
 
+    @overload
     def on(self, fn: Callable[[str], Any]) -> Callable[[str], Any]:
         """When you press Return or Send: the text in the field
         With clear on submit the field empties right after sending.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[str], Any]], Callable[[str], Any]]:
+        """When you press Return or Send: the text in the field
+        With clear on submit the field empties right after sending.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -543,11 +941,24 @@ class Toggle(Control):
     value: bool
     """Its current value. Set it to change what is shown. On or off; text such as "on", "yes", "true" or "1" and any number except 0 count as on."""
 
+    @overload
     def on(self, fn: Callable[[bool], Any]) -> Callable[[bool], Any]:
         """When you flip it: true when it is now on, false when it is now off
         A tap flips it, and a drag across the track sends once when you let go past halfway.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[bool], Any]], Callable[[bool], Any]]:
+        """When you flip it: true when it is now on, false when it is now off
+        A tap flips it, and a drag across the track sends once when you let go past halfway.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -557,11 +968,24 @@ class Touchpad(Control):
     value: _Json
     """Its current value. Set it to change what is shown. What the pad is controlling, a hint, a cursor position and a progress, all optional."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """Each gesture: the gesture you made and its details, as one small object
         Taps and steps send at once; move, drag, scroll, scrub, pinch and twist send at most once per send rate, with the travel in between added up.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """Each gesture: the gesture you made and its details, as one small object
+        Taps and steps send at once; move, drag, scroll, scrub, pinch and twist send at most once per send rate, with the travel in between added up.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 
@@ -571,11 +995,24 @@ class Treemap(Control):
     value: _Json
     """Its current value. Set it to change what is shown. Items: a label and a size each, which can hold more items inside."""
 
+    @overload
     def on(self, fn: Callable[[Any], Any]) -> Callable[[Any], Any]:
         """When you tap a block: the tapped block, as JSON with its label, size and path
         A block with items inside opens instead when drill down is on, and sends nothing.
 
         Use it as a decorator: the function runs on every such event.
+        """
+        ...
+
+    @overload
+    def on(self, fn: None = None, *, together: bool = False) -> Callable[[Callable[[Any], Any]], Callable[[Any], Any]]:
+        """When you tap a block: the tapped block, as JSON with its label, size and path
+        A block with items inside opens instead when drill down is on, and sends nothing.
+
+        Use it as a decorator: the function runs on every such event.
+
+        Args:
+            together: Let this handler run at the same time as others instead of one at a time. Default False: handlers run one at a time so a read-change-write cannot lose an update.
         """
         ...
 

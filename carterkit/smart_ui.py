@@ -4,8 +4,6 @@
 grid) and returns a `Control`. The real work (ids, placement, house rules) is in `smart.py`.
 Written to run on the phone engine too: no regex flags, no `{**a}` or `[*a]`.
 """
-import json
-
 from .smart_kinds import KINDS
 
 
@@ -34,9 +32,40 @@ def _is_num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+def _json_ok(v):
+    """True when `v` is JSON data: dict with str keys, list/tuple, str, bool, None, finite number.
+    Checked by hand: `json.dumps` raises on odd objects on CPython but prints them on MicroPython."""
+    if v is None or isinstance(v, (str, bool)):
+        return True
+    if isinstance(v, int):
+        return True
+    if isinstance(v, float):
+        return v == v and v != float("inf") and v != float("-inf")
+    if isinstance(v, (list, tuple)):
+        for x in v:
+            if not _json_ok(x):
+                return False
+        return True
+    if isinstance(v, dict):
+        for k in v:
+            if not isinstance(k, str) or not _json_ok(v[k]):
+                return False
+        return True
+    return False
+
+
+def _copy(v):
+    """A private copy: the seed and the current value never share a list or dict."""
+    if isinstance(v, dict):
+        return {k: _copy(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_copy(x) for x in v]
+    return v
+
+
 def convert(ctype, label, v):
-    """`v` if the control `ctype` can show it, else a LayoutError that says what it does show.
-    Lives here (not in smart.py) so the constructor's `value=` and the setter share it."""
+    """A private copy of `v` if the control `ctype` can show it, else a LayoutError that says what
+    it does show. Lives here (not in smart.py) so the constructor's `value=` and the setter share it."""
     from .smart import LayoutError
     kind = KINDS.get(ctype)
     recv = kind["receives"] if kind else ()
@@ -53,19 +82,15 @@ def convert(ctype, label, v):
         elif t == "json":
             if kind["numbers"]:
                 ok = isinstance(v, (list, tuple)) and all(_is_num(x) for x in v)
-            elif isinstance(v, (dict, list, tuple)):
-                try:
-                    json.dumps(v)
-                    ok = True
-                except (TypeError, ValueError):
-                    ok = False
+            else:
+                ok = isinstance(v, (dict, list, tuple)) and _json_ok(v)
         if ok:
             break
     if not ok:
         if not recv:
             raise LayoutError("%s: a %s has no value to set; got %s" % (label or ctype, ctype, repr(v)[:60]))
         raise LayoutError("%s: a %s shows %s; got %s" % (label or ctype, ctype, kind["says"], repr(v)[:60]))
-    return list(v) if isinstance(v, tuple) else v
+    return _copy(v)
 
 
 class Control:
@@ -77,7 +102,7 @@ class Control:
         self._label = label
         self.keep = keep
         self.daily = daily
-        self._value = data.get("defaultValue")
+        self._value = _copy(data.get("defaultValue"))
         self._handlers = []            # (fn, together) pairs; the runtime calls them
 
     @property
@@ -90,7 +115,7 @@ class Control:
         self._value = v
         runtime = self._layout._runtime
         if runtime is None:
-            self._d["defaultValue"] = v
+            self._d["defaultValue"] = _copy(v)
         else:
             runtime.changed(self, v)
 

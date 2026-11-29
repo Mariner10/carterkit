@@ -95,6 +95,13 @@ from carterkit.smart_ui import UI
 
 def f(ui: UI) -> None:
     ui.statTile("Glasses", value=0)
+    b = ui.button("+1")
+
+    @b.on
+    def plain() -> None: ...
+
+    @b.on(together=True)
+    def both() -> None: ...
     ui.gauge("Level", value=3.5, keep=True)
     with ui.group("Lights") as g:
         g.ui.toggle("Lamp")
@@ -171,9 +178,14 @@ def test_handles_have_on_only_when_the_control_emits():
         has_on = any(isinstance(n, ast.FunctionDef) and n.name == "on" for n in cls.body)
         assert has_on == (KINDS[t]["emits"] is not None), cls.name
     button = next(c for c in tree.body if isinstance(c, ast.ClassDef) and c.name == "Button")
-    on = next(n for n in button.body if isinstance(n, ast.FunctionDef) and n.name == "on")
+    ons = [n for n in button.body if isinstance(n, ast.FunctionDef) and n.name == "on"]
+    assert len(ons) == 2
+    on, tog = ons
     assert ast.unparse(on.args.args[1].annotation) == "Callable[[], Any]"
     assert "takes no arguments" in ast.get_docstring(on)
+    assert [a.arg for a in tog.args.kwonlyargs] == ["together"]
+    assert "at the same time as others" in ast.get_docstring(tog)
+    assert "cannot lose an update" in ast.get_docstring(tog)
 
 
 def test_grouped_settings_are_flat_keywords_with_a_fold_map():

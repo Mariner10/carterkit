@@ -139,3 +139,25 @@ def test_keep_daily_not_in_json_and_daily_needs_value():
     assert s.keep and s.daily
     d = find(L, "b")
     assert "keep" not in d and "daily" not in d
+
+
+def test_json_checked_by_hand():
+    c = Layout("W").ui.chart("Trend", value=[1])
+    for bad in ({"a": object()}, {1: 2}, [float("nan")], [float("inf")], {"a": {"b": {1}}}):
+        with pytest.raises(LayoutError):
+            c.value = bad
+    c.value = {"series": [{"name": "a", "data": [1, 2.5, None, True, "x"]}], "t": (1, 2)}
+    assert c.value["t"] == [1, 2]
+
+
+def test_seed_and_value_do_not_share_objects():
+    L = Layout("W")
+    seed = [1, 2]
+    s = L.ui.statTile("Glasses", value=seed)
+    s.value.append(3)
+    assert find(L, "glasses")["defaultValue"] == [1, 2]
+    seed.append(9)
+    assert s.value == [1, 2, 3]
+    s.value = [5]
+    s.value.append(6)
+    assert find(L, "glasses")["defaultValue"] == [5]
