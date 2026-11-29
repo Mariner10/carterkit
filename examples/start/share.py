@@ -2,15 +2,10 @@
 from carterkit import Layout
 
 layout = Layout("Tally")
-tally = layout.ui.statTile("Tally", value=0)
+tally = layout.ui.statTile("Tally", value=0, shared=True)
 plus = layout.ui.button("+1")
 
 
-@layout.every(3600, now=True)
-async def show():
-    layout.shared.bind("n", tally.id, 0)
-
-
 @plus.on
-async def add():
-    await layout.shared.set("n", layout.shared.get("n", 0) + 1)
+def add():
+    tally.value += 1

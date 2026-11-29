@@ -2,11 +2,10 @@
 from carterkit import Layout
 
 layout = Layout("Oslo")
-now = layout.ui.gauge("Oslo now", value=0, min=-20, max=40, unit="celsius", keep=True)
+now = layout.ui.gauge("Oslo now", value=0, min=-20, max=40, unit="celsius")
 
 
 @layout.feed("https://api.open-meteo.com/v1/forecast?latitude=59.91&longitude=10.75&current=temperature_2m",
-             every=900)
+             every=900, into=now)
 def read(raw):
-    now.value = raw["current"]["temperature_2m"]
-    return {}
+    return raw["current"]["temperature_2m"]

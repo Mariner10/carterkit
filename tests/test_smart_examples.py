@@ -113,13 +113,13 @@ def test_web_gauge_shows_a_recorded_answer():
         await smart_run.attach(layout, hub)
         for _ in range(300):
             await asyncio.sleep(0)
-            if hub.feeds["feed"].frame is not None:
+            if hub.feeds["feed_oslo_now"].frame is not None:
                 break
-        assert hub.feeds["feed"].frame["status"] == "LIVE"
-        await settle()
-        assert link.frames("state")[-1]["oslo_now"] == 7.5
+        frame = hub.feeds["feed_oslo_now"].frame
+        assert frame["status"] == "LIVE" and frame["value"] == 7.5
         gauge = layout.to_dict()["tabs"][0]["children"][0]
         assert gauge["min"] == -20 and gauge["max"] == 40 and gauge["unit"] == "celsius"
+        assert gauge["sync"][0]["filter"] == {"msg_type": "feed_oslo_now"} and gauge["sync"][0]["staleAfter"] == 2700
         await smart_run.detach(layout)
         await hub.close()
     run(go())
@@ -133,11 +133,10 @@ def test_web_gauge_says_so_when_the_source_is_down():
         await smart_run.attach(layout, hub)
         for _ in range(300):
             await asyncio.sleep(0)
-            if hub.feeds["feed"].frame is not None:
+            if hub.feeds["feed_oslo_now"].frame is not None:
                 break
-        assert hub.feeds["feed"].frame["status"] == "UNAVAILABLE"
-        await settle()
-        assert link.frames("state")[-1]["oslo_now"] == 0      # nothing invented: the starting value stays
+        frame = hub.feeds["feed_oslo_now"].frame
+        assert frame["status"] == "UNAVAILABLE" and "value" not in frame      # nothing invented
         await smart_run.detach(layout)
         await hub.close()
     run(go())
@@ -154,11 +153,13 @@ def test_share_shows_the_same_tally_on_both_copies():
             await smart_run.attach(layout, hub)
             copies.append((layout, hub))
         await room.settle()
-        (la, ha), (lb, hb) = copies
-        await press(ha, la._controls[1])
-        await press(hb, lb._controls[1])
-        await press(ha, la._controls[1])
-        await room.settle()
+        for n, who in enumerate((0, 1, 0), 1):
+            layout, hub = copies[who]
+            await press(hub, layout._controls[1])
+            for _ in range(300):
+                await room.settle()
+                if all(c[0]._controls[0].value == n for c in copies):
+                    break
         for layout, hub in copies:
             shown = [f for f in hub.link.frames() if "tally" in f][-1]["tally"]
             assert shown == 3
@@ -245,3 +246,15 @@ def test_press_checks_run_in_the_engine_like_on_cpython(name, tmp_path):
     want = asyncio.run(asyncio.wait_for(cpython(), 20))
     got = asyncio.run(asyncio.wait_for(engine(), 60))
     assert len(want) >= 3 and got == want
+
+
+@pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set CARTERKIT_MICROPYTHON)")
+@pytest.mark.parametrize("name", NAMES)
+def test_every_example_starts_in_the_engine(name, tmp_path):
+    async def go():
+        async with phone.PhoneRun(path(name), engine=ENGINE, store_path=str(tmp_path / "s.json"),
+                                  fetch_hosts=["api.open-meteo.com"]) as r:
+            await asyncio.sleep(0.3)
+            assert not r.errors, r.errors
+            assert r.frames("state")
+    asyncio.run(asyncio.wait_for(go(), 60))
