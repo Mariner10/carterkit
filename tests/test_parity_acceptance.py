@@ -41,6 +41,9 @@ _ALLOWED_WARNING_KINDS = {
     "deep_nesting",
     # glance-lab's pickers carry a legacy `valueMap` the app tolerates and ignores.
     "unknown_field",
+    # Samples that show controls of the newest release (model3d, airplay, touchpad) without a
+    # fallback: true for a layout sent to an older app, and these ship inside the app that has them.
+    "needs_newer_app",
 }
 
 # Bundled samples that exist to exercise a refusal path: the error IS the expected

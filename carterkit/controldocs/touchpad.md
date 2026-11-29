@@ -3,7 +3,7 @@ type: touchpad
 label: Touch Pad
 icon: hand.draw
 category: controls
-since: next
+since: "2.0.1"
 defaultSpan: [4, 4]
 addIntent: change
 pickerCategory: Inputs
@@ -20,7 +20,7 @@ io:
     says: the gesture you made and its details, as one small object
     example: {"gesture": "swipe", "dir": "left", "step": 2, "speed": 640}
     also: Taps and steps send at once; move, drag, scroll, scrub, pinch and twist send at most once per send rate, with the travel in between added up
-    since: next
+    since: "2.0.1"
   - emits: tap
     when: tap
     title: When you tap
@@ -30,7 +30,7 @@ io:
     says: a tap, with where it landed
     example: {"gesture": "tap", "x": 0.31, "y": 0.62}
     also: With double tap on, it waits a quarter of a second first
-    since: next
+    since: "2.0.1"
   - emits: doubleTap
     when: tap
     title: When you double tap
@@ -40,7 +40,7 @@ io:
     says: a double tap, with where it landed
     example: {"gesture": "doubleTap", "x": 0.5, "y": 0.5}
     also: No tap is sent for the two taps
-    since: next
+    since: "2.0.1"
   - emits: longPress
     when: hold
     title: When you press and hold
@@ -50,7 +50,17 @@ io:
     says: a long press, with where it landed
     example: {"gesture": "longPress", "x": 0.5, "y": 0.5}
     also: Sent when the hold time passes, while the finger is still down
-    since: next
+    since: "2.0.1"
+  - emits: longPressEnd
+    when: release
+    title: When a long press ends
+    field: touchpadConfig.events.longPressEnd
+    type: json
+    tokens: {"x": "how far across, 0 to 1", "y": "how far down, 0 to 1", "duration": "how long the finger was down, in seconds"}
+    says: the end of a long press, with how long it was held
+    example: {"gesture": "longPressEnd", "x": 0.5, "y": 0.5, "duration": 1.2}
+    also: Sent when the finger lifts after a long press; use it to stop what the long press started
+    since: "2.0.1"
   - emits: swipe
     when: change
     title: When you swipe
@@ -60,7 +70,7 @@ io:
     says: one swipe step and its direction; use {{dir}} so one action covers all four
     example: {"gesture": "swipe", "dir": "left", "step": 2, "speed": 640}
     also: Remote mode; sent for every step of a long drag and for every repeat while the finger rests
-    since: next
+    since: "2.0.1"
   - emits: flick
     when: release
     title: When you flick
@@ -70,7 +80,7 @@ io:
     says: a quick flick and its direction; use {{dir}} so one action covers all four
     example: {"gesture": "flick", "dir": "up", "speed": 900}
     also: Remote mode; a fast lift before any swipe step was made
-    since: next
+    since: "2.0.1"
   - emits: edgeTap
     when: tap
     title: When you tap an edge
@@ -80,7 +90,7 @@ io:
     says: the edge that was tapped; use {{edge}} so one action covers all four
     example: {"gesture": "edgeTap", "edge": "up"}
     also: With press repeat on, holding the edge sends it again and again
-    since: next
+    since: "2.0.1"
   - emits: zoneTap
     when: tap
     title: When you tap a zone
@@ -90,7 +100,7 @@ io:
     says: the zone that was tapped; use {{zone}} so one action covers every zone
     example: {"gesture": "zoneTap", "zone": "menu", "x": 0.75, "y": 0.7}
     also: Sent in place of a tap when the touch lands inside a zone
-    since: next
+    since: "2.0.1"
   - emits: twoFingerTap
     when: tap
     title: When you tap with two fingers
@@ -99,7 +109,36 @@ io:
     says: a two-finger tap
     example: {"gesture": "twoFingerTap"}
     also: Two fingers down and up within a third of a second without travelling
-    since: next
+    since: "2.0.1"
+  - emits: threeFingerTap
+    when: tap
+    title: When you tap with three fingers
+    field: touchpadConfig.events.threeFingerTap
+    type: json
+    says: a three-finger tap
+    example: {"gesture": "threeFingerTap"}
+    also: Only when three-finger tap is switched on in the pad's gestures
+    since: "2.0.1"
+  - emits: ring
+    when: change
+    title: When you circle the rim
+    field: touchpadConfig.events.ring
+    type: json
+    tokens: {"step": "1 for a step clockwise, -1 for a step back", "total": "the steps of this touch, added up"}
+    says: one step of a finger circling the rim; use {{step}} so one action covers both ways
+    example: {"gesture": "ring", "step": 1, "total": 4}
+    also: Only when ring is switched on in the pad's gestures; one step for every 15 degrees
+    since: "2.0.1"
+  - emits: scrub
+    when: change
+    title: When you scrub
+    field: touchpadConfig.events.scrub
+    type: json
+    tokens: {"delta": "signed steps since the last event", "total": "the steps of this touch, added up", "fine": "1 on the line, towards 0 as the finger slides away"}
+    says: scrub steps left or right; use {{delta}} to move by them
+    example: {"gesture": "scrub", "delta": 2, "total": 7, "fine": 1}
+    also: Scrub mode; at most once per send rate, with the steps in between added up
+    since: "2.0.1"
   - emits: drag
     when: change
     title: When you press, hold and drag
@@ -109,7 +148,7 @@ io:
     says: the travel of a press-and-drag and its phase; use {{phase}} to tell began, changed and ended apart
     example: {"gesture": "drag", "x": 0.42, "y": 0.5, "dx": 12, "dy": -3, "phase": "changed"}
     also: Pointer mode; follows a long press that then moves, at most once per send rate
-    since: next
+    since: "2.0.1"
   - receives: status
     role: show
     type: json
@@ -118,7 +157,7 @@ io:
     says: what the pad is controlling, a hint, a cursor position and a progress, all optional
     reacts: the title and symbol show at the top, the hint at the bottom, the cursor as a dot and the progress as a thin bar; keys a message leaves out are not shown
     example: {"title": "Living Room TV", "symbol": "tv", "hint": "swipe to browse"}
-    since: next
+    since: "2.0.1"
   - sample: {"title": "Office lamp", "hint": "ready", "progress": 0.4}
     next: {"title": "Office lamp", "hint": "on", "progress": 0.8}
 fields:
@@ -445,13 +484,13 @@ colorSlots:
   - slot: fill
     default: primary
     alias: tint
-    since: next
+    since: "2.0.1"
     summary: The pad's highlight
     does: Colors the hub's cursor and progress bar and a tapped zone, and the glow while no glow color is set; until set it follows the primary role.
   - slot: glow
     default: primary
     alias: touchpadConfig.glowColor
-    since: next
+    since: "2.0.1"
     summary: The light under the finger
     does: Colors the light under the finger, the trail, the gesture glyph and the resting glow; until set it follows the pad's highlight.
 ---
@@ -527,7 +566,7 @@ At `haptics: "light"` only the taps (zone and multi-finger taps too), the long p
 
 ### An action per gesture
 
-`touchpadConfig.events` binds a gesture straight to its own action, so the hub needs no parsing. A key is a gesture name. In the app, the pad's Binding view has a card for tap, double tap, long press, swipe, flick, edge tap, zone tap, two-finger tap and drag; one binding covers every direction, edge or zone through the `{{dir}}`, `{{edge}}` and `{{zone}}` tokens. Written in JSON, any event can be a key (`threeFingerTap`, `ring`, `pinch`, `twist`, `scroll`, `move`, `scrub` and the rest), and a key may carry a direction, edge or zone: `swipe.left`, `edgeTap.up`, `zoneTap.menu`, `ring.cw`, `ring.ccw`. The more exact key wins. The action's `payload` can use any field of the event as a token (`{{dir}}`, `{{step}}`, `{{repeat}}`, `{{x}}`, `{{dx}}`, `{{scale}}`, ...) and `{{value}}` for the whole event. The control's own `action`, when it has one, is sent too.
+`touchpadConfig.events` binds a gesture straight to its own action, so the hub needs no parsing. A key is a gesture name. In the app, the pad's Binding view has a card for tap, double tap, long press and its end, swipe, flick, edge tap, zone tap, two- and three-finger tap, ring, scrub and drag; one binding covers every direction, edge or zone through the `{{dir}}`, `{{edge}}` and `{{zone}}` tokens, and both ways round the ring through `{{step}}`. Written in JSON, any event can be a key (`pinch`, `twist`, `scroll`, `move`, `moveEnd`, `scrubEnd` have no card: they are streams, and the "Each gesture" card sends them), and a key may carry a direction, edge or zone: `swipe.left`, `edgeTap.up`, `zoneTap.menu`, `ring.cw`, `ring.ccw`. The more exact key wins. The action's `payload` can use any field of the event as a token (`{{dir}}`, `{{step}}`, `{{repeat}}`, `{{x}}`, `{{dx}}`, `{{scale}}`, ...) and `{{value}}` for the whole event. The control's own `action`, when it has one, is sent too.
 
 ## What the hub can show
 

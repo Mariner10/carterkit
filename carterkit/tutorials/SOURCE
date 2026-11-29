@@ -1,0 +1,12 @@
+# Tutorials source pin (read by scripts/sync_tutorials.py)
+# carterkit renders tutorials; it never authors them. CAR-TER/Tutorials is the one home. Re-pin: set commit, then run
+#   uv run --with pyyaml python scripts/sync_tutorials.py
+repo: http://10.10.10.5:3000/Mariner10/CAR-TER.git
+path: CAR-TER/Tutorials
+index: frontmatter
+commit: 8d97a6f07fbc815cc8fd6a4d35f6f9f85018a9ff
+# Code tutorials CAR-TER does not host yet (their kits live here); dropped once CAR-TER carries them.
+also-repo: http://10.10.10.5:3000/Mariner10/CAR-TER-workspace.git
+also-path: dev-guide/tutorials
+also-commit: a0d9f9e67ee8d84977e35989f6cbabde47b86fa4
+also-only: first-hub.md, live-dashboard.md

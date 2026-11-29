@@ -1,6 +1,6 @@
 """Command-line interface: ``carterkit <command>`` (also ``python -m carterkit``).
 
-`carterkit` alone prints the short command list (SHORT_HELP below).
+`carterkit` alone prints the short list (SHORT_HELP); `carterkit help all` lists every command.
 """
 from __future__ import annotations
 
@@ -122,6 +122,39 @@ def _check_layout_file(path: str) -> int:
     findings = carterkit.validate_layout(layout)
     print(carterkit.format_findings(findings))
     return 1 if any(f["severity"] == "error" for f in findings) else 0
+
+
+def _cmd_tutorial(args) -> int:
+    from . import tutorials
+    try:
+        if args.start:
+            tid, dest = args.start
+            written = tutorials.start(tid, dest)
+            print(f"Started {tid} in {dest}/ ({', '.join(written[:3])}, ...)")
+            print(f"Follow the steps: carterkit tutorial steps {tid}")
+            print(f"Check your work: carterkit tutorial --check {tid} --step N --dir {dest}")
+            return 0
+        if args.check:
+            if args.step is None:
+                print("--check needs --step N (the step you just finished)", file=sys.stderr)
+                return 2
+            text, ok = tutorials.check_text(args.check, args.step, args.dir)
+            print(text)
+            return 0 if ok else 1
+        words = args.words or ["list"]
+        if words[0] == "list" and len(words) == 1:
+            print("\n".join(tutorials.list_lines()))
+            return 0
+        tid = words[1] if words[0] == "steps" and len(words) == 2 else (words[0] if len(words) == 1 else None)
+        if tid is None:
+            print("usage: carterkit tutorial [list | steps ID | ID] | --start ID DIR | --check ID --step N",
+                  file=sys.stderr)
+            return 2
+        print(tutorials.steps_text(tid))
+        return 0
+    except (tutorials.TutorialError, FileExistsError, ValueError) as e:
+        print(f"carterkit tutorial: {e}", file=sys.stderr)
+        return 1
 
 
 def _cmd_gen(args) -> int:
@@ -405,6 +438,11 @@ def _cmd_inspect(args) -> int:
     return 0
 
 
+def _cmd_share(args) -> int:
+    from . import share
+    return share.share(args.file, https_url=args.https_url)
+
+
 def _hub_for(args, layout=None):
     """A Hub on the paired phone's channel: --connection, else secrets/hub.json."""
     import os
@@ -530,16 +568,17 @@ Look things up
   carterkit doc TYPE      one control's documentation (--examples lists its examples)
 
 More, by what you came to do
-  on the phone      push  add-hub  local  relay  direct
-  layout files      codegen  drive
+  on the phone      push  share  add-hub  local  relay  direct
+  layout files      validate  codegen  drive
   .carter files     inspect  unpack
+  learning          tutorial
 
 `carterkit COMMAND -h` explains one command; `carterkit --version` prints the version. `carterkit help all` lists them all.
 """
 
 #: The commands SHORT_HELP names; a test keeps it equal to the parser's list.
-SHORT_HELP_COMMANDS = ("new run check build catalog doc push add-hub "
-                       "local relay direct codegen drive inspect unpack").split()
+SHORT_HELP_COMMANDS = ("new run check build catalog doc push share add-hub "
+                       "local relay direct validate codegen drive inspect unpack tutorial").split()
 
 
 class _Parser(argparse.ArgumentParser):
@@ -667,6 +706,10 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("dir", nargs="?", default=".", help="the project folder (default .) or a layout .json")
     c.set_defaults(fn=_cmd_check)
 
+    c = sub.add_parser("validate", help="check one layout JSON file; exit 1 on errors (the same as `check FILE`)")
+    c.add_argument("dir", metavar="file", help="a layout .json")
+    c.set_defaults(fn=_cmd_check)
+
     c = sub.add_parser("build", help="build a project folder into a .carter file")
     c.add_argument("dir", nargs="?", default=".", help="the project folder (default .)")
     c.add_argument("-o", "--output", help="write the file here (default dist/<id>-<version>.carter)")
@@ -681,6 +724,22 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("file", help="the .carter file")
     c.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     c.set_defaults(fn=_cmd_inspect)
+
+    c = sub.add_parser("tutorial", help="step-by-step tutorials with checks (list, steps ID, "
+                       "--start ID DIR, --check ID --step N)")
+    c.add_argument("words", nargs="*", metavar="list|steps ID|ID",
+                   help="`list` (default), `steps ID`, or just an ID, to read a tutorial")
+    c.add_argument("--start", nargs=2, metavar=("ID", "DIR"),
+                   help="scaffold the tutorial's starter kit as it stands before step 1")
+    c.add_argument("--check", metavar="ID", help="run steps 1 to --step N's checks against the fake hub")
+    c.add_argument("--step", type=int, metavar="N", help="with --check: the last step to check")
+    c.add_argument("--dir", default=".", help="with --check: the project folder (default .)")
+    c.set_defaults(fn=_cmd_tutorial)
+
+    c = sub.add_parser("share", help="serve a layout for 10 minutes and show a QR to import it")
+    c.add_argument("file", help="layout JSON file")
+    c.add_argument("--https-url", help="use this hosted URL instead of serving locally")
+    c.set_defaults(fn=_cmd_share)
 
     c = sub.add_parser("push", help="push any layout JSON to the paired phone's Studio Session")
     c.add_argument("file", help="layout JSON file")

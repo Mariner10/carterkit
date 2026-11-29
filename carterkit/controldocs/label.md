@@ -237,6 +237,7 @@ fields:
     does: Recolors the text to match the incoming value, for example green for running.
   - name: fontSize
     since: "2.0.1"
+    styles: [mono, large-mono, terminal]
     edit: scrub
     depth: hold
     title: Text size

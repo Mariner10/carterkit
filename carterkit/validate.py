@@ -712,7 +712,8 @@ def _scan_tree(layout: dict, findings: list) -> None:
             if blob:
                 blobs += 1
                 findings.append(blob)
-            if key in ("url", "baseURL") and node[:11].lower() == "data:image/":
+            if (key in ("url", "baseURL") and node[:11].lower() == "data:image/") or (
+                    key == "model" and node[:5] == "data:"):
                 continue            # the app's own cap for these is MAX_DATA_IMAGE
             size = len(node.encode("utf-8"))
             if size > MAX_STRING:
@@ -1693,6 +1694,15 @@ def _validate_extensions(ext, where: str, findings: list) -> None:
 def _blob_finding(value: str, key, path: str):
     """An inline binary payload other than a bounded data:image URL in a url field."""
     if _DATA_URL.match(value[:256]):
+        if key == "model":
+            # A model3d's `model` may carry a small model file inline, under the picture cap
+            # (the app's LayoutSanitizer: `key == "model" && s.hasPrefix("data:")`).
+            size = len(value.encode("utf-8"))
+            if size > MAX_DATA_IMAGE:
+                return _f("error", "inline_blob", path,
+                          f"inline model is {size} bytes (> {MAX_DATA_IMAGE}); the app refuses or "
+                          f"truncates it: host the file and link it by https URL")
+            return None
         if value[:11].lower() == "data:image/" and key in ("url", "baseURL"):
             size = len(value.encode("utf-8"))
             if size > MAX_DATA_IMAGE:
@@ -2279,7 +2289,8 @@ def _sync_produces(s: dict):
     return "number" if op in ("count", "sum", "avg", "min", "max", "distinct") else None
 
 
-_FITS = {"number": ("number", "string", "json"), "json": ("json",)}
+# `scalar` is a word or a number (control-def.md: "a bool, number or string"), so a number fits it.
+_FITS = {"number": ("number", "string", "json", "scalar"), "json": ("json",)}
 
 
 def io_findings(layout: dict, catalog: dict) -> list[dict]:

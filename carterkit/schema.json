@@ -398,6 +398,10 @@
           },
           "then": {
             "properties": {
+              "label": {
+                "x-carter-type": "string",
+                "description": "What VoiceOver calls the picker (unset = AirPlay); the icon shows no text"
+              },
               "tint": {
                 "x-carter-type": "color",
                 "description": "Icon color (unset = the theme's text color)"

@@ -1,0 +1,1310 @@
+{
+ "first-dial": {
+  "id": "first-dial",
+  "kind": "quickstart",
+  "level": "beginner",
+  "audience": "app",
+  "title": "Build your first layout",
+  "time": 5,
+  "builds": "A dial you set and try, named and saved to your library.",
+  "prerequisites": [],
+  "since": "2.2",
+  "uses": {
+   "controls": [
+    "control.gauge"
+   ],
+   "fields": [
+    "gauge.min",
+    "gauge.max",
+    "gauge.label"
+   ],
+   "docs": [],
+   "carterkit": [],
+   "profiles": [
+    "first-look"
+   ]
+  },
+  "result": "first-dial.layout.json",
+  "starterKit": null,
+  "next": [
+   "first-layout"
+  ],
+  "steps": [
+   {
+    "id": "studio",
+    "goal": "Open Studio",
+    "where": [
+     "canvas"
+    ],
+    "getThere": "none",
+    "here": "Your layout's name at the top opens a pane of all your layouts. Pulled to full size, it shows Studio, where new layouts begin.",
+    "do": {
+     "app": "Tap the **layout name** at the top, then **Expand**, then **Studio**.",
+     "target": "header.title",
+     "points": {
+      "layout name": "header.title",
+      "Expand": "pane.expand",
+      "Studio": "pane.actions.studio"
+     }
+    },
+    "check": "Studio opens with a few ways to start.",
+    "expect": {
+     "signal": "studio.open"
+    },
+    "profile": {
+     "canvas": []
+    }
+   },
+   {
+    "id": "new",
+    "goal": "Start a new layout",
+    "where": [
+     "studio"
+    ],
+    "getThere": {
+     "canvas": {
+      "app": "Tap the **layout name** at the top, then **Expand**, then **Studio**.",
+      "points": {
+       "layout name": "header.title",
+       "Expand": "pane.expand",
+       "Studio": "pane.actions.studio"
+      }
+     },
+     "editor": {
+      "app": "Tap **Done** to leave the editor.",
+      "points": {
+       "Done": "editor.save"
+      }
+     }
+    },
+    "here": "Studio is the workshop: Create makes a layout, Claude builds one with you, Connect links tools on your computer.",
+    "do": {
+     "app": "Tap **Create**.",
+     "target": "studio.create",
+     "points": {
+      "Create": "studio.create"
+     }
+    },
+    "check": "Studio shows the ways to make a layout, a blank one first.",
+    "expect": {
+     "signal": "studio.create"
+    },
+    "profile": {
+     "canvas": []
+    }
+   },
+   {
+    "id": "name",
+    "goal": "Name the empty page",
+    "where": [
+     "studio"
+    ],
+    "getThere": {
+     "canvas": {
+      "app": "Tap the **layout name** at the top, then **Expand**, then **Studio**, and start a new layout there.",
+      "points": {
+       "layout name": "header.title",
+       "Expand": "pane.expand",
+       "Studio": "pane.actions.studio"
+      }
+     },
+     "editor": {
+      "app": "Tap **Done** to leave the editor.",
+      "points": {
+       "Done": "editor.save"
+      }
+     }
+    },
+    "here": "This new layout is only for this tutorial: it is empty, so the dial is the one thing on it.",
+    "do": {
+     "app": "Tap **New Layout** (it is under Create), type a name, then tap Create.",
+     "target": "studio.new",
+     "points": {
+      "New Layout": "studio.new"
+     }
+    },
+    "check": "The editor opens on an empty page.",
+    "expect": {
+     "signal": "editor.created"
+    },
+    "profile": {
+     "canvas": []
+    }
+   },
+   {
+    "id": "place",
+    "goal": "Place a dial",
+    "where": [
+     "editor",
+     "pose"
+    ],
+    "getThere": {
+     "landing": {
+      "app": "Tap **Start blank**.",
+      "points": {
+       "Start blank": "landing.startBlank"
+      }
+     },
+     "canvas": {
+      "app": "Tap the **layout name** at the top, then **Expand**, then **Studio**, and make a new layout there.",
+      "here": "You are in a layout that already exists. The tutorial wants an empty one of its own.",
+      "points": {
+       "layout name": "header.title",
+       "Expand": "pane.expand",
+       "Studio": "pane.actions.studio"
+      }
+     },
+     "studio": {
+      "app": "Tap **Create**, then **New Layout**, and name it.",
+      "here": "This is Studio, where new layouts begin.",
+      "points": {
+       "Create": "studio.create",
+       "New Layout": "studio.new"
+      }
+     }
+    },
+    "do": {
+     "app": "Tap **Add** and choose **Dial**.",
+     "target": "editor.add",
+     "points": {
+      "Add": "editor.add",
+      "Dial": "editor.addChoice.gauge"
+     }
+    },
+    "already": {
+     "fact": "controlCount",
+     "id": "gauge",
+     "match": {
+      "gte": 1
+     }
+    },
+    "as": "dial",
+    "check": "A dial titled Dial sits on the page, marked 0 to 100.",
+    "expect": {
+     "signal": "editor.add",
+     "target": "gauge"
+    },
+    "profile": {
+     "add": [
+      "gauge"
+     ],
+     "canvas": [
+      "place",
+      "resize"
+     ]
+    }
+   },
+   {
+    "id": "range",
+    "goal": "Set its range",
+    "do": {
+     "app": "Tap **Range** and set Highest value to **10**.",
+     "target": "editor.chip.control"
+    },
+    "check": "The dial is marked 0 to 10.",
+    "expect": {
+     "signal": "editor.change",
+     "target": "max",
+     "match": {
+      "is": 10
+     }
+    },
+    "profile": {
+     "chips": [
+      "control"
+     ],
+     "petals": 0
+    }
+   },
+   {
+    "id": "try",
+    "goal": "Try it",
+    "where": [
+     "editor",
+     "pose"
+    ],
+    "getThere": {
+     "canvas": {
+      "app": "Tap **Menu**, then **Edit Layout**.",
+      "points": {
+       "Menu": "header.settings",
+       "Edit Layout": "menu.row.editLayout"
+      }
+     },
+     "studio": {
+      "app": "Tap **Done** to close Studio, then tap **Menu** and **Edit Layout**.",
+      "points": {
+       "Done": "studio.done",
+       "Menu": "header.settings",
+       "Edit Layout": "menu.row.editLayout"
+      }
+     }
+    },
+    "do": {
+     "app": "Tap **More** (⋯) beside the dial's chips and choose **Try it** to run the page with test data.",
+     "target": "editor.pose.more",
+     "points": {
+      "More": "editor.pose.more",
+      "Try it": "editor.pose.more.tryIt"
+     }
+    },
+    "check": "A banner above the page reads Trying it out, and the dial is still marked 0 to 10.",
+    "expect": {
+     "signal": "editor.try"
+    },
+    "profile": {
+     "canvas": []
+    }
+   },
+   {
+    "id": "keep",
+    "goal": "Name it and keep it",
+    "do": {
+     "app": "Tap **Done** on the banner. Select the dial, tap **Text** and call it **My dial**, then tap **Done** at the top.",
+     "target": "editor.save"
+    },
+    "check": "Your layout is in your library, with a dial titled My dial.",
+    "expect": {
+     "signal": "editor.save"
+    },
+    "profile": "first-look"
+   }
+  ]
+ },
+ "first-hub": {
+  "id": "first-hub",
+  "kind": "tutorial",
+  "level": "beginner",
+  "audience": "code",
+  "title": "Your first hub",
+  "time": 20,
+  "builds": "A remote whose hub owns the state; its toggles and sliders only ask, and the hub decides and sends every value back.",
+  "prerequisites": [
+   "first-layout"
+  ],
+  "since": "2.2",
+  "kit": ">=0.20",
+  "uses": {
+   "controls": [
+    "control.toggle",
+    "control.slider",
+    "control.button",
+    "control.label"
+   ],
+   "fields": [],
+   "docs": [
+    "doc.actions",
+    "doc.sync"
+   ],
+   "carterkit": [
+    "kit.layout.load",
+    "kit.layout.serve",
+    "kit.hub.on",
+    "kit.hub.push"
+   ]
+  },
+  "starterKit": "remote",
+  "next": [
+   "live-dashboard"
+  ],
+  "steps": [
+   {
+    "id": "layout",
+    "goal": "Lay out the remote",
+    "do": {
+     "code": "load"
+    },
+    "check": "`carterkit validate layout.json` prints no errors, and `python hub.py` starts and prints a QR code."
+   },
+   {
+    "id": "state",
+    "goal": "Keep the state in the hub",
+    "do": {
+     "code": "state"
+    },
+    "check": "`STATE` in hub.py holds Power on, Mute off, Volume 30 and Brightness 70.",
+    "expect": {
+     "module": {
+      "STATE": {
+       "power": true,
+       "mute": false,
+       "volume": 30,
+       "brightness": 70
+      }
+     }
+    }
+   },
+   {
+    "id": "rules",
+    "goal": "Write the hub's rules",
+    "do": {
+     "code": "rules"
+    },
+    "check": "`apply(\"volume\", 95)` answers Volume stops at 80, and with Power off every other control answers that it stays as it was.",
+    "expect": {
+     "calls": [
+      {
+       "fn": "apply",
+       "args": [
+        "volume",
+        95
+       ],
+       "returns": "Volume stops at 80"
+      },
+      {
+       "fn": "apply",
+       "args": [
+        "power",
+        false
+       ],
+       "returns": "Power off"
+      },
+      {
+       "fn": "apply",
+       "args": [
+        "mute",
+        true
+       ],
+       "returns": "Power is off: mute stays as it was"
+      }
+     ]
+    }
+   },
+   {
+    "id": "echo",
+    "goal": "Send every value back",
+    "do": {
+     "code": "echo"
+    },
+    "check": "`send_state(hub, \"Ready\")` broadcasts a state frame for each of the four controls and a Ready status.",
+    "expect": {
+     "calls": [
+      {
+       "fn": "send_state",
+       "args": [
+        "@hub",
+        "Ready"
+       ]
+      }
+     ],
+     "sent": [
+      {
+       "msg_type": "power_state",
+       "value": true
+      },
+      {
+       "msg_type": "volume_state",
+       "value": 30
+      },
+      {
+       "msg_type": "brightness_state",
+       "value": 70
+      },
+      {
+       "msg_type": "remote_status",
+       "text": "Ready"
+      }
+     ]
+    }
+   },
+   {
+    "id": "listen",
+    "goal": "Listen for the phone",
+    "do": {
+     "code": "listen"
+    },
+    "check": "A phone that asks for Volume 95 is sent Volume 80 and the status Volume stops at 80; asked for Brightness 10 while Power is off, it is sent 70 again.",
+    "expect": {
+     "when": [
+      {
+       "msg_type": "set_volume",
+       "value": 95
+      },
+      {
+       "msg_type": "set_power",
+       "value": false
+      },
+      {
+       "msg_type": "set_brightness",
+       "value": 10
+      },
+      {
+       "msg_type": "remote_reset"
+      }
+     ],
+     "sent": [
+      {
+       "msg_type": "volume_state",
+       "value": 80
+      },
+      {
+       "msg_type": "remote_status",
+       "text": "Volume stops at 80"
+      },
+      {
+       "msg_type": "brightness_state",
+       "value": 70
+      },
+      {
+       "msg_type": "remote_status",
+       "text": "Back to the defaults"
+      }
+     ]
+    }
+   },
+   {
+    "id": "run",
+    "goal": "Run it on a phone",
+    "do": {
+     "code": "launch"
+    },
+    "check": "The phone shows the layout with the status line reading Ready; dragging Volume to the top springs it back to 80."
+   }
+  ]
+ },
+ "first-layout": {
+  "id": "first-layout",
+  "kind": "tutorial",
+  "level": "beginner",
+  "audience": "app",
+  "title": "Your first layout",
+  "time": 15,
+  "builds": "A dial driven by a slider through a value on your phone, named and saved to your library.",
+  "prerequisites": [],
+  "since": "2.2",
+  "uses": {
+   "controls": [
+    "control.gauge",
+    "control.slider"
+   ],
+   "fields": [
+    "gauge.min",
+    "gauge.max",
+    "gauge.label",
+    "slider.min",
+    "slider.max",
+    "control-def.sync",
+    "control-def.action"
+   ],
+   "docs": [
+    "doc.local-store"
+   ],
+   "carterkit": [],
+   "profiles": [
+    "first-look"
+   ]
+  },
+  "result": "first-layout.layout.json",
+  "starterKit": null,
+  "next": [
+   "first-hub"
+  ],
+  "steps": [
+   {
+    "id": "studio",
+    "goal": "Open Studio",
+    "where": [
+     "canvas"
+    ],
+    "getThere": "none",
+    "here": "Your layout's name at the top opens a pane of all your layouts. Pulled to full size, it shows Studio, where new layouts begin.",
+    "do": {
+     "app": "Tap the **layout name** at the top, then **Expand**, then **Studio**.",
+     "target": "header.title",
+     "points": {
+      "layout name": "header.title",
+      "Expand": "pane.expand",
+      "Studio": "pane.actions.studio"
+     }
+    },
+    "check": "Studio opens with a few ways to start.",
+    "expect": {
+     "signal": "studio.open"
+    },
+    "profile": {
+     "canvas": []
+    }
+   },
+   {
+    "id": "new",
+    "goal": "Start a new layout",
+    "where": [
+     "studio"
+    ],
+    "getThere": {
+     "canvas": {
+      "app": "Tap the **layout name** at the top, then **Expand**, then **Studio**.",
+      "points": {
+       "layout name": "header.title",
+       "Expand": "pane.expand",
+       "Studio": "pane.actions.studio"
+      }
+     },
+     "editor": {
+      "app": "Tap **Done** to leave the editor.",
+      "points": {
+       "Done": "editor.save"
+      }
+     }
+    },
+    "here": "Studio is the workshop: Create makes a layout, Claude builds one with you, Connect links tools on your computer.",
+    "do": {
+     "app": "Tap **Create**.",
+     "target": "studio.create",
+     "points": {
+      "Create": "studio.create"
+     }
+    },
+    "check": "Studio shows the ways to make a layout, a blank one first.",
+    "expect": {
+     "signal": "studio.create"
+    },
+    "profile": {
+     "canvas": []
+    }
+   },
+   {
+    "id": "name",
+    "goal": "Name the empty page",
+    "where": [
+     "studio"
+    ],
+    "getThere": {
+     "canvas": {
+      "app": "Tap the **layout name** at the top, then **Expand**, then **Studio**, and start a new layout there.",
+      "points": {
+       "layout name": "header.title",
+       "Expand": "pane.expand",
+       "Studio": "pane.actions.studio"
+      }
+     },
+     "editor": {
+      "app": "Tap **Done** to leave the editor.",
+      "points": {
+       "Done": "editor.save"
+      }
+     }
+    },
+    "here": "This new layout is only for this tutorial: it is empty, so the dial is the one thing on it.",
+    "do": {
+     "app": "Tap **New Layout** (it is under Create), type a name, then tap Create.",
+     "target": "studio.new",
+     "points": {
+      "New Layout": "studio.new"
+     }
+    },
+    "check": "The editor opens on an empty page.",
+    "expect": {
+     "signal": "editor.created"
+    },
+    "profile": {
+     "canvas": []
+    }
+   },
+   {
+    "id": "place",
+    "goal": "Place a dial",
+    "where": [
+     "editor",
+     "pose"
+    ],
+    "getThere": {
+     "landing": {
+      "app": "Tap **Start blank**.",
+      "points": {
+       "Start blank": "landing.startBlank"
+      }
+     },
+     "canvas": {
+      "app": "Tap the **layout name** at the top, then **Expand**, then **Studio**, and make a new layout there.",
+      "here": "You are in a layout that already exists. The tutorial wants an empty one of its own.",
+      "points": {
+       "layout name": "header.title",
+       "Expand": "pane.expand",
+       "Studio": "pane.actions.studio"
+      }
+     },
+     "studio": {
+      "app": "Tap **Create**, then **New Layout**, and name it.",
+      "here": "This is Studio, where new layouts begin.",
+      "points": {
+       "Create": "studio.create",
+       "New Layout": "studio.new"
+      }
+     }
+    },
+    "do": {
+     "app": "Tap **Add** and choose **Dial**.",
+     "target": "editor.add",
+     "points": {
+      "Add": "editor.add",
+      "Dial": "editor.addChoice.gauge"
+     }
+    },
+    "already": {
+     "fact": "controlCount",
+     "id": "gauge",
+     "match": {
+      "gte": 1
+     }
+    },
+    "as": "dial",
+    "check": "A dial titled Dial sits on the page, marked 0 to 100.",
+    "expect": {
+     "signal": "editor.add",
+     "target": "gauge"
+    },
+    "profile": {
+     "add": [
+      "gauge"
+     ],
+     "canvas": [
+      "place",
+      "resize"
+     ]
+    }
+   },
+   {
+    "id": "bind",
+    "goal": "Give it a value to show",
+    "where": [
+     "editor",
+     "pose"
+    ],
+    "getThere": {
+     "landing": {
+      "app": "Tap **Start blank**.",
+      "points": {
+       "Start blank": "landing.startBlank"
+      }
+     },
+     "canvas": {
+      "app": "Tap the **layout name** at the top, then **Expand**, then **Studio**, and make a new layout there.",
+      "here": "You are in a layout that already exists. The tutorial wants an empty one of its own.",
+      "points": {
+       "layout name": "header.title",
+       "Expand": "pane.expand",
+       "Studio": "pane.actions.studio"
+      }
+     },
+     "studio": {
+      "app": "Tap **Create**, then **New Layout**, and name it.",
+      "here": "This is Studio, where new layouts begin.",
+      "points": {
+       "Create": "studio.create",
+       "New Layout": "studio.new"
+      }
+     }
+    },
+    "do": {
+     "app": "Tap **Binding**. Under **What it shows**, choose **My Data**, then **New value**. Call it **Level** and add it.",
+     "target": "editor.binding"
+    },
+    "check": "Level is ticked under My Data, and the needle rests at 0, where Level starts.",
+    "expect": {
+     "signal": "editor.change",
+     "target": "sync"
+    },
+    "profile": {
+     "categories": [
+      "data"
+     ],
+     "chips": [],
+     "binding": [
+      "receives"
+     ]
+    }
+   },
+   {
+    "id": "range",
+    "goal": "Set its range",
+    "do": {
+     "app": "Tap **Range** and set Highest value to **10**.",
+     "target": "editor.chip.control"
+    },
+    "check": "The dial is marked 0 to 10.",
+    "expect": {
+     "signal": "editor.change",
+     "target": "max",
+     "match": {
+      "is": 10
+     }
+    },
+    "profile": {
+     "chips": [
+      "control"
+     ],
+     "petals": 0
+    }
+   },
+   {
+    "id": "add-slider",
+    "goal": "Add a slider",
+    "where": [
+     "editor",
+     "pose"
+    ],
+    "getThere": {
+     "canvas": {
+      "app": "Tap **Menu**, then **Edit Layout**.",
+      "points": {
+       "Menu": "header.settings",
+       "Edit Layout": "menu.row.editLayout"
+      }
+     },
+     "studio": {
+      "app": "Tap **Done** to close Studio, then tap **Menu** and **Edit Layout**.",
+      "points": {
+       "Done": "studio.done",
+       "Menu": "header.settings",
+       "Edit Layout": "menu.row.editLayout"
+      }
+     }
+    },
+    "do": {
+     "app": "Tap **Done** under the dial to put it down, then tap **Add** and choose **Slider**.",
+     "target": "editor.pose.done",
+     "points": {
+      "Done": "editor.pose.done",
+      "Add": "editor.add",
+      "Slider": "editor.addChoice.slider"
+     }
+    },
+    "as": "knob",
+    "check": "A slider titled Slider sits on the page with the dial, set from 0 to 100.",
+    "expect": {
+     "signal": "editor.add",
+     "target": "slider"
+    },
+    "profile": {
+     "add": [
+      "slider"
+     ],
+     "canvas": [
+      "place",
+      "resize"
+     ]
+    }
+   },
+   {
+    "id": "send",
+    "goal": "Make the slider set Level",
+    "where": [
+     "editor",
+     "pose"
+    ],
+    "getThere": {
+     "landing": {
+      "app": "Tap **Start blank**.",
+      "points": {
+       "Start blank": "landing.startBlank"
+      }
+     },
+     "canvas": {
+      "app": "Tap the **layout name** at the top, then **Expand**, then **Studio**, and make a new layout there.",
+      "here": "You are in a layout that already exists. The tutorial wants an empty one of its own.",
+      "points": {
+       "layout name": "header.title",
+       "Expand": "pane.expand",
+       "Studio": "pane.actions.studio"
+      }
+     },
+     "studio": {
+      "app": "Tap **Create**, then **New Layout**, and name it.",
+      "here": "This is Studio, where new layouts begin.",
+      "points": {
+       "Create": "studio.create",
+       "New Layout": "studio.new"
+      }
+     }
+    },
+    "do": {
+     "app": "With the slider selected, tap **Binding**. Under **When you slide it**, choose **Save on this phone**, then **Level**.",
+     "target": "editor.binding"
+    },
+    "check": "Level is ticked under Save on this phone, and My Data keeps what the slider sends in Level.",
+    "expect": {
+     "signal": "editor.change",
+     "target": "action"
+    },
+    "profile": {
+     "categories": [
+      "data"
+     ],
+     "chips": [],
+     "binding": [
+      "emits"
+     ]
+    }
+   },
+   {
+    "id": "match",
+    "goal": "Give the slider the same range",
+    "do": {
+     "app": "Tap **Range** and set Highest value to **10**, like the dial's.",
+     "target": "editor.chip.control"
+    },
+    "check": "The slider runs from 0 to 10.",
+    "expect": {
+     "signal": "editor.change",
+     "target": "max",
+     "match": {
+      "is": 10
+     }
+    },
+    "profile": {
+     "chips": [
+      "control"
+     ],
+     "petals": 0
+    }
+   },
+   {
+    "id": "try",
+    "goal": "Try it",
+    "where": [
+     "editor",
+     "pose"
+    ],
+    "getThere": {
+     "canvas": {
+      "app": "Tap **Menu**, then **Edit Layout**.",
+      "points": {
+       "Menu": "header.settings",
+       "Edit Layout": "menu.row.editLayout"
+      }
+     },
+     "studio": {
+      "app": "Tap **Done** to close Studio, then tap **Menu** and **Edit Layout**.",
+      "points": {
+       "Done": "studio.done",
+       "Menu": "header.settings",
+       "Edit Layout": "menu.row.editLayout"
+      }
+     }
+    },
+    "do": {
+     "app": "Tap **More** (⋯) beside the slider's chips and choose **Try it**. Drag the slider to the middle and let go.",
+     "target": "editor.pose.more",
+     "points": {
+      "More": "editor.pose.more",
+      "Try it": "editor.pose.more.tryIt"
+     }
+    },
+    "check": "The needle swings to 5. Drag again and it follows.",
+    "expect": {
+     "signal": "control.valueChanged",
+     "target": "@knob",
+     "match": {
+      "gte": 4,
+      "lte": 6
+     }
+    },
+    "profile": {
+     "canvas": []
+    }
+   },
+   {
+    "id": "keep",
+    "goal": "Name it and keep it",
+    "do": {
+     "app": "Tap **Done** on the banner. Select the dial, tap **Text** and call it **My dial**. Pick a **Colour** if you like, then tap **Done** at the top.",
+     "target": "editor.save"
+    },
+    "check": "Your layout is in your library, with a dial titled My dial and a slider.",
+    "expect": {
+     "signal": "editor.save"
+    },
+    "profile": "first-look"
+   }
+  ]
+ },
+ "live-dashboard": {
+  "id": "live-dashboard",
+  "kind": "tutorial",
+  "level": "beginner",
+  "audience": "code",
+  "title": "A live dashboard",
+  "time": 20,
+  "builds": "A gauge, a sparkline and a text readout that the hub moves once a second, with a button that sends a command back.",
+  "prerequisites": [
+   "first-hub"
+  ],
+  "since": "2.2",
+  "kit": ">=0.20",
+  "uses": {
+   "controls": [
+    "control.gauge",
+    "control.sparkline",
+    "control.label",
+    "control.button"
+   ],
+   "fields": [],
+   "docs": [
+    "doc.sync"
+   ],
+   "carterkit": [
+    "kit.layout.load",
+    "kit.hub.on",
+    "kit.hub.push"
+   ]
+  },
+  "starterKit": "live-dashboard",
+  "next": [],
+  "steps": [
+   {
+    "id": "layout",
+    "goal": "Lay out the dashboard",
+    "do": {
+     "code": "load"
+    },
+    "check": "`carterkit validate layout.json` prints no errors, and `python hub.py` starts and prints a QR code."
+   },
+   {
+    "id": "sensor",
+    "goal": "Read a value",
+    "do": {
+     "code": "sensor"
+    },
+    "check": "`read_level()` returns a number from 0 to 100 that drifts a little each time you call it.",
+    "expect": {
+     "calls": [
+      {
+       "fn": "read_level",
+       "between": [
+        0,
+        100
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "id": "publish",
+    "goal": "Publish a reading",
+    "do": {
+     "code": "publish"
+    },
+    "check": "`publish(hub, 42.0, 40.0)` broadcasts a metrics frame with level 42.0 and a readout frame saying 42.0 % rising.",
+    "expect": {
+     "calls": [
+      {
+       "fn": "publish",
+       "args": [
+        "@hub",
+        42.0,
+        40.0
+       ]
+      }
+     ],
+     "sent": [
+      {
+       "msg_type": "metrics",
+       "level": 42.0
+      },
+      {
+       "msg_type": "readout",
+       "text": "42.0 % rising"
+      }
+     ]
+    }
+   },
+   {
+    "id": "reset",
+    "goal": "Answer the button",
+    "do": {
+     "code": "reset"
+    },
+    "check": "`reset(hub, {})` puts the level back to 50 and publishes it at once.",
+    "expect": {
+     "calls": [
+      {
+       "fn": "reset",
+       "args": [
+        "@hub",
+        {}
+       ]
+      }
+     ],
+     "sent": [
+      {
+       "msg_type": "metrics",
+       "level": 50.0
+      },
+      {
+       "msg_type": "readout",
+       "text": "50.0 %"
+      }
+     ]
+    }
+   },
+   {
+    "id": "loop",
+    "goal": "Keep it moving",
+    "do": {
+     "code": "loop"
+    },
+    "check": "With INTERVAL shortened, the hub broadcasts at least three readings by itself, and a Reset from the phone sends 50 straight away.",
+    "expect": {
+     "set": {
+      "INTERVAL": 0.005
+     },
+     "when": [
+      {
+       "msg_type": "reset"
+      }
+     ],
+     "wait": 0.05,
+     "at_least": {
+      "metrics": 3,
+      "readout": 3
+     },
+     "sent": [
+      {
+       "msg_type": "metrics",
+       "level": 50.0
+      }
+     ]
+    }
+   },
+   {
+    "id": "run",
+    "goal": "Watch it on a phone",
+    "do": {
+     "code": "launch"
+    },
+    "check": "The needle and the trend line move every second, the readout says rising or falling, and Reset to 50 swings the needle back."
+   }
+  ]
+ },
+ "not-updating": {
+  "id": "not-updating",
+  "kind": "fix",
+  "level": "beginner",
+  "audience": "app",
+  "title": "Not updating",
+  "time": 1,
+  "builds": "Check the connection and the feeds behind a layout.",
+  "prerequisites": [],
+  "since": "2.2",
+  "uses": {
+   "controls": [],
+   "fields": [],
+   "docs": [],
+   "carterkit": [],
+   "profiles": []
+  },
+  "result": null,
+  "starterKit": null,
+  "next": [],
+  "steps": [
+   {
+    "id": "hub",
+    "goal": "Check your hub",
+    "where": [
+     "canvas"
+    ],
+    "getThere": {
+     "landing": {
+      "app": "Tap **Start blank** to get past this page; the dot is then at the top of the screen",
+      "points": {
+       "Start blank": "landing.startBlank"
+      }
+     },
+     "studio": {
+      "app": "Close Studio to get back to your page, where the dot is at the top."
+     },
+     "editor": {
+      "app": "Tap **Done** at the top to leave the editor; the dot is at the top of your page.",
+      "points": {
+       "Done": "editor.save"
+      }
+     }
+    },
+    "do": {
+     "app": "Tap the **connection** dot at the top of the screen and find your hub under **Hubs**.",
+     "target": "header.connection",
+     "points": {
+      "connection": "header.connection",
+      "Hubs": "hub.hubs"
+     }
+    },
+    "check": "Layout Connection reads Connected. Live beside your hub means its values are arriving.",
+    "expect": {
+     "fact": "connected"
+    }
+   },
+   {
+    "id": "pipes",
+    "goal": "Check its data pipes",
+    "do": {
+     "app": "Under Data Pipes, look for a line that reads Failed or Waiting.",
+     "target": "hub.pipes"
+    },
+    "check": "Every line under Data Pipes reads Live.",
+    "expect": {
+     "fact": "pipesHealthy"
+    }
+   }
+  ]
+ },
+ "style-any-control": {
+  "id": "style-any-control",
+  "kind": "recipe",
+  "level": "beginner",
+  "audience": "app",
+  "title": "Style any control",
+  "time": 2,
+  "builds": "A control with your own title, colour and background.",
+  "prerequisites": [
+   "first-dial"
+  ],
+  "since": "2.2",
+  "uses": {
+   "controls": [],
+   "fields": [],
+   "docs": [],
+   "carterkit": [],
+   "profiles": [
+    "first-look"
+   ]
+  },
+  "result": "first-dial.layout.json",
+  "starterKit": null,
+  "next": [],
+  "steps": [
+   {
+    "id": "title",
+    "goal": "Change its title",
+    "where": [
+     "editor",
+     "pose"
+    ],
+    "getThere": {
+     "landing": {
+      "app": "Tap **Start blank**.",
+      "points": {
+       "Start blank": "landing.startBlank"
+      }
+     },
+     "canvas": {
+      "app": "Tap **Menu**, then **Edit Layout**.",
+      "points": {
+       "Menu": "header.settings",
+       "Edit Layout": "menu.row.editLayout"
+      }
+     },
+     "studio": {
+      "app": "Tap **Done** to close Studio, then tap **Menu** and **Edit Layout**.",
+      "points": {
+       "Done": "studio.done",
+       "Menu": "header.settings",
+       "Edit Layout": "menu.row.editLayout"
+      }
+     }
+    },
+    "do": {
+     "app": "Select a control, or on an empty page tap **Add** and choose **Dial**. Then tap **Text** and type a new title, such as **Reading**.",
+     "target": "editor.add",
+     "points": {
+      "Add": "editor.add",
+      "Dial": "editor.addChoice.gauge",
+      "Text": "editor.chip.text"
+     }
+    },
+    "check": "The control's title is open for editing, and the page shows each letter as you type.",
+    "expect": {
+     "signal": "editor.chip",
+     "target": "text"
+    },
+    "profile": "first-look"
+   },
+   {
+    "id": "colour",
+    "goal": "Change its colour and background",
+    "do": {
+     "app": "Tap **Colour** and pick one, then tap **Background** and pick one. Tap **Done** to keep it.",
+     "target": "editor.save"
+    },
+    "check": "The editor closes, and the control keeps its new title, colour and background.",
+    "expect": {
+     "signal": "editor.save"
+    }
+   }
+  ]
+ },
+ "touch-to-learn": {
+  "id": "touch-to-learn",
+  "kind": "recipe",
+  "level": "beginner",
+  "audience": "app",
+  "title": "Learn a control by touch",
+  "time": 1,
+  "builds": "A look at what any control lets you change.",
+  "prerequisites": [],
+  "since": "2.2",
+  "uses": {
+   "controls": [
+    "control.slider"
+   ],
+   "fields": [],
+   "docs": [],
+   "carterkit": [],
+   "profiles": [
+    "first-look"
+   ]
+  },
+  "result": "quick-controls.layout.json",
+  "starterKit": null,
+  "startsFrom": "quick-controls",
+  "next": [
+   "first-dial"
+  ],
+  "steps": [
+   {
+    "id": "pick",
+    "goal": "Select a control",
+    "where": [
+     "editor",
+     "pose"
+    ],
+    "getThere": {
+     "landing": {
+      "app": "Tap **Start blank**.",
+      "points": {
+       "Start blank": "landing.startBlank"
+      }
+     },
+     "canvas": {
+      "app": "Tap **Menu**, then **Edit Layout**.",
+      "points": {
+       "Menu": "header.settings",
+       "Edit Layout": "menu.row.editLayout"
+      }
+     },
+     "studio": {
+      "app": "Tap **Done** to close Studio, then tap **Menu** and **Edit Layout**.",
+      "points": {
+       "Done": "studio.done",
+       "Menu": "header.settings",
+       "Edit Layout": "menu.row.editLayout"
+      }
+     }
+    },
+    "do": {
+     "app": "Touch a control on the page to select it. On an empty page, tap **Add** and choose **Dial**.",
+     "target": "editor.add",
+     "points": {
+      "Add": "editor.add",
+      "Dial": "editor.addChoice.gauge"
+     }
+    },
+    "check": "The control is selected, and the editor shows its fields below the page.",
+    "expect": {
+     "signal": "editor.select"
+    },
+    "profile": "first-look"
+   }
+  ]
+ }
+}

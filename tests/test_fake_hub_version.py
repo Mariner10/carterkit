@@ -26,5 +26,4 @@ def test_hello_dispatches_sync_request_and_defaults_to_baseline(monkeypatch):
     assert "control_sync_request" in inspect.getsource(FakeHub.hello)
     caps = validate.capabilities_manifest()["capabilities"]
     assert caps["hub-surfaces.toast"]["since"] == "2.0.1"  # real key, newer than the 2.0 baseline
-    assert caps["control.touchpad"]["since"] == "next"     # real key, unreleased
     assert filter_frame({"msg_type": "toast"}, "2.0") is None

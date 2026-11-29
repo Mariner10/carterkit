@@ -90,6 +90,7 @@ class ScopeControls:
         enabled: Any = None,
         pulse: Any = None,
         fallback: Any = None,
+        label: _Str | None = None,
         tint: _Str | None = None,
         activeTint: _Str | None = None,
         **props: Any,
@@ -98,13 +99,14 @@ class ScopeControls:
         (catalog type `airplay`)
 
         Fields:
+            label (string): What VoiceOver calls the picker (unset = AirPlay); the icon shows no text. Does: Gives the picker the name VoiceOver reads, followed by where the sound goes now.
             tint (color): Icon color (unset = the theme's text color). Does: Colors the AirPlay icon while the sound plays on this phone; if unset it is the theme's text color.
             activeTint (color): Icon color while playing to an AirPlay device (unset = the theme's accent color). Does: Colors the AirPlay icon while the sound is going to an AirPlay device; if unset it is the theme's accent color.
 
         Example:
             ui.airplay('route', position=[5, 3])
         """
-        return self._ctl("airplay", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, tint=tint, activeTint=activeTint), props)
+        return self._ctl("airplay", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, tint=tint, activeTint=activeTint), props)
 
     def box_plot(
         self, id: str | None = None, *,
@@ -3115,6 +3117,7 @@ class BuildControls:
         id: str,
         position: Sequence[int] | None = None,
         span: Sequence[int] | None = None,
+        label: _Str | None = None,
         tint: _Str | None = None,
         activeTint: _Str | None = None,
         **props: Any,
@@ -3123,13 +3126,14 @@ class BuildControls:
         (catalog type `airplay`)
 
         Fields:
+            label (string): What VoiceOver calls the picker (unset = AirPlay); the icon shows no text. Does: Gives the picker the name VoiceOver reads, followed by where the sound goes now.
             tint (color): Icon color (unset = the theme's text color). Does: Colors the AirPlay icon while the sound plays on this phone; if unset it is the theme's text color.
             activeTint (color): Icon color while playing to an AirPlay device (unset = the theme's accent color). Does: Colors the AirPlay icon while the sound is going to an AirPlay device; if unset it is the theme's accent color.
 
         Example:
             ui.airplay('route', position=[5, 3])
         """
-        return self._ctl("airplay", dict(id=id, position=position, span=span, tint=tint, activeTint=activeTint), props)
+        return self._ctl("airplay", dict(id=id, position=position, span=span, label=label, tint=tint, activeTint=activeTint), props)
 
     def box_plot(
         self, *,

@@ -51,7 +51,8 @@ def test_every_core_module_loads_on_the_phone_engine(tmp_path):
 
 def _layouts():
     pkg = ROOT / "carterkit"
-    return [str(p) for p in sorted(pkg.glob("scaffold_templates/kits/*/layout.json"))]
+    return [str(p) for p in sorted(pkg.glob("scaffold_templates/kits/*/layout.json"))
+            + sorted(pkg.glob("tutorials/*.layout.json"))]
 
 
 @pytest.mark.parametrize("frozen", [False, True], ids=["this checkout", "built into the engine"])
@@ -61,7 +62,7 @@ def test_core_answers_match_between_engines(tmp_path, frozen):
     an older carterkit (rebuild it: scripts/phone_engine/build-engine.sh)."""
     vocab = _vocabulary(tmp_path)
     layouts = _layouts()
-    assert len(layouts) >= 7
+    assert len(layouts) >= 8
     desktop = subprocess.run([sys.executable, str(PROBE), str(ROOT), str(vocab), *layouts],
                              capture_output=True, text=True, timeout=120)
     assert desktop.returncode == 0, desktop.stderr[-2000:]

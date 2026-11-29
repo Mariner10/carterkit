@@ -6,7 +6,7 @@ icon: square.dashed.inset.filled
 category: models
 fields:
   - name: type
-    values: [button, toggle, slider, label, textInput, stepper, segmentedControl, colorPicker, image, gauge, sparkline, progressRing, map, picker, datePicker, graph, chat, list, statusLight, logConsole, divider, spacer, webView, joystick, qrCode, carousel, flipCard, accordion, cardList, camera, chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, sortboard, compass, pinboard, canvas, symbol, statTile, keyValue, { value: airplay, since: "2.0.1" }, { value: video, since: "2.0.1" }, { value: model3d, since: "2.0.1" }, { value: touchpad, since: next }]
+    values: [button, toggle, slider, label, textInput, stepper, segmentedControl, colorPicker, image, gauge, sparkline, progressRing, map, picker, datePicker, graph, chat, list, statusLight, logConsole, divider, spacer, webView, joystick, qrCode, carousel, flipCard, accordion, cardList, camera, chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, sortboard, compass, pinboard, canvas, symbol, statTile, keyValue, { value: airplay, since: "2.0.1" }, { value: video, since: "2.0.1" }, { value: model3d, since: "2.0.1" }, { value: touchpad, since: "2.0.1" }]
     type: enum
     description: Control type (required); decides which per-type fields apply
     summary: What kind of control this is
@@ -136,7 +136,7 @@ fields:
     does: Holds this control type's own settings; it only affects a control of the matching type.
   - name: touchpadConfig
     type: object
-    since: next
+    since: "2.0.1"
     description: Config object for the matching control type; its keys are the touchpadConfig group fields in that control's doc
     summary: The extra settings for this control
     does: Holds this control type's own settings; it only affects a control of the matching type.

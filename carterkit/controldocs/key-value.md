@@ -32,6 +32,15 @@ io:
     since: "2.0.1"
   - sample: {"cpu": 41, "temp": 52.5, "uptime": 86400, "ip": "10.0.0.7", "online": true}
     next: {"cpu": 38, "temp": 51.5, "uptime": 90000, "ip": "10.0.0.7", "online": false}
+states:
+  - state: nothingInIt
+    by: {"value": "{}"}
+    says: A value came but holds no rows to show (an empty object, or every value empty while Hide empty is on), so the table says so instead of waiting for the hub.
+    shows: No values to show
+  - state: unreadable
+    by: {"value": "42"}
+    says: A value came that is not an object or a list of key and value pairs, so the table says it could not read it.
+    shows: "Couldn't read the value: it needs names and values"
 fields:
   - name: label
     edit: inline

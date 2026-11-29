@@ -197,6 +197,7 @@ An option area plus a freeform **surface** you drag items onto at any (x, y) —
 floor-plan device placer, a map pin board, a seating chart on a photo. Drag a palette
 item onto the surface to **place** it, drag a marker to **reposition**, drag it back to
 the palette to **remove**, and **tap** a placed marker to fire its action.
+A marker let go past the surface's edge (and not over the palette) is placed where the drag last showed it, and the hub is told as for any other placement. `surfaceAspect` outside 0.2 to 5 is held to that range.
 
 The second spatial (Pattern-3) drag control: placements ride normalized x/y
 (see [[#Events]]) and round-trip through the synced value, so a server can
