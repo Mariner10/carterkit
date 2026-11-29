@@ -272,6 +272,7 @@ class Layout:
         given_id = kw.pop("id", None)
         keep = kw.pop("keep", False)
         daily = kw.pop("daily", False)
+        shared = kw.pop("shared", False)
         known = self._fields(ctype)
         for key in kw:
             if key not in known and key != "value":
@@ -296,6 +297,14 @@ class Layout:
                 inner[key] = val
             elif key not in props:
                 props[key] = _clone(val)
+        if shared:
+            if keep:
+                raise LayoutError("%s: shared=True already remembers the value on every copy; drop keep=True" % name)
+            if daily:
+                raise LayoutError("%s: shared and daily do not combine: each copy would reset the same value; "
+                                  "reset it from one handler with @layout.daily" % name)
+            if not kind["receives"]:
+                raise LayoutError("%s shows no value, so there is nothing to share" % name)
         if daily and "defaultValue" not in props:
             raise LayoutError("%s: daily needs a value to go back to: pass value=" % name)
         if kind["needs_seed"] and "defaultValue" not in props:
@@ -320,7 +329,7 @@ class Layout:
             _wire_emit(data, kind["emits"]["field"], bind.command(cid))
         self._ids[cid] = name
         tab.children.append(data)
-        ctl = Control(self, data, label, keep, daily)
+        ctl = Control(self, data, label, keep, daily, shared)
         self._controls.append(ctl)
         return ctl
 
@@ -395,6 +404,18 @@ class Layout:
             return self._record(kind, args, together)(fn)
         return self._record(kind, args, together)
 
+    def on_start(self, fn=None, *, together=False):
+        """`@layout.on_start`: run the function once each time the layout starts, before the first screen is sent.
+
+        Kept and shared values are back by then, so the function can read them, set a value or `bind` a shared one.
+        It runs alone, like every handler (unless `together`), and the screen first shows what it set.
+
+        Args:
+            fn: The function, when used without brackets.
+            together: Let it run while another handler is running, instead of waiting its turn.
+        """
+        return self._bare_or_called("on_start", fn, together)
+
     def on_day(self, fn=None, *, together=False):
         """`@layout.on_day`: run the function with the clock when the date changes while the layout runs.
 
@@ -413,7 +434,7 @@ class Layout:
         """
         return self._bare_or_called("on_wake", fn, together)
 
-    def feed(self, url, fn=None, *, together=False, **kw):
+    def feed(self, url, fn=None, *, together=False, into=None, **kw):
         """`@layout.feed(url, every=900)`: read an address on a schedule while the layout runs; the function turns the answer into values to show.
 
         Registered when the layout starts, like `every`; use it at the top level, not inside a handler.
@@ -422,11 +443,23 @@ class Layout:
             url: The address to read.
             fn: Turns the parsed answer into a dict of values, when not used as a decorator.
             together: Let it run while another handler is running, instead of waiting its turn.
+            into: A control to show the answer: the function then returns the one value, and the control
+                shows it with its own stale look when the address stops answering (after three reads
+                missed). The last answer is shown at once when the layout opens, also offline. The control
+                listens to the feed only, so do not also set its `.value`.
             **kw: `every` seconds (at least 60), `name`, `text`, `headers`, `empty`.
         """
         every = kw.get("every", 900)
         if not isinstance(every, (int, float)) or isinstance(every, bool) or every < 60:
             raise LayoutError("feed: at least 60 seconds between reads, not %r" % (every,))
+        if into is not None:
+            kind = KINDS.get(getattr(into, "type", None))
+            if not isinstance(into, Control) or not kind or not kind["receives"]:
+                raise LayoutError("feed: into= takes a control that shows a value, like layout.ui.gauge(...)")
+            kw.setdefault("name", "feed_" + into.id)
+            into._d["sync"] = [dict(bind.listen("value", filter={"msg_type": kw["name"]}),
+                                    timestampPath="fetched_at", staleAfter=int(every * 3))]
+            return self._bare_or_called("feed", fn, together, (url, kw, into))
         return self._bare_or_called("feed", fn, together, (url, kw))
 
     def sensor(self, name, fn=None, *, together=False):

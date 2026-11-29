@@ -29,7 +29,7 @@ _spec.loader.exec_module(_gtc)
 pytype, field_doc, esc, fields_of = _gtc.pytype, _gtc.field_doc, _gtc.esc, _gtc.fields_of
 
 #: Doc field names the common keywords (or the runtime) already cover.
-COMMON = ["label", "id", "row", "col", "rows", "cols", "value", "keep", "daily"]
+COMMON = ["label", "id", "row", "col", "rows", "cols", "value", "keep", "daily", "shared"]
 SKIP = set(COMMON) | {"sync", "action", "position", "span", "defaultValue", "type", "id"}
 
 #: `pytype` returns scalar aliases; the stub spells them out so hover shows real types.
@@ -65,6 +65,8 @@ class Control:
     """True when the value is remembered on this device and shown again next time."""
     daily: bool
     """True when the value goes back to its starting value at the device's midnight."""
+    shared: bool
+    """True when the value is kept in `layout.shared`, the same on every copy of the layout."""
 
 '''
 
@@ -250,7 +252,7 @@ def _example(ctype: str, doc: dict, params: set[str], needs_label: bool) -> str:
             continue
         if name == "value" and (not vt or (isinstance(v, str) and "str" not in " ".join(vt))):
             continue
-        if name in ("id", "row", "col", "rows", "cols", "keep", "daily"):
+        if name in ("id", "row", "col", "rows", "cols", "keep", "daily", "shared"):
             continue
         if len(repr(v)) > 60:
             continue                                      # keep the hover example short
@@ -280,6 +282,11 @@ def _common_args(doc: dict, span: tuple, has_value: bool, needs_label: bool) -> 
                       f"Takes {_value_words(doc)}.{ex}"),
             ("keep", "Remember the value on this device and show it again next time."),
             ("daily", "Go back to the starting value at the device's midnight (needs value=)."),
+            ("shared", "Keep the value in layout.shared under this control's id: a change on any copy of the layout "
+                       "(by assignment or by the person) reaches every copy's .value and screen. The newest "
+                       "change wins; offline, a copy keeps working alone and its changes go out when the copies "
+                       "meet again. All shared values together can be at most 48 KB. Already remembered, so "
+                       "not with keep=True (refused) or daily=True (refused)."),
         ]
     return out
 
@@ -299,7 +306,7 @@ def _method(ctype: str, doc: dict, handle: str) -> str:
     params += ["id: str | None = None", "row: int | None = None", "col: int | None = None",
                "rows: int | None = None", "cols: int | None = None"]
     if has_value:
-        params += [f"value: {' | '.join(vt)} | None = None", "keep: bool = False", "daily: bool = False"]
+        params += [f"value: {' | '.join(vt)} | None = None", "keep: bool = False", "daily: bool = False", "shared: bool = False"]
     args = [f"{n}: {t}" for n, t in common]
     for f in fs:
         t = ALIASES.get(pytype(f), pytype(f))

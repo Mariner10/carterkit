@@ -94,6 +94,10 @@ class Runtime:
         self.closed = False
         self.day_handlers = []         # (fn, together) of the author's on_day, run before the daily reset
         self._day_hooked = False
+        self.started = False
+        self.starting = False          # on_start handlers are running: hold frames, the first one carries it all
+        self.start_handlers = []       # (fn, together)
+        self.shared_dirty = set()      # shared ids changed here and not yet written to layout.shared
 
     # ---- reporting ------------------------------------------------------
     def report(self, name, error, text=None, scope=""):
@@ -116,20 +120,23 @@ class Runtime:
         self.pending[control.id] = value
         if control.keep:
             self.dirty.add(control.id)
+        if control.shared:
+            self.shared_dirty.add(control.id)
         self._kick()
 
     def _kick(self):
-        if self._flusher is None and not self.closed:
+        if self._flusher is None and not self.closed and not self.starting:
             self._flusher = asyncio.create_task(self._flush())
 
     async def _flush(self):
         try:
-            while self.pending or self.dirty:
+            while self.pending or self.dirty or self.shared_dirty:
                 if self.pending:
                     frame = self.pending
                     self.pending = {}
                     await self.hub.broadcast(STATE, frame)
                 await self._save()
+                await self._share()
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -160,6 +167,53 @@ class Runtime:
             c = by_id.get(cid)
             if c is not None:
                 await self.hub.store.set(KEEP + cid, {"v": _copy(c.value), "day": day})
+
+    async def _share(self):
+        """Write what changed here to the shared values; the other copies pick it up from there."""
+        ids = self.shared_dirty
+        self.shared_dirty = set()
+        for c in self.layout._controls:
+            if c.id in ids:
+                try:
+                    await self.hub.shared.set(c.id, _copy(c.value))
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:
+                    self.report("shared", e, "could not share " + (c.label or c.id) + ": " + str(e))
+
+    async def restore_shared(self):
+        """Shared controls start from the shared values (the newest on this copy), and follow every
+        change, made here or on another copy."""
+        mine = {}
+        for c in self.layout._controls:
+            if c.shared:
+                mine[c.id] = c
+        if not mine:
+            return
+        shared = self.hub.shared
+        await shared.load()
+        for cid, c in mine.items():
+            if cid in shared.keys():
+                self._take(c, shared.get(cid))
+
+        def changed(key, value, by):
+            c = mine.get(key)
+            if c is not None and not self.closed and value is not None:
+                self._take(c, value, True)
+        shared.on_change(changed)
+
+    def _take(self, c, value, show=False):
+        try:
+            v = c._convert(value)
+        except LayoutError as e:
+            self.report("shared", e)
+            return
+        if show and v == c._value:
+            return
+        c._value = v
+        if show:
+            self.pending[c.id] = _copy(v)
+            self._kick()
 
     def _seed(self, control):
         return _copy(control._d.get("defaultValue"))
@@ -274,6 +328,9 @@ class Runtime:
             if control.keep:
                 self.dirty.add(control.id)
                 self._kick()
+            if control.shared:
+                self.shared_dirty.add(control.id)
+                self._kick()
         if fn is None:
             return
         await self._call(name, fn, () if press else (value,), control.id)
@@ -281,6 +338,11 @@ class Runtime:
     def register_decorator(self, entry):
         kind, args, fn, together = entry
         hub = self.hub
+        if kind == "on_start":
+            self.start_handlers.append((fn, together))
+            if self.started:
+                asyncio.create_task(self.guarded(fn, together, kind)())   # added after the start: run it now
+            return
         if kind == "on_day":
             self.day_handlers.append((fn, together))
             self._hook_day()
@@ -291,6 +353,11 @@ class Runtime:
         elif kind == "daily":
             hub.daily(args[0], run)
         elif kind == "feed":
+            if len(args) > 2:                    # into=: the function's answer is the control's one value
+                inner = run
+
+                async def run(raw):
+                    return {"value": await inner(raw)}
             hub.feed(args[0], run, **args[1])
         elif kind == "sensor":
             hub.sensor(args[0], run)
@@ -338,6 +405,7 @@ async def attach(layout, hub):
     layout._ran = True
     try:
         await rt.restore()
+        await rt.restore_shared()
         daily = False
         for c in layout._controls:
             if c.daily:
@@ -355,6 +423,16 @@ async def attach(layout, hub):
                 hub.on(target, rt.control_handler(c, None, False, emit))    # .value stays live
         for entry in layout._decorators:
             rt.register_decorator(entry)
+        rt.starting = True                       # what on_start sets goes out with the first frame
+        try:
+            for fn, together in rt.start_handlers:
+                await rt.guarded(fn, together, "on_start")()
+        finally:
+            rt.starting = False
+            rt.started = True
+            rt.pending = {}
+        if rt.dirty or rt.shared_dirty:
+            rt._kick()
         frame = rt.first_frame()
         if frame:
             await hub.broadcast(STATE, frame)

@@ -96,12 +96,13 @@ def convert(ctype, label, v):
 class Control:
     """One control placed on the layout: what `layout.ui.<type>(...)` returns."""
 
-    def __init__(self, layout, data, label, keep=False, daily=False):
+    def __init__(self, layout, data, label, keep=False, daily=False, shared=False):
         self._layout = layout
         self._d = data
         self._label = label
         self.keep = keep
         self.daily = daily
+        self.shared = shared
         self._value = _copy(data.get("defaultValue"))
         self._handlers = []            # (fn, together) pairs; the runtime calls them
 

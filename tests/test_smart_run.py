@@ -655,3 +655,124 @@ def test_raising_on_day_handler_still_lets_the_reset_run(monkeypatch):
         await smart_run.detach(layout)
         await hub.close()
     run(go())
+
+
+# ---- on_start, shared=True, feed(into=) ----------------------------------------------------
+
+def test_on_start_runs_once_after_restore_and_before_the_first_frame():
+    async def go():
+        layout, t, b = water(keep=True)
+        seen = []
+
+        @layout.on_start
+        async def begin():
+            seen.append(t.value)                       # the kept value is back
+            t.value = t.value + 10
+        hub, link = await start(layout, stored={"keep.glasses_today": {"v": 5, "day": 0}})
+        assert seen == [5]
+        assert states(link)[0] == {"msg_type": "state", "glasses_today": 15}
+        assert len(states(link)) == 1                  # nothing went out before the first frame
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_on_start_runs_under_the_lock_and_together_does_not_wait():
+    async def go():
+        layout, t, b = water()
+        order = []
+
+        @layout.on_start(together=True)
+        def one():
+            order.append("together")
+
+        @layout.on_start
+        def two():
+            order.append("alone")
+        hub, link = await start(layout)
+        assert order == ["together", "alone"]
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_on_start_error_is_reported_not_raised():
+    async def go():
+        layout, t, b = water()
+
+        @layout.on_start
+        def boom():
+            raise KeyError("x")
+        hub, link = await start(layout)
+        assert len(link.of("error")) == 1 and "boom" in link.of("error")[0]["text"]
+        assert states(link)[0]["glasses_today"] == 0
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_shared_refuses_keep_daily_and_inputs_only_controls():
+    layout = Layout("S")
+    with pytest.raises(LayoutError, match="drop keep=True"):
+        layout.ui.statTile("A", value=0, shared=True, keep=True)
+    with pytest.raises(LayoutError, match="do not combine"):
+        layout.ui.statTile("B", value=0, shared=True, daily=True)
+    with pytest.raises(LayoutError, match="nothing to share"):
+        layout.ui.spacer(shared=True)
+
+
+def test_feed_into_wires_the_control_and_shows_the_value():
+    async def go():
+        layout = Layout("Oslo")
+        g = layout.ui.gauge("Oslo now", value=0, min=-20, max=40)
+
+        @layout.feed("https://x.test/a", every=900, into=g)
+        def parse(raw):
+            return raw["t"]
+        sync = layout.to_dict()["tabs"][0]["children"][0]["sync"]
+        assert sync == [{"method": "meshsocket", "type": "listen", "event": "broadcast", "valuePath": "value",
+                         "filter": {"msg_type": "feed_oslo_now"}, "timestampPath": "fetched_at",
+                         "staleAfter": 2700}]
+        link = RecordingLink({"fetch": {"status": 200, "headers": {}, "text": '{"t": 7.5}'}})
+        hub = LinkHub(layout.to_dict(), link, fetch_hosts=["x.test"])
+        await smart_run.attach(layout, hub)
+        for _ in range(300):
+            await asyncio.sleep(0)
+            if hub.feeds["feed_oslo_now"].frame is not None:
+                break
+        frame = hub.feeds["feed_oslo_now"].frame
+        assert frame["value"] == 7.5 and frame["status"] == "LIVE" and frame["fetched_at"]
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_feed_into_needs_a_control_that_shows_a_value():
+    layout = Layout("O")
+    b = layout.ui.spacer()
+    with pytest.raises(LayoutError, match="into="):
+        layout.feed("https://x.test/a", lambda raw: 1, into=b)
+    with pytest.raises(LayoutError, match="into="):
+        layout.feed("https://x.test/a", lambda raw: 1, into="gauge")
+
+
+def test_failed_feed_into_marks_unavailable_and_keeps_the_last_frame():
+    async def go():
+        layout = Layout("O")
+        g = layout.ui.gauge("G", value=0, min=0, max=10)
+
+        @layout.feed("https://x.test/a", every=900, into=g)
+        def parse(raw):
+            return raw["t"]
+        link = RecordingLink({"fetch": {"status": 503, "headers": {}, "text": ""}})
+        hub = LinkHub(layout.to_dict(), link, fetch_hosts=["x.test"])
+        await smart_run.attach(layout, hub)
+        for _ in range(300):
+            await asyncio.sleep(0)
+            if hub.feeds["feed_g"].frame is not None:
+                break
+        assert hub.feeds["feed_g"].frame["status"] == "UNAVAILABLE"
+        assert "value" not in hub.feeds["feed_g"].frame        # nothing invented
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
