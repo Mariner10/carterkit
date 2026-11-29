@@ -170,9 +170,13 @@ class Group(Control):
         self.ui = UI(layout, scope)
 
     def __enter__(self):
+        self._layout._open.append(self._scope)
         return self
 
     def __exit__(self, *exc):
+        self._layout._open.pop()
+        if exc[0] is None:
+            self._layout._finish_group(self)
         return None
 
 

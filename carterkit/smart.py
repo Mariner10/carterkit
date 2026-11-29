@@ -52,6 +52,34 @@ class LayoutError(ValueError):
     """A layout that cannot be built as written; the message says what to change."""
 
 
+_OLD_BUILDER = ("cols", "rows", "columns", "accent", "connection", "target_app")
+_OLD_BUILDER_SAYS = ("this is the new Layout; the builder you used is now carterkit.layout.Layout "
+                     "(from carterkit.layout import Layout)")
+
+
+def _hosts(web):
+    """`web=` as a tuple of host names: one text is one host; every entry must look like a host name
+    (`api.example.com`, or `*.example.com` for every name under it)."""
+    if isinstance(web, str):
+        web = [web]
+    if not isinstance(web, (list, tuple)):
+        raise LayoutError('web is the web hosts the layout reads, like web=["host"], for example "api.example.com"; got %r' % (web,))
+    out = []
+    for host in web:
+        name = host[2:] if isinstance(host, str) and host.startswith("*.") else host
+        ok = isinstance(name, str) and name != "" and name[0] != "." and name[-1] != "." and ".." not in name
+        if ok:
+            for ch in name:
+                if not (("a" <= ch <= "z") or ("A" <= ch <= "Z") or ("0" <= ch <= "9") or ch in "-."):
+                    ok = False
+                    break
+        if not ok:
+            raise LayoutError('web takes host names only, like web=["host"] (for example "api.example.com"; no https://, path or '
+                              'spaces); got %r' % (host,))
+        out.append(host)
+    return tuple(out)
+
+
 def snake(text):
     """`statTile` -> `stat_tile`."""
     out = ""
@@ -117,6 +145,7 @@ class _Scope:
         self.col = 0
         self.line_height = 0
         self.bottom = 0
+        self.last = None
 
     def place(self, name, rows, cols, row, col):
         if (row is None) != (col is None):
@@ -148,10 +177,33 @@ class _Scope:
             if rows > self.line_height:
                 self.line_height = rows
         self.rects.append((row, col, rows, cols, name))
+        self.last = len(self.rects) - 1
         if row + rows > self.bottom:
             self.bottom = row + rows
         self.grid["rows"] = self.bottom
         return row, col
+
+    def resize(self, index, rows):
+        """Make the placed control number `index` `rows` tall (a group sized to its contents)."""
+        row, col, old, cols, name = self.rects[index]
+        if rows == old:
+            return
+        for i, (r, c, rr, cc, other) in enumerate(self.rects):
+            if i != index and row < r + rr and r < row + rows and col < c + cc and c < col + cols:
+                raise LayoutError("%s needs %d rows for what is in it and then overlaps %s at [%d, %d] in %s; "
+                                  "move it, or give it fewer controls" % (name, rows, other, r, c, self.title))
+        if self.limit_rows and row + rows > self.limit_rows:
+            raise LayoutError("%s needs %d rows for what is in it and would reach row %d; a tab holds %d rows. "
+                              "Give it more columns=, or fewer controls" % (name, rows, row + rows, self.limit_rows))
+        self.rects[index] = (row, col, rows, cols, name)
+        self.bottom = 0
+        self.line_height = 0
+        for r, c, rr, cc, other in self.rects:
+            if r + rr > self.bottom:
+                self.bottom = r + rr
+            if r == self.line_top and rr > self.line_height:
+                self.line_height = rr
+        self.grid["rows"] = self.bottom
 
 
 class Tab:
@@ -172,12 +224,17 @@ class Tab:
 
 
 class Layout:
-    def __init__(self, name, *, id=None, version="1.0.0", by=None, web=()):
+    def __init__(self, name, *, id=None, version="1.0.0", by=None, web=(), **old):
+        if old:
+            if any(k in _OLD_BUILDER for k in old):
+                raise LayoutError(_OLD_BUILDER_SAYS)
+            raise LayoutError("Layout has no setting '%s'; it takes name, id, version, by and web" % sorted(old)[0])
         self.name = name
         self.id = id if id is not None else slug(name, "layout")
         self.version = version
         self.by = by
-        self.web = tuple(web)
+        self.web = _hosts(web)
+        self._groups = []              # every Group made, finished (sized to its contents) at exit or to_dict
         self._tabs = []                # (scope, dict)
         self._open = []
         self._implicit = None
@@ -188,6 +245,12 @@ class Layout:
         self._ran = False              # True once the layout has run: the seeds are then fixed
         self._controls = []            # every Control added, in order
         self._decorators = []          # (kind, args, fn, together) recorded before the layout runs
+
+    def __enter__(self):
+        raise LayoutError(_OLD_BUILDER_SAYS)
+
+    def __exit__(self, *exc):
+        return None
 
     @property
     def ui(self):
@@ -228,17 +291,27 @@ class Layout:
         if accent is not None:
             theme["accentColor"] = accent
         if appearance is not None:
-            if appearance not in ("system", "dark", "light"):
-                raise LayoutError("appearance is 'system', 'dark' or 'light', not %r" % (appearance,))
-            look["colorScheme"] = appearance
+            if isinstance(appearance, dict):
+                scheme = appearance.get("colorScheme")
+                if scheme is not None and scheme not in ("system", "dark", "light"):
+                    raise LayoutError("appearance colorScheme is 'system', 'dark' or 'light', not %r" % (scheme,))
+                for key in appearance:
+                    look[key] = _clone(appearance[key])
+            elif isinstance(appearance, str):
+                if appearance not in ("system", "dark", "light"):
+                    raise LayoutError("appearance is 'system', 'dark' or 'light', not %r" % (appearance,))
+                look["colorScheme"] = appearance
+            else:
+                raise LayoutError("appearance is 'system', 'dark' or 'light', or the appearance object "
+                                  "like {\"colorScheme\": \"dark\"}; got %r" % (appearance,))
         self._theme = {"theme": theme, "appearance": look}
 
     # ---- adding ---------------------------------------------------------
     def _make_id(self, want, ctype, given):
         if given is not None:
-            ok = given != "" and all(("a" <= c <= "z") or ("A" <= c <= "Z") or ("0" <= c <= "9") or c == "_" for c in given)
+            ok = isinstance(given, str) and given != "" and all(("a" <= c <= "z") or ("A" <= c <= "Z") or ("0" <= c <= "9") or c in "_-" for c in given)
             if not ok:
-                raise LayoutError("id %r: use letters, digits and _" % (given,))
+                raise LayoutError("id %r: use letters, digits, _ and -" % (given,))
             if given in self._ids:
                 raise LayoutError("id '%s' is already used by %s" % (given, self._ids[given]))
             return given
@@ -264,6 +337,8 @@ class Layout:
     def _add(self, ctype, label, kw, scope=None):
         kind = KINDS[ctype]
         kw = dict(kw)
+        if label is not None and not isinstance(label, str):
+            raise LayoutError("%s: the label is text, like layout.ui.%s(\"Name\"); got %r" % (ctype, ctype, label))
         name = '%s "%s"' % (ctype, label) if label else ctype
         row = kw.pop("row", None)
         col = kw.pop("col", None)
@@ -307,6 +382,8 @@ class Layout:
                 raise LayoutError("%s shows no value, so there is nothing to share" % name)
         if daily and "defaultValue" not in props:
             raise LayoutError("%s: daily needs a value to go back to: pass value=" % name)
+        if keep and "defaultValue" not in props:
+            raise LayoutError("%s: keep needs a value to go back to: pass value=" % name)
         if kind["needs_seed"] and "defaultValue" not in props:
             raise LayoutError("%s needs a starting value: pass value=. It shows until real data arrives, "
                               "for example value=%s" % (name, json.dumps(kind["sample"])))
@@ -343,6 +420,7 @@ class Layout:
         name = 'group "%s"' % label if label else "group"
         if not isinstance(columns, int) or columns < 1 or columns > 12:
             raise LayoutError("%s: columns is 1 to 12, not %r" % (name, columns))
+        given_rows = rows
         rows = rows if rows is not None else _GROUP_SPAN[0]
         cols = cols if cols is not None else min(_GROUP_SPAN[1], parent.columns)
         gid = self._make_id(label, "group", id)
@@ -364,7 +442,28 @@ class Layout:
         self._ids[gid] = name
         parent.children.append(data)
         inner = _Scope(name, columns, None, grid, children)
-        return Group(self, data, label, inner)
+        group = Group(self, data, label, inner)
+        group._parent = parent
+        group._rect = parent.last
+        group._name = name
+        group._sized = given_rows is None         # no rows=: it takes the height of what is in it
+        self._groups.append(group)
+        return group
+
+    def _finish_group(self, group):
+        """Size a group to its contents (no rows=), or refuse contents that do not fit (rows= given)."""
+        need = group._scope.bottom
+        have = group._d["span"][0]
+        if not need:
+            return
+        if group._sized:
+            if need != have:
+                group._parent.resize(group._rect, need)
+                group._d["span"][0] = need
+        elif need > have:
+            raise LayoutError("%s: what is in it is %d rows tall but rows=%d; give rows=%d or more, or "
+                              "give the group more columns= so the controls sit side by side"
+                              % (group._name, need, have, need))
 
     # ---- logic: timers and wake-ups, recorded now, registered when the layout runs ----
     def _record(self, kind, args, together):
@@ -553,6 +652,8 @@ class Layout:
     def to_dict(self):
         if not self._tabs:
             self._current(None)
+        for group in self._groups:
+            self._finish_group(group)
         out = {"name": self.name, "id": self.id, "version": 1}
         if self._theme is not None:
             if self._theme["theme"]:

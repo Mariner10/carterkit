@@ -79,7 +79,7 @@ def test_group_flows_on_its_own_columns():
     gd = layout.to_dict()["tabs"][0]["children"][0]
     assert gd["type"] == "group" and gd["grid"]["columns"] == 2 and gd["grid"]["rows"] == 4
     assert "sync" not in gd and len(gd["children"]) == 3
-    assert gd["span"] == [3, 2]
+    assert gd["span"] == [4, 2]          # sized to its contents
 
 
 def test_tabs_and_implicit_tab():

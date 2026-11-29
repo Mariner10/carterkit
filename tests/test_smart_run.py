@@ -422,7 +422,7 @@ def test_tap_on_a_display_control_keeps_its_value():
 def test_kept_input_is_saved_without_a_frame():
     async def go():
         layout = Layout("K")
-        lamp = layout.ui.toggle("Lamp", keep=True)
+        lamp = layout.ui.toggle("Lamp", value=False, keep=True)
         hub, link = await start(layout)
         n = len(states(link))
         await press(hub, lamp, True)
