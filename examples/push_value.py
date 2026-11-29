@@ -1,7 +1,7 @@
 """Push one value into a gauge on your phone.  Run: python3 examples/push_value.py"""
 import sys
 
-from carterkit import Layout
+from carterkit.layout import Layout
 from _common import main
 
 with Layout("Push", id="push", cols=4, rows=2) as ui:

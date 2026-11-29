@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from carterkit import Layout, catalog
+from carterkit.layout import Layout
+from carterkit import catalog
 from carterkit.validate import validate_layout
 
 CAT = catalog.build_catalog(Path(__file__).resolve().parent.parent / "carterkit" / "controldocs", include_theme=True)

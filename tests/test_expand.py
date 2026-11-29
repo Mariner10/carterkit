@@ -1,6 +1,7 @@
 """Builder support for group `expand` and the expand/collapse/toggleExpand actions."""
 import carterkit
-from carterkit import Layout, bind, expand_block
+from carterkit.layout import Layout
+from carterkit import bind, expand_block
 
 
 

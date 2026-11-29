@@ -4,7 +4,8 @@ import asyncio
 
 import pytest
 
-from carterkit import Layout, Hub
+from carterkit.layout import Layout
+from carterkit import Hub
 from test_hub import _FakeSock
 
 

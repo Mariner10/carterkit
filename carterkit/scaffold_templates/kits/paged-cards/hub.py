@@ -10,7 +10,7 @@ into a detail page (the template's `expand`) and sends the card's id to `card_op
 """
 from pathlib import Path
 
-from carterkit import Layout
+from carterkit.layout import Layout
 
 ui = Layout.load(Path(__file__).with_name("layout.json"))
 

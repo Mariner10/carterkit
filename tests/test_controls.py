@@ -79,7 +79,7 @@ def test_top_level_fields_and_unknown_props_stay_where_they_are():
 
 
 def test_the_layout_builder_folds_grouped_fields_too():
-    from carterkit import Layout
+    from carterkit.layout import Layout
     ui = Layout("t")
     ui.sortboard("board", columns=3, items=[{"id": "a", "label": "A"}])
     board = ui.layout["tabs"][0]["children"][0]
@@ -103,7 +103,7 @@ def _grouped_fields():
 
 
 def test_every_grouped_doc_field_lands_in_its_group_from_both_builders():
-    from carterkit import Layout
+    from carterkit.layout import Layout
     from carterkit.controls import control
     fields = list(_grouped_fields())
     kinds = {k for k, _, _, _ in fields}

@@ -7,7 +7,7 @@ in Control Center, on AirPods and over AirPlay. The app side is described in the
 
 ```python
 import asyncio
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Music", cols=4, rows=7) as ui:
     ui.audio("music", commands="hub",

@@ -7,7 +7,8 @@ import sys
 
 import pytest
 
-from carterkit import Layout, scaffold
+from carterkit.layout import Layout
+from carterkit import scaffold
 from carterkit.livefile import LiveFile
 from carterkit.testing import FakeHub, load_hub_module
 

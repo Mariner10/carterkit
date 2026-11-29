@@ -12,7 +12,7 @@ a value even when it equals the hub's last push: the phone moved it, the hub cor
 # tutorial: load
 from pathlib import Path
 
-from carterkit import Layout
+from carterkit.layout import Layout
 
 ui = Layout.load(Path(__file__).with_name("layout.json"))
 # end: load

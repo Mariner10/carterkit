@@ -3,7 +3,7 @@ import carterkit
 
 
 def _build(**formkw):
-    ui = carterkit.Layout("F")
+    ui = carterkit.layout.Layout("F")
     ui.tab("A", icon="leaf", cols=4, rows=4)
     with ui.group("New", span=(2, 3), cols=2, rows=3,
                   form=carterkit.form(**formkw)) as g:

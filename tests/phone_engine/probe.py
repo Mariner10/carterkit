@@ -117,7 +117,7 @@ line("patch.apply", patch.apply(layout, ops).document["name"])
 
 # -- the builder itself: a layout made with carterkit, checked with carterkit -----------------
 import carterkit
-from carterkit import Layout
+from carterkit.layout import Layout
 
 ui = Layout("Weather Desk", columns=4, rows=6)
 with ui.tab("Now", icon="sun.max"):

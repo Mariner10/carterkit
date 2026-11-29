@@ -59,7 +59,7 @@ control's `sync` binding, and `@ctrl.on` derives the demux from its `action`:
 ```python
 import asyncio
 import random
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Thermostat") as ui:
     with ui.tab("Main"):
@@ -140,7 +140,8 @@ Open a group of the layout (laid out by its `expand` block) or one of your own, 
 for the close:
 
 ```python
-from carterkit import Layout, expand_block, bind
+from carterkit.layout import Layout
+from carterkit import expand_block, bind
 
 with Layout("Packages") as ui:
     with ui.tab("Main"):

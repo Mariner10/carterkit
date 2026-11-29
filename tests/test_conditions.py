@@ -13,7 +13,8 @@ from pathlib import Path
 
 import pytest
 
-from carterkit import Layout, catalog, validate
+from carterkit.layout import Layout
+from carterkit import catalog, validate
 from carterkit.conditions import check_condition, condition_refs
 
 DOCS = Path(__file__).parent.parent / "carterkit" / "controldocs"

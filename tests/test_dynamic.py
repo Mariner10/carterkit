@@ -1,7 +1,8 @@
 """Tests for the dynamic-group traffic lint."""
 
 import carterkit
-from carterkit import Layout, Fragment, dynamic
+from carterkit.layout import Layout
+from carterkit import Fragment, dynamic
 
 
 def _layout_with_dynamic(event="player_state"):
@@ -69,7 +70,7 @@ def test_orphan_payload_warns():
 
 # carter-mmpe — dynamic tab payloads get the same fragment identity lint as decks.
 def test_dynamic_tab_payload_id_collision_is_an_error():
-    from carterkit import Layout
+    from carterkit.layout import Layout
     from carterkit.dynamic import lint_dynamic_traffic, fragment_id_findings
     with Layout("T", cols=2, rows=2) as ui:
         with ui.tab("Main"):

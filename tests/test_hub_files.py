@@ -4,13 +4,14 @@ import json
 
 import pytest
 
-from carterkit import HubError, Layout, bundle, phone, project
+from carterkit.layout import Layout
+from carterkit import HubError, bundle, phone, project
 from carterkit.script import LinkHub, RecordingLink
 
 TOML = ('[package]\nid = "net.example.cities"\nname = "Cities"\nversion = "1.0.0"\n'
         '[script]\nfiles = ["tables/*.json", "words.txt"]\n')
 SCRIPT = '''
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Cities", id="cities", cols=2, rows=2) as ui:
     out = ui.label("out", text="", listen="out")

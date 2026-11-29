@@ -13,7 +13,7 @@ import asyncio
 import os
 import sys
 
-from carterkit import Layout
+from carterkit.layout import Layout
 from _common import HINT, credential
 
 HUB = "music"                      # the hub's name: the layout's audio block asks for it

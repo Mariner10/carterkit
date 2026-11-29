@@ -2,8 +2,8 @@
 import asyncio
 import json
 import pytest
-from carterkit import (Hub, HubError, Layout, CarterNotifyError, CarterAmbientError,
-                       apple_date, glance_update, notification_action, slot)
+from carterkit.layout import Layout
+from carterkit import Hub, HubError, CarterNotifyError, CarterAmbientError, apple_date, glance_update, notification_action, slot
 from carterkit import ambient
 from carterkit import client as client_module
 from test_client import _client, _FakeSock

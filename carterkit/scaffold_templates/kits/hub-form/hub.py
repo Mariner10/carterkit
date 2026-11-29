@@ -11,7 +11,7 @@ entry and answers with a status line and the list of entries.
 """
 from pathlib import Path
 
-from carterkit import Layout
+from carterkit.layout import Layout
 
 ui = Layout.load(Path(__file__).with_name("layout.json"))
 

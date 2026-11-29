@@ -14,7 +14,7 @@ Have a Connect+ hub credential? Save it as secrets/hub.json to use the managed r
 import asyncio
 import random
 
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("__NAME__", id="__ID__", cols=4, rows=3) as ui:
     gauge = ui.gauge("level", label="Level", min=0, max=100, listen="level")

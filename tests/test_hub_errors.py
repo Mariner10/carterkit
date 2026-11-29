@@ -4,7 +4,8 @@ import logging
 
 import pytest
 
-from carterkit import Layout, HubError
+from carterkit.layout import Layout
+from carterkit import HubError
 from carterkit.client import CarterNotifyError, MissingCredentialError
 from carterkit.connection import Connection
 from tests.test_hub import _hub, _thermostat

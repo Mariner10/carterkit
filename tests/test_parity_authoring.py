@@ -4,7 +4,8 @@ validate with zero errors and no unknown-field warnings against the vendored doc
 from __future__ import annotations
 
 import carterkit
-from carterkit import Layout, bind
+from carterkit.layout import Layout
+from carterkit import bind
 
 
 def _errors(ui):
@@ -119,7 +120,7 @@ def test_glance_reference_validation():
 
 
 def test_keep_awake_is_a_bare_top_level_bool():
-    from carterkit import Layout
+    from carterkit.layout import Layout
     ui = Layout("Dash")
     assert "keepAwake" not in ui.layout
     ui.keep_awake()
@@ -129,7 +130,7 @@ def test_keep_awake_is_a_bare_top_level_bool():
 
 
 def test_batch_publishers_is_a_bare_top_level_bool():
-    from carterkit import Layout
+    from carterkit.layout import Layout
     ui = Layout("Dash")
     assert "batchPublishers" not in ui.layout
     ui.batch_publishers()

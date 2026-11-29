@@ -3,7 +3,7 @@
 A script is the same file ``carterkit new`` writes: optionally a ``Layout`` block, and an
 ``async def run(hub)`` with handlers and loops::
 
-    from carterkit import Layout
+    from carterkit.layout import Layout
 
     with Layout("Counter", cols=4, rows=3) as ui:
         count = ui.label("count", listen="count")
@@ -201,7 +201,7 @@ class RecordingLink(Link):
 class LinkHub(CoreExtras, CoreSurfaces, HubCore):
     """The hub a script gets when it runs beside its layout.
 
-    ``layout`` is a :class:`carterkit.Layout` or a layout dict; ``link`` is the outside.
+    ``layout`` is a :class:`carterkit.layout.Layout` or a layout dict; ``link`` is the outside.
     ``fetch_hosts`` is the list of hosts the script declared (None: any)."""
 
     def __init__(self, layout, link: Link, *, name: str = "script", fetch_hosts=None, peers=None, woken=None):
@@ -209,7 +209,7 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
         self.woken = woken
         self._layout_obj = None
         if layout is not None and not isinstance(layout, dict):
-            self._layout_obj = layout           # a carterkit.Layout: bind its handles
+            self._layout_obj = layout           # a carterkit.layout.Layout: bind its handles
             layout = layout.layout
         self._init_core(layout)
         self.link = link

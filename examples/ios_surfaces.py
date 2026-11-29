@@ -9,7 +9,8 @@ import argparse
 import asyncio
 import json
 
-from carterkit import Layout, notification_action
+from carterkit.layout import Layout
+from carterkit import notification_action
 
 
 def workshop():

@@ -6,7 +6,7 @@ that beside this script (`customize` with `save`)."""
 import asyncio
 import sys
 
-from carterkit import Layout
+from carterkit.layout import Layout
 from _common import main
 
 BANDS = 10

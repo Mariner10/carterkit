@@ -5,7 +5,7 @@
 """
 import gc
 
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Bench", id="bench", cols=4, rows=4) as ui:
     level = ui.slider("level", label="Level", min=0, max=100, send="level")

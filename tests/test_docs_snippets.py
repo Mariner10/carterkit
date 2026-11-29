@@ -4,7 +4,8 @@ import re
 
 import pytest
 
-from carterkit import Hub, Layout
+from carterkit.layout import Layout
+from carterkit import Hub
 
 DOCS = sorted((pathlib.Path(__file__).resolve().parent.parent / "docs").glob("*.md"))
 BLOCK = re.compile(r"```python\n(.*?)```", re.S)

@@ -13,7 +13,8 @@ import asyncio
 import sys
 import time
 
-from carterkit import Layout, island, scene, tile
+from carterkit.layout import Layout
+from carterkit import island, scene, tile
 from _common import main
 
 STEP = 4.0                         # seconds between updates

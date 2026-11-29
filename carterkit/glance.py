@@ -19,7 +19,8 @@ Three shapes, and everything is one of them:
 Every `control=` argument accepts a `Layout` control handle as well as an id
 string, so an author never retypes an id:
 
-    from carterkit import Layout, tile, scene, widget, live, cc_toggle
+    from carterkit.layout import Layout
+    from carterkit import tile, scene, widget, live, cc_toggle
 
     with Layout("Printer", id="printer", cols=4, rows=6) as ui:
         with ui.tab("Main"):

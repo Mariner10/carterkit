@@ -12,7 +12,8 @@ from pathlib import Path
 import pytest
 
 import carterkit
-from carterkit import Layout, bind, codegen, local, validate
+from carterkit.layout import Layout
+from carterkit import bind, codegen, local, validate
 from carterkit.contract import extract_contract
 
 sys.path.insert(0, str(Path(__file__).parent))

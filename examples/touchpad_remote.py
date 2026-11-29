@@ -9,7 +9,8 @@ import asyncio
 import json
 import sys
 
-from carterkit import Layout, bind
+from carterkit.layout import Layout
+from carterkit import bind
 from _common import main
 
 TRACKS = ["Blue in Green", "So What", "Flamenco Sketches"]

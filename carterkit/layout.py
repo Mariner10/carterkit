@@ -3,7 +3,7 @@
 Controls are methods on the layout, ids are positional, bindings fold into kwargs,
 and tabs/groups are context managers, so nesting reads the way Python nests:
 
-    from carterkit import Layout
+    from carterkit.layout import Layout
 
     with Layout("Bench", cols=4, rows=4) as ui:
         ui.connect("ws://192.168.1.50:8765", channel="lab")

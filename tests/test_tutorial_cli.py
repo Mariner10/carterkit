@@ -152,7 +152,7 @@ def test_vendored_tutorials_have_a_source_pin():
 
 
 def test_fakehub_records_frames_and_answers_prompts():
-    from carterkit import Layout
+    from carterkit.layout import Layout
     ui = Layout.load({"name": "T", "tabs": [{"id": "t", "title": "T", "grid": {"columns": 2, "rows": 2},
                       "children": [{"type": "label", "id": "msg", "position": [0, 0], "label": "M", "text": "x",
                                     "sync": [{"method": "meshsocket", "type": "listen", "event": "broadcast",

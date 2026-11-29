@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from carterkit import Layout, build
+from carterkit.layout import Layout
+from carterkit import build
 from carterkit.typed import BuildControls, ScopeControls
 
 GEN = Path(__file__).resolve().parent.parent / "scripts" / "gen-typed-controls.py"

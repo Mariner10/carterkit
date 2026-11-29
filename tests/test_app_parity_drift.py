@@ -4,7 +4,8 @@ from pathlib import Path
 
 import asyncio
 
-from carterkit import Layout, catalog
+from carterkit.layout import Layout
+from carterkit import catalog
 from carterkit.glance import tile
 from carterkit.hub import HubError
 from carterkit.testing import FakeHub

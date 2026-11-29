@@ -3,7 +3,8 @@ section ids, to_sectioned()/to_inline() round-trip, sections win over inline."""
 import copy
 
 import carterkit
-from carterkit import Layout, to_inline, to_sectioned, is_sectioned
+from carterkit.layout import Layout
+from carterkit import to_inline, to_sectioned, is_sectioned
 from carterkit.contract import extract_contract
 from carterkit import sections as kit_sections
 from carterkit.hub import _walk_children

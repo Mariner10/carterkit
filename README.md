@@ -24,7 +24,7 @@ reaches it. No account and no credential: the hub runs on your LAN.
 import asyncio
 import random
 
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("demo", cols=4, rows=3) as ui:
     gauge = ui.gauge("level", label="Level", min=0, max=100, listen="level")

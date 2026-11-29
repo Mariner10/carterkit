@@ -6,7 +6,7 @@ you to allow each one the first time. Readings arrive here as `sensor` frames.""
 import asyncio
 import sys
 
-from carterkit import Layout
+from carterkit.layout import Layout
 from _common import HINT, credential
 
 HUB = "phone-sensors"      # the name the background entry sends to; the hub below takes it

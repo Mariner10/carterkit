@@ -12,7 +12,7 @@ import asyncio
 import random
 from pathlib import Path
 
-from carterkit import Layout
+from carterkit.layout import Layout
 
 ui = Layout.load(Path(__file__).with_name("layout.json"))
 # end: load

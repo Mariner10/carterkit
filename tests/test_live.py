@@ -11,7 +11,7 @@ from carterkit.hub import Hub
 
 FILE_V1 = textwrap.dedent('''
     import asyncio
-    from carterkit import Layout
+    from carterkit.layout import Layout
     with Layout("Demo", cols=4, rows=3) as ui:
         gauge = ui.gauge("level", label="Level", min=0, max=100, listen="level")
         button = ui.button("reset", label="Reset", send="reset")

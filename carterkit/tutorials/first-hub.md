@@ -114,7 +114,7 @@ Then the first lines of `hub.py`: [[kit.layout.load]] reads that file, and [[kit
 ```python run load
 from pathlib import Path
 
-from carterkit import Layout
+from carterkit.layout import Layout
 
 ui = Layout.load(Path(__file__).with_name("layout.json"))
 ```

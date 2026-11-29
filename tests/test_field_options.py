@@ -5,7 +5,8 @@ import json
 
 import pytest
 
-from carterkit import Layout, local
+from carterkit.layout import Layout
+from carterkit import local
 
 ALL_TYPES = {
     "when": {"type": "date", "required": True, "default": "now", "display": "dateTime"},

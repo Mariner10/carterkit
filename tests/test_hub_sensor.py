@@ -1,7 +1,7 @@
 """hub.sensor: a script gets the readings of the phone it runs on."""
 import asyncio
 
-from carterkit import Layout
+from carterkit.layout import Layout
 from carterkit.script import LinkHub, RecordingLink
 
 

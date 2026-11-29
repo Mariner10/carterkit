@@ -1,6 +1,7 @@
 """Tests for the flat builder: handles, sugar bindings, dynamic groups, fragments."""
 
-from carterkit import Layout, Fragment, Condition
+from carterkit.layout import Layout
+from carterkit import Fragment, Condition
 
 
 def _child(layout, cid):

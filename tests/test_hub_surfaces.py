@@ -4,7 +4,8 @@ import logging
 
 import pytest
 
-from carterkit import Layout, ambient, scaffold
+from carterkit.layout import Layout
+from carterkit import ambient, scaffold
 from carterkit.hub import HubError
 from carterkit.testing import FakeHub, load_hub_module
 

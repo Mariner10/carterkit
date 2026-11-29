@@ -2,7 +2,7 @@
 import asyncio
 import sys
 
-from carterkit import Layout
+from carterkit.layout import Layout
 from _common import main
 
 with Layout("Tap", id="tap", cols=4, rows=2) as ui:

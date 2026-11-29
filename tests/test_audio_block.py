@@ -2,7 +2,7 @@
 import pytest
 
 import carterkit
-from carterkit import Layout
+from carterkit.layout import Layout
 
 
 def _found(block):

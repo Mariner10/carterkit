@@ -2,7 +2,8 @@
 import asyncio
 import sys
 
-from carterkit import Layout, island, scene, tile
+from carterkit.layout import Layout
+from carterkit import island, scene, tile
 from _common import main
 
 with Layout("Island", id="island", cols=4, rows=2) as ui:

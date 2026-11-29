@@ -10,7 +10,7 @@ use as a binding target or patch later. Unknown control types and bad enum value
 instead of silently shipping a broken layout:
 
 ```python
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Dashboard", cols=4, rows=4) as ui:
     ui.connect("ws://192.168.1.50:8765", channel="home")

@@ -4,7 +4,8 @@ import time
 
 import pytest
 
-from carterkit import HubError, Layout, outside, phone
+from carterkit.layout import Layout
+from carterkit import HubError, outside, phone
 from carterkit.script import LinkHub, RecordingLink
 
 
@@ -83,7 +84,7 @@ def test_the_engine_gets_the_clock_from_outside(tmp_path):
     if not phone.find_engine():
         pytest.skip("no MicroPython engine (CARTERKIT_MICROPYTHON)")
     (tmp_path / "main.py").write_text('''
-from carterkit import Layout
+from carterkit.layout import Layout
 with Layout("T", id="t", cols=1, rows=1) as ui:
     out = ui.label("out", listen="out")
 async def run(hub):

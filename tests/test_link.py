@@ -6,12 +6,13 @@ import asyncio
 
 import pytest
 
-from carterkit import HubError, Layout, Session
+from carterkit.layout import Layout
+from carterkit import HubError, Session
 from carterkit.script import LinkHub, RecordingLink, ScriptError
 from carterkit.testing import FakeHub
 
 COUNTER = '''
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Counter", id="counter", cols=2, rows=2) as ui:
     count = ui.label("count", text="0", listen="count", span=[2, 1])
@@ -139,8 +140,8 @@ def test_script_problems():
     with pytest.raises(ScriptError, match="no layout"):
         Session("x = 1\n", link)
     with pytest.raises(ScriptError, match="several"):
-        Session("from carterkit import Layout\na = Layout('a')\nb = Layout('b')\n", link)
-    s = Session("from carterkit import Layout\na = Layout('a')\nui = Layout('b')\n", link)
+        Session("from carterkit.layout import Layout\na = Layout('a')\nb = Layout('b')\n", link)
+    s = Session("from carterkit.layout import Layout\na = Layout('a')\nui = Layout('b')\n", link)
     assert s.layout["name"] == "b"
 
 
@@ -494,7 +495,7 @@ def test_a_call_nobody_answers_ends_with_an_error():
 
 def test_what_arrives_while_run_is_still_setting_up_waits_for_its_handlers():
     source = '''
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("T", id="t", cols=1, rows=2) as ui:
     count = ui.label("count", text="0", listen="count")

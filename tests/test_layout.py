@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from carterkit import Layout, build, bind
+from carterkit.layout import Layout
+from carterkit import build, bind
 from carterkit import (cc_button, cc_cycle, cc_set, cc_step, cc_toggle, island,
                        live, scene, tile, widget)
 from carterkit.glance import state

@@ -16,7 +16,7 @@ import logging
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from carterkit import Layout  # noqa: E402
+from carterkit.layout import Layout  # noqa: E402
 from carterkit import direct as _direct  # noqa: E402
 
 HUB = "rtc-rig"

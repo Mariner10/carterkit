@@ -8,7 +8,7 @@ from carterkit import Session, phone, project
 from carterkit.script import RecordingLink
 
 SCRIPT = '''
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Today", id="today", cols=1, rows=1) as ui:
     out = ui.label("out", listen="out")
@@ -66,7 +66,7 @@ def test_the_same_in_the_engine_and_wake_is_checked(tmp_path):
 
 def test_a_hub_runs_the_same_handlers_when_a_sleeping_phone_says_it_woke():
     """The layout's `background` refresh entry names the message; `on_wake` answers it."""
-    from carterkit import Layout
+    from carterkit.layout import Layout
     from carterkit.script import LinkHub
 
     async def go():

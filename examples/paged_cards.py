@@ -5,7 +5,7 @@ request (`cards_page`) with the matching rows."""
 import asyncio
 import sys
 
-from carterkit import Layout
+from carterkit.layout import Layout
 from _common import main
 
 CATALOG = [{"title": f"Item {n:02d}", "subtitle": "Tap for details"} for n in range(1, 61)]

@@ -9,7 +9,7 @@ whole step, and pushes the result back: the wheel rolls there on its own."""
 import asyncio
 import sys
 
-from carterkit import Layout
+from carterkit.layout import Layout
 from _common import main
 
 STATIONS = [88.5, 91.3, 94.9, 98.6, 101.1, 104.3, 107.9]

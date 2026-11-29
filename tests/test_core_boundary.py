@@ -56,7 +56,7 @@ def test_core_dataclasses_name_their_fields():
 
 def test_importing_carterkit_loads_no_network_code():
     code = ("import sys, carterkit\n"
-            "from carterkit import Layout, validate_layout, tile, form\n"
+            "from carterkit.layout import Layout; from carterkit import validate_layout, tile, form\n"
             "ui = Layout('x', columns=4, rows=4)\n"
             "bad = sorted(m for m in ('asyncio', 'socket', 'ssl', 'meshsocket', 'cryptography', 'carterkit.hub',\n"
             "                         'carterkit.client', 'carterkit.relay') if m in sys.modules)\n"

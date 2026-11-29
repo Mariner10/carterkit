@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from carterkit import Layout
+from carterkit.layout import Layout
 from carterkit_pager.pager import AgentPager, PendingStore, ask_via_socket
 
 

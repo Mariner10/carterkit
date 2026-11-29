@@ -10,7 +10,7 @@ KEY = "A" * 43 + "="
 
 
 def _layout():
-    from carterkit import Layout
+    from carterkit.layout import Layout
     with Layout("Room") as ui:
         with ui.tab("Main"):
             ui.label("x", text="hi")

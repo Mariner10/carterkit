@@ -67,7 +67,7 @@ def test_render_grid_shows_ids_and_free_count():
 
 def test_group_and_tab_scale_kwarg():
     import pytest
-    from carterkit import Layout
+    from carterkit.layout import Layout
     ui = Layout("t")
     with ui.group("A", scale=0.8) as g:
         pass

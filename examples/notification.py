@@ -2,7 +2,8 @@
 import asyncio
 import sys
 
-from carterkit import Layout, notification_action
+from carterkit.layout import Layout
+from carterkit import notification_action
 from _common import main
 
 with Layout("Notify", id="notify", cols=4, rows=2) as ui:

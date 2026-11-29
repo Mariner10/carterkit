@@ -7,7 +7,8 @@ import json
 
 import pytest
 
-from carterkit import Layout, Session
+from carterkit.layout import Layout
+from carterkit import Session
 from carterkit import peers as P
 from carterkit.script import LinkHub, RecordingLink
 from carterkit.testing import PeerRoom
@@ -234,7 +235,7 @@ def test_sending_is_paced():
 
 def test_a_script_uses_peers_and_shared_through_its_session():
     source = '''
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Score", id="score", cols=2, rows=2) as ui:
     score = ui.label("score", text="0", listen="score")
@@ -285,7 +286,7 @@ def test_a_change_made_while_the_kept_values_are_still_being_read_is_not_lost():
 
 
 SCORE = '''
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Score", id="score", cols=2, rows=2) as ui:
     score = ui.label("score", text="0", listen="score")
@@ -415,7 +416,7 @@ def test_shared_values_are_measured_in_bytes_the_same_way_in_both_engines(tmp_pa
     if not phone.find_engine():
         pytest.skip("no MicroPython engine (CARTERKIT_MICROPYTHON)")
     (tmp_path / "main.py").write_text("""
-from carterkit import Layout
+from carterkit.layout import Layout
 with Layout("T", id="t", cols=1, rows=1) as ui:
     out = ui.label("out", listen="out")
 async def run(hub):

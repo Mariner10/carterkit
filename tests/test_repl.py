@@ -4,7 +4,8 @@ import io
 
 import pytest
 
-from carterkit import Layout, cli, repl
+from carterkit.layout import Layout
+from carterkit import cli, repl
 
 
 class FakeHub:
@@ -111,7 +112,7 @@ def test_handle_help_says_what_a_control_does():
 def test_find_targets_from_module(tmp_path):
     pytest.importorskip("meshsocket")
     f = tmp_path / "hello.py"
-    f.write_text("from carterkit import Layout\nwith Layout('H', id='h') as ui:\n"
+    f.write_text("from carterkit.layout import Layout\nwith Layout('H', id='h') as ui:\n"
                  "    with ui.tab('A'):\n        ui.gauge('g', label='G', listen='g')\n"
                  "hub = ui.serve()\n")
     hub, ui = repl.prepare(str(f))

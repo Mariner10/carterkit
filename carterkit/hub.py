@@ -6,7 +6,7 @@ listens for (`sync`: filter + valuePath) and what each interactive control emits
 the same object that authored the UI also drives it — no hand-written frames, no
 msg_type strings duplicated between the layout and the server:
 
-    from carterkit import Layout
+    from carterkit.layout import Layout
 
     with Layout("Thermostat") as ui:
         with ui.tab("Main"):
@@ -309,7 +309,7 @@ class HubSurfaces(CoreSurfaces):
 class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
     """The driving side of a layout: push values into syncs, handle actions.
 
-    ``layout`` may be a :class:`carterkit.Layout`, a layout dict, or a path to a
+    ``layout`` may be a :class:`carterkit.layout.Layout`, a layout dict, or a path to a
     layout JSON; ``connection`` is anything :meth:`Connection.parse` accepts and
     defaults to the layout's own ``connection`` block (or, failing that, an
     embedded LocalRelay). Use as an async context manager; handlers registered
@@ -339,7 +339,7 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
             layout = str(layout)
         self._layout_obj = None
         if layout is not None and not isinstance(layout, (dict, str)):
-            # a carterkit.Layout — bind its handles so ctrl.push()/ctrl.on() work
+            # a carterkit.layout.Layout — bind its handles so ctrl.push()/ctrl.on() work
             self._layout_obj = layout
             layout = layout.layout
         elif isinstance(layout, str):

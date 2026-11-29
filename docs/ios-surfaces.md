@@ -15,7 +15,8 @@ with `CarterClient`; a local relay key or room membership token cannot authorize
 account push endpoints. Never embed the hub credential in a shared layout.
 
 ```python
-from carterkit import Layout, notification_action
+from carterkit.layout import Layout
+from carterkit import notification_action
 
 with Layout("Workshop", id="workshop", cols=4, rows=4) as ui:
     with ui.tab("Main"):

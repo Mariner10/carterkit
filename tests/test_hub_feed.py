@@ -4,7 +4,8 @@ import json
 
 import pytest
 
-from carterkit import HubError, Layout
+from carterkit.layout import Layout
+from carterkit import HubError
 from carterkit._compat import iso_utc
 from carterkit.script import LinkHub, RecordingLink
 

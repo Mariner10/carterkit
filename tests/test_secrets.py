@@ -3,7 +3,8 @@ lint (carter-7gve; app side carter-hlkg SecretPolicy)."""
 import pytest
 
 import carterkit
-from carterkit import Layout, bind
+from carterkit.layout import Layout
+from carterkit import bind
 
 
 def _base(**extra):

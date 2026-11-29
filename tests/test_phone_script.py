@@ -42,7 +42,8 @@ async def settle(r, n, kind="frame", timeout=10.0):
 
 SCRIPT = '''
 import asyncio
-from carterkit import Layout, HubError
+from carterkit.layout import Layout
+from carterkit import HubError
 
 with Layout("Both", id="both", cols=4, rows=4) as ui:
     gauge = ui.gauge("level", label="Level", min=0, max=100, listen="level")
@@ -108,7 +109,8 @@ def test_the_same_script_gives_the_same_frames_on_both_engines(tmp_path):
 
 SURFACES = '''
 import asyncio
-from carterkit import Layout, HubError
+from carterkit.layout import Layout
+from carterkit import HubError
 
 with Layout("Surfaces", id="surfaces", cols=2, rows=2) as ui:
     text = ui.label("text", listen="text")
@@ -198,7 +200,8 @@ def test_confirm_toast_haptic_and_progress_are_the_same_on_both_engines(tmp_path
 
 def test_the_test_outside_can_refuse_and_cancel(tmp_path):
     source = '''
-from carterkit import Layout, HubError
+from carterkit.layout import Layout
+from carterkit import HubError
 
 with Layout("Ask", id="ask", cols=2, rows=2) as ui:
     text = ui.label("text", listen="text")
@@ -221,7 +224,7 @@ async def run(hub):
 
 def test_run_phone_prints_what_a_script_routes(tmp_path, capsys):
     path = write(tmp_path, '''
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Say", id="say", cols=2, rows=2) as ui:
     ui.label("text", listen="text")
@@ -330,18 +333,18 @@ def test_fetch_follows_the_package_rules(tmp_path):
 
 def test_errors_come_back_with_the_script_line(tmp_path):
     async def go():
-        bad = write(tmp_path, "from carterkit import Layout\nui = Layout('x')\nimport socket\n")
+        bad = write(tmp_path, "from carterkit.layout import Layout\nui = Layout('x')\nimport socket\n")
         with pytest.raises(PhoneError, match="line 3: no module named 'socket' in the CAR-TER app's engine"):
             await PhoneRun(bad).start()
-        sneaky = write(tmp_path, "from carterkit import Layout\nui = Layout('x')\n__import__('socket').socket()\n", "s.py")
+        sneaky = write(tmp_path, "from carterkit.layout import Layout\nui = Layout('x')\n__import__('socket').socket()\n", "s.py")
         with pytest.raises(PhoneError, match="__import__ is not available"):
             await PhoneRun(sneaky).start()
-        files = write(tmp_path, "from carterkit import Layout\nui = Layout('x')\nopen('/etc/passwd')\n", "f.py")
+        files = write(tmp_path, "from carterkit.layout import Layout\nui = Layout('x')\nopen('/etc/passwd')\n", "f.py")
         with pytest.raises(PhoneError, match="no files"):
             await PhoneRun(files).start()
         with pytest.raises(PhoneError, match="no layout"):
             await PhoneRun(write(tmp_path, "x = 1\n", "b.py")).start()
-        src = "from carterkit import Layout\nui = Layout('x')\nasync def run(hub):\n    return 1 / 0\n"
+        src = "from carterkit.layout import Layout\nui = Layout('x')\nasync def run(hub):\n    return 1 / 0\n"
         async with PhoneRun(write(tmp_path, src, "c.py")) as r:
             await settle(r, 1, "error")
             assert r.errors[0]["where"] == "run" and "ZeroDivisionError" in r.errors[0]["text"]
@@ -350,7 +353,7 @@ def test_errors_come_back_with_the_script_line(tmp_path):
 
 
 def test_a_script_that_eats_memory_is_stopped_by_the_engine(tmp_path):
-    src = ("from carterkit import Layout\nui = Layout('x')\nasync def run(hub):\n"
+    src = ("from carterkit.layout import Layout\nui = Layout('x')\nasync def run(hub):\n"
            "    big = []\n    while True:\n        big.append('x' * 10000)\n")
 
     async def go():
@@ -472,7 +475,8 @@ def test_fetch_always_answers_and_keeps_to_one_address(tmp_path):
 def test_a_bare_script_cannot_fetch_or_see_this_computer(tmp_path, monkeypatch):
     monkeypatch.setenv("CARTER_SECRET_X", "topsecret")
     src = '''
-from carterkit import Layout, HubError
+from carterkit.layout import Layout
+from carterkit import HubError
 import sys
 with Layout("B", id="b", cols=2, rows=2) as ui:
     out = ui.label("out", listen="out")
@@ -520,7 +524,7 @@ def test_import_check_is_not_fooled():
 def test_more_review_findings(tmp_path, monkeypatch):
     from carterkit import outside, project
     # a handler's return value comes back, for send= controls too
-    src = ("from carterkit import Layout\nwith Layout('r', id='r') as ui:\n    b = ui.button('b', send='b')\n"
+    src = ("from carterkit.layout import Layout\nwith Layout('r', id='r') as ui:\n    b = ui.button('b', send='b')\n"
            "async def run(hub):\n    @b.on\n    async def h(frame):\n        return {'n': 1}\n")
 
     async def go():
@@ -564,7 +568,7 @@ def test_more_review_findings(tmp_path, monkeypatch):
 def test_a_script_that_never_waits_is_stopped(tmp_path):
     """A handler that loops without `await` would hold a core for good; the engine stops the
     script (the same limit in the app, CARTER_TURN_STEPS)."""
-    src = ("from carterkit import Layout\nwith Layout('x', id='x') as ui:\n"
+    src = ("from carterkit.layout import Layout\nwith Layout('x', id='x') as ui:\n"
            "    b = ui.button('b', label='B', send='b')\n"
            "async def run(hub):\n    @b.on\n    async def on_b(frame):\n        while True:\n            pass\n")
 

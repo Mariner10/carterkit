@@ -7,7 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from carterkit import Hub, Layout, catalog, validate
+from carterkit.layout import Layout
+from carterkit import Hub, catalog, validate
 from carterkit.customize import OverlayStore, apply_overlay, sanitize_overlay
 
 ROOT = Path(__file__).parent.parent

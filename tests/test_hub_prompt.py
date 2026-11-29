@@ -3,7 +3,8 @@ import asyncio
 
 import pytest
 
-from carterkit import Layout, HubError
+from carterkit.layout import Layout
+from carterkit import HubError
 from test_hub import _FakeSock
 
 

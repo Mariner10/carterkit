@@ -11,7 +11,8 @@ Open on a card asks the hub, which opens a sheet of its own with hub.open_sheet(
 """
 from pathlib import Path
 
-from carterkit import HubError, Layout
+from carterkit.layout import Layout
+from carterkit import HubError
 
 ui = Layout.load(Path(__file__).with_name("layout.json"))
 

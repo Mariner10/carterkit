@@ -83,7 +83,8 @@ def test_swift_double_parsing_rules():
 # ── validate / contract / codegen / builder (carter-bkm.5) ──
 
 import carterkit
-from carterkit import Layout, bind, codegen, contract
+from carterkit.layout import Layout
+from carterkit import bind, codegen, contract
 from carterkit.derive import ops
 
 

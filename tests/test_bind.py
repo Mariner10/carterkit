@@ -53,14 +53,14 @@ def test_command_custom_payload_keeps_name():
 
 def test_sugar_request_true_raises_with_guidance():
     import pytest
-    from carterkit import Layout
+    from carterkit.layout import Layout
     with Layout("X", cols=4, rows=4) as ui:
         with pytest.raises(ValueError, match="round-trip"):
             ui.button("b", send="go", request=True)
 
 
 def test_sugar_wire_verb_passes_through():
-    from carterkit import Layout
+    from carterkit.layout import Layout
     with Layout("X", cols=4, rows=4) as ui:
         b = ui.button("b", send="route_msg_noreply",
                       payload={"target_name": "player", "type": "cmd", "payload": {}})

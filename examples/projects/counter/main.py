@@ -4,7 +4,7 @@
     carterkit run --phone . --use more run it the way the app will
     carterkit build .                  make counter.carter
 """
-from carterkit import Layout
+from carterkit.layout import Layout
 
 with Layout("Counter", id="counter", cols=2, rows=2) as ui:
     count = ui.label("count", label="Count", text="0", listen="count", span=[2, 1])

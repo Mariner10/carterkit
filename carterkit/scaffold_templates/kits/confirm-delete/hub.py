@@ -9,7 +9,7 @@ other answers are 'cancel', 'timeout' (nobody answered) and 'busy' (another prom
 """
 from pathlib import Path
 
-from carterkit import Layout
+from carterkit.layout import Layout
 
 ui = Layout.load(Path(__file__).with_name("layout.json"))
 
