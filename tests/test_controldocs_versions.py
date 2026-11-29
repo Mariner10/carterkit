@@ -13,7 +13,9 @@ from carterkit import catalog
 DOCS_DIR = Path(catalog.__file__).resolve().parent / "controldocs"
 SCHEMA = json.loads((DOCS_DIR / "controldocs.schema.json").read_text())
 SHARED = catalog.load_shared(DOCS_DIR)
-DOCS = sorted(DOCS_DIR.rglob("*.md"))
+# The layout guide (guide/) is vendored beside the control docs but is not one: its pages are prose with their
+# own frontmatter (id, title, answers), generated in the app repo, and have no control schema to match.
+DOCS = sorted(p for p in DOCS_DIR.rglob("*.md") if "guide" not in p.relative_to(DOCS_DIR).parts)
 
 
 def probe(fields: str, top: str = "") -> str:
