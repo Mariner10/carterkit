@@ -106,25 +106,78 @@ def f(ui: UI) -> None:
 '''
 
 
-def _pyright(tmp_path, src):
+def test_pyright_accepts_good_and_flags_bad(tmp_path):
     exe = shutil.which("pyright") or str(Path(sys.executable).parent / "pyright")
     if not Path(exe).exists():
         pytest.skip("pyright is not installed")
     (tmp_path / "pyrightconfig.json").write_text(json.dumps(
         {"extraPaths": [str(ROOT)], "reportMissingModuleSource": "none", "pythonVersion": "3.10"}))
-    f = tmp_path / "sample.py"
-    f.write_text(src)
-    r = subprocess.run([exe, "--outputjson", str(f)], cwd=tmp_path, capture_output=True, text=True)
-    return json.loads(r.stdout)["summary"]["errorCount"], r.stdout
+    for name, src in (("good", GOOD), ("bad_kw", BAD_KW), ("bad_enum", BAD_ENUM)):
+        (tmp_path / f"{name}.py").write_text(src)
+    r = subprocess.run([exe, "--outputjson", "good.py", "bad_kw.py", "bad_enum.py"],
+                       cwd=tmp_path, capture_output=True, text=True)
+    errs: dict[str, int] = {}
+    for d in json.loads(r.stdout)["generalDiagnostics"]:
+        if d["severity"] == "error":
+            n = Path(d["file"]).stem
+            errs[n] = errs.get(n, 0) + 1
+    assert errs.get("good", 0) == 0, r.stdout
+    assert errs.get("bad_kw", 0) >= 1
+    assert errs.get("bad_enum", 0) >= 1
 
 
-def test_pyright_accepts_good_and_flags_bad(tmp_path):
-    assert _pyright(tmp_path, GOOD)[0] == 0, _pyright(tmp_path, GOOD)[1]
-    assert _pyright(tmp_path, BAD_KW)[0] >= 1
-    assert _pyright(tmp_path, BAD_ENUM)[0] >= 1
+def _all_docstrings():
+    tree = ast.parse(STUB.read_text())
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.ClassDef, ast.FunctionDef)):
+            yield n.name, ast.get_docstring(n) or ""
+    # attribute docstrings: a bare string after an annotated assignment
+    for cls in (n for n in tree.body if isinstance(n, ast.ClassDef)):
+        for a, b in zip(cls.body, cls.body[1:]):
+            if isinstance(a, ast.AnnAssign) and isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant):
+                yield f"{cls.name}.{a.target.id}", b.value.value
 
 
-def test_group_keywords():
-    group = next(m for m in _ui_methods() if m.name == "group")
-    names = {p.arg for p in group.args.args + group.args.kwonlyargs}
-    assert {"columns", "rows", "cols"} <= names and "width" not in names
+def test_hover_text_has_no_placeholders():
+    see = re.compile(r"\bsee [A-Za-z]+ section|\(see [^)]*\)|\bSee [A-Z]\w*\.?\s*$", re.M)
+    for name, doc in _all_docstrings():
+        assert not re.search(r"\[\[[A-Za-z][^\]]*\]\]", doc), name   # a wiki link, not a nested list
+        assert "\\u" not in doc and "\\\\" not in doc, name
+        assert "grouped config object" not in doc, name
+        assert not see.search(doc), (name, see.search(doc).group(0))
+    for m in _ui_methods():
+        doc = ast.get_docstring(m) or ""
+        for line in doc.split("Args:", 1)[-1].splitlines():
+            mm = re.match(r"\s+(\w+):\s*(.*)$", line)
+            if mm:
+                assert mm.group(2).strip().rstrip(".") != mm.group(1), (m.name, line)
+        if m.name != "group" and "label" not in {p.arg for p in m.args.args}:
+            assert "made from the label" not in doc, m.name
+
+
+def test_handles_have_on_only_when_the_control_emits():
+    tree = ast.parse(STUB.read_text())
+    for cls in (n for n in tree.body if isinstance(n, ast.ClassDef)):
+        t = cls.name[0].lower() + cls.name[1:]
+        if t not in KINDS:
+            continue
+        has_on = any(isinstance(n, ast.FunctionDef) and n.name == "on" for n in cls.body)
+        assert has_on == (KINDS[t]["emits"] is not None), cls.name
+    button = next(c for c in tree.body if isinstance(c, ast.ClassDef) and c.name == "Button")
+    on = next(n for n in button.body if isinstance(n, ast.FunctionDef) and n.name == "on")
+    assert ast.unparse(on.args.args[1].annotation) == "Callable[[], Any]"
+    assert "takes no arguments" in ast.get_docstring(on)
+
+
+def test_nested_fields_are_not_keywords():
+    docs = {d["type"]: d for d in catalog.parse_all(controldocs_dir()).values()}
+    for m in _ui_methods():
+        if m.name == "group":
+            continue
+        nested = {f["name"] for f in docs[m.name]["fields"] if f.get("group")}
+        top = {p.arg for p in m.args.kwonlyargs}
+        assert not (nested & top), (m.name, sorted(nested & top))
+    chart = next(m for m in _ui_methods() if m.name == "chart")
+    top = {p.arg for p in chart.args.kwonlyargs}
+    assert not ({"values", "points", "sizes", "totals", "color", "name"} & top)
+    assert "chartConfig" in top

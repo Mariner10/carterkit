@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -78,21 +79,70 @@ GROUP = '''class Group(Control):
 '''
 
 
+_WIKI = re.compile(r"\[\[([^\]|]*?)(?:#([^\]|]*))?(?:\|([^\]]*))?\]\]")
+_SEE = re.compile(r"\s*;\s*see\b[^)]*(?=\))|\s*\((?:see|See)\b[^)]*\)|(?<=[.;])\s*[Ss]ee [A-Z][\w ./#-]*?(?: section)?\s*(?=\.|$)|\s*[Ss]ee [A-Z]\w*(?: section)?\s*$")
+
+
+def _plain(s: str) -> str:
+    """Hover text in plain words: no wiki links, no \\uXXXX escapes, no pointers to doc sections."""
+    s = re.sub(r"\\+u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), str(s))
+    s = _WIKI.sub(lambda m: m.group(3) or m.group(2) or m.group(1), s)
+    s = _SEE.sub("", s)
+    return s.replace('\\"', '"')
+
+
 def _one_line(s: str) -> str:
-    return " ".join(str(s).replace('\\"', '"').split())
+    return " ".join(_plain(s).split())
 
 
-def _arg_line(name: str, f: dict) -> str:
+def _children_text(doc: dict, parent: str) -> str:
+    kids = [k for k in doc.get("fields", []) if k.get("group") == parent and k.get("name", "").isidentifier()]
+    parts = []
+    for k in kids:
+        d = _one_line(k.get("summary") or k.get("title") or k.get("description") or "").rstrip(".")
+        parts.append(f"{k['name']}" + (f" ({d})" if d and d != k["name"] else ""))
+    return "; ".join(parts)
+
+
+def _real_field(f: dict, doc: dict) -> dict:
+    """The field with a placeholder description replaced by what it holds."""
+    d = _one_line(f.get("description") or "")
+    name = f["name"]
+    kids = _children_text(doc, name)
+    if d in ("", name) or d.lower().startswith("grouped config object"):
+        d = _one_line(f.get("title") or "")
+        if d in ("", name):
+            d = _one_line(f.get("summary") or "")
+        if d in ("", name):
+            d = ""
+    f = dict(f)
+    if kids:
+        d = (d.rstrip(".") + ". " if d else "") + "Groups these options: " + kids
+    if not d:
+        d = _one_line(f.get("does") or "")
+        f["does"] = ""
+    f["description"] = d
+    return f
+
+
+def _arg_line(name: str, f: dict, doc: dict) -> str:
     """`name: text` for the Args section, from the field doc (never blank)."""
-    full = field_doc(f)
+    f = _real_field(f, doc)
+    full = _one_line(field_doc(f))
     rest = full[len(f["name"]) + 1:]                      # "(type, default X): description"
     meta, _, desc = rest.partition("): ")
     if not rest.endswith(")") or desc:
         meta = meta.lstrip("(")
     else:
         meta, desc = rest.strip("()"), ""
-    desc = _one_line(desc) or f"Sets the control's {name}."
-    return f"{name}: {desc} ({_one_line(meta)})"
+    assert desc and desc != name, f"{doc.get('type')}.{name}: no readable description"
+    for bad in ("[[", "\\u", "grouped config object"):
+        assert bad not in desc, f"{doc.get('type')}.{name}: {bad!r} in {desc!r}"
+    return f"{name}: {desc} ({meta})"
+
+
+def _a(word: str) -> str:
+    return "An" if word[0] in "AEIOU" else "A"
 
 
 def _kind(ctype: str, doc: dict) -> dict:
@@ -186,8 +236,9 @@ def _common_args(doc: dict, span: tuple, has_value: bool, needs_label: bool) -> 
     if needs_label:
         out.append(("label", "The control's title; its id comes from it unless id= is given."))
     out += [
-        ("id", "A fixed id for this control (letters, digits, _). Default: made from the label. "
-               "Give one when you rename a label but want kept values to stay."),
+        ("id", "A fixed id for this control (letters, digits, _). "
+               + ("Default: made from the label. Give one when you rename a label but want kept values to stay."
+                  if needs_label else "Default: made from the control's type.")),
         ("row", "Grid row to place it at (0-based). Default: the next free place in reading order."),
         ("col", "Grid column to place it at (0-based). Default: the next free place in reading order."),
         ("rows", f"Height in grid rows. Default {r} for this control."),
@@ -206,7 +257,7 @@ def _common_args(doc: dict, span: tuple, has_value: bool, needs_label: bool) -> 
 
 
 def _method(ctype: str, doc: dict, handle: str) -> str:
-    fs = fields_of(doc, SKIP)
+    fs = [f for f in fields_of(doc, SKIP) if not f.get("group")]   # grouped = nested under another field
     needs_label = any(f["name"] == "label" for f in doc.get("fields", []))
     vt = _value_types(doc)
     has_value = bool(vt)
@@ -225,17 +276,17 @@ def _method(ctype: str, doc: dict, handle: str) -> str:
     for f in fs:
         t = ALIASES.get(pytype(f), pytype(f))
         params.append(f"{f['name']}: {t} | None = None")
-        args.append(_arg_line(f["name"], f))
+        args.append(_arg_line(f["name"], f, doc))
     head = _one_line(doc.get("friendlyName") or ctype)
     one = _one_line(doc.get("oneLiner") or "")
     lines = [f"{head}: {one}" if one else head, "", "Args:"]
     lines += ["    " + a for a in args]
     if has_value and (doc.get("io") or {}).get("emits"):
-        lines += ["", "Returns:", f"    A {handle} handle: read and set `.value`, and use `@handle.on` for its events."]
+        lines += ["", "Returns:", f"    {_a(handle)} {handle} handle: read and set `.value`, and use `@handle.on` for its events."]
     elif has_value:
-        lines += ["", "Returns:", f"    A {handle} handle: read and set `.value`."]
+        lines += ["", "Returns:", f"    {_a(handle)} {handle} handle: read and set `.value`."]
     else:
-        lines += ["", "Returns:", f"    A {handle} handle."]
+        lines += ["", "Returns:", f"    {_a(handle)} {handle} handle."]
     lines += ["", "Example:", "    " + _example(ctype, doc, {n for n, _ in common} | {f["name"] for f in fs}, needs_label)]
     body = "\n".join(("        " + ln).rstrip() for ln in esc("\n".join(lines)).split("\n")).lstrip()
     sig = ",\n        ".join(params)
@@ -261,7 +312,9 @@ def _handle(ctype: str, doc: dict, name: str) -> str:
         e = emits[0]
         arg = "" if e["type"] == "string" and e["emits"] == "press" else _emit_type(e)
         cb = f"Callable[[{arg}], Any]"
-        d = [f"{e.get('title') or 'When it happens'}: {_one_line(e.get('says') or '')}"]
+        press = not arg
+        d = [f"{e.get('title') or 'When it happens'}: " + ("the function you decorate runs; it takes no arguments."
+                                                           if press else _one_line(e.get('says') or ''))]
         if e.get("also"):
             d.append(_one_line(e["also"]) + ".")
         d += ["", "Use it as a decorator: the function runs on every such event."]

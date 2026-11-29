@@ -73,7 +73,7 @@ class Button(Control):
     """Its current value. Set it to change what is shown. A state to show, matched against the button's value, icon and color maps."""
 
     def on(self, fn: Callable[[], Any]) -> Callable[[], Any]:
-        """When you tap it: the button's current value if it follows one, else false
+        """When you tap it: the function you decorate runs; it takes no arguments.
         Holding it with Repeat while held on sends again on each repeat.
 
         Use it as a decorator: the function runs on every such event.
@@ -621,7 +621,7 @@ class UI:
             columns: How many columns the group's own inner grid has (1 to 12). Default 4.
             spacing: Points between the group's cells, across and down (grid.spacing; default 8, the theme's grid gap)
             rowHeight: Points per row of the group's inner grid (grid.rowHeight; default 56)
-            scale: Size the group's controls draw at (grid.scale): a number from 0.3 to 1.5, or "auto" (from the group's shape: the smaller of span rows / grid rows and span columns / grid columns, at most 1; rowHeight / 56 when the grid sets a rowHeight); default 1. See Scale
+            scale: Size the group's controls draw at (grid.scale): a number from 0.3 to 1.5, or "auto" (from the group's shape: the smaller of span rows / grid rows and span columns / grid columns, at most 1; rowHeight / 56 when the grid sets a rowHeight); default 1.
             hideBackground: Remove the glass card behind the group
 
         Example:
@@ -650,7 +650,7 @@ class UI:
         """Sections: Headings that open and close
 
         Args:
-            id: A fixed id for this control (letters, digits, _). Default: made from the label. Give one when you rename a label but want kept values to stay.
+            id: A fixed id for this control (letters, digits, _). Default: made from the control's type.
             row: Grid row to place it at (0-based). Default: the next free place in reading order.
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
             rows: Height in grid rows. Default 3 for this control.
@@ -665,7 +665,7 @@ class UI:
             containerAnimation: Transition tuning, e.g. { profile, duration }. Does: Tunes the spring and speed of expanding and collapsing, e.g. profile smooth or duration 0.3 seconds. (object)
 
         Returns:
-            A Accordion handle: read and set `.value`, and use `@handle.on` for its events.
+            An Accordion handle: read and set `.value`, and use `@handle.on` for its events.
 
         Example:
             layout.ui.accordion(accordionMode='single', expandedIndex=0, containerAnimation={'profile': 'smooth', 'chevronRotation': 90})
@@ -697,7 +697,7 @@ class UI:
             activeTint: Icon color while playing to an AirPlay device (unset = the theme's accent color). Does: Colors the AirPlay icon while the sound is going to an AirPlay device; if unset it is the theme's accent color. (color)
 
         Returns:
-            A Airplay handle.
+            An Airplay handle.
 
         Example:
             layout.ui.airplay('AirPlay')
@@ -721,19 +721,6 @@ class UI:
         boxPlotConfig: _Dict | None = None,
         tint: str | None = None,
         formatValue: str | None = None,
-        boxAction: _Dict | None = None,
-        barCornerRadius: float | None = None,
-        boxWidth: float | None = None,
-        colors: _Strs | None = None,
-        scrub: bool | None = None,
-        showGrid: bool | None = None,
-        showMean: bool | None = None,
-        showOutliers: bool | None = None,
-        showXAxis: bool | None = None,
-        showYAxis: bool | None = None,
-        whiskers: Literal['tukey', 'minmax'] | None = None,
-        yMax: float | None = None,
-        yMin: float | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         hideLabel: bool | None = None,
     ) -> BoxPlot:
@@ -751,23 +738,10 @@ class UI:
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you tap or scrub the plot, on supported hardware. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a cushioned, muffled tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
             boxStyle: 'box' (box-and-whisker) or 'violin' (kernel density body). Does: Draws each category as a box-and-whisker or as a smooth violin-shaped density body. Values: box = a box with whiskers marking the quartiles and median, violin = a smooth shape showing where the samples cluster (needs raw samples). (enum, default box)
-            boxPlotConfig: Full configuration object (see BoxPlotConfig section). Does: Groups the options for axes, whiskers, colors, scrubbing and the tap action. (object)
+            boxPlotConfig: Full configuration object. Groups these options: boxAction (What a tap does); barCornerRadius (Box roundness); boxWidth (How wide the boxes are); colors (Colors for each box); scrub (Drag across the boxes); showGrid (Grid lines on or off); showMean (Mean dot on or off); showOutliers (Outlier dots on or off); showXAxis (Category names on or off); showYAxis (Value scale on or off); whiskers (How far the whiskers reach); yMax (Top of the scale); yMin (Bottom of the scale). Does: Groups the options for axes, whiskers, colors, scrubbing and the tap action. (object)
             tint: First-category color and palette seed. Does: Colors the first box and seeds the color of the others. (color, default #667eea)
             formatValue: How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the axis labels and the median readout, e.g. as a unit or with fixed decimals. (string)
-            boxAction: boxAction. Does: Fires this action when you tap a box, passing its five-number summary as {{value}}. (object)
-            barCornerRadius: Box corner rounding. Does: Rounds the box corners from square (0) to 30 points; box mode only (violins ignore it). (number, default 3)
-            boxWidth: Box width as a fraction of the category slot. Does: Sets each box's width as a fraction (0.1 to 1) of its category slot; in violin mode it does nothing. (number, default 0.55)
-            colors: Per-category color cycle. Does: Cycles through this list of colors, one per category, instead of the built-in palette. (string[])
-            scrub: Drag sweeps the selection across categories with haptic ticks (readout only — the action still fires on tap). Does: Lets a drag sweep the selection across categories with a tick for each change; the action still fires only on tap. (bool, default false)
-            showGrid: Horizontal grid lines. Does: Shows or hides the horizontal grid lines behind the boxes. (bool, default true)
-            showMean: Hollow dot at the mean. Does: Shows or hides a hollow dot at each category's average. (bool, default false)
-            showOutliers: Outlier dots beyond the whiskers. Does: Shows or hides the dots for values beyond the whiskers. (bool, default true)
-            showXAxis: Category labels along the bottom. Does: Shows or hides the category labels along the bottom. (bool, default true)
-            showYAxis: Value labels down the left gutter. Does: Shows or hides the value labels down the left side. (bool, default true)
-            whiskers: 'tukey' (1.5 × IQR fences + outlier dots) or 'minmax' (full range). Does: Sets whether the whiskers stop at the Tukey fences with outliers as dots, or stretch to the full range. Values: tukey = whiskers stop at 1.5 times the spread and farther values show as dots, minmax = whiskers reach the smallest and largest values with no outlier dots. (enum, default tukey)
-            yMax: Pin the value axis. Does: Pins the top of the value axis instead of fitting it to the data. (number)
-            yMin: Pin the value axis. Does: Pins the bottom of the value axis instead of fitting it to the data. (number)
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The boxes and whiskers ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The boxes and whiskers ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the boxes take the whole card. (bool, default false)
 
         Returns:
@@ -900,13 +874,6 @@ class UI:
         daily: bool = False,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         controlHeight: float | None = None,
-        aspect: float | None = None,
-        editable: bool | None = None,
-        showGrid: bool | None = None,
-        snap: float | None = None,
-        maxZoom: float | None = None,
-        items: _AnyList | None = None,
-        events: _Dict | None = None,
         canvasConfig: _Dict | None = None,
     ) -> Canvas:
         """Free canvas: Place things anywhere on a surface
@@ -923,14 +890,7 @@ class UI:
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you long-press and lift a card. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a muted cushioned bump, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
             controlHeight: Rendered height in points (required in flow-mode grids). Does: Sets the rendered height of the surface in points. (number, default 560)
-            aspect: Surface aspect ratio (width ÷ height). Does: Reshapes the surface to this width-to-height ratio, fitted inside the available space. (number, default 1.0)
-            editable: Long-press lifts a card; drags emit place/layout and round-trip the synced value. Does: Lets you long-press a card to lift and drag it, firing place and layout actions on drop. (bool, default false)
-            showGrid: Faint dot lattice on the surface (uses the snap increment when set). Does: Draws a faint dot lattice on the surface, spaced by the snap step when set. (bool, default false)
-            snap: Normalized snap increment applied on drop (0.05 = a 20×20 lattice; 0 = free). Does: Rounds a dropped card to this fraction of the surface; 0 leaves it where you let go. (number, default 0)
-            maxZoom: Max pinch-zoom scale (1 disables zoom and panning). Does: Caps how far a pinch can zoom the surface; 1 turns zoom and panning off. (number, default 3)
-            items: The hosted controls with their normalized frames (see Config). Does: Places each listed control on the surface at its own position and size, later ones on top. (array)
-            events: pickup / place / layout actions fired as cards are lifted and dropped. Does: Runs the pickup, place and layout actions as a card is lifted and dropped. (object)
-            canvasConfig: grouped config object (see grouped fields). (object)
+            canvasConfig: Groups these options: aspect (How wide versus tall the surface is); editable (Touch and hold a card to move it); showGrid (Dots to line things up); snap (Snap cards to a grid); maxZoom (How far you can pinch in); items (The cards on the board); events (What happens when you move a card). (object)
 
         Returns:
             A Canvas handle: read and set `.value`, and use `@handle.on` for its events.
@@ -962,7 +922,7 @@ class UI:
         """Cards: A stack of cards
 
         Args:
-            id: A fixed id for this control (letters, digits, _). Default: made from the label. Give one when you rename a label but want kept values to stay.
+            id: A fixed id for this control (letters, digits, _). Default: made from the control's type.
             row: Grid row to place it at (0-based). Default: the next free place in reading order.
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
             rows: Height in grid rows. Default 4 for this control.
@@ -1011,7 +971,7 @@ class UI:
         """Pages: Swipe between pages
 
         Args:
-            id: A fixed id for this control (letters, digits, _). Default: made from the label. Give one when you rename a label but want kept values to stay.
+            id: A fixed id for this control (letters, digits, _). Default: made from the control's type.
             row: Grid row to place it at (0-based). Default: the next free place in reading order.
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
             rows: Height in grid rows. Default 3 for this control.
@@ -1054,42 +1014,9 @@ class UI:
         chartConfig: _Dict | None = None,
         tint: str | None = None,
         formatValue: str | None = None,
-        barCornerRadius: float | None = None,
-        defaultType: Literal['bar', 'line', 'area', 'scatter', 'histogram', 'waterfall'] | None = None,
-        bins: float | None = None,
-        colors: _Strs | None = None,
-        datumAction: _Dict | None = None,
-        horizontal: bool | None = None,
-        lineWidth: float | None = None,
         glowRadius: float | None = None,
         lineCap: Literal['round', 'butt', 'square'] | None = None,
-        maxPoints: float | None = None,
         history: _Dict | None = None,
-        hub: str | None = None,
-        series: _Strs | None = None,
-        ranges: _Strs | None = None,
-        default: str | None = None,
-        limit: float | None = None,
-        negativeColor: str | None = None,
-        pointSize: float | None = None,
-        positiveColor: str | None = None,
-        scrub: bool | None = None,
-        showGrid: bool | None = None,
-        showLegend: bool | None = None,
-        showValues: bool | None = None,
-        showXAxis: bool | None = None,
-        showYAxis: bool | None = None,
-        smooth: bool | None = None,
-        stacked: bool | None = None,
-        totalColor: str | None = None,
-        yMax: float | None = None,
-        yMin: float | None = None,
-        name: str | None = None,
-        color: str | None = None,
-        values: _AnyList | None = None,
-        points: _AnyList | None = None,
-        sizes: _AnyList | None = None,
-        totals: _AnyList | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         hideLabel: bool | None = None,
     ) -> Chart:
@@ -1106,46 +1033,13 @@ class UI:
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Plays a vibration of the chosen strength when someone touches the chart on supported phones. Values: none = no vibration, light = a faint tap, medium = a clear tap, heavy = a strong thump, soft = a muffled cushioned tap, rigid = a sharp crisp tap, selection = the tiny tick used for scrolling pickers, success = a short double pulse for good news, warning = a firm pulse for caution, error = a harsh triple pulse for failure. (enum)
-            chartConfig: Full configuration object (see ChartConfig section). Does: Groups the axis, series, streaming and tap options below; any entry left out uses its default. (object)
+            chartConfig: Full configuration object. Groups these options: barCornerRadius (How round the bar tops are); defaultType (Bars, line or area for the whole chart); bins (How many buckets a histogram has); colors (The colors the series take in turn); datumAction (What happens when a bar or point is tapped); horizontal (Bars lying sideways); lineWidth (How thick the lines are); maxPoints (How many recent points are kept); negativeColor (The color of falling steps in a waterfall); pointSize (How big the dots are); positiveColor (The color of rising steps in a waterfall); scrub (Drag your finger along the chart to read values); showGrid (The faint guide lines behind the plot); showLegend (A key naming each series); showValues (Numbers printed on the marks); showXAxis (The labels along the bottom); showYAxis (The number scale on the left); smooth (Curved instead of angular lines); stacked (Piling series on top of each other); totalColor (The color of the running-total bars in a waterfall); yMax (The top of the value scale); yMin (The bottom of the value scale). Does: Groups the axis, series, streaming and tap options below; any entry left out uses its default. (object)
             tint: First-series color and palette seed. Does: Colors the first series and seeds the colors of the rest, as any hex color. (color, default #667eea)
             formatValue: How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the axis labels and the selection readout, for example with units or fixed decimals. (string)
-            barCornerRadius: Bar corner rounding. Does: Rounds the corners of every bar from square (0) to 30 points. (number, default 3)
-            defaultType: Drawing type for every series that sets no type of its own. Does: Draws each series that has no type of its own as this kind; a series with its own type keeps it. Values: bar = vertical bars, line = a line joining the points, area = a line with the space beneath it filled, scatter = loose dots at x and y positions, histogram = raw samples grouped into frequency bars, waterfall = bars that step up and down from a running level. (enum, default bar)
-            bins: Bin count for histogram series. Does: Splits the histogram samples into 1 to 50 bars; left unset it uses about the square root of the sample count. (number)
-            colors: Series color cycle (per-series color wins). Does: Gives series one, two, three and so on these hex colors in order; a color set on a series itself wins. (string[])
-            datumAction: datumAction. Does: Runs this action on tap with the tapped datum as JSON in the value placeholder. (object)
-            horizontal: Horizontal bars — categories run down the leading edge. Does: Turns the bars to run left to right with the categories listed down the left edge. (bool, default false)
-            lineWidth: Line/area stroke width. Does: Sets the stroke of line and area series from 0.5 to 12 points. (number, default 2)
             glowRadius: Soft glow behind bars, lines and points in their own colours, in points (0 = none). Cross-control, same on every control. Does: Adds a glow behind the marks in their own colors, 0 (off) to 30 points wide. (number, default 0)
             lineCap: End shape of the lines. Cross-control, same on every control. Does: Rounds, flattens or squares the ends of line strokes. Values: round = soft half-circle ends, butt = flat ends cut exactly at the last point, square = flat ends that extend a little past the last point. (enum, default round)
-            maxPoints: Rolling window applied to {'append': …} pushes. Does: Caps a streaming series at 10 to 1000 points so the oldest drop off as new ones are appended. (number, default 100)
-            history: A time range asked of the hub's history (carterkit hub.history / hub.record): {hub, series, ranges, default, limit}. When the chart appears and when a range is picked it sends history_query for each series and draws the reply as [t, v] points on a time axis; streamed appends extend it. No reply keeps what the chart shows. See [[#Hub history]]. Does: Asks the hub for the chosen time range of each named series when the chart appears, draws it along a time axis, and keeps adding live readings to its end. (object)
-            hub: The hub's target_name the query is routed to. Absent: the one hub on the layout's channel; with several hubs on the channel, name it. Does: Sends the history request to the hub with this name instead of the only hub on the channel. (string)
-            series: Hub series ids (hub.history / hub.record names), up to 4; each is drawn as the chart series of the same name, keeping its type and color from the dataset. A bare string is one series. Does: Draws one line per listed hub series, e.g. temp and humidity, named as the hub records them. (string[])
-            ranges: The ranges offered in a row under the plot, written as a number and a unit: m minutes, h hours, d days, w weeks, y years (15m, 1h, 1d, 7d, 30d). One range or none hides the row. Does: Shows these ranges as a row of segments under the chart; picking one loads that span from the hub. (string[])
-            default: The range shown before one is picked, in the same form as ranges. Absent: the first of ranges, else 1d. Does: Loads this span first, e.g. 1d for the last day, until another range is picked. (string, default 1d)
-            limit: Points asked for per series; the hub averages the range into this many buckets (10-5000). Does: Asks the hub for at most this many points per series, so a long range arrives averaged rather than in full. (number, default 500)
-            negativeColor: Falling waterfall delta. Does: Paints waterfall bars with a negative change in this color instead of system red. (color)
-            pointSize: Scatter point / vertex dot diameter. Does: Sets the diameter of scatter points and line vertex dots from 2 to 20 points. (number, default 6)
-            positiveColor: Rising waterfall delta. Does: Paints waterfall bars with a positive change in this color instead of system green. (color)
-            scrub: Drag shows a dashed crosshair + live readout (with a selection tick). Does: When on, dragging shows a dashed crosshair and a live readout with a tick at each point instead of tap selection. (bool, default false)
-            showGrid: Horizontal grid lines. Does: Shows or hides the horizontal grid lines across the plot. (bool, default true)
-            showLegend: Series legend under the plot. Does: Shows or hides a row under the plot listing every series with its color. (bool, default false)
-            showValues: Numeric value above each bar / on each vertex. Does: Prints each value above its bar or on its line vertex when on. (bool, default false)
-            showXAxis: Category/x labels along the bottom (leading edge when horizontal). Does: Shows or hides the category labels along the bottom (down the left edge for horizontal bars). (bool, default true)
-            showYAxis: Value labels down the left gutter. Does: Shows or hides the value labels in the left gutter. (bool, default true)
-            smooth: Catmull-Rom curve smoothing for line/area series. Does: Draws line and area series as smooth curves rather than straight segments. (bool, default false)
-            stacked: Stack bar/area series instead of grouping/overlaying. Does: Stacks bar and area series so they add up, instead of sitting side by side or overlapping. (bool, default false)
-            totalColor: Waterfall running-total bars. Does: Paints waterfall total bars in this color instead of the series color. (color)
-            yMax: Pin the value axis (bars baseline at 0 by default). Does: Fixes the highest value on the vertical axis instead of fitting the data. (number)
-            yMin: Pin the value axis (bars baseline at 0 by default). Does: Fixes the lowest value on the vertical axis instead of fitting the data. (number)
-            name: Legend name and append routing key. Does: Labels the series in the legend and is the key a streamed append uses to find it. (string)
-            color: Series colour (hex); wins over chartConfig.colors. Does: Paints that series in this hex color, overriding the color list. (color)
-            values: Y values at implicit x = 0, 1, 2 (aligned with categories); null is a gap. Histogram - raw samples to bin; waterfall - signed deltas. Does: Gives the height at each position in order lined up with the categories; null leaves a gap. (array)
-            points: Explicit [x, y] pairs for scatter or unevenly sampled series. Does: Places each mark at its own x and y pair, for scatter or unevenly spaced data. (array)
-            sizes: Per-point size multipliers (bubble scatter). Does: Scales each scatter dot by the matching multiplier, so 2 draws twice the normal size. (array)
-            totals: Waterfall only: indices drawn as running totals from zero. Does: Draws the bars at these positions as running totals from zero instead of changes. (array)
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: Lines, bars and points ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            history: A time range asked of the hub's history (carterkit hub.history / hub.record): {hub, series, ranges, default, limit}. When the chart appears and when a range is picked it sends history_query for each series and draws the reply as [t, v] points on a time axis; streamed appends extend it. No reply keeps what the chart shows. Groups these options: hub (Which hub keeps the history); series (Which of the hub's recorded series to draw); ranges (The time ranges you can switch between); default (The range shown when the chart opens); limit (How detailed the loaded line is). Does: Asks the hub for the chosen time range of each named series when the chart appears, draws it along a time axis, and keeps adding live readings to its end. (object)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: Lines, bars and points ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the chart takes the whole card. (bool, default false)
 
         Returns:
@@ -1169,20 +1063,6 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         config: _Dict | None = None,
-        allowClear: bool | None = None,
-        allowImages: bool | None = None,
-        allowReactions: bool | None = None,
-        allowReplies: bool | None = None,
-        historyCount: float | None = None,
-        markdown: bool | None = None,
-        quickReplies: _Strs | None = None,
-        showReadReceipts: bool | None = None,
-        showTypingIndicators: bool | None = None,
-        slashCommands: _Dicts | None = None,
-        style: Literal['messages', 'assistant'] | None = None,
-        systemMessageEvents: _Strs | None = None,
-        target: str | None = None,
-        tint: str | None = None,
     ) -> Chat:
         """Chat: Messages back and forth
 
@@ -1196,21 +1076,7 @@ class UI:
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (a reply broadcast with its text and an optional sender name) or a list or dict (a hub's streamed reply text, step and approval updates (chat_update), session state (chat_state) and session list (chat_sessions)). For example value={'event': 'chat_response', 'text': 'Lights off'}.
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
-            config: ChatConfig: target, style, showTypingIndicators, showReadReceipts, allowReactions, allowReplies, allowImages, historyCount, markdown, slashCommands, quickReplies, tint. Does: Holds the chat's options (target, look, typing dots, receipts, reactions, replies, images, history, formatting, commands, quick replies, color) in one object. (object)
-            allowClear: Show the local "Clear Chat" affordance in the header (default true). Server-driven clears are always honored regardless. Does: Shows a Clear Chat menu in the header that empties this device's messages only; other people's windows are untouched. (bool)
-            allowImages: No effect yet: the app has no image attachments. Does: Does nothing yet; the chat has no image attachments whichever way this is set. (bool)
-            allowReactions: allowReactions. Does: Adds a React choice to the long-press menu and shows emoji reactions on messages when on. (bool)
-            allowReplies: allowReplies. Does: Adds a Reply choice to the long-press menu and shows replies in threads when on. (bool)
-            historyCount: historyCount. Does: Keeps only this many of the latest messages (1 to 500; default 50, or 200 in the assistant style) in the window and in history sent to peers. (number)
-            markdown: Render markdown (bold, italic, code, links, lists, quotes, code blocks) in messages sent with format markdown (default true). Does: Draws bold, italic, inline code, links, lists and code blocks with a Copy button in messages that carry markdown; off shows the raw text. (bool, default true)
-            quickReplies: One-tap replies shown as chips above the message box while it is empty. Does: Shows these replies as chips above the message box; a tap sends one. A hub's chat_state can replace them. (string[])
-            showReadReceipts: showReadReceipts. Does: Shows delivery and read marks under your messages when on. (bool)
-            showTypingIndicators: showTypingIndicators. Does: Shows animated typing dots while the other side is typing when on. (bool)
-            slashCommands: Commands the message box suggests when you type "/": [{command, hint}]. A hub's chat_state adds its own. Does: Suggests these commands as chips while the message starts with a slash; tap one to fill it in. (object[])
-            style: messages (bubbles both ways, the default) or assistant (a transcript for talking to an agent: full-width replies, activity and approval cards, sessions, Stop). Does: Switches between message bubbles and an assistant transcript with streamed replies, step cards, Allow/Deny cards, sessions and a Stop button. Values: messages = bubbles both ways, like a messaging app, assistant = replies run full width with steps, approvals and sessions, for talking to Claude. (enum, default messages)
-            systemMessageEvents: No effect yet: the app does not read it. Does: Does nothing yet; event names listed here are not shown as system notes. (string[])
-            target: target. Does: Sends your messages to the named MeshSocket peer as a private companion chat; leave it empty to chat with the whole channel. (string)
-            tint: Color of your bubbles and highlights; unset they follow the theme accent. Does: Fills your message bubbles and colors names, reply marks and the send arrow; unset, the bubbles keep the theme's accent gradient. (color)
+            config: ChatConfig: target, style, showTypingIndicators, showReadReceipts, allowReactions, allowReplies, allowImages, historyCount, markdown, slashCommands, quickReplies, tint. Groups these options: allowClear (Lets you wipe the chat from here); allowImages (Not wired up yet); allowReactions (Lets people react to messages); allowReplies (Lets people reply to a message); historyCount (How many messages are kept); markdown (Shows formatting in replies); quickReplies (Ready-made replies to tap); showReadReceipts (Shows when messages are delivered); showTypingIndicators (Shows when someone is typing); slashCommands (Commands offered when you type /); style (Chat bubbles or an assistant transcript); systemMessageEvents (Events that show as notices); target (Who to chat with); tint (The color of your messages). Does: Holds the chat's options (target, look, typing dots, receipts, reactions, replies, images, history, formatting, commands, quick replies, color) in one object. (object)
 
         Returns:
             A Chat handle: read and set `.value`, and use `@handle.on` for its events.
@@ -1236,12 +1102,6 @@ class UI:
         chordConfig: _Dict | None = None,
         tint: str | None = None,
         formatValue: str | None = None,
-        arcAction: _Dict | None = None,
-        colors: _Strs | None = None,
-        pad: float | None = None,
-        ribbonOpacity: float | None = None,
-        scrub: bool | None = None,
-        showLabels: bool | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         hideLabel: bool | None = None,
     ) -> Chord:
@@ -1258,16 +1118,10 @@ class UI:
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this vibration when you tap an arc, on supported phones. Values: none = no vibration, light = a gentle tap, medium = a firm tap, heavy = a strong thump, soft = a muted, cushioned tap, rigid = a sharp, hard tap, selection = a tiny tick like scrolling a picker, success = a double tap for done, warning = a sharp double tap for caution, error = a buzzy triple tap for failure. (enum)
-            chordConfig: Full configuration object (see ChordConfig section). Does: Groups the arc, ribbon, color and action settings for the diagram; every part is optional. (object)
+            chordConfig: Full configuration object. Groups these options: arcAction (What happens when you tap a group); colors (The colors for each group); pad (Gap between arcs); ribbonOpacity (How solid the ribbons look); scrub (Drag around the ring to focus); showLabels (Show group names). Does: Groups the arc, ribbon, color and action settings for the diagram; every part is optional. (object)
             tint: First-group color and palette seed. Does: Colors the first group and seeds the palette for the rest when no colors list is given. (color, default #667eea)
             formatValue: How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the group total shown in the selection readout, for example as a number or percent. (string)
-            arcAction: arcAction. Does: Runs this action when you tap an arc; the value sent is the group's label and total. (object)
-            colors: Group color cycle (payload colors wins). Does: Colors the arcs in order and repeats the list if there are more groups; colors in the data take priority. (string[])
-            pad: Degrees of breathing room between arcs. Does: Leaves this many degrees of empty space between neighbouring arcs, from 0 to 20 (default 2.5). (number, default 2.5)
-            ribbonOpacity: Ribbon opacity (selection brightens involved ribbons). Does: Sets how opaque the ribbons are from 0 to 1 (default 0.4); ribbons of the selected group brighten. (number, default 0.4)
-            scrub: Drag around the ring sweeps the spotlight arc-to-arc like a dial, with haptic ticks (the action still fires on tap). Does: When on, dragging around the ring moves the spotlight from group to group with a tick at each one; tapping still runs the action. (bool, default false)
-            showLabels: Group names around the rim. Does: Writes each group's name around the outside of the ring; turn off to hide them. (bool, default true)
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The arcs and ribbons ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The arcs and ribbons ease to new data; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the ring takes the whole card. (bool, default false)
 
         Returns:
@@ -1336,15 +1190,7 @@ class UI:
         daily: bool = False,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         controlHeight: float | None = None,
-        tolerance: float | None = None,
-        dwell: float | None = None,
         tint: str | None = None,
-        showCardinals: bool | None = None,
-        cardinalSize: float | None = None,
-        cardinalColor: str | None = None,
-        editable: bool | None = None,
-        events: _Dict | None = None,
-        pucks: _Dict | None = None,
         compassConfig: _Dict | None = None,
     ) -> Compass:
         """Action ring: Turn a ring to pick an action
@@ -1361,16 +1207,8 @@ class UI:
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic when a puck is picked up, dropped or fires; the action firing uses medium when not set. Values: none = no haptic, light = a small light tap, medium = a medium tap and the default for firing, heavy = a strong tap, soft = a rounded cushioned tap, rigid = a sharp firm tap, selection = a tiny tick like scrolling a picker, success = a success pattern, warning = a warning pattern, error = an error pattern. (enum)
             controlHeight: Rendered height in points (required in flow-mode grids). Does: Sets the ring's height in points, which also sets its size since it is square. (number, default 420)
-            tolerance: Half-angle (°) within which the needle counts as pointing at a puck. Does: Counts the needle as pointing at a puck when it is within this many degrees of it. (number, default 15)
-            dwell: Seconds to hold on a puck before its action fires (0 = instant). Does: Waits this many seconds of steady aim at a puck before its action fires; 0 fires at once. (number, default 1.2)
             tint: Needle and accent color (default the theme accent); pucks keep their own tint. Does: Colors the needle and the ring accents; unset follows the theme accent color, and a puck's own tint still wins for that puck. (color)
-            showCardinals: Draw N/E/S/W ticks. Does: Draws the N, E, S and W letters around the ring when on. (bool, default true)
-            cardinalSize: Cardinal glyph point size. Does: Sets the size of the N, E, S and W letters in points. (number, default 13)
-            cardinalColor: E/S/W cardinal color (default the theme's faint tertiary grey; all four letters share it, N included). Does: Colors the N, E, S and W letters; all four letters (N included) use the theme's faint grey when not set; the Color chip does not recolor them. (color)
-            editable: Allow dragging pucks to re-bearing them. Does: Lets you drag pucks around the ring to change their direction when on; off locks them all. (bool, default true)
-            events: events. Does: Runs these actions when a puck is picked up, dropped or the layout changes. (object)
-            pucks: pucks. Does: Places one puck on the ring per entry at its bearing; aiming at it fires its action. (object)
-            compassConfig: grouped config object (see grouped fields). (object)
+            compassConfig: Groups these options: tolerance (How close the needle must aim); dwell (How long to hold aim); showCardinals (Show the N E S W letters); cardinalSize (Size of the compass letters); cardinalColor (Color of the compass letters); editable (Let people move the pucks); events (What happens when a puck is moved); pucks (The actions around the ring). (object)
 
         Returns:
             A Compass handle: read and set `.value`, and use `@handle.on` for its events.
@@ -1485,7 +1323,7 @@ class UI:
         """Flip card: Two sides: tap to flip
 
         Args:
-            id: A fixed id for this control (letters, digits, _). Default: made from the label. Give one when you rename a label but want kept values to stay.
+            id: A fixed id for this control (letters, digits, _). Default: made from the control's type.
             row: Grid row to place it at (0-based). Default: the next free place in reading order.
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
             rows: Height in grid rows. Default 2 for this control.
@@ -1521,17 +1359,6 @@ class UI:
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         ganttConfig: _Dict | None = None,
         tint: str | None = None,
-        barCornerRadius: float | None = None,
-        colors: _Strs | None = None,
-        editable: bool | None = None,
-        rowHeight: float | None = None,
-        scrub: bool | None = None,
-        showAxis: bool | None = None,
-        showGrid: bool | None = None,
-        showProgress: bool | None = None,
-        showToday: bool | None = None,
-        step: float | None = None,
-        taskAction: _Dict | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         hideLabel: bool | None = None,
     ) -> Gantt:
@@ -1548,20 +1375,9 @@ class UI:
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you tap or drag on the timeline. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a muted cushioned tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
-            ganttConfig: Full configuration object (see GanttConfig section). Does: Groups the options that change how the bars, axis and dragging behave; every setting inside is optional. (object)
+            ganttConfig: Full configuration object. Groups these options: barCornerRadius (How round the bar ends are); colors (A color for each task); editable (Let people drag progress); rowHeight (How tall each row is); scrub (Slide to browse rows); showAxis (Show the time labels); showGrid (Show the grid lines); showProgress (Show how far along); showToday (Show a line for now); step (How coarse dragging is); taskAction (What a tap or drag sends). Does: Groups the options that change how the bars, axis and dragging behave; every setting inside is optional. (object)
             tint: First-task color and palette seed. Does: Colors the first task's bar and seeds the colors of the rest. (color, default #667eea)
-            barCornerRadius: Bar corner rounding. Does: Rounds the corners of every bar; 0 is square and higher is pill-like. (number, default 5)
-            colors: Per-task color cycle (task color wins). Does: Cycles through these colors down the rows; a task's own color overrides it. (string[])
-            editable: Drag along a bar to set its progress. Does: Dragging along a bar sets that task's progress, saves it and fires the task action when you let go. (bool, default false)
-            rowHeight: Points per task row. Does: Sets the height of every task row, so the whole chart grows or shrinks with the task count. (number, default 30)
-            scrub: When not editable: drag sweeps the row selection with haptic ticks (the action still fires on tap). Does: When the chart is not editable, dragging sweeps the selected row with a haptic tick; the action still fires on tap. (bool, default false)
-            showAxis: Time labels along the top. Does: Draws the time labels along the top of the chart when on, hides them when off. (bool, default true)
-            showGrid: Vertical gridlines at the axis ticks. Does: Draws faint vertical lines at each axis label when on. (bool, default true)
-            showProgress: Progress fill inside bars + % readout. Does: Fills each bar to its progress and shows the percent readout when on. (bool, default true)
-            showToday: Dashed 'now' line (date timelines only). Does: Draws a dashed line at the current time on date-based timelines; number timelines never show it. (bool, default true)
-            step: Progress snap while dragging. Does: Rounds dragged progress to multiples of this size (0.05 is 5 percent steps), with a tick at each notch. (number, default 0.05)
-            taskAction: taskAction. Does: The action fired when a task is tapped or a progress drag ends; {{value}} carries the task as JSON. (object)
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The task bars ease to new dates and progress; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The task bars ease to new dates and progress; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the timeline takes the whole card. (bool, default false)
 
         Returns:
@@ -1620,7 +1436,7 @@ class UI:
             value: The starting value shown before the layout's logic runs (its seed). Takes a number. For example value=40.
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The needle or arc eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The needle or arc eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             min: Minimum value. Does: The value shown at the empty end of the arc, in the gauge's unit (e.g. 0). (number, default 0)
             max: Maximum value. Does: The value shown at the full end of the arc; readings at or above it fill the arc completely. (number, default 100)
             gaugeStyle: Shorthand: half = 180° arc, full = 360° circle. Does: Switches between a wide 180° half dial and a 360° square ring. Values: half = a half-circle dial that is wide and short, full = a closed ring that is square. (enum, default half)
@@ -1639,7 +1455,7 @@ class UI:
             forecastTarget: The value this one is expected to arrive at (with forecast "reach"). Does: Moves the dial toward this value, between -1,000,000 and 1,000,000, until the real reading replaces it. (number)
             forecastTimeFrom: Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Takes the arrival time from another control's value (epoch seconds or ISO date) so the guess lands on time. (string)
             forecastRate: Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Keeps moving the dial by this much per second, -1000 to 1000, from the last real reading. (number)
-            unit: Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). The readout converts to the device locale (°C → °F in the US); min, max and segments stay in this unit, so the arc is the same everywhere. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 70.7°F in the US. (string)
+            unit: Measurement unit the value arrives in (Units name or symbol, e.g. celsius, km/h). The readout converts to the device locale (°C → °F in the US); min, max and segments stay in this unit, so the arc is the same everywhere. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 70.7°F in the US. (string)
             unitOne: The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors. (string)
             formatValue: How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Writes the dial's number in this format, for example decimal:1 or suffix:°C. (string)
             hideLabel: Hide the title. Does: Removes the title line so the dial takes the whole card. (bool, default false)
@@ -1666,37 +1482,6 @@ class UI:
         daily: bool = False,
         graphConfig: _Dict | None = None,
         tint: str | None = None,
-        attractionForce: float | None = None,
-        backgroundColor: str | None = None,
-        centerForce: float | None = None,
-        contentEvent: str | None = None,
-        damping: float | None = None,
-        draggable: bool | None = None,
-        edgeColor: str | None = None,
-        edgeCurved: bool | None = None,
-        edgeOpacity: float | None = None,
-        edgeWidth: float | None = None,
-        glowColor: str | None = None,
-        glowEnabled: bool | None = None,
-        glowRadius: float | None = None,
-        groupColors: _Dict | None = None,
-        interactive: bool | None = None,
-        labelColor: str | None = None,
-        labelOffset: float | None = None,
-        labelSize: float | None = None,
-        nodeAction: _Dict | None = None,
-        nodeBorderColor: str | None = None,
-        nodeBorderWidth: float | None = None,
-        nodeColor: str | None = None,
-        nodeHighlightColor: str | None = None,
-        nodeSize: float | None = None,
-        particleColor: str | None = None,
-        particleSpeed: float | None = None,
-        repulsionForce: float | None = None,
-        showLabels: bool | None = None,
-        showParticles: bool | None = None,
-        velocityDecay: float | None = None,
-        zoomRange: _Dict | None = None,
         hideLabel: bool | None = None,
     ) -> Graph:
         """Network: Dots joined by lines
@@ -1711,39 +1496,8 @@ class UI:
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (nodes, each with an id and an optional label, group, color and size, and edges joining two node ids). For example value={'nodes': [{'id': 'Hub'}, {'id': 'Lamp'}], 'edges': [{'from': 'Hub', 'to': 'Lamp'}]}.
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
-            graphConfig: Full configuration object (see GraphConfig section). Does: Holds every graph setting below; any setting left out uses its default. (object)
+            graphConfig: Full configuration object. Groups these options: attractionForce (How tightly linked dots hug each other); backgroundColor (The backdrop behind the network); centerForce (How strongly the network gathers in the middle); contentEvent (Does nothing yet); damping (How quickly the dots stop moving); draggable (Whether a dot can be pulled around); edgeColor (The color of the connecting lines); edgeCurved (Straight or bowed connections); edgeOpacity (How faint the lines are); edgeWidth (How thick the lines are); glowColor (The color of the halo around dots); glowEnabled (A soft halo behind each dot); glowRadius (How wide the halo spreads); groupColors (A color for each kind of dot); interactive (Whether you can pan and zoom); labelColor (The color of the dot names); labelOffset (How far the name sits from its dot); labelSize (How big the dot names are); nodeAction (What happens when you tap a dot); nodeBorderColor (The color of the ring around each dot); nodeBorderWidth (A ring around each dot); nodeColor (The default fill of the dots); nodeHighlightColor (Does nothing yet); nodeSize (How big the dots are); particleColor (The color of the moving particles); particleSpeed (How fast the particles move); repulsionForce (How hard the dots push each other away); showLabels (Names under the dots); showParticles (Little lights traveling along the lines); velocityDecay (How fast the network settles); zoomRange (How far you can zoom out and in). Does: Holds every graph setting below; any setting left out uses its default. (object)
             tint: Fallback node color. Does: Colors the nodes with this hex color when graphConfig sets no node color. (color, default #667eea)
-            attractionForce: How strongly connected nodes pull together. Does: Pulls connected nodes closer together; 0.01 is gentle and larger values draw linked dots into tight clusters. (number, default 0.01)
-            backgroundColor: Graph canvas background. Does: Fills the graph canvas with this hex color; the default is a near-black navy. (color)
-            centerForce: How strongly nodes are pulled toward center. Does: Pulls every node toward the canvas center; 0.02 keeps it loose and larger values squeeze the cloud into the middle. (number, default 0.02)
-            contentEvent: Dead. Reserved for a content-push model; nothing reads it. Does: Dead: reserved for a future content-push feature, so setting it changes nothing on screen. (string)
-            damping: Velocity dampening per tick (0-1, lower = more friction). Does: Scales motion each tick from 0 to 1; lower values add friction so the dots stop sooner. (number, default 0.9)
-            draggable: Allow dragging individual nodes. Does: On lets a finger drag a single node and the rest follow; off keeps every dot where physics puts it. (bool, default true)
-            edgeColor: Default edge line color. Does: Colors every line between nodes with this hex color unless an edge sets its own. (color)
-            edgeCurved: Use curved (quadratic) edges instead of straight. Does: On bends each line into a gentle curve; off draws straight lines. (bool, default false)
-            edgeOpacity: Edge line opacity (0-1). Does: Sets line opacity from 0 (invisible) to 1 (solid); the default 0.4 keeps lines soft. (number, default 0.4)
-            edgeWidth: Edge line width. Does: Sets the line thickness in points, 0.5 to 12; an edge can override it. (number, default 1.0)
-            glowColor: Glow color. Does: Tints the glow behind nodes with this hex color; it only shows while glow is on. (color)
-            glowEnabled: Node glow effect. Does: On draws a blurred glow behind every node once the layout has settled; off leaves flat dots. (bool, default true)
-            glowRadius: Glow blur radius. Does: Sets the glow blur in points, 0 to 30; larger values spread a softer, wider halo. (number, default 6.0)
-            groupColors: groupColors. Does: Maps group names to hex colors so nodes whose group matches are filled with that color. (object)
-            interactive: Allow pan and zoom. Does: On lets a drag move the canvas and a pinch zoom it; off freezes the view. (bool, default true)
-            labelColor: Label text color. Does: Colors the text under each node with this hex color. (color)
-            labelOffset: Distance from node center to label. Does: Moves each label this many points away from its node center, 0 to 40. (number, default 12.0)
-            labelSize: Label font size. Does: Sets the node label font size in points, 8 to 24. (number, default 10.0)
-            nodeAction: nodeAction. Does: Runs this action when any node is tapped, with the node id available as {{value}}; a node's own onTap wins. (object)
-            nodeBorderColor: Border stroke color. Does: Colors the outline drawn around nodes; it only shows when the outline width is above 0. (color)
-            nodeBorderWidth: Border stroke width around nodes. Does: Draws an outline of this thickness in points, 0 to 5; 0 means no outline. (number, default 0)
-            nodeColor: Default node fill color (hex). Does: Fills every node with this hex color unless its group or its own color overrides it. (color)
-            nodeHighlightColor: Dead. Nothing reads it; a selected node is not recoloured. Does: Dead: the graph never reads this colour, so setting it changes nothing on screen. (color)
-            nodeSize: Base node radius in points. Does: Sets the base node radius in points, 2 to 40; a node's size multiplier scales it. (number, default 8.0)
-            particleColor: Color of the particles running along the edges (falls back to the edge colour). Does: Colors the particles that travel along the edges when showParticles is on; unset uses the edge color. (color)
-            particleSpeed: Speed multiplier of the edge particles (1 = normal). Does: Scales how fast the particles run along the edges when showParticles is on; 1 is the normal pace. (number)
-            repulsionForce: How strongly nodes push apart. Does: Pushes every pair of nodes apart; larger values spread the network out and smaller ones pack it tight. (number, default 100)
-            showLabels: Show text labels under nodes. Does: On writes each node's label under it; off shows bare dots. (bool, default true)
-            showParticles: Animated particles travelling along edges. Does: On animates small particles running along the edges; off leaves the lines still. (bool, default false)
-            velocityDecay: Velocity decay rate (0-1, lower = faster settling). Does: Sets how quickly dot speed fades, 0 to 1; lower values let the layout come to rest sooner. (number, default 0.6)
-            zoomRange: Pinch zoom limits. Does: Sets the smallest and largest pinch zoom as [min, max], default [0.3, 3.0]. (object)
             hideLabel: Hide the title. Does: Removes the title line so the network takes the whole card. (bool, default false)
 
         Returns:
@@ -1770,25 +1524,6 @@ class UI:
         heatmapConfig: _Dict | None = None,
         tint: str | None = None,
         formatValue: str | None = None,
-        calendar: bool | None = None,
-        weekStartsOn: Literal['monday', 'sunday'] | None = None,
-        weeks: float | None = None,
-        cellAction: _Dict | None = None,
-        cellCornerRadius: float | None = None,
-        cellCorner: float | None = None,
-        cellGap: float | None = None,
-        cellShape: Literal['square', 'circle'] | None = None,
-        colors: _Strs | None = None,
-        discrete: bool | None = None,
-        drag: bool | None = None,
-        editable: bool | None = None,
-        sendMode: Literal['cell', 'matrix'] | None = None,
-        showColLabels: bool | None = None,
-        showRowLabels: bool | None = None,
-        showScale: bool | None = None,
-        showValues: bool | None = None,
-        vMax: float | None = None,
-        vMin: float | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         hideLabel: bool | None = None,
     ) -> Heatmap:
@@ -1805,29 +1540,10 @@ class UI:
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: A tap on the phone gives a short vibration of the chosen strength; none is silent. Values: none = no vibration, light = a faint tap, medium = a medium tap, heavy = a strong thud, soft = a muffled cushioned tap, rigid = a sharp crisp tap, selection = a tiny tick like a picker moving, success = a happy double pulse, warning = a cautionary pulse, error = a harsh triple buzz. (enum)
-            heatmapConfig: Full configuration object (see HeatmapConfig section). Does: Holds the cell look, labels, editing and calendar options below; leave it out for a plain read-only grid. (object)
+            heatmapConfig: Full configuration object. Groups these options: calendar (A day-by-day activity calendar); weekStartsOn (Which day starts each week); weeks (How many weeks the calendar shows); cellAction (What happens when you edit a cell); cellCornerRadius (How rounded each square is); cellCorner (Older name for cell roundness); cellGap (The space between cells); cellShape (Squares or dots); colors (The colors the cells use); discrete (Fixed steps instead of a blend); drag (Painting by dragging); editable (Lets you change the cells); sendMode (How often edits are sent); showColLabels (Labels along the top); showRowLabels (Labels down the side); showScale (A key under the grid); showValues (Numbers inside the cells); vMax (The value at the hottest color); vMin (The value at the coolest color). Does: Holds the cell look, labels, editing and calendar options below; leave it out for a plain read-only grid. (object)
             tint: Ramp/palette seed color. Does: Colors the top of the default ramp or the palette accent when no scale colors are set. (color, default #667eea)
             formatValue: How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the scale legend and in-cell numbers, e.g. suffix:°C turns 24 into 24°C. (string)
-            calendar: Activity calendar: lay a day-keyed payload out as 7 weekday rows x week columns, zero-filled, month labels; tap a day to read it. Does: Lays day-keyed data out as 7 weekday rows by week columns with month labels; tapping a day shows its date and value. (bool, default false)
-            weekStartsOn: Calendar week start (default: the bound local source's weekStartsOn, else monday). Does: Sets the top row of each calendar column to Monday or Sunday. Values: monday = weeks run Monday to Sunday, sunday = weeks run Sunday to Saturday. (enum)
-            weeks: Calendar shows only the most recent N weeks (default the whole span, up to 106). Does: Keeps only the most recent N weeks (1 to 106) and drops older ones. (number)
-            cellAction: cellAction. Does: Fires this action for every edit with {{value}} holding the row, column and new value as JSON. (object)
-            cellCornerRadius: Cell corner rounding (square cells only). Does: Rounds each square cell from sharp (0) to 30 points; circle cells ignore it. (number, default 3)
-            cellCorner: Older name of cellCornerRadius; cellCornerRadius wins when both are set. Does: Rounds square cells from 0 to 30 points; cellCornerRadius wins when both are set. (number, default 3)
-            cellGap: Gap between cells. Does: Sets the gap between neighbouring cells from 0 to 40 points. (number, default 2)
-            cellShape: square or circle (circle reads as dot-matrix/LED). Does: Draws each cell as a rounded square or as a circle for a dot-matrix look. Values: square = rounded squares that tile the grid, circle = round dots like an LED matrix. (enum, default square)
-            colors: Continuous: 2+ gradient stops. Discrete: the palette (value = index). Does: Continuous mode blends across these gradient stops (2 or more); stepped mode picks the color at each value's index. These colors replace the theme's palette and stay the same in light and dark, so pick an off color that shows on both, such as a 20% grey (#8E8E9333). (string[])
-            discrete: Treat values as palette indices instead of a continuous range. Does: When on each value is a whole-number index into the colors list so cells show flat palette colors instead of a gradient. (bool, default false)
-            drag: Drag paints the first-touched cell's new value across cells. Does: When on a drag copies the first-touched cell's new value across every cell the finger crosses; off limits edits to single taps. (bool, default true)
-            editable: Tap cycles a cell (discrete: next palette index; continuous: 0 ↔ vMax toggle). Does: When on tapping a cell cycles it to the next palette color or toggles between 0 and the top value. (bool, default false)
-            sendMode: cell fires per change; matrix fires the whole dataset once an edit burst settles (~0.4s). Does: cell sends every change on its own while matrix waits about 0.4 seconds then sends the whole grid once. Values: cell = every edited cell is sent on its own, matrix = the whole grid is sent once the edits pause. (enum, default cell)
-            showColLabels: Column labels along the top (when cols present; auto-thinned). Does: Shows the column names above the grid and thins them out when space is tight. (bool, default true)
-            showRowLabels: Row labels down the leading edge (when rows present). Does: Shows the row names at the left edge of the grid. (bool, default true)
-            showScale: Gradient scale legend under the grid (continuous only). Does: Adds a gradient legend beneath a continuous grid or a Less to More row in calendar mode. (bool, default false)
-            showValues: Numeric value inside each cell (when cells are large enough). Does: Prints each cell's number on it when the cells are big enough to read. (bool, default false)
-            vMax: Continuous color-scale bounds. Does: Sets the number that maps to the last scale color; larger values stay at that color. (number)
-            vMin: Continuous color-scale bounds. Does: Sets the number that maps to the first scale color; smaller values stay at that color. (number)
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The cells ease to their new colours; instant repaints them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The cells ease to their new colours; instant repaints them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the grid of cells takes the whole card. (bool, default false)
 
         Returns:
@@ -1863,7 +1579,7 @@ class UI:
         """Picture: A photo or an icon
 
         Args:
-            id: A fixed id for this control (letters, digits, _). Default: made from the label. Give one when you rename a label but want kept values to stay.
+            id: A fixed id for this control (letters, digits, _). Default: made from the control's type.
             row: Grid row to place it at (0-based). Default: the next free place in reading order.
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
             rows: Height in grid rows. Default 2 for this control.
@@ -1883,7 +1599,7 @@ class UI:
             colorMap: Incoming value → hex tint for the mapped symbol. Does: Tints the symbol with the hex color listed for the incoming value; photos are not tinted. (object)
 
         Returns:
-            A Image handle: read and set `.value`.
+            An Image handle: read and set `.value`.
 
         Example:
             layout.ui.image(systemName='video.fill')
@@ -2052,10 +1768,10 @@ class UI:
             forecastTarget: The value this one is expected to arrive at (with forecast "reach"). Does: Gives the number the guessed value drifts toward, from -1000000 to 1000000. (number)
             forecastTimeFrom: Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Uses that control's time value as the moment the guess reaches the target, so the guess lands on time. (string)
             forecastRate: Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Moves the displayed number by this much every second after the last real reading, from -1000 to 1000. (number)
-            unit: Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). A numeric value converts to the device locale; text values show as sent. Unknown strings show literally. Does: Converts a numeric value to the phone's own units, so celsius shows as degrees Fahrenheit in the US; text is shown as sent. (string)
+            unit: Measurement unit the value arrives in (Units name or symbol, e.g. celsius, km/h). A numeric value converts to the device locale; text values show as sent. Unknown strings show literally. Does: Converts a numeric value to the phone's own units, so celsius shows as degrees Fahrenheit in the US; text is shown as sent. (string)
             unitOne: The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors. (string)
             scrollable: Fixed-height scrolling terminal/log view that keeps the latest line in view (pair with controlHeight). Does: Gives the label a fixed height that scrolls and stays on the newest line. (bool, default false)
-            formatValue: Value display format (see formatValue table; relative / relative:day show a date as time-since). Does: Shows the value as a rounded number, a percent, a duration, a size, a date or a time since, instead of the raw text. (string)
+            formatValue: Value display format. Does: Shows the value as a rounded number, a percent, a duration, a size, a date or a time since, instead of the raw text. (string)
             placeholder: Shown by a relative-date label with no date yet (default "Never"). Does: Shows this text (Never by default) on a time-since or date label that has no date yet. (string)
             valueMap: Incoming value → display text ("default" catches the rest). Does: Replaces a raw incoming value such as 61 with the words you pick, with default catching the rest. (object)
             iconMap: Incoming value → SF Symbol name. Does: Swaps the symbol in front of the text to match the incoming value. (object)
@@ -2090,12 +1806,6 @@ class UI:
         hideBackground: bool | None = None,
         confirm: bool | None = None,
         paging: _Dict | None = None,
-        pageSize: float | None = None,
-        request: _Dict | None = None,
-        replyType: str | None = None,
-        replyPath: str | None = None,
-        window: float | None = None,
-        queryFrom: str | None = None,
         search: str | None = None,
         searchFields: _AnyList | None = None,
         itemTemplate: _Dict | None = None,
@@ -2139,25 +1849,19 @@ class UI:
             hideLabel: Hide header label. Does: Removes the header label so the rows start at the top of the card. (bool, default false)
             hideBackground: Remove glass card background. Does: Drops the frosted card fill so the rows sit directly on the screen background. (bool, default false)
             confirm: After this control's local write lands, show a pill naming the change with an Undo button for 3 seconds (default off). Does: After a tap writes locally, a pill naming the change appears for 3 seconds with an Undo button. (bool, default false)
-            paging: Rows fed by the hub a page at a time: {pageSize, request, replyType, replyPath, window, queryFrom}. Absent: the list shows the rows its sync delivers. See [[#Paging]]. Does: Asks the hub for the first rows when the list appears and for more as you near the end, so a list of any length scrolls without the phone holding every row. (object)
-            pageSize: Rows asked for per request, sent as {{limit}} (5-200). A hub may send fewer. Does: Asks the hub for this many rows at a time, e.g. 50; the next request goes out when you are half a page from the last row. (number, default 50)
-            request: The action sent for each page (meshsocket; `method` may be left out), with {{cursor}}, {{offset}}, {{limit}}, {{query}} and {{req}} filled into its payload. See [[#Paging]]. Does: Sends this message for every page with the position, the page size and the search text filled in. (object)
-            replyType: msg_type of the hub's page broadcasts. A page is {items (or rows), cursor?, total?, more?, offset?, query?, req?}; a frame of this type without items or rows is ignored. Does: Takes rows only from hub messages of this type and leaves every other message alone. (string)
-            replyPath: Dot path from the reply frame to the page object, e.g. result for {msg_type, req, result: {rows, total}}. Absent: the frame is the page. Does: Reads the page from this part of each reply, e.g. result, instead of from the top of the message. (string)
-            window: Most rows kept on the phone at once (at least 4 pages, at most 5000). Rows far from the screen are let go and asked for again when you scroll back. Does: Keeps at most this many rows around the ones on screen, e.g. 600, and asks the hub again for rows you scroll back to. (number, default 600)
-            queryFrom: Id of a text input whose text is the search, sent as {{query}}. A change starts the list over after 250 ms without typing. Does: Sends that field's text as the search with every request, and starts the list over from the top when the text changes. (string)
-            search: Where the rows' search text comes from: builtin (the list draws its own small box above the rows), none (no box, no filtering), or the id of a text input with role: search. One box can drive several lists. Static and store rows are filtered on the phone (case and diacritic blind, 150 ms after typing stops); paged rows send the text as {{query}} and the hub matches. Absent: paging.queryFrom if set, else none. See [[#Search]]. Does: Filters the rows as you type in the named search box, or draws its own box when set to builtin. Values: builtin, none. (string, default none)
+            paging: Rows fed by the hub a page at a time: {pageSize, request, replyType, replyPath, window, queryFrom}. Absent: the list shows the rows its sync delivers. Groups these options: pageSize (How many rows each request asks for); request (The message that asks the hub for rows); replyType (Which hub messages carry the rows); replyPath (Where the rows sit inside a reply); window (How many rows the phone keeps at once); queryFrom (The field whose text filters the rows). Does: Asks the hub for the first rows when the list appears and for more as you near the end, so a list of any length scrolls without the phone holding every row. (object)
+            search: Where the rows' search text comes from: builtin (the list draws its own small box above the rows), none (no box, no filtering), or the id of a text input with role: search. One box can drive several lists. Static and store rows are filtered on the phone (case and diacritic blind, 150 ms after typing stops); paged rows send the text as {{query}} and the hub matches. Absent: paging.queryFrom if set, else none. Does: Filters the rows as you type in the named search box, or draws its own box when set to builtin. Values: builtin, none. (string, default none)
             searchFields: The row fields the phone-side search reads (default: every text and number field of the row). Ignored by paged lists, where the hub matches. Does: Limits the search to these row fields, e.g. ["name", "room"]. (array)
-            itemTemplate: A group definition ({grid, children}) drawn once per row; {{item.<field>}} in its children's text, values, images and payloads is replaced from that row. Absent: rows are columns. See [[#Item templates]]. Does: Lays out each row as its own small grid of controls, e.g. a name, a version and a button, filled in from that row's data. (object)
-            axis: vertical: rows run down the list. horizontal: with an itemTemplate the list is a side strip, items scroll sideways, one template group each. See [[#Side strips]]. Does: Turns a templated list into a strip: every item is drawn from the itemTemplate side by side and you scroll them left and right. Values: vertical = rows run down the page, horizontal = items scroll sideways as a strip. (enum, default vertical)
+            itemTemplate: A group definition ({grid, children}) drawn once per row; {{item.<field>}} in its children's text, values, images and payloads is replaced from that row. Absent: rows are columns. Does: Lays out each row as its own small grid of controls, e.g. a name, a version and a button, filled in from that row's data. (object)
+            axis: vertical: rows run down the list. horizontal: with an itemTemplate the list is a side strip, items scroll sideways, one template group each. Does: Turns a templated list into a strip: every item is drawn from the itemTemplate side by side and you scroll them left and right. Values: vertical = rows run down the page, horizontal = items scroll sideways as a strip. (enum, default vertical)
             snap: Strip: where a scroll comes to rest. none: anywhere. item: an item's edge lines up with the strip's start. Does: Makes a sideways strip settle with an item at its start, instead of stopping wherever it slows. Values: none = stops anywhere, item = settles on an item. (enum, default none)
             edge: Strip: items soften toward the strip's ends (the scroller engine's helper). none: a hard edge. Does: Softens the items that run off either end of the strip, or leaves them cut square. Values: soft = items soften at the ends, none = items are cut at the ends. (enum, default soft)
             itemColumns: Strip: an item's width in grid columns of the list's own width (default 1). Does: Sets how many of the list's columns one item takes; at least a finger wide. (number, default 1)
             valueFrom: On a control inside a strip's itemTemplate: the item's value it starts at and follows when the hub patches that item, usually "{{item.value}}". A drag by the user wins for 600 ms. Does: Keeps this control (a slider) at its item's value, so the hub moving one item moves only that item's control. (string)
             itemSpacing: Points between rows (0-64). Plain rows touch, a hairline between them, until you set it; rows drawn from an itemTemplate and the cards of a card grid (itemLayout: grid) default to 2. Does: Opens up space between rows, so card-style rows stand apart from each other. (number, default 2)
-            itemStyle: plain: rows sit inside the list's card. card: each itemTemplate row draws its template group's own card (fill, corners, theme), so rows read as separate cards; pair it with hideBackground: true and an itemSpacing. See [[#Card rows]]. Does: Gives every templated row a card of its own, styled by the template's theme, instead of lines inside one list card. Values: plain = rows sit inside the list's own card, as before, card = each templated row is its own card, styled by the template group. (enum, default plain)
-            itemLayout: rows: one templated row per line. grid: the itemTemplate rows as cards side by side, as many columns as keep each card 150 pt wide or more, at most 3 (2 on a phone-wide list, 3 on an iPad or in landscape, 1 on a list too narrow for two), itemSpacing apart; paging, search, row taps and itemStyle work as in rows. Needs an itemTemplate: column rows stay one per line. Any other value is rows. See [[#Card grid]]. Does: Lays the templated rows out as a grid of cards, 2 or 3 to a line by the list's width, scrolling and loading as the rows do. Values: rows = one templated row per line, as before, grid = templated rows as cards side by side, 2 or 3 columns by the list's width. (enum, default rows)
-            rowStyle: inset: rounded section cards on the page like Settings. plain: an edge-to-edge list, hairlines inset 16 pt. dense: a data table with 36 pt rows. Default: dense for a column table (listColumns set), else plain. See [[#Table rows]]. Does: Draws the rows as inset cards, a plain edge-to-edge list or a dense data table. Values: inset = rounded section cards with hairlines inside, like Settings, plain = an edge-to-edge list with inset hairlines, dense = a data table: 36 pt rows, smaller type, full-width hairlines. (enum, default plain)
+            itemStyle: plain: rows sit inside the list's card. card: each itemTemplate row draws its template group's own card (fill, corners, theme), so rows read as separate cards; pair it with hideBackground: true and an itemSpacing. Does: Gives every templated row a card of its own, styled by the template's theme, instead of lines inside one list card. Values: plain = rows sit inside the list's own card, as before, card = each templated row is its own card, styled by the template group. (enum, default plain)
+            itemLayout: rows: one templated row per line. grid: the itemTemplate rows as cards side by side, as many columns as keep each card 150 pt wide or more, at most 3 (2 on a phone-wide list, 3 on an iPad or in landscape, 1 on a list too narrow for two), itemSpacing apart; paging, search, row taps and itemStyle work as in rows. Needs an itemTemplate: column rows stay one per line. Any other value is rows. Does: Lays the templated rows out as a grid of cards, 2 or 3 to a line by the list's width, scrolling and loading as the rows do. Values: rows = one templated row per line, as before, grid = templated rows as cards side by side, 2 or 3 columns by the list's width. (enum, default rows)
+            rowStyle: inset: rounded section cards on the page like Settings. plain: an edge-to-edge list, hairlines inset 16 pt. dense: a data table with 36 pt rows. Default: dense for a column table (listColumns set), else plain. Does: Draws the rows as inset cards, a plain edge-to-edge list or a dense data table. Values: inset = rounded section cards with hairlines inside, like Settings, plain = an edge-to-edge list with inset hairlines, dense = a data table: 36 pt rows, smaller type, full-width hairlines. (enum, default plain)
             leadingIcon: Row field holding an SF Symbol name, drawn at the leading edge of each row. Does: Shows the SF Symbol named in that field at the start of every row. (string)
             leadingImage: Row field holding an image URL, drawn at the leading edge of each row (wins over leadingIcon). Does: Shows the picture at that URL at the start of every row. (string)
             titleField: Row field for the first line of each row. Default: the first column. Does: Prints that field as each row's title line. (string)
@@ -2247,28 +1951,6 @@ class UI:
         mapZoom: float | None = None,
         tint: str | None = None,
         mapConfig: _Dict | None = None,
-        markerStyle: Literal['dot', 'symbol', 'puck'] | None = None,
-        recenter: Literal['auto', 'always', 'initial', 'off'] | None = None,
-        markerSizeProperty: str | None = None,
-        markerSizeDomain: _AnyList | None = None,
-        markerSizeRange: _AnyList | None = None,
-        markerColorProperty: str | None = None,
-        markerLabelProperty: str | None = None,
-        rippleProperty: str | None = None,
-        rippleThreshold: float | None = None,
-        ripple: _Dict | None = None,
-        maxMarkers: float | None = None,
-        center: _AnyList | None = None,
-        markersPath: str | None = None,
-        markerLatProperty: str | None = None,
-        markerLngProperty: str | None = None,
-        markerIdProperty: str | None = None,
-        coordinateOrder: Literal['lnglat', 'latlng'] | None = None,
-        minWeight: float | None = None,
-        markerSymbol: str | None = None,
-        markerSymbolProperty: str | None = None,
-        motion: bool | None = None,
-        motionDuration: float | None = None,
         hideLabel: bool | None = None,
         controlHeight: float | None = None,
     ) -> Map:
@@ -2288,29 +1970,7 @@ class UI:
             mapInteractive: Allow user pan/zoom. Does: When on you can pan and zoom the map with your fingers; off locks the view. (bool, default true)
             mapZoom: Default coordinate span in degrees. Does: Sets how much ground a single-point view shows, as a span in degrees; smaller zooms in closer. (number, default 0.01)
             tint: Default marker color (used when a marker carries none). Does: Colors every pin that does not bring its own color. (color, default #667eea)
-            mapConfig: Property→style mapping for GeoJSON feeds (marker size/color/label/ripple). Does: Tells the map which properties of your data set pin size, color, label and ripple. (object)
-            markerStyle: How each pin is drawn (mapConfig.markerStyle). Does: Draws each pin as a plain dot, a bare SF Symbol (named by mapConfig.markerSymbol), or a symbol inside a filled circle. Values: dot = a plain round dot, symbol = a bare symbol such as an airplane, puck = a symbol inside a filled circle. (enum, default dot)
-            recenter: How the camera reacts to new data (mapConfig.recenter). Does: Chooses when the camera refits to the pins as new data arrives. Values: auto = frames and follows the pins, but stops once you pan or zoom yourself, always = refits to the pins on every update, initial = frames the pins once and then stays put, off = never moves the camera. (enum, default auto)
-            markerSizeProperty: Numeric feed property that drives pin size (mapConfig.markerSizeProperty), scaled from markerSizeDomain into markerSizeRange. Does: Sizes each pin from this number in your data, so bigger readings draw bigger pins. (string)
-            markerSizeDomain: Input range [low, high] of markerSizeProperty (mapConfig.markerSizeDomain). Does: Treats readings at the low end as the smallest pin and at the high end as the largest. (array, default [0, 10])
-            markerSizeRange: Output pin diameter range [smallest, largest] in points (mapConfig.markerSizeRange). Does: Sets the smallest and largest pin size in points. (array, default [8, 30])
-            markerColorProperty: Feed property holding a hex color for each pin (mapConfig.markerColorProperty). Does: Colors each pin with the hex color found under this name in your data. (string)
-            markerLabelProperty: Feed property used as each pin's label (mapConfig.markerLabelProperty). Does: Writes this value from your data beside each pin. (string)
-            rippleProperty: Numeric feed property that decides which pins ripple (mapConfig.rippleProperty). Does: Pulses a ring around every pin whose reading here reaches the ripple threshold. (string)
-            rippleThreshold: rippleProperty >= rippleThreshold makes that pin ripple (mapConfig.rippleThreshold). Does: Pulses only the pins whose reading is at least this number. (number, default 0)
-            ripple: Ring styling for rippling pins: color, period (s, default 1.6), radius (pt, default 44) (mapConfig.ripple). Does: Sets the ring's color, how long one pulse takes, and how wide it grows. (object)
-            maxMarkers: Cap on drawn pins; a public feed can be unbounded (mapConfig.maxMarkers). Does: Draws at most this many pins, so a huge feed stays smooth. (number, default 400)
-            center: Fixed camera centre [lat, lng] instead of fitting the data; combines with recenter (mapConfig.center). Does: Points the map at this latitude and longitude instead of framing the pins. (array)
-            markersPath: Dot-path to the array of point objects in a non-GeoJSON payload, e.g. "ac" (mapConfig.markersPath). Does: Reads the pins from the list found under this name in your data. (string)
-            markerLatProperty: Property holding latitude on each point object, e.g. "lat"; switches to object-array mode (mapConfig.markerLatProperty). Does: Places each pin at the latitude found under this name. (string)
-            markerLngProperty: Property holding longitude on each point object, e.g. "lon" (mapConfig.markerLngProperty). Does: Places each pin at the longitude found under this name. (string)
-            markerIdProperty: Property giving each pin a stable identity across updates; needed for smooth motion (mapConfig.markerIdProperty). Does: Keeps each pin the same pin across updates, so it glides instead of jumping. (string)
-            coordinateOrder: Order of raw [a, b, weight] number triples, GeoJSON-style lnglat or latlng (mapConfig.coordinateOrder). Does: Reads each number pair as longitude then latitude, or latitude then longitude. Values: lnglat = each pair is longitude then latitude, the GeoJSON order, latlng = each pair is latitude then longitude. (enum, default lnglat)
-            minWeight: In number-triple mode, drop points whose weight is below this before capping (mapConfig.minWeight). Does: Leaves out points whose weight is below this number, keeping the strongest ones. (number)
-            markerSymbol: Default SF Symbol name for the symbol and puck pin styles, e.g. "airplane" (mapConfig.markerSymbol). Does: Draws this symbol for each pin when the pin style is symbol or puck. (string)
-            markerSymbolProperty: Per-object property naming an SF Symbol, overriding markerSymbol (mapConfig.markerSymbolProperty). Does: Gives each pin the symbol named under this value in your data. (string)
-            motion: Glide pins between updates instead of snapping; needs markerIdProperty with more than one pin (mapConfig.motion). Does: Moves each pin smoothly to its new position when fresh data arrives. (bool, default false)
-            motionDuration: Seconds one position glide takes; set near the poll interval (mapConfig.motionDuration). Does: Takes this many seconds to move a pin to its new spot. (number, default 1.2)
+            mapConfig: Property→style mapping for GeoJSON feeds (marker size/color/label/ripple). Groups these options: markerStyle (Dots, bare symbols or symbols in a circle); recenter (Whether the map keeps re-framing the pins); markerSizeProperty (Which number in your feed sets each pin's size); markerSizeDomain (The lowest and highest reading to expect); markerSizeRange (How small and how large pins can get); markerColorProperty (Which value in your feed colors each pin); markerLabelProperty (Which value in your feed names each pin); rippleProperty (Which number in your feed makes a pin pulse); rippleThreshold (How high a reading must be to pulse); ripple (How the pulsing ring looks); maxMarkers (The most pins the map draws); center (A fixed spot the map always looks at); markersPath (Where the list of places sits in your feed); markerLatProperty (Which value in your feed is the latitude); markerLngProperty (Which value in your feed is the longitude); markerIdProperty (Which value tells pins apart between updates); coordinateOrder (Whether your numbers list longitude or latitude first); minWeight (The weakest reading still worth a pin); markerSymbol (The symbol every pin uses); markerSymbolProperty (Which value in your feed picks each pin's symbol); motion (Pins glide to their new spot); motionDuration (How long each glide takes). Does: Tells the map which properties of your data set pin size, color, label and ripple. (object)
             hideLabel: Hide the header label above the map. Does: On hides the title row above the map even when a label is set; off shows it. (bool, default false)
             controlHeight: Map height in points in a flow-mode grid (2-D grids size it by rowSpan). Does: Sets the map height from 120 to 1200 points when the grid flows; 2-D grids use row span instead. (number)
 
@@ -2337,15 +1997,7 @@ class UI:
         hideLabel: bool | None = None,
         model: str | None = None,
         tint: str | None = None,
-        finish: Literal['matte', 'satin', 'gloss', 'metal'] | None = None,
-        pointColor: Literal['auto', 'height', 'intensity', 'solid'] | None = None,
-        pointSize: float | None = None,
-        extent: float | None = None,
         hideBackground: bool | None = None,
-        camera: Literal['orbit', 'fixed'] | None = None,
-        azimuth: float | None = None,
-        elevation: float | None = None,
-        upAxis: Literal['auto', 'y', 'z'] | None = None,
         model3dConfig: _Dict | None = None,
     ) -> Model3d:
         """3D model: A model or scan that turns with live data
@@ -2363,16 +2015,8 @@ class UI:
             hideLabel: Hide the title. Does: Removes the title line when on so the model takes the whole card. (bool, default false)
             model: URL of a model (STL binary or ASCII, PLY, USDZ) or a point cloud (PLY without faces, XYZ/PTS/CSV text, uncompressed LAS): https, data: (up to 512 KB) or file:. hub:// files are accepted and show as not available yet. Does: Loads this model or point cloud, centres it and scales it to fit the card; a download is kept on the phone by its URL. A scan over 300,000 points is thinned evenly. (string)
             tint: Colour of the model (unset = clay grey); a USDZ model and a coloured PLY keep their own colours. Does: Paints the model in this color under the scene's lights; a USDZ model and a PLY with colours keep the colors they were made with. (color)
-            finish: How the model's surface takes the light; a USDZ model keeps its own materials. Does: Sets the surface from chalky (matte) through a soft sheen (satin) and a lacquer (gloss) to polished metal that reflects the studio light. Values: matte = no shine, like chalk or raw plastic, satin = a soft sheen, gloss = a clear lacquer with a sharp highlight, metal = polished metal. (enum, default satin)
-            pointColor: How points are coloured; auto uses the scan's own colours, else height. Does: Colors each point by the scan's own colors (auto, falling back to height), by height from low to high, by the scanner's return intensity, or all in the model color. Values: auto = the scan's own colors, else by height, height = dark blue low through green to yellow high, intensity = grey by how strongly each point reflected, solid = every point in the model color. (enum, default auto)
-            pointSize: Point size as a multiple of the automatic size. Does: Draws each point this many times its automatic size, from a quarter to four times; dense scans start with finer points than sparse ones. (number, default 1)
-            extent: With no model file, the half-width of the space live points are shown in, in their units (a LiDAR's range); unset fits the points. Does: Keeps the view centred on the origin and this many units out to each side, so a sensor's sweep never resizes the view; unset, the view fits the points and only grows. (number)
             hideBackground: Remove the card behind the model. Does: Removes the card fill when on so the model floats on the layout. (bool, default false)
-            camera: orbit lets a drag turn the view and a pinch zoom; fixed keeps the starting view. Does: With orbit one finger turns the view around the model, two fingers slide it, a pinch zooms and a double tap goes back to the start; fixed never moves. Values: orbit = drag to turn the view, two fingers to slide it, pinch to zoom, double tap to go back, fixed = the view stays where the start angle and height put it. (enum, default orbit)
-            azimuth: Where the view starts around the up axis, in degrees. Does: Turns the starting view around the model's up axis by this many degrees, from -180 to 180. (number, default 30)
-            elevation: How far above the horizon the view starts, in degrees. Does: Raises the starting view this many degrees above the horizon, from -85 (from below) to 85 (from the top). (number, default 20)
-            upAxis: The file's up axis; auto reads STL, LAS and XYZ as Z-up and USDZ and PLY as Y-up. Does: Stands the model upright by naming the axis that points up in the file; auto treats STL, LAS and XYZ as Z-up and USDZ and PLY (phone scans) as Y-up. Values: auto = STL, LAS and XYZ are Z-up; USDZ and PLY (phone scans) are Y-up, as their tools write them, y = the file's Y axis points up, z = the file's Z axis points up. (enum, default auto)
-            model3dConfig: grouped config object (see grouped fields). (object)
+            model3dConfig: Groups these options: finish (How shiny the model is); pointColor (How a point cloud is colored); pointSize (How big each point is drawn); extent (How much space live points are shown in); camera (Whether people can turn the view); azimuth (Which side of the model faces you first); elevation (How far above the model the view starts); upAxis (Which way is up in the file). (object)
 
         Returns:
             A Model3d handle: read and set `.value`.
@@ -2456,20 +2100,6 @@ class UI:
         pieConfig: _Dict | None = None,
         tint: str | None = None,
         formatValue: str | None = None,
-        centerText: str | None = None,
-        colors: _Strs | None = None,
-        donutRatio: float | None = None,
-        sliceGap: float | None = None,
-        sliceCornerRadius: float | None = None,
-        explodeSelected: bool | None = None,
-        percent: bool | None = None,
-        showLabels: bool | None = None,
-        showLegend: bool | None = None,
-        showValues: bool | None = None,
-        sliceAction: _Dict | None = None,
-        spinDuration: float | None = None,
-        spinTicks: bool | None = None,
-        startAngle: float | None = None,
         icon: str | None = None,
         hideValue: bool | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
@@ -2490,26 +2120,12 @@ class UI:
             haptic: Touch feedback on interaction (supported hardware). Does: Plays the chosen buzz on the phone when a slice is tapped or a wheel lands; none stays silent. Values: none = no buzz, light = a faint tick, medium = a normal tap, heavy = a firm thump, soft = a muffled cushioned bump, rigid = a crisp hard click, selection = a tiny click like scrolling a picker, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz for failure. (enum)
             pieStyle: Classic pie, donut, spin-to-select wheel, or radial menu. Does: Switches the control between a solid pie, a ring with a hole, a spinning wheel and a radial button pad. Values: pie = a solid chart with no hole, donut = a ring with a hole and a center readout, wheel = a wheel you flick to spin and pick a winner, menu = equal slices that each act as a button. (enum, default pie)
             glowRadius: Soft glow behind the slices in their own colours, in points (0 = none). Cross-control, same on every control. Does: Adds a blurred glow in each slice's own color that reaches this many points out, from 0 (none) to 30. (number, default 0)
-            pieConfig: Full configuration object (see PieConfig section). Does: Holds the options below (hole size and gaps and labels and legend and spin and actions); each one changes the chart as listed. (object)
+            pieConfig: Full configuration object. Groups these options: centerText (Text shown in the middle of the donut); colors (The colors the slices take in turn); donutRatio (How big the hole in the middle is); sliceGap (Space between slices); sliceCornerRadius (How round the slice corners are); explodeSelected (Whether a tapped slice pops out); percent (Numbers as shares of the whole); showLabels (Names written on the slices); showLegend (A key of the slices under the chart); showValues (Numbers next to the slice names); sliceAction (What happens when a slice is chosen); spinDuration (How long the wheel keeps turning); spinTicks (The clicks while the wheel turns); startAngle (Where the first slice begins). Does: Holds the options below (hole size and gaps and labels and legend and spin and actions); each one changes the chart as listed. (object)
             tint: First-slice color and palette seed. Does: Colors the first slice and seeds the palette used for the other slices when no colors are listed. (color, default #667eea)
             formatValue: How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Reformats the numbers shown on slices and in the center, for example as a currency or a rounded figure. (string)
-            centerText: Donut center text; {{total}} interpolates the slice sum. Does: Replaces the center readout of a donut with this text; {{total}} becomes the sum of all slices. (string)
-            colors: Slice color cycle (per-slice color wins). Does: Colors slice one with the first entry, slice two with the second and so on, repeating when slices outnumber colors. (string[])
-            donutRatio: Inner-radius fraction 0–0.85 (pie 0, donut 0.62, wheel 0.18, menu 0.3). Does: Sets the hole width as a fraction of the radius from 0 (solid) to 0.85 (thin ring); the default depends on the shape. (number)
-            sliceGap: Even-width gap between neighbouring slices in points (slices narrower than the gap drop it). Does: Leaves an even gap of this many points between neighbouring slices, from 0 to 12. (number, default 0)
-            sliceCornerRadius: Rounds every slice corner (outer and donut inner) in points, clamped for tiny slices. Does: Rounds the outer and inner corners of every slice by up to 16 points; tiny slices get less. (number, default 0)
-            explodeSelected: Tapped slice pops outward (**wheels default false). Does: On, the tapped slice slides outward from the center; off, it only highlights. (bool)
-            percent: Show values as % of the total. Does: On, slice values read as a percentage of the total instead of raw numbers. (bool, default false)
-            showLabels: Slice labels (auto-hidden on thin slices; *menu defaults false — icons lead). Does: On, each slice shows its label; slices under about 4 percent of the circle hide theirs. (bool)
-            showLegend: Wrapping dot-chip legend under the chart. Does: On, adds a wrapping row of colored dots with slice names below the chart. (bool, default false)
-            showValues: Append each slice's value to its label. Does: On, each slice label also shows that slice's value. (bool, default false)
-            sliceAction: sliceAction. Does: Runs this action on a slice tap or wheel landing, with {{value}} set to the slice label. (object)
-            spinDuration: Approximate seconds a full-strength spin takes to settle. Does: Sets roughly how many seconds a full-strength spin takes to slow to a stop, from 0.1 to 10. (number, default 4)
-            spinTicks: Haptic tick per slice boundary while spinning. Does: On, the phone ticks each time a slice boundary passes the pointer; off, the spin is silent. (bool, default true)
-            startAngle: Degrees the first slice starts at (0 = 12 o'clock, clockwise). Does: Rotates the whole chart so the first slice starts at this many degrees clockwise from the top, 0 to 360. (number, default 0)
             icon: SF Symbol in the wheel/menu hub before a result lands. Does: Draws this SF Symbol in the wheel or menu hub until a result lands. (string)
             hideValue: Suppress the donut/hub center readout. Does: On, removes the readout from the donut center or hub; the slices still draw. (bool, default false)
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The slices ease to their new sizes; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The slices ease to their new sizes; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the pie takes the whole card. (bool, default false)
 
         Returns:
@@ -2534,13 +2150,6 @@ class UI:
         daily: bool = False,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         controlHeight: float | None = None,
-        background: str | None = None,
-        surfaceAspect: float | None = None,
-        searchable: bool | None = None,
-        paletteLabel: str | None = None,
-        hidePalette: bool | None = None,
-        events: _Dict | None = None,
-        items: _AnyList | None = None,
         pinboardConfig: _Dict | None = None,
     ) -> Pinboard:
         """Pin board: Pin things onto a picture
@@ -2557,14 +2166,7 @@ class UI:
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you interact with the board. Values: none = no buzz, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a gentle muffled tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
             controlHeight: Rendered height in points (required in flow-mode grids). Does: Sets the board height in points in a flow grid; in a 2-D grid the span sets it instead. (number, default 560)
-            background: SF Symbol drawn faint behind the surface (floor-plan / map backdrop). Does: Draws this SF Symbol faintly behind the surface, e.g. house.fill for a floor plan or map for a map. (string)
-            surfaceAspect: Surface aspect ratio (width ÷ height). Does: Sets the surface shape as width divided by height, 0.2 to 5; 1.4 is wider than tall. (number, default 1.4)
-            searchable: Show a filter field above the option area. Does: Adds a filter field above the option area so you can find an item by its label. (bool, default false)
-            paletteLabel: Header for the option area. Does: Sets the header over the option area, e.g. Unplaced devices instead of Items. (string, default Items)
-            hidePalette: Hide the option area (surfaces whose markers all start placed). Does: Removes the option area so only the surface shows, for boards whose markers all start placed. (bool, default false)
-            events: events. Does: Holds the pickup, place and layout actions that fire as you lift, drop and settle a marker. (object)
-            items: items. Does: Lists the items, each with an id, label, icon, tint, optional starting x and y, a tap action and a locked flag. (array)
-            pinboardConfig: Grouped config object (see grouped fields). Does: Groups the backdrop, shape, search, palette, events and items settings; any entry left out uses its default. (object)
+            pinboardConfig: The board settings in one bundle. Groups these options: background (A faint picture behind the surface); surfaceAspect (How wide the surface is); searchable (A search box over the pile); paletteLabel (The name of the item pile); hidePalette (Hide the item pile); events (What happens when you drag); items (The things you can pin). Does: Groups the backdrop, shape, search, palette, events and items settings; any entry left out uses its default. (object)
 
         Returns:
             A Pinboard handle: read and set `.value`, and use `@handle.on` for its events.
@@ -2619,7 +2221,7 @@ class UI:
             value: The starting value shown before the layout's logic runs (its seed). Takes a number. For example value=40.
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The fill eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The fill eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             min: Minimum value (0%). Does: Sets the value at 0% fill, in the control's unit (e.g. 0). (number, default 0)
             max: Maximum value (100%). Does: Sets the value at 100% fill, in the control's unit (e.g. 100). (number, default 100)
             progressStyle: Circular ring or linear bar. Does: Switches the display between a circular ring and a horizontal bar. Values: ring = a circular ring with the number in the middle, bar = a thin horizontal bar with the title and number above. (enum, default ring)
@@ -2635,7 +2237,7 @@ class UI:
             forecastTarget: The value this one is expected to arrive at (with forecast "reach"). Does: Moves the fill toward this value, between -1,000,000 and 1,000,000, until a real reading replaces it. (number)
             forecastTimeFrom: Id of the control whose value is the arrival time (epoch seconds or ISO-8601), for forecast "reach. Does: Takes the arrival time from another control's value (epoch seconds or ISO date) so the guess lands on time. (string)
             forecastRate: Keep moving by this much per second from the last real reading (forecast "reach", no time needed). Does: Keeps moving the fill by this much per second, -1000 to 1000, from the last real reading. (number)
-            unit: Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. celsius, km/h). With a unit the readout shows the value itself (converted to the device locale) instead of the fill percentage; min and max stay in this unit. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 356°F in the US; min and max stay in that unit. (string)
+            unit: Measurement unit the value arrives in (Units name or symbol, e.g. celsius, km/h). With a unit the readout shows the value itself (converted to the device locale) instead of the fill percentage; min and max stay in this unit. Unknown strings show literally. Does: Shows the number in the viewer's local unit, e.g. celsius reads 356°F in the US; min and max stay in that unit. (string)
             unitOne: The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors. (string)
             formatValue: How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Writes the ring's number in this format; with no unit the ring shows how full it is as a percent. (string, default percent)
             hideLabel: Hide the title. Does: Removes the title line so the ring or bar takes the whole card. (bool, default false)
@@ -2710,19 +2312,8 @@ class UI:
         radarConfig: _Dict | None = None,
         tint: str | None = None,
         formatValue: str | None = None,
-        colors: _Strs | None = None,
-        curved: bool | None = None,
-        editable: bool | None = None,
-        fillOpacity: float | None = None,
         glowRadius: float | None = None,
         lineCap: Literal['round', 'butt', 'square'] | None = None,
-        maxValue: float | None = None,
-        rings: float | None = None,
-        showAxisLabels: bool | None = None,
-        showLegend: bool | None = None,
-        showPoints: bool | None = None,
-        showValues: bool | None = None,
-        step: float | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         hideLabel: bool | None = None,
     ) -> Radar:
@@ -2739,23 +2330,12 @@ class UI:
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you let go of a dragged vertex; light if unset. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a gentle cushioned bump, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
-            radarConfig: Full configuration object (see RadarConfig section). Does: Groups the chart options (rings, fill, labels, editing) that shape how the radar draws and behaves. (object)
+            radarConfig: Full configuration object. Groups these options: colors (The colors for each series); curved (Smooth or pointed shape); editable (Drag the shape to change values); fillOpacity (How solid the filled shape is); maxValue (The value at the outer edge); rings (How many grid circles); showAxisLabels (Show the axis names); showLegend (Show a key for the series); showPoints (Show dots at the corners); showValues (Show the numbers); step (Jump size when dragging). Does: Groups the chart options (rings, fill, labels, editing) that shape how the radar draws and behaves. (object)
             tint: First-series color and palette seed. Does: Colors the first series and seeds the palette the other series cycle through. (color, default #667eea)
             formatValue: How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the numeric value beside each vertex, e.g. as a whole number or a percent. (string)
-            colors: Series color cycle (per-series color wins). Does: Gives each series its own outline and fill color in turn; a series with its own color keeps it. (string[])
-            curved: Rounded polygon instead of straight edges. Does: Draws each series as a rounded shape instead of a polygon with straight edges. (bool, default false)
-            editable: Drag the **first** series' vertices along their axes. Does: Lets you drag the first series' vertices along their axes; releasing fires the action with every axis value. (bool, default false)
-            fillOpacity: Polygon fill opacity 0–1. Does: Sets how opaque the filled area inside each series outline is, from 0 (clear) to 1 (solid). (number, default 0.25)
             glowRadius: Soft glow behind each series outline in its own colour, in points (0 = none). Cross-control, same on every control. Does: Adds a glow behind each series outline in its own color, 0 (off) to 30 points wide. (number, default 0)
             lineCap: End shape of each series outline: it is a closed shape, so the cap sets its corners (round = round, square = sharp, butt = cut). Cross-control, same on every control. Does: Rounds, cuts or sharpens the corners of each series outline. Values: round = soft rounded corners, butt = corners cut flat, square = sharp pointed corners. (enum, default round)
-            maxValue: Per-axis maximum (payload max wins). Does: Sets the value that reaches the rim on every axis; a max in the data overrides it. (number)
-            rings: Concentric grid rings. Does: Draws this many concentric grid rings (1 to 12) to read values against. (number, default 4)
-            showAxisLabels: Axis names around the rim. Does: Prints each axis name around the outside of the chart. (bool, default true)
-            showLegend: Series legend under the chart. Does: Adds a legend under the chart naming each series in its color. (bool, default false)
-            showPoints: Vertex dots (always on while editing). Does: Draws a dot at each vertex of every series; dots always show while editing. (bool, default true)
-            showValues: Numeric value beside each vertex (the dragged vertex always shows). Does: Prints each vertex's number beside it; the vertex you are dragging always shows its number. (bool, default false)
-            step: Snap dragged values to this step (e.g. 1, 5, 0.1). Does: Snaps dragged values to multiples of this step, e.g. 5 or 0.1. (number)
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The web eases to its new shape; instant redraws it at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The web eases to its new shape; instant redraws it at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the web takes the whole card. (bool, default false)
 
         Returns:
@@ -2782,15 +2362,6 @@ class UI:
         sankeyConfig: _Dict | None = None,
         tint: str | None = None,
         formatValue: str | None = None,
-        colors: _Strs | None = None,
-        linkOpacity: float | None = None,
-        nodeAction: _Dict | None = None,
-        nodeSpacing: float | None = None,
-        cellCornerRadius: float | None = None,
-        nodeWidth: float | None = None,
-        scrub: bool | None = None,
-        showLabels: bool | None = None,
-        showValues: bool | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         hideLabel: bool | None = None,
     ) -> Sankey:
@@ -2807,19 +2378,10 @@ class UI:
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Gives a small physical tap when you interact, on phones that support it. Values: none = no vibration, light = a faint tap, medium = a normal tap, heavy = a strong thump, soft = a gentle cushioned tap, rigid = a crisp hard tap, selection = a tiny tick like scrolling a picker, success = a pattern that feels like done, warning = a pattern that feels like careful, error = a sharp pattern that feels like failed. (enum)
-            sankeyConfig: Full configuration object (see SankeyConfig section). Does: Holds the optional look and tap settings for the diagram. (object)
+            sankeyConfig: Full configuration object. Groups these options: colors (The colours nodes cycle through); linkOpacity (How solid the flow bands are); nodeAction (What happens when you tap a node); nodeSpacing (Gap between boxes); cellCornerRadius (How round the boxes are); nodeWidth (How thick the boxes are); scrub (Slide your finger across nodes); showLabels (Show node names); showValues (Show the numbers). Does: Holds the optional look and tap settings for the diagram. (object)
             tint: First-node color and palette seed. Does: Colours the first node and seeds the colours of the others. (color, default #667eea)
             formatValue: How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the throughput numbers shown next to node labels and the selection readout. (string)
-            colors: Node color cycle (per-node color wins). Does: Gives each node a colour in turn; a colour set on a node itself wins. (string[])
-            linkOpacity: Ribbon opacity (selection brightens involved ribbons). Does: Sets how see-through the ribbons are, from 0 invisible to 1 solid; selected ones brighten. (number, default 0.32)
-            nodeAction: nodeAction. Does: Runs this action when a node is tapped, passing its name and in and out totals. (object)
-            nodeSpacing: Minimum vertical gap between nodes in a column. Does: Sets the smallest vertical gap between nodes in a column, 0 to 40 points. (number, default 10)
-            cellCornerRadius: Node corner rounding (default: a third of the node width). Does: Rounds the node bars, 0 to 30 points; unset it is a third of the node width. (number)
-            nodeWidth: Node bar width in points. Does: Sets the width of each node bar, 1 to 40 points. (number, default 10)
-            scrub: Drag sweeps the spotlight from node to node with haptic ticks (the action still fires on tap). Does: Lets a drag move the spotlight from node to node with a tick each step; a tap still fires the action. (bool, default false)
-            showLabels: Node names beside the bars. Does: Shows or hides the node names beside the bars. (bool, default true)
-            showValues: Throughput value alongside each label. Does: Shows or hides each node's throughput value next to its name. (bool, default false)
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The flows ease to their new widths; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The flows ease to their new widths; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the flows take the whole card. (bool, default false)
 
         Returns:
@@ -2998,13 +2560,6 @@ class UI:
         daily: bool = False,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         controlHeight: float | None = None,
-        searchable: bool | None = None,
-        paletteLabel: str | None = None,
-        hidePalette: bool | None = None,
-        columns: float | None = None,
-        events: _Dict | None = None,
-        items: _AnyList | None = None,
-        zones: _AnyList | None = None,
         sortboardConfig: _Dict | None = None,
     ) -> Sortboard:
         """Sort board: Drag cards between columns
@@ -3021,14 +2576,7 @@ class UI:
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you interact with the board. Values: none = no buzz, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a gentle muffled tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
             controlHeight: Rendered height in points (required in flow-mode grids — see Sizing). Does: Sets the board height in points in a flow grid; in a 2-D grid the span sets it instead. (number, default 560)
-            searchable: Show a filter field above the option area. Does: Adds a filter field above the option area so you can find an item by its label. (bool, default false)
-            paletteLabel: Header for the option area. Does: Sets the header over the option area, e.g. Backlog instead of Options. (string, default Options)
-            hidePalette: Hide the option area (server-seeded boards where items start placed). Does: Removes the option area so only the columns show, for boards whose items all start placed. (bool, default false)
-            columns: How many zone columns to lay out. Does: Lays the zones out in this many columns side by side, 1 to 12. (number, default 2)
-            events: events. Does: Holds the pickup, place and layout actions that fire as you lift, drop and settle a card. (object)
-            items: items. Does: Lists the cards, each with an id, label, icon, tint, optional starting zone and a locked flag. (array)
-            zones: zones. Does: Lists the zones, each with an id, label, tint and optional accepts, capacity and locked limits. (array)
-            sortboardConfig: Grouped config object (see grouped fields). Does: Groups the search, palette, columns, events, items and zones settings; any entry left out uses its default. (object)
+            sortboardConfig: The board settings in one bundle. Groups these options: searchable (A search box over the cards); paletteLabel (The name of the card pile); hidePalette (Hide the card pile); columns (How many columns); events (What happens when you drag); items (The cards you can move); zones (The columns cards go into). Does: Groups the search, palette, columns, events, items and zones settings; any entry left out uses its default. (object)
 
         Returns:
             A Sortboard handle: read and set `.value`, and use `@handle.on` for its events.
@@ -3050,7 +2598,7 @@ class UI:
         """Space: An empty gap
 
         Args:
-            id: A fixed id for this control (letters, digits, _). Default: made from the label. Give one when you rename a label but want kept values to stay.
+            id: A fixed id for this control (letters, digits, _). Default: made from the control's type.
             row: Grid row to place it at (0-based). Default: the next free place in reading order.
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
             rows: Height in grid rows. Default 1 for this control.
@@ -3085,9 +2633,6 @@ class UI:
         colorBlend: float | None = None,
         tint: str | None = None,
         history: _Dict | None = None,
-        hub: str | None = None,
-        series: _Strs | None = None,
-        default: str | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         hideLabel: bool | None = None,
     ) -> Sparkline:
@@ -3111,11 +2656,8 @@ class UI:
             colorByValue: Color zones [{limit, color}] — the line and fill take the zone colour of the value at each height. Overrides tint. Does: Colors the line and fill by height: each part takes the color of the zone its value falls in. (array)
             colorBlend: How much the zone colors blend, 0–1. 0 = hard boundaries, 1 = one smooth gradient. Needs colorByValue. Does: Softens the edges between the color zones, from sharp bands at 0 to one smooth gradient at 1. (number, default 0)
             tint: Line and fill color. Does: Colors the line and its fill; color zones replace it when set. (color, default #667eea)
-            history: A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. See [[chart#Hub history]]. Does: Fills the line with the hub's recorded readings over the chosen span when it appears, then keeps adding live ones. (object)
-            hub: The hub's target_name the query is routed to. Absent: the one hub on the layout's channel. Does: Sends the history request to the hub with this name instead of the only hub on the channel. (string)
-            series: The hub series id (a hub.history / hub.record name), as a list of one; extra entries are ignored. A bare string works too. Does: Draws the hub series with this name, e.g. temp. (string[])
-            default: How far back to load, as a number and a unit: m minutes, h hours, d days, w weeks, y years (1h, 1d, 7d). Absent: 1d. Does: Loads this span of past readings, e.g. 1d for the last day. (string, default 1d)
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The line eases as new points arrive; instant redraws it at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            history: A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. Groups these options: hub (Which hub keeps the history); series (Which of the hub's recorded series to draw); default (How far back the line starts). Does: Fills the line with the hub's recorded readings over the chosen span when it appears, then keeps adding live ones. (object)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The line eases as new points arrive; instant redraws it at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the line and its number take the whole card. (bool, default false)
 
         Returns:
@@ -3151,14 +2693,6 @@ class UI:
         lineCap: Literal['round', 'butt', 'square'] | None = None,
         hideBackground: bool | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
-        reference: float | None = None,
-        referencePath: str | None = None,
-        deltaMode: Literal['percent', 'absolute'] | None = None,
-        invertDelta: bool | None = None,
-        thresholds: _AnyList | None = None,
-        criticalAbove: float | None = None,
-        criticalBelow: float | None = None,
-        showSparkline: bool | None = None,
         statTileConfig: _Dict | None = None,
     ) -> StatTile:
         """Stat tile: A big number, its change, and a faint trend
@@ -3174,10 +2708,10 @@ class UI:
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
             hideLabel: Hide the title. Does: Removes the title line when on, leaving the number alone. (bool, default false)
-            unit: Measurement unit the value arrives in ([[values#Units]] name or symbol, e.g. milliseconds, celsius). Shown small beside the number and converted to the device locale; thresholds, reference and delta stay in this unit. Unknown strings show literally. Does: Shows the unit small beside the number in the viewer's local unit, e.g. celsius reads \\u00b0F in the US. (string)
+            unit: Measurement unit the value arrives in (Units name or symbol, e.g. milliseconds, celsius). Shown small beside the number and converted to the device locale; thresholds, reference and delta stay in this unit. Unknown strings show literally. Does: Shows the unit small beside the number in the viewer's local unit, e.g. celsius reads °F in the US. (string)
             unitOne: The unit's words when the number shows exactly 1, e.g. error beside a unit of errors, so it reads 1 error and 2 errors. Used only when the unit shows as written (a measurement unit like celsius converts and has no plural); with no unitOne every number takes the unit. Nothing adds an s for you: write both words. Does: Shows these words instead of the unit when the number reads 1, e.g. 1 error but 0 errors and 2 errors. (string)
             valueSize: Point size of the big number. Does: Sets the big number's size from 14 to 80 points. (number, default 34)
-            formatValue: Number format for the big number (see the formatValue table, e.g. decimal:1). Does: Formats the big number, e.g. decimal:1 shows 72.5 and decimal:0 shows 73. (string)
+            formatValue: Number format for the big number. Does: Formats the big number, e.g. decimal:1 shows 72.5 and decimal:0 shows 73. (string)
             step: The number's precision when it is written automatically (no formatValue, or a suffix: or prefix: one): as many decimals as the step has, so 0.1 shows one and 0.01 two; 1 or unset shows a whole number plain and any other with one decimal. Does: Sets the decimals the number shows when no format is set: a step of 0.01 shows 72.50, 0.1 shows 72.5. (number)
             sparklinePoints: Max values kept in the faint history sparkline. Does: Keeps the last 5 to 500 readings in the trend line; more points show a longer history. (number, default 50)
             lineWidth: Stroke width of the faint trend line, in points. Does: Sets the trend line stroke from 0.5 to 12 points. (number, default 2)
@@ -3186,15 +2720,7 @@ class UI:
             lineCap: End shape of the history curve. Cross-control, same on every control. Does: Rounds, flattens or squares the two ends of the trend line. Values: round = soft rounded ends, butt = flat ends cut exactly at the data point, square = flat ends that stick out half a stroke past the data point. (enum, default round)
             hideBackground: Remove the card (and its threshold tint). Does: Removes the card fill and its zone tint when on so the number floats on the layout. (bool, default false)
             animation: Motion profile for the number roll. Does: The number rolls to each new value; instant swaps it with no roll, as Reduce Motion always does. Values: smooth = an even roll, snappy = a quick roll that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft roll, instant = swaps straight to the new number with no roll. (enum)
-            reference: The value the change is measured against (yesterday, target…). Does: Sets the baseline in the tile's unit; the arrow and change show the value minus this. (number)
-            referencePath: Dot path in the same payload as the value to a live reference; overrides reference once it arrives. Does: Reads the baseline from this dot path in the same data as the value and replaces Compare against once it arrives. (string)
-            deltaMode: Percent change, or the absolute difference in the value's unit. Does: Shows the change as a percent of the baseline or as the plain difference in the tile's unit. Values: percent = change as a percent of the baseline, absolute = change as the plain difference in the value's unit. (enum, default percent)
-            invertDelta: Colour a rise red and a fall green (latency, error rate). Does: When on a rise is drawn red and a fall green instead of the reverse. (bool, default false)
-            thresholds: Background bands [{limit, color}], gauge segment semantics. Does: Tints the card with the color of the zone the value sits in, e.g. green to 250 then amber to 600 then red. (array)
-            criticalAbove: At or above this value the tile fills solid with its band colour. Does: At or above this value the whole tile fills solid with its zone color and white text. (number)
-            criticalBelow: At or below this value the tile fills solid with its band colour. Does: At or below this value the whole tile fills solid with its zone color and white text. (number)
-            showSparkline: Draw the faint history sparkline under the number. Does: Draws the recent-history line under the number when on and hides it when off. (bool, default true)
-            statTileConfig: grouped config object (see grouped fields). (object)
+            statTileConfig: Groups these options: reference (The number to compare with); referencePath (Where a live comparison number comes from); deltaMode (How the change is written); invertDelta (Swap good and bad colors); thresholds (Background colors for different ranges of values); criticalAbove (The value where the tile turns solid); criticalBelow (The low value where the tile turns solid); showSparkline (The faint trend under the number). (object)
 
         Returns:
             A StatTile handle: read and set `.value`.
@@ -3330,26 +2856,6 @@ class UI:
         iconMap: _Dict | None = None,
         colorMap: _Dict | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
-        renderingMode: Literal['monochrome', 'hierarchical', 'palette', 'multicolor'] | None = None,
-        palette: _AnyList | None = None,
-        weight: Literal['ultraLight', 'thin', 'light', 'regular', 'medium', 'semibold', 'bold', 'heavy', 'black'] | None = None,
-        variant: Literal['none', 'fill', 'circle', 'square', 'rectangle', 'slash'] | None = None,
-        size: float | None = None,
-        effect: Literal['none', 'rain', 'snow', 'sparkle', 'pulse', 'breathe', 'variableColor', 'rotate', 'wiggle', 'bounce', 'scale'] | None = None,
-        particleColor: str | None = None,
-        particleIntensity: float | None = None,
-        particleAngle: float | None = None,
-        effectOptions: _AnyList | None = None,
-        loop: Literal['continuous', 'periodic', 'once'] | None = None,
-        loopCount: float | None = None,
-        loopDelay: float | None = None,
-        speed: float | None = None,
-        activeWhen: str | None = None,
-        variableMin: float | None = None,
-        variableMax: float | None = None,
-        transition: Literal['replace', 'replace.downUp', 'replace.upUp', 'replace.offUp', 'replace.magic', 'none'] | None = None,
-        tapEffect: Literal['none', 'bounce', 'pulse', 'variableColor', 'wiggle', 'rotate', 'breathe'] | None = None,
-        triggers: _AnyList | None = None,
         symbolConfig: _Dict | None = None,
     ) -> Symbol:
         """Symbol: An icon that can animate
@@ -3372,27 +2878,7 @@ class UI:
             iconMap: Incoming value → SF Symbol name ("default" catches the rest). Does: Swaps the glyph to the symbol listed for the incoming value, with default catching any other value. (object)
             colorMap: Incoming value → hex tint. Does: Tints the glyph with the hex color listed for the incoming value. (object)
             haptic: Touch feedback on tap (default light). Does: Plays this haptic feedback each time the symbol is tapped; light when not set. Values: none = no haptic, light = a small light tap, medium = a medium tap, heavy = a strong tap, soft = a rounded cushioned tap, rigid = a sharp firm tap, selection = a tiny tick like scrolling a picker, success = a success pattern, warning = a warning pattern, error = an error pattern. (enum)
-            renderingMode: SF rendering mode — multicolor uses the symbol's own colours. Does: Chooses how the symbol's layers take color. Values: monochrome = one color for the whole glyph, hierarchical = layers shaded from one color, strongest first, palette = each layer gets its own color from the palette list, multicolor = the symbol's own built-in colors and ignores the tint. (enum, default monochrome)
-            palette: Hex colour per layer (primary, secondary, tertiary) for palette rendering. Does: Colors the symbol's layers in order, primary first, when the colouring is palette. (array)
-            weight: Glyph weight. Does: Sets the stroke thickness of the glyph. Values: ultraLight = the thinnest lines, thin = very fine lines, light = fine lines, regular = normal lines, medium = slightly heavier lines, semibold = fairly heavy lines, bold = heavy lines, heavy = very heavy lines, black = the heaviest lines. (enum, default regular)
-            variant: Symbol variant applied on top of the name. Does: Applies a variant to the symbol name, such as a circle around it or a slash through it. Values: none = the symbol exactly as named, fill = the filled version, circle = the glyph inside a circle, square = the glyph inside a square, rectangle = the glyph inside a rectangle, slash = a diagonal slash through the glyph. (enum, default none)
-            size: Explicit point size (default scales to the cell). Does: Sets the glyph's point size; left empty it scales to fill the cell. (number)
-            effect: Native symbol effect or custom rain, snow, sparkle animation. Does: Loops an animation on the glyph, either one of Apple's symbol effects or CAR-TER's own particles. Values: none = no animation, rain = slanted drops falling below the symbol, snow = flakes falling and drifting below the symbol, sparkle = four-point stars twinkling around the symbol, pulse = the icon fades in and out, breathe = the icon gently grows and shrinks, variableColor = the icon's layers light up in sequence, rotate = the icon spins, wiggle = the icon shakes to get attention, bounce = the icon hops, scale = the icon is held larger or smaller. (enum, default none)
-            particleColor: Custom particle colour (default tint; blue rain, white snow, yellow sparkles in multicolor). Does: Overrides the color of the custom particles instead of the tint or palette. (color)
-            particleIntensity: Rain, snow, sparkle density (0 hides particles). Does: Sets how dense the particles are from 0 to 1, with 0 hiding them. (number, default 0.65)
-            particleAngle: Rain/snow direction in degrees from vertical (negative left, positive right). Does: Tilts falling particles from straight down, negative toward the left and positive toward the right. (number, default -18)
-            effectOptions: Effect modifiers in Apple's words: iterative, cumulative, reversing, hideInactiveLayers, up, down, clockwise, byLayer, wholeSymbol …. Does: Adds Apple's modifiers such as byLayer, clockwise or iterative to a native effect. (array)
-            loop: How the effect repeats. Does: Chooses whether the effect repeats forever, repeats with pauses, or plays a single time. Values: continuous = repeats without stopping, periodic = plays, waits the loop delay, then plays again, once = plays one time and stops. (enum, default continuous)
-            loopCount: periodic only — plays before stopping (omit for forever). Does: With periodic looping, stops the effect after this many plays; empty means forever. (number)
-            loopDelay: periodic only — seconds between plays. Does: With periodic looping, waits this many seconds between plays. (number, default 1)
-            speed: Playback speed multiplier. Does: Multiplies the animation speed; 2 plays twice as fast and 0.5 half as fast. (number, default 1)
-            activeWhen: always | truthy | a state word the synced value must equal. Does: Plays the effect always, only when the synced value is true, or only when it equals the state word you give. (string, default always)
-            variableMin: Numeric value at which the variable layers are empty. Does: The synced number at which the symbol's variable layers show as empty. (number, default 0)
-            variableMax: Numeric value at which the variable layers are full. Does: The synced number at which the symbol's variable layers show as full. (number, default 100)
-            transition: How a glyph change animates (default replace; none when the value is numeric). Does: Animates the swap when the glyph changes to a different symbol. Values: replace = the old glyph morphs into the new one, replace.downUp = the old glyph slides down and the new one comes up, replace.upUp = both glyphs move up, replace.offUp = the old glyph fades while the new one moves up, replace.magic = matching parts of the two glyphs morph into each other, none = swaps instantly with no animation. (enum)
-            tapEffect: One-shot effect played on tap. Does: Plays this effect once each time the symbol is tapped. Values: none = no animation, bounce = the icon hops once, pulse = the icon fades once, variableColor = the layers light up once in sequence, wiggle = the icon shakes once, rotate = the icon spins once, breathe = the icon grows and shrinks once. (enum, default none)
-            triggers: Server events that play a one-shot effect: [{ event, filter?, effect, effectOptions? }]. Does: Plays a one-shot effect each time a matching server event arrives. (array)
-            symbolConfig: Full configuration object holding every field marked group symbolConfig. Does: Holds the rendering, effect, particle, loop and tap settings below; leave it out for a still symbol. (object)
+            symbolConfig: Full configuration object holding every field marked group symbolConfig. Groups these options: renderingMode (How the icon is colored); palette (A color for each icon layer); weight (How thick the icon lines are); variant (An outline or badge style); size (How big the icon is); effect (An animation that keeps playing); particleColor (Color of the rain, snow or sparkles); particleIntensity (How much rain, snow or sparkle); particleAngle (Which way the rain or snow falls); effectOptions (Extra settings for the animation); loop (How often the animation repeats); loopCount (How many times it plays); loopDelay (Pause between plays); speed (How fast it animates); activeWhen (When the animation runs); variableMin (Number where the icon is empty); variableMax (Number where the icon is full); transition (How the icon changes to a new one); tapEffect (A little animation on tap); triggers (Events that play the symbol effect once). Does: Holds the rendering, effect, particle, loop and tap settings below; leave it out for a still symbol. (object)
 
         Returns:
             A Symbol handle: read and set `.value`, and use `@handle.on` for its events.
@@ -3542,24 +3028,7 @@ class UI:
         value: _Json | None = None,
         keep: bool = False,
         daily: bool = False,
-        mode: Literal['remote', 'pointer', 'scrub'] | None = None,
-        gestures: _AnyList | None = None,
-        sensitivity: float | None = None,
-        stepDistance: float | None = None,
-        repeatDelay: float | None = None,
-        repeatRate: float | None = None,
-        longPressTime: float | None = None,
-        doubleTapTime: float | None = None,
-        edgeSize: float | None = None,
-        invertScroll: bool | None = None,
         sendRate: float | None = None,
-        zones: _AnyList | None = None,
-        events: _Dict | None = None,
-        showTrail: bool | None = None,
-        showHints: bool | None = None,
-        glowColor: str | None = None,
-        glowStrength: float | None = None,
-        haptics: Literal['off', 'light', 'full'] | None = None,
         tint: str | None = None,
         controlHeight: float | None = None,
         hideLabel: bool | None = None,
@@ -3578,29 +3047,12 @@ class UI:
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (what the pad is controlling, a hint, a cursor position and a progress, all optional). For example value={'title': 'Living Room TV', 'symbol': 'tv', 'hint': 'swipe to browse'}.
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
-            mode: What one finger's drag means: remote (swipe steps), pointer (a move stream) or scrub (left-right steps). Does: Chooses whether a drag sends swipe steps like a TV remote, a stream of movement for a cursor, or left-right steps for scrubbing. Values: remote = a drag sends one swipe per step distance, a hold after a swipe repeats it faster and faster, a quick short drag is a flick, pointer = a drag sends move events with the travel and speed, then moveEnd with the velocity; a long press that then moves sends drag events, for carrying something, scrub = left-right travel sends signed scrub steps; sliding the finger up or down away from the line makes it finer. (enum, default remote)
-            gestures: Which gestures the pad recognises; one that is off costs no delay. Does: Turns each gesture on or off; with double tap off a tap sends at once, and with every two-finger gesture off a second finger is ignored. Values: tap = a touch and lift, doubleTap = two quick taps; a single tap then waits a moment to see if a second comes, longPress = a still finger held down, with an end event on lift, swipe = remote mode's drag steps and their hold-to-repeat, flick = a quick short drag in remote mode, edgeTap = a tap in the band along an edge, like a hidden direction pad, twoFingerTap = a tap with two fingers, scroll = two fingers moving together, ring = circling the rim, like a click wheel, pinch = two fingers moving apart or together, twist = two fingers turning, threeFingerTap = a tap with three fingers, pressRepeat = holding an edge repeats its edge tap instead of a long press. (array, default [tap, doubleTap, longPress, swipe, flick, edgeTap, twoFingerTap, scroll])
-            sensitivity: Multiplies finger travel before it is counted (0.25-4). Does: Multiplies every drag before it is turned into steps or movement, so 2 needs half the travel and 0.5 twice as much. (number, default 1)
-            stepDistance: Points of travel per swipe step in remote mode (16-200); a scrub step is a quarter of it. Does: Sets how many points of drag make one swipe step; scrub mode steps every quarter of this distance. (number, default 44)
-            repeatDelay: Seconds a finger rests after a swipe step (or on an edge with pressRepeat) before repeats start. Does: Waits this long with the finger resting after a swipe step before sending the first repeat. (number, default 0.4)
-            repeatRate: The shortest gap between repeats in seconds; each repeat comes a little sooner than the last until this. Does: Lets a held swipe speed up until its repeats are this many seconds apart. (number, default 0.08)
-            longPressTime: Seconds a still finger takes to become a long press (0.2-3). Does: Sends the long press once a finger has stayed still this long. (number, default 0.5)
-            doubleTapTime: Seconds a tap waits for a second one while double tap is on (0.15-0.6). Does: Holds a single tap back this long in case a second tap follows; shorter feels snappier, longer is easier to hit. (number, default 0.25)
-            edgeSize: Width of the edge band as a fraction of the pad's shorter side (0.05-0.4). Does: Sets how much of the pad along each edge counts as an edge tap. (number, default 0.16)
-            invertScroll: Flip the sign of two-finger scroll and ring steps. Does: Flips the direction two-finger scroll and ring steps report. (bool, default false)
             sendRate: Minimum seconds between events of a continuous gesture (move, scroll, scrub, pinch, twist). Does: Sends a moving gesture at most this often, adding up the travel in between so none is lost (0.02-10, default 0.05). (number, default 0.05)
-            zones: Named rectangles on the pad, in fractions of its width and height; a tap inside one sends zoneTap with its name (up to 24). Does: Draws each zone as an outlined area with its label or symbol; a tap inside sends zoneTap with the zone's name instead of a tap. (array)
-            events: Gesture name to its own action, sent as well as the control's action. Keys: a gesture (doubleTap, swipe) or, written in JSON, a gesture with its direction, edge or zone (swipe.left, edgeTap.up, zoneTap.menu, ring.cw, ring.ccw). Does: Sends the bound action when that gesture happens, with the gesture's details available as payload tokens such as {{dir}} and {{step}}. (object)
-            showTrail: Draw a short fading trail behind the finger. Does: Draws a short line behind the finger that fades when it lifts; Reduce Motion hides it. (bool, default true)
-            showHints: Draw faint chevrons at the edges while edge taps are on. Does: Draws a faint chevron and a soft wash at each edge that takes an edge tap; the title and hint sit inside them. (bool, default true)
-            glowColor: Color of the light under the finger, the trail and the gesture glyph; unset, the pad's own color. Does: Colors the light under the finger, the trail behind it, the glyph for the gesture and the pad's faint resting glow; until set they use the pad's color. (color)
-            glowStrength: How strong the glow is, 0 (none) to 1 (0.5 by default). Does: Brightens the resting rim light and sheen, the light under the finger, the trail and the glyph's halo as it rises; 0 removes the glow and leaves a plain surface and a flat glyph. (number, default 0.5)
-            haptics: How much the pad says through touch: off, light (taps, long press, edges) or full (step ticks, repeats and detents too). Does: Chooses whether the pad plays nothing, only a tap for taps, long presses and edges, or also a tick for every step, repeat and detent. Values: off = no haptics, light = a tap for taps, zone and edge taps and long presses only, full = also a light tick per swipe, scrub and ring step, a softer one per repeat, and a faint one per pinch, twist and scroll detent. (enum, default full)
             tint: Color of the hub's cursor and progress bar and a tapped zone, and of the glow until a glow color is set. Does: Colors the hub's cursor and progress and a tapped zone, and the glow under the finger until a glow color is set. (color)
             controlHeight: Pad height in points; unset, the pad is a little wider than tall. Does: Sets the pad's height; keep it shorter than the screen so the page can still be scrolled from above or below it. (number)
             hideLabel: Hide the label at the top of the pad. Does: When on, hides the label; a title sent by the hub still shows. (bool, default false)
             hideBackground: Remove the card behind the pad. Does: Removes the card so the pad's hints and light sit on the page. (bool, default false)
-            touchpadConfig: grouped config object (see grouped fields). (object)
+            touchpadConfig: Groups these options: mode (What a drag does); gestures (Which gestures are on); sensitivity (How far a little travel goes); stepDistance (How far to drag for one step); repeatDelay (How long to hold before it repeats); repeatRate (How fast a hold ends up repeating); longPressTime (How long a long press takes); doubleTapTime (How quick a double tap must be); edgeSize (How wide the edge bands are); invertScroll (Scroll the other way); zones (Soft buttons on the pad); events (An action for one gesture); showTrail (The line behind your finger); showHints (The faint arrows at the edges); glowColor (The color of the light under your finger); glowStrength (How bright the light is); haptics (How much you feel). (object)
 
         Returns:
             A Touchpad handle: read and set `.value`, and use `@handle.on` for its events.
@@ -3626,14 +3078,6 @@ class UI:
         treemapConfig: _Dict | None = None,
         tint: str | None = None,
         formatValue: str | None = None,
-        cellCornerRadius: float | None = None,
-        cellGap: float | None = None,
-        colors: _Strs | None = None,
-        drillDown: bool | None = None,
-        itemAction: _Dict | None = None,
-        scrub: bool | None = None,
-        showLabels: bool | None = None,
-        showValues: bool | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         hideLabel: bool | None = None,
     ) -> Treemap:
@@ -3650,18 +3094,10 @@ class UI:
             keep: Remember the value on this device and show it again next time.
             daily: Go back to the starting value at the device's midnight (needs value=).
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this touch feedback when a cell is tapped; leave it empty for a light tap. Values: none = no feedback, light = a gentle tap, medium = a medium tap, heavy = a strong tap, soft = a cushioned tap, rigid = a sharp tap, selection = a tiny tick like scrolling a picker, success = a confirming pattern, warning = a cautioning pattern, error = a sharp error pattern. (enum)
-            treemapConfig: Full configuration object (see TreemapConfig section). Does: Holds the optional look and behavior settings for the blocks. (object)
+            treemapConfig: Full configuration object. Groups these options: cellCornerRadius (How round the blocks are); cellGap (The space between blocks); colors (Colors for the blocks); drillDown (Tap a group to open it); itemAction (What happens when you pick a block); scrub (Slide a finger across the blocks); showLabels (Names on the blocks); showValues (Numbers on the blocks). Does: Holds the optional look and behavior settings for the blocks. (object)
             tint: First-item color and palette seed. Does: Colors the first block and seeds the colors of the rest. (color, default #667eea)
             formatValue: How a number is written: a keyword (decimal, number, percent, time, duration, bytes, bytesKB, bps, relative, relative:day, date, date:time, none) or a pattern (decimal:N, suffix:X, prefix:X); control-def's Value Formatters lists each. Does: Formats the values shown on blocks, for example with a unit after the number. (string)
-            cellCornerRadius: Cell corner rounding. Does: Rounds each block's corners from square to 30 points. (number, default 5)
-            cellGap: Gap between cells. Does: Leaves this many points of gap between neighboring blocks. (number, default 2)
-            colors: Item color cycle (per-item color wins). Does: Gives blocks colors from this list in turn; a color set on an item wins. (string[])
-            drillDown: Tap a parent to zoom into its children. Does: When on, tapping a block with items inside zooms into it; when off, every tap acts as a pick. (bool, default true)
-            itemAction: itemAction. Does: Runs this action when you tap a block with nothing inside, passing its label, value and path. (object)
-            scrub: Drag highlights the cell under the finger with a live readout (no drilling/actions until a tap). Does: When on, dragging highlights the block under your finger with a live readout, and only a tap drills in or acts. (bool, default false)
-            showLabels: Item labels inside cells that have room. Does: Draws each block's name inside it where there is room. (bool, default true)
-            showValues: Value under the label (taller cells only). Does: Draws each block's value under its name on blocks tall enough to fit. (bool, default false)
-            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig; see animations). Does: The blocks ease to their new sizes; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
+            animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The blocks ease to their new sizes; instant redraws them at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the blocks take the whole card. (bool, default false)
 
         Returns:
