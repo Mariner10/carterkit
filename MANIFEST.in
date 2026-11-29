@@ -18,3 +18,4 @@ recursive-include carterkit/tutorials *.md *.json
 recursive-include carterkit/explore_assets *
 include carterkit/schema.json
 include carterkit/project.schema.json
+include carterkit/*.pyi

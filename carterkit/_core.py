@@ -44,6 +44,7 @@ TOOLS = (
     "cli", "__main__", "project", "bundle", "phone", "drive", "scaffold", "livefile", "repl",
     "start", "playground", "share", "provision", "qr", "codegen", "infer", "theming", "tune",
     "layout_schema", "testing", "tutorials",
+    "smart_kinds",   # generated table; moves to CORE when the engine learns it (a later task)
 )
 
 #: Modules for writing a layout on a computer that cannot run in the app, and why. A
