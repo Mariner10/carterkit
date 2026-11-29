@@ -386,6 +386,23 @@ def _pascal(t: str) -> str:
     return t[0].upper() + t[1:]
 
 
+def _themes() -> dict:
+    import json
+    out = {}
+    for f in sorted((ROOT / "carterkit" / "controldocs" / "themes").glob("*.md")):
+        tokens = look = None
+        for line in f.read_text().split("\n"):
+            if line.startswith("tokens: "):
+                tokens = json.loads(line[8:])
+            elif line.startswith("appearance: "):
+                look = json.loads(line[12:])
+            elif line == "---" and tokens is not None:
+                break
+        assert tokens is not None and look is not None, f.name
+        out[f.stem] = {"theme": tokens, "appearance": look}
+    return out
+
+
 def generate() -> tuple[str, str]:
     sys.path.insert(0, str(ROOT))
     import carterkit  # noqa: F401
@@ -402,6 +419,10 @@ def generate() -> tuple[str, str]:
     kinds = [HEADER_KINDS, "KINDS = {\n"]
     for t in types:
         kinds.append(f"    {t!r}: {_kind(t, by_type[t])!r},\n")
+    kinds.append("}\n\n#: Theme packs (controldocs/themes/*.md): the tokens and appearance `Layout.theme(pack=)` writes.\n")
+    kinds.append("THEMES = {\n")
+    for name, pack in _themes().items():
+        kinds.append(f"    {name!r}: {pack!r},\n")
     kinds.append("}\n")
 
     stub = [STUB_HEAD, GROUP]

@@ -14,21 +14,36 @@ import json
 
 from . import _resources
 from .controls import control
-from .smart_kinds import KINDS
+from .smart_kinds import KINDS, THEMES
 from .smart_ui import Control, Group, UI, near
 
 MAX_ROWS = 10
 _DEFAULT_ICON = "square.grid.2x2"
 _GROUP_SPAN = (3, 2)           # group-def defaultSpan
+# Accent folding with both cases spelled out: str.lower() is ASCII-only on the phone engine,
+# so the table must not depend on it (ids have to come out the same on both engines).
 _FOLD = {}
-for _a, _b in (("aàáâãäåāăą", "a"), ("cçćč", "c"), ("dďđ", "d"), ("eèéêëēėęě", "e"), ("gğ", "g"),
-               ("iìíîïīį", "i"), ("lłľ", "l"), ("nñńň", "n"), ("oòóôõöøō", "o"), ("rř", "r"),
-               ("sśšş", "s"), ("tťţ", "t"), ("uùúûüūůű", "u"), ("yýÿ", "y"), ("zźżž", "z")):
-    for _c in _a:
-        _FOLD[_c] = _b
-_FOLD["ß"] = "ss"
-_FOLD["æ"] = "ae"
-_FOLD["œ"] = "oe"
+for _lo, _up, _to in (
+    ('aàáâãäåāăą', 'AÀÁÂÃÄÅĀĂĄ', "a"),
+    ('cçćč', 'CÇĆČ', "c"),
+    ('dďđ', 'DĎĐ', "d"),
+    ('eèéêëēėęě', 'EÈÉÊËĒĖĘĚ', "e"),
+    ('gğ', 'GĞ', "g"),
+    ('iìíîïīį', 'IÌÍÎÏĪĮ', "i"),
+    ('lłľ', 'LŁĽ', "l"),
+    ('nñńň', 'NÑŃŇ', "n"),
+    ('oòóôõöøō', 'OÒÓÔÕÖØŌ', "o"),
+    ('rř', 'RŘ', "r"),
+    ('sśšş', 'SŚŠŞ', "s"),
+    ('tťţ', 'TŤŢ', "t"),
+    ('uùúûüūůű', 'UÙÚÛÜŪŮŰ', "u"),
+    ('yýÿ', 'YÝŸ', "y"),
+    ('zźżž', 'ZŹŻŽ', "z"),
+):
+    for _c in _lo + _up:
+        _FOLD[_c] = _to
+for _c, _to in (("ß", "ss"), ("æ", "ae"), ("œ", "oe"), ("Æ", "ae"), ("Œ", "oe")):
+    _FOLD[_c] = _to
 
 
 class LayoutError(ValueError):
@@ -49,8 +64,10 @@ def slug(text, ctype="control"):
     """Lowercase ASCII letters, digits and `_`; accents folded, other runs become one `_`.
     Empty gives the control type in snake case."""
     out = ""
-    for ch in text.lower():
-        if ch in _FOLD:
+    for ch in text:
+        if "A" <= ch <= "Z":
+            ch = chr(ord(ch) + 32)
+        elif ch in _FOLD:
             ch = _FOLD[ch]
         elif "̀" <= ch <= "ͯ":
             continue
@@ -185,20 +202,10 @@ class Layout:
         theme = {}
         look = {}
         if pack is not None:
-            ok = pack != "" and all(("a" <= c <= "z") or ("0" <= c <= "9") or c == "-" for c in pack)
-            text = None
-            if ok:
-                try:
-                    text = _resources.text("themes/" + pack + ".md")
-                except OSError:
-                    text = None
-            if text is None:
-                raise LayoutError("no theme pack '%s'" % pack)
-            for line in text.split("\n"):
-                if line.startswith("tokens: "):
-                    theme = json.loads(line[8:])
-                elif line.startswith("appearance: "):
-                    look = json.loads(line[12:])
+            if pack not in THEMES:
+                raise LayoutError("no theme pack '%s'; documented: %s" % (pack, ", ".join(sorted(THEMES))))
+            theme = _clone(THEMES[pack]["theme"])
+            look = _clone(THEMES[pack]["appearance"])
         if accent is not None:
             theme["accentColor"] = accent
         if appearance is not None:
@@ -263,11 +270,13 @@ class Layout:
                 inner = props.get(parent)
                 if inner is None:
                     inner = props[parent] = _clone(kw[parent]) if isinstance(kw.get(parent), dict) else {}
+                elif inner is kw.get(parent):
+                    inner = props[parent] = _clone(inner)
                 if key in inner:
                     raise LayoutError("%s: '%s' is given both as %s= and inside %s=" % (name, key, key, parent))
                 inner[key] = val
             elif key not in props:
-                props[key] = val
+                props[key] = _clone(val)
         if kind["needs_seed"] and "defaultValue" not in props:
             raise LayoutError("%s needs a starting value: pass value=. It shows until real data arrives, "
                               "for example value=%s" % (name, json.dumps(kind["sample"])))

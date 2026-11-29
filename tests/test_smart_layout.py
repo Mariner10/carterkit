@@ -152,15 +152,47 @@ def test_theme_once():
     assert layout.to_dict()["accentColor"] == "#FF0000"
 
 
-def test_theme_pack():
+def test_theme_pack(monkeypatch):
+    from carterkit import _resources
+
+    def no_files(*a, **k):
+        raise OSError("no files on the phone")
+    monkeypatch.setattr(_resources, "text", no_files)
     layout = Layout("T")
     layout.theme(pack="arcade-vapor")
     d = layout.to_dict()
     assert d["theme"]["accentColor"] == "#FF4ECD" and d["appearance"]["colorScheme"] == "dark"
-    with pytest.raises(LayoutError, match="no theme pack"):
+    with pytest.raises(LayoutError, match="no theme pack '../nope'; documented: .*arcade-vapor"):
         Layout("T").theme(pack="../nope")
 
 
 def test_keep_daily_not_written():
     c = Layout("T").ui.toggle("A", keep=True, daily=True)
     assert c.keep and c.daily and "keep" not in c._d and "daily" not in c._d
+
+
+def test_fold_does_not_touch_the_callers_dict():
+    seed = KINDS["chart"]["sample"]
+    for order in (("chartConfig", "showLegend"), ("showLegend", "chartConfig")):
+        mine = {"bins": 3}
+        kw = {"chartConfig": mine, "showLegend": True}
+        d = Layout("T").ui.chart("S", value=seed, **{k: kw[k] for k in order})._d
+        assert d["chartConfig"] == {"bins": 3, "showLegend": True}
+        assert mine == {"bins": 3} and d["chartConfig"] is not mine
+
+
+def test_slug_same_on_both_engines():
+    assert slug("Écran") == "ecran" and slug("ÉTÉ") == "ete" and slug("Ça va") == "ca_va"
+    ui = Layout("T").ui
+    assert ui.statTile("日本", value=1).id == "stat_tile"
+    assert ui.statTile("日本", value=1).id == "stat_tile_2"
+    assert slug("日本", "statTile") == "stat_tile"
+
+
+def test_accent_passes_the_validator():
+    layout = Layout("T")
+    layout.ui.toggle("A")
+    layout.theme(accent="#5AC8FA")
+    cat = catalog.build_catalog(controldocs_dir(), include_theme=True)
+    bad = [f for f in validate.validate_layout(layout.to_dict(), cat) if f["severity"] == "error"]
+    assert not bad, bad
