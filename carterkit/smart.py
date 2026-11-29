@@ -313,6 +313,11 @@ class Layout:
         if label is not None:
             props["label"] = label
         tab = self._current(scope)
+        if shared:
+            from .peers import MAX_KEY
+            if len(self._make_id(label, ctype, given_id)) > MAX_KEY:
+                raise LayoutError("%s: its id is longer than %d characters, the most a shared value's name can be; "
+                                  "give a shorter id=" % (name, MAX_KEY))
         rows = rows if rows is not None else kind["span"][0]
         cols = cols if cols is not None else kind["span"][1]
         cid = self._make_id(label, ctype, given_id)

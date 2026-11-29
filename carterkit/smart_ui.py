@@ -113,6 +113,12 @@ class Control:
     @value.setter
     def value(self, v):
         v = convert(self._d["type"], self._label, v)
+        if self.shared:
+            from .peers import MAX_VALUE, fits
+            if not fits(self.id, v):
+                from .smart import LayoutError
+                raise LayoutError("%s: this value is too big to share (one shared value can be at most %d KB); "
+                                  "nothing was changed" % (self._label or self.id, MAX_VALUE // 1024))
         self._value = v
         runtime = self._layout._runtime
         if runtime is None:

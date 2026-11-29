@@ -258,3 +258,39 @@ def test_every_example_starts_in_the_engine(name, tmp_path):
             assert not r.errors, r.errors
             assert r.frames("state")
     asyncio.run(asyncio.wait_for(go(), 60))
+
+
+def not_words():
+    """The words.md "Not" column: each forbidden word, with the phrases that stay allowed."""
+    table = open(os.path.join(CONTROLDOCS, "guide", "words.md")).read()
+    out = []
+    for line in table.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 4 or cells[3] in ("Not", "—") or set(cells[3]) <= set("-"):
+            continue
+        for part in re.split(r",\s*(?![^\[]*\])", cells[3]):
+            m = re.match(r"([^\[]+?)\s*(?:\[(.*)\])?$", part.strip())
+            word = m.group(1).strip()
+            allowed = [a.strip() for a in (m.group(2) or "").replace(";", ",").split(",")]
+            allowed = [a for a in allowed if a and "colour slot" not in a or a in ("stat tile", "stat tiles")]
+            out.append((word, [a for a in allowed if word in a]))
+    return out
+
+
+def prose(text):
+    text = re.sub(r"^---\n.*?\n---\n", "", text, flags=re.S)           # frontmatter
+    text = re.sub(r"```.*?```", "", text, flags=re.S)                  # the example
+    text = re.sub(r"`[^`]*`", "", text)                                # code words
+    return re.sub(r"\[\[[^\]]*\]\]", "", text)
+
+
+def test_the_pages_use_no_word_from_the_guides_not_column():
+    words = not_words()
+    assert ("tile", ["stat tile", "stat tiles"]) in words
+    for page in glob.glob(os.path.join(PAGES, "*.md")):
+        text = prose(open(page).read()).lower()
+        for word, allowed in words:
+            plain = text
+            for a in allowed:
+                plain = plain.replace(a, " ")
+            assert not re.search(r"\b" + re.escape(word.lower()) + r"s?\b", plain), (page, word)

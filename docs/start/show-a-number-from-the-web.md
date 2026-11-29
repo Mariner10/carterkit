@@ -2,7 +2,7 @@
 id: show-a-number-from-the-web
 title: Show a number from the web
 answers: ["how do I show the temperature", "how do I show a number from a website", "how do I show something that updates by itself", "how do I read a web address and show the result", "how do I show a number on a dial", "what happens when the website is down", "how often does it refresh"]
-words: [layout, control, value, card, hub]
+words: [layout, control, value, hub]
 see: [readouts, data, gauge, stat-tile]
 ---
 # Show a number from the web
@@ -40,4 +40,4 @@ def read(raw):
 - The number comes from your presses: [[make-it-remember]].
 - Two people should see the same number: [[share-it-with-someone]].
 
-Controls used: [[gauge]]. Dials and tiles: [[readouts]]; where values come from: [[data]].
+Controls used: [[gauge]]. Dials and stat tiles: [[readouts]]; where values come from: [[data]].

@@ -2,7 +2,7 @@
 id: count-today-start-fresh-tomorrow
 title: Count today, start fresh tomorrow
 answers: ["how do I count something each day", "how do I reset a number at midnight", "how do I track water I drink today", "how do I make a daily total", "how do I add a fixed amount with one button", "how do I start again every morning"]
-words: [layout, control, value, card]
+words: [layout, control, value]
 see: [readouts, buttons, stat-tile, button]
 ---
 # Count today, start fresh tomorrow

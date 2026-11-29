@@ -47,6 +47,9 @@ from ._compat import cancel_task, format_error, hexdigest, is_awaitable, monoton
 PROTOCOL = 1
 #: Bytes of JSON in one message.
 MAX_MESSAGE = 12 * 1024
+#: Bytes of JSON in one shared value (its key and the value), and characters in a key.
+MAX_VALUE = MAX_MESSAGE - 1024
+MAX_KEY = 64
 #: Bytes of JSON in everything ``hub.shared`` holds.
 MAX_SHARED = 48 * 1024
 #: Seconds between "still here" messages, and after how many silent seconds a copy is gone.
@@ -63,6 +66,11 @@ _SOLO = {"id": "this-device", "name": "This device", "package": "", "build": "",
 
 class PeerError(RuntimeError):
     """A message or value that cannot be sent (too large, not JSON)."""
+
+
+def fits(key, value) -> bool:
+    """Can ``value`` be one shared value under ``key``?"""
+    return _size([key, value]) <= MAX_VALUE
 
 
 def _size(value) -> int:
@@ -444,11 +452,11 @@ class Shared:
             await self._write(key, None, True)
 
     async def _write(self, key, value, deleted) -> None:
-        if not isinstance(key, str) or not key or len(key) > 64:
-            raise PeerError("a shared key is 1 to 64 characters of text")
+        if not isinstance(key, str) or not key or len(key) > MAX_KEY:
+            raise PeerError(f"a shared key is 1 to {MAX_KEY} characters of text")
         await self.load()
-        if _size([key, value]) > MAX_MESSAGE - 1024:
-            raise PeerError(f"one shared value can be at most {(MAX_MESSAGE - 1024) // 1024} KB")
+        if not fits(key, value):
+            raise PeerError(f"one shared value can be at most {MAX_VALUE // 1024} KB")
         self._clock += 1
         writer = self._peers.me if self._peers.available else self._solo
         entry = [value, self._clock, writer, deleted]

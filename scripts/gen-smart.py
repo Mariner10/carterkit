@@ -19,6 +19,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from carterkit import peers as _peers  # noqa: E402  (the shared limits, read from the one place they live)
 KINDS_OUT = ROOT / "carterkit" / "smart_kinds.py"
 STUB_OUT = ROOT / "carterkit" / "smart_ui.pyi"
 
@@ -284,9 +286,12 @@ def _common_args(doc: dict, span: tuple, has_value: bool, needs_label: bool) -> 
             ("daily", "Go back to the starting value at the device's midnight (needs value=)."),
             ("shared", "Keep the value in layout.shared under this control's id: a change on any copy of the layout "
                        "(by assignment or by the person) reaches every copy's .value and screen. The newest "
-                       "change wins; offline, a copy keeps working alone and its changes go out when the copies "
-                       "meet again. All shared values together can be at most 48 KB. Already remembered, so "
-                       "not with keep=True (refused) or daily=True (refused)."),
+                       "change wins. A copy that was away goes on alone and catches up when the copies find each "
+                       "other again; a drop too short to notice may only catch up at the next change. One value "
+                       f"can be at most {_peers.MAX_VALUE // 1024} KB (a longer one is refused, nothing changes), "
+                       f"all shared values together {_peers.MAX_SHARED // 1024} KB, and the id at most "
+                       f"{_peers.MAX_KEY} characters. Already remembered, so not with keep=True or daily=True "
+                       "(both refused)."),
         ]
     return out
 

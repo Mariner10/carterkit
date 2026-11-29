@@ -1,8 +1,8 @@
 ---
 id: make-it-remember
 title: Make it remember
-answers: ["how do I make a number stay after I close the app", "how do I keep a count", "how do I make a counter", "how do I add one each time I press a button", "why did my number go back to zero", "how do I save a value between runs"]
-words: [layout, control, value, card]
+answers: ["how do I make a number stay after I close the app", "how do I keep a count", "how do I make a counter", "how do I add one each time I press a button", "why did my number go back to zero", "will my count still be there tomorrow"]
+words: [layout, control, value]
 see: [readouts, buttons, stat-tile, button]
 ---
 # Make it remember

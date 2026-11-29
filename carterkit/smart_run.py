@@ -180,6 +180,7 @@ class Runtime:
                     raise
                 except Exception as e:
                     self.report("shared", e, "could not share " + (c.label or c.id) + ": " + str(e))
+                    self.put_back(c)
 
     async def restore_shared(self):
         """Shared controls start from the shared values (the newest on this copy), and follow every
@@ -202,7 +203,16 @@ class Runtime:
                 self._take(c, value, True)
         shared.on_change(changed)
 
+    def put_back(self, c):
+        """What could not be shared is not kept: the control and the screen show the shared value again."""
+        if c.id in self.shared_dirty:
+            return                           # a newer change here is waiting to be written
+        shared = self.hub.shared
+        self._take(c, shared.get(c.id, self._seed(c)), True)
+
     def _take(self, c, value, show=False):
+        if c.id in self.shared_dirty:
+            return                           # a change made here is waiting to be written: it is the newer one
         try:
             v = c._convert(value)
         except LayoutError as e:
@@ -329,8 +339,15 @@ class Runtime:
                 self.dirty.add(control.id)
                 self._kick()
             if control.shared:
-                self.shared_dirty.add(control.id)
-                self._kick()
+                from .peers import MAX_VALUE, fits
+                if fits(control.id, value):
+                    self.shared_dirty.add(control.id)
+                    self._kick()
+                else:
+                    self.report(name, ValueError("too big"), "%s is too big to share (at most %d KB for one "
+                                "shared value); it was put back" % (control.label or control.id, MAX_VALUE // 1024),
+                                control.id)
+                    self.put_back(control)
         if fn is None:
             return
         await self._call(name, fn, () if press else (value,), control.id)

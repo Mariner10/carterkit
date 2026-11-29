@@ -4,7 +4,7 @@ import asyncio
 import pytest
 
 from carterkit import phone, smart_run
-from carterkit.script import LinkHub, Session
+from carterkit.script import LinkHub, RecordingLink, Session
 from carterkit.smart import Layout
 from carterkit.testing import PeerRoom
 
@@ -165,3 +165,106 @@ def test_engine_keeps_a_shared_value_over_a_restart(tmp_path):
     assert first[-1]["tally"] == 1
     second = asyncio.run(asyncio.wait_for(once(False), 60))
     assert second[0]["tally"] == 1
+
+
+# ---- fix round 1: no lost presses, refuse what cannot be shared ---------------------------
+
+def test_a_press_while_the_previous_write_is_in_flight_is_not_lost():
+    async def go():
+        layout = Layout("Tally")
+        tally = layout.ui.statTile("Tally", value=0, shared=True)
+        plus = layout.ui.button("+1")
+
+        @plus.on
+        def add():
+            tally.value += 1
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        await settle()
+        from carterkit import hubcore
+        orig, fired = hubcore.Store.set, []
+
+        async def slow_set(self, key, value):
+            if key == "_shared" and not fired:
+                fired.append(1)
+                await press(hub, plus)                       # the second press, mid-write
+            return await orig(self, key, value)
+        hubcore.Store.set = slow_set
+        try:
+            await press(hub, plus)
+            await settle(2000)
+        finally:
+            hubcore.Store.set = orig
+        assert fired
+        assert tally.value == 2 and hub.shared.get(tally.id) == 2
+        assert [f["tally"] for f in link.frames("state") if "tally" in f][-1] == 2
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_a_value_from_the_other_copy_does_not_replace_a_change_waiting_here():
+    async def go():
+        room = PeerRoom()
+        a = await open_copy(room, "a")
+        b = await open_copy(room, "b")
+        await room.settle()
+        a[0]._runtime.shared_dirty.add(a[2].id)             # a change here, not yet written
+        a[2]._value = 5
+        await b[1].shared.set(b[2].id, 9)
+        await room.settle()
+        assert a[2].value == 5
+        a[0]._runtime.shared_dirty.discard(a[2].id)
+        for copy in (a, b):
+            await smart_run.detach(copy[0])
+            await copy[1].close()
+    run(go())
+
+
+def test_a_value_too_big_to_share_is_refused_and_nothing_changes():
+    from carterkit import peers
+    from carterkit.smart import LayoutError
+
+    async def go():
+        layout = Layout("Shop")
+        items = layout.ui.list("Items", value=[{"id": "r0", "name": "start"}], shared=True)
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        await settle()
+        before = len(link.frames("state"))
+        big = [{"id": "r%d" % i, "name": "x" * 200} for i in range(100)]
+        with pytest.raises(LayoutError, match=r"too big to share.*%d KB" % (peers.MAX_VALUE // 1024)):
+            items.value = big
+        await settle()
+        assert items.value == [{"id": "r0", "name": "start"}] and len(link.frames("state")) == before
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_an_input_too_big_to_share_is_reported_and_the_shared_value_comes_back():
+    async def go():
+        layout = Layout("Note")
+        note = layout.ui.textInput("Note", value="hi", shared=True)
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        await settle()
+        await hub.handle({"t": "event", "frame": {"msg_type": note.id, "value": "y" * 20000}})
+        await settle()
+        assert note.value == "hi" and link.frames("state")[-1]["note"] == "hi"
+        assert link.of("error") and "too big to share" in link.of("error")[0]["text"]
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_a_shared_control_with_too_long_an_id_is_refused():
+    from carterkit import peers
+    from carterkit.smart import LayoutError
+    layout = Layout("L")
+    with pytest.raises(LayoutError, match=str(peers.MAX_KEY)):
+        layout.ui.statTile("A", value=0, shared=True, id="x" * (peers.MAX_KEY + 1))
+    layout.ui.statTile("A", value=0, shared=True, id="x" * peers.MAX_KEY)
