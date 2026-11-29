@@ -22,4 +22,6 @@ Only red light reaches this page, the way only a #1 safelight reaches the paper.
 
 **Light and dark:** Pinned to dark; theme.light and theme.dark are both set for the scheme-sensitive colours.
 
+**Where its colours show:** the accent `#FF2A1A` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackgroundGradient` (`#070101`, `#160303`); every card's fill in `surfacePrimary` (`#FF2A1A0A`) with a `#FF2A1A1F` edge; values and titles in `foregroundColor` (`#FF9C8F`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`; the selected tab icon in `tabBarTint` (`#FF2A1A`). See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

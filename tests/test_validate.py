@@ -761,3 +761,23 @@ def test_a_number_fits_a_control_that_takes_a_scalar():
     assert validate._sync_produces(layout["tabs"][0]["children"][0]["sync"][0]) == "number"
     kinds = [f["kind"] for f in carterkit.validate_layout(layout)]
     assert "io_sync_shape" not in kinds
+
+
+def test_a_chart_is_not_warned_about_its_own_type():
+    """The chart doc has a series field named `type`; the control's own `type: chart` is not that field."""
+    import carterkit
+    layout = {"name": "T", "version": 1, "tabs": [{"id": "t", "title": "T", "children": [
+        {"type": "chart", "id": "c", "position": [0, 0], "span": [4, 4],
+         "defaultValue": {"categories": [], "series": [{"name": "A", "type": "bar", "values": []}]}}]}]}
+    assert not [f for f in carterkit.validate_layout(layout) if "chart.type" in str(f)]
+
+
+def test_two_controls_in_one_spot_are_fine_when_each_has_a_visible_condition():
+    """Style rule alarm-twin (ControlDocs/style-rules.md): only one of the two ever shows."""
+    from carterkit import grid
+    calm = {"type": "label", "id": "calm", "position": [0, 0], "span": [1, 4], "visible": {"control": "temp", "below": 30}}
+    alarm = {"type": "label", "id": "alarm", "position": [0, 0], "span": [1, 4], "visible": {"control": "temp", "atLeast": 30}}
+    assert grid.validate_placement([calm, alarm], 4, 4) == []
+    always = dict(alarm, id="always")
+    del always["visible"]
+    assert [i["kind"] for i in grid.validate_placement([calm, always], 4, 4)] == ["overlap"]

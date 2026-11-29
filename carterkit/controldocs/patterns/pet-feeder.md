@@ -1,9 +1,9 @@
 ---
 kind: pattern
 id: pet-feeder
-family: home-and-devices
+family: control a room
 title: Pet feeder with portion slider
-intents: ["pet feeder", "feed the cat", "portion size slider", "dispense food now", "feeding schedule status"]
+intents: ["pet feeder", "feed the cat", "portion size slider", "dispense food now", "feeding schedule status", "automatic cat feeder", "dog food dispenser", "how much food to give", "is the food bowl low"]
 parts: [{"type": "slider", "role": "portion size"}, {"type": "button", "role": "dispense now"}, {"type": "statusLight", "role": "hopper level"}]
 surfaces: ["app", "widget"]
 theme: kyoto-washi
@@ -11,7 +11,7 @@ rules: ["Put the portion slider directly above the dispense button it feeds.", "
 exampleRef: beginner/pet-feeder
 ---
 
-A feeder has a quantity, a trigger and a state. Make the quantity adjustable, the trigger obvious, and the state always visible.
+A feeder has a quantity, a trigger and a state. Make the quantity adjustable, the trigger obvious, and the state always visible. See the layout guide's `inputs` page and the layout guide's `buttons` page.
 
 ## Parts
 
@@ -29,6 +29,8 @@ A feeder has a quantity, a trigger and a state. Make the quantity adjustable, th
 
 Derived from `layout-library/beginner/pet-feeder`. Decodes as a full layout.
 
+Looks like: a two-column tab in warm cream and orange. A short caption sits on top, then a hopper badge beside the last-fed time. A “Feeding” divider leads into a two-row portion slider (10 to 120 grams) with a wide “Feed Now” button under it.
+
 ```json
 {
   "name": "Pet Feeder",
@@ -42,7 +44,7 @@ Derived from `layout-library/beginner/pet-feeder`. Decodes as a full layout.
       "icon": "pawprint.fill",
       "grid": {
         "columns": 2,
-        "rows": 5
+        "rows": 6
       },
       "children": [
         {
@@ -139,7 +141,7 @@ Derived from `layout-library/beginner/pet-feeder`. Decodes as a full layout.
             0
           ],
           "span": [
-            1,
+            2,
             2
           ],
           "label": "Portion (grams)",
@@ -150,7 +152,6 @@ Derived from `layout-library/beginner/pet-feeder`. Decodes as a full layout.
           "continuous": false,
           "minIcon": "circle.bottomhalf.filled",
           "maxIcon": "circle.fill",
-          "tint": "#FF9F0A",
           "action": {
             "method": "meshsocket",
             "mode": "broadcast",
@@ -165,7 +166,7 @@ Derived from `layout-library/beginner/pet-feeder`. Decodes as a full layout.
           "type": "button",
           "id": "pet-feeder-feed-now",
           "position": [
-            4,
+            5,
             0
           ],
           "span": [
@@ -175,7 +176,6 @@ Derived from `layout-library/beginner/pet-feeder`. Decodes as a full layout.
           "label": "Feed Now",
           "icon": "fork.knife",
           "style": "filled",
-          "tint": "#FF9F0A",
           "haptic": "success",
           "action": {
             "method": "meshsocket",

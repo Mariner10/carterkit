@@ -1,33 +1,35 @@
 ---
 kind: pattern
 id: live-power-draw
-family: dashboards-and-readouts
+family: watch a machine
 title: Live draw with today’s trend
-intents: ["energy dashboard", "power usage now", "electricity monitor", "solar and grid readout", "kilowatt hours today"]
-parts: [{"type": "gauge", "role": "current draw, hero"}, {"type": "statTile", "role": "kWh today, cost"}, {"type": "sparkline", "role": "draw over the day"}]
+intents: ["energy dashboard", "power usage now", "electricity monitor", "solar and grid readout", "kilowatt hours today", "how much power am i using", "home energy cost today", "watch my meter", "live watts and daily total"]
+parts: [{"type": "gauge", "role": "current draw, the biggest number"}, {"type": "statTile", "role": "kWh today and cost"}, {"type": "sparkline", "role": "draw over the day"}]
 surfaces: ["app", "widget", "liveActivity"]
 theme: glass-cockpit
-rules: ["Set the gauge max near the real peak so the needle moves.", "Show cumulative figures (kWh, cost) as statTiles, instantaneous ones as gauges.", "Declare the unit once on the control so it converts to the device locale."]
+rules: ["Set the gauge max near the real peak so the needle moves.", "Show running totals (kWh, cost) as stat tiles and instant figures as gauges.", "Declare the unit once on the control so it converts to the device locale."]
 exampleRef: intermediate/home-energy
 ---
 
-Energy needs the now-number and the day’s shape. The gauge answers “how much right now” and the tile and spark answer “is that normal”.
+Energy needs the now-number and the day’s shape. The gauge answers “how much right now”; the stat tiles and the trend line answer “is that normal”. See the layout guide's `readouts` page and the layout guide's `charts` page.
 
 ## Parts
 
-- **gauge** (current draw, hero)
-- **statTile** (kWh today, cost)
+- **gauge** (current draw, the biggest number)
+- **statTile** (kWh today and cost)
 - **sparkline** (draw over the day)
 
 ## Rules
 
 - Set the gauge max near the real peak so the needle moves.
-- Show cumulative figures (kWh, cost) as statTiles, instantaneous ones as gauges.
+- Show running totals (kWh, cost) as stat tiles and instant figures as gauges.
 - Declare the unit once on the control so it converts to the device locale.
 
 ## Example
 
 Derived from `layout-library/intermediate/home-energy`. Decodes as a full layout.
+
+Looks like: a warm amber tab on two columns. A large “Whole-Home Draw” gauge fills the top three rows. Under it, “Today” and “Cost so far” sit side by side, then an hourly trend line and a pie chart of draw by room.
 
 ```json
 {

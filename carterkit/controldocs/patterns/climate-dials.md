@@ -1,17 +1,19 @@
 ---
 kind: pattern
 id: climate-dials
-family: dashboards-and-readouts
+family: watch a machine
 title: Climate dials with setpoints
-intents: ["temperature humidity and co2", "greenhouse monitor", "climate control panel", "dials with a target", "hvac readout"]
+intents: ["temperature humidity and co2", "greenhouse monitor", "climate control panel", "dials with a target", "hvac readout", "watch the air in a room", "grow tent controller", "humidity and temperature gauges", "keep the air at a set level"]
 parts: [{"type": "gauge", "role": "each measured quantity"}, {"type": "slider", "role": "setpoint"}, {"type": "toggle", "role": "vent or fan"}]
 surfaces: ["app", "controlCenter"]
 theme: botanical-greenhouse
-rules: ["Put each setpoint directly under the gauge it controls.", "Controls that flip equipment (vent, fan) are toggles, not buttons, so state is visible.", "Keep readouts on the left or top and controls below."]
+rules: ["Put each setpoint directly under the gauge it controls.", "Controls that switch equipment on and off (vent, fan) are toggles, not buttons, so their state is visible.", "Keep readouts at the top or on the left and controls below them."]
 exampleRef: intermediate/greenhouse
 ---
 
-A control panel pairs every reading with the lever that moves it. Keep the pair adjacent so cause and effect are one glance.
+A control panel pairs every value with the lever that moves it. Keep the pair side by side, so cause and effect read at a glance. See the layout guide's `readouts` page and the layout guide's `groups` page.
+
+Looks like: a dark green four-column tab. Two large gauges (air temperature, humidity) sit on the top row, a CO2 gauge below them on the left, and a group called Actuators on the right with two toggles side by side. A soil moisture trend runs the full width, and a controller badge sits beside a Mode switch at the bottom.
 
 ## Parts
 
@@ -22,8 +24,8 @@ A control panel pairs every reading with the lever that moves it. Keep the pair 
 ## Rules
 
 - Put each setpoint directly under the gauge it controls.
-- Controls that flip equipment (vent, fan) are toggles, not buttons, so state is visible.
-- Keep readouts on the left or top and controls below.
+- Controls that switch equipment on and off (vent, fan) are toggles, not buttons, so their state is visible.
+- Keep readouts at the top or on the left and controls below them.
 
 ## Example
 
@@ -68,7 +70,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
       "icon": "leaf.fill",
       "grid": {
         "columns": 4,
-        "rows": 9
+        "rows": 10
       },
       "children": [
         {
@@ -237,12 +239,11 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
                 0
               ],
               "span": [
-                1,
-                2
+                2,
+                1
               ],
               "label": "Roof Vent",
               "icon": "wind",
-              "tint": "#7BD88F",
               "defaultValue": true,
               "action": {
                 "method": "meshsocket",
@@ -269,16 +270,15 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               "type": "toggle",
               "id": "gh-mister",
               "position": [
-                1,
-                0
+                0,
+                1
               ],
               "span": [
-                1,
-                2
+                2,
+                1
               ],
               "label": "Mister",
               "icon": "drop.fill",
-              "tint": "#5AC8FA",
               "defaultValue": false,
               "action": {
                 "method": "meshsocket",
@@ -315,7 +315,6 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
             4
           ],
           "label": "Soil Moisture · Bed A",
-          "tint": "#C8A46E",
           "sparklineFill": true,
           "sparklinePoints": 60,
           "defaultValue": "[41,40,40,39,38,38,37,52,55,54,53,52,51,50,49]",
@@ -339,7 +338,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
             0
           ],
           "span": [
-            1,
+            2,
             2
           ],
           "label": "Controller",
@@ -371,7 +370,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
             2
           ],
           "span": [
-            1,
+            2,
             2
           ],
           "options": [
@@ -383,7 +382,6 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
             "Manual"
           ],
           "style": "pills",
-          "tint": "#7BD88F",
           "defaultValue": "auto",
           "action": {
             "method": "meshsocket",
@@ -404,7 +402,8 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               },
               "valuePath": "mode"
             }
-          ]
+          ],
+          "label": "Mode"
         }
       ]
     }

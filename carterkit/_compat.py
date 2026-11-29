@@ -95,6 +95,47 @@ def monotonic():
     return _ticks[1]
 
 
+def day_number(year, month, day):
+    """Days since 1970-01-01 for a date: for counting days between dates and for keeping a
+    history by day (MicroPython in the app has no calendar)."""
+    y = year - (1 if month <= 2 else 0)
+    era = y // 400
+    yoe = y - era * 400
+    doy = (153 * (month + (-3 if month > 2 else 9)) + 2) // 5 + day - 1
+    doe = yoe * 365 + yoe // 4 - yoe // 100 + doy
+    return era * 146097 + doe - 719468
+
+
+def date_of(number):
+    """``(year, month, day, weekday)`` for a day number (Monday is 0): the reverse of day_number."""
+    z = int(number) + 719468
+    era = z // 146097
+    doe = z - era * 146097
+    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    mp = (5 * doy + 2) // 153
+    day = doy - (153 * mp + 2) // 5 + 1
+    month = mp + 3 if mp < 10 else mp - 9
+    year = yoe + era * 400 + (1 if month <= 2 else 0)
+    return year, month, day, (int(number) + 3) % 7
+
+
+def iso_utc(epoch):
+    """``2026-11-29T07:30:05Z`` for seconds since 1970 (MicroPython in the app has no calendar)."""
+    seconds = int(epoch)
+    days, rest = seconds // 86400, seconds % 86400
+    z = days + 719468                              # days since 0000-03-01
+    era = z // 146097
+    doe = z - era * 146097
+    yoe = (doe - doe // 1460 + doe // 36524 - doe // 146096) // 365
+    doy = doe - (365 * yoe + yoe // 4 - yoe // 100)
+    mp = (5 * doy + 2) // 153
+    day = doy - (153 * mp + 2) // 5 + 1
+    month = mp + 3 if mp < 10 else mp - 9
+    year = yoe + era * 400 + (1 if month <= 2 else 0)
+    return "%04d-%02d-%02dT%02d:%02d:%02dZ" % (year, month, day, rest // 3600, rest % 3600 // 60, rest % 60)
+
+
 def awaiting(coroutine):
     """What ``__await__`` returns to make an object awaitable as ``coroutine``. On
     MicroPython a coroutine is its own iterator and the class also needs

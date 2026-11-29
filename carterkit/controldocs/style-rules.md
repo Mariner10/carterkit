@@ -13,7 +13,7 @@ rules:
     op: distinctAccentHues
     threshold: 1
     severity: error
-    why: Two accents split the eye; the page carries hue and the accent marks only what is live or tappable (ch01, ch16 Restraint)
+    why: Two accents split the eye. The page carries the colour; the accent marks only what is live or can be touched
   - id: accent-same-both-schemes
     area: color
     check: The accent hue is identical in light and dark
@@ -21,7 +21,7 @@ rules:
     op: equals
     threshold: 0
     severity: warn
-    why: Sub-themes are frozen before the scheme block lands, so a per-scheme accent leaves tracks on the old hue (ch02, ch12)
+    why: Sub-themes are fixed before the scheme block applies, so an accent set only per scheme leaves the tracks in the old colour
   - id: accent-not-foreground
     area: color
     check: accentColor differs from foregroundColor and reaches 3:1 on both pages
@@ -29,7 +29,7 @@ rules:
     op: contrastMin
     threshold: 3.0
     severity: error
-    why: An accent equal to the ink makes stepper icons and filled-button labels vanish at 1.0:1 (ch03, ch16 one-star)
+    why: An accent equal to the text colour makes stepper icons and filled-button labels vanish at 1:1 contrast
   - id: card-alpha-dark
     area: surface
     check: Dark surfacePrimary alpha byte, hex 0F to 24 (6% to 14%)
@@ -37,7 +37,7 @@ rules:
     op: alphaByteRange
     threshold: "0x0F-0x24"
     severity: warn
-    why: Below 0F the card disappears, above 24 it becomes a slab; 28 to 3F scores 3 stars, 40 and up scores 2 (ch03, ch16)
+    why: Below 0F the card disappears; above 24 it turns solid and the page stops showing through. 28 to 3F already reads heavy, 40 and up looks unfinished
   - id: card-border-width
     area: surface
     check: borderWidth 1 or less
@@ -45,7 +45,7 @@ rules:
     op: max
     threshold: 1
     severity: warn
-    why: Heavier strokes read as decoration; hairlines at 10% (dark) or 12% (light) are the house edge (ch03, ch16)
+    why: Heavier edges read as decoration; a hairline at 10% (dark) or 12% (light) is the house edge
   - id: corner-radius
     area: shape
     check: cornerRadius from 14 to 16 (house packs)
@@ -53,7 +53,7 @@ rules:
     op: range
     threshold: "14-16"
     severity: info
-    why: Matches the iOS glass chrome around the grid; art-direction packs may set 0 to 20 deliberately (ch01)
+    why: Matches the iOS glass around the grid; a pack with its own art direction may use 0 to 20 on purpose
   - id: control-padding
     area: shape
     check: controlPadding 12 or less
@@ -61,7 +61,7 @@ rules:
     op: max
     threshold: 12
     severity: warn
-    why: 16 and up shrinks the content area of a 56 pt cell and scores 2 stars on Restraint (ch01, ch16)
+    why: 16 and more shrinks the content of a 56 pt cell and makes the layout look cramped
   - id: no-card-in-card
     area: surface
     check: A group card holds controls with hideBackground, not nested cards
@@ -69,7 +69,7 @@ rules:
     op: noNestedCards
     threshold: 0
     severity: warn
-    why: Double surfaces muddy the alpha ladder and break the one-hero rule (ch06, ch16 Restraint)
+    why: Two surfaces on top of each other muddy the see-through cards and compete with the tab's one large control
   - id: max-rows-iphone
     area: grid
     check: At most 10 rows per tab on iPhone
@@ -77,7 +77,7 @@ rules:
     op: max
     threshold: 10
     severity: error
-    why: 10 rows is 648 pt in a 665 pt viewport; row 11 sits under the fold (ch05, ch06). iPad-first layouts may use 15
+    why: 10 rows is 648 pt in a 665 pt view, so row 11 sits below the fold. A layout made for iPad may use 15
   - id: cell-height-64n-8
     area: grid
     check: A cell spanning n rows is n x rowHeight + (n - 1) x 8 pt tall, which is 64n - 8 at the default rowHeight 56
@@ -85,7 +85,7 @@ rules:
     op: cellHeight
     threshold: "rowSpan*rowHeight+(rowSpan-1)*8"
     severity: info
-    why: The 8 pt gutter is fixed and not themeable; knowing the height before rendering is what lets a layout be sized in points (ch05)
+    why: The 8 pt gap is fixed and cannot be themed; knowing the height before rendering is what lets a layout be sized in points
   - id: group-rows
     area: grid
     check: A group has ceil((contentHeight + 8) / 64) rows or more
@@ -93,7 +93,7 @@ rules:
     op: minRows
     threshold: "ceil((content+8)/64)"
     severity: warn
-    why: A group sized below its content clips or crushes its children (ch05)
+    why: A group smaller than its content clips or squashes its controls
   - id: one-row-outgrow
     area: grid
     check: A labelled toggle (switch look), stepper, picker, statusLight, compact datePicker, segmented control or flat slider on the 56 pt grid spans 2 rows or more, at any width
@@ -103,7 +103,7 @@ rules:
     op: min
     threshold: 2
     severity: warn
-    why: These stack their label above the control, so the card is taller than 56 pt; at rowSpan 1 it grows into the gutter and runs into its neighbour, full width or not (ch05, ch07; aif-kh645.33). Their docs' defaultSpan is 2 rows to match
+    why: These draw their label above the control, so the card is taller than 56 pt; at one row it grows into the gap and runs into its neighbour, full width or not. Their docs' defaultSpan is 2 rows to match
   - id: one-hero-per-tab
     area: composition
     check: One control per tab spans 3 to 5 rows; every other control is 3 rows or fewer
@@ -111,7 +111,7 @@ rules:
     op: maxHeroCount
     threshold: 1
     severity: warn
-    why: Two heroes compete; demote one to a 2-row tile or move it to its own tab (ch08)
+    why: Two large controls compete for the eye; make one 2 rows tall or give it its own tab
   - id: tab-count
     area: chrome
     check: 2 to 5 tabs, each with at least one control
@@ -119,7 +119,7 @@ rules:
     op: range
     threshold: "2-5"
     severity: warn
-    why: An empty tab or a tab promised and not delivered scores Truth 2 (ch13, ch16). A single-page layout may use one tab
+    why: An empty tab, or a tab promised and not delivered, makes the layout look untrue. A single-page layout may use one tab
   - id: header-title-format
     area: chrome
     check: headerTitle is WORD · QUALIFIER in capitals, 14 to 18 characters
@@ -127,7 +127,7 @@ rules:
     op: lengthRange
     threshold: "14-18"
     severity: info
-    why: Fits the roughly 222 pt left in the header capsule once the keep-awake sun takes its share (ch13)
+    why: Fits the roughly 222 pt left in the header once the keep-awake sun takes its share
   - id: light-dark-parity
     area: parity
     check: Either appearance.colorScheme is pinned, or both theme.light and theme.dark set pageBackground, surfacePrimary, foregroundColor and borderColor
@@ -135,7 +135,7 @@ rules:
     op: parityComplete
     threshold: 4
     severity: error
-    why: A one-scheme page left on system renders black on black in the other mode (ch12, ch16 Parity)
+    why: A one-scheme page left on the system setting draws black on black in the other mode
   - id: text-contrast
     area: legibility
     check: Text under 24 pt reaches 4.5:1 against the card-over-page composite on every gradient stop, in both schemes
@@ -143,7 +143,7 @@ rules:
     op: contrastMin
     threshold: 4.5
     severity: error
-    why: Ship bar is Legibility 4; the weakest gradient stop sets the ratio (ch16)
+    why: The weakest gradient stop sets the contrast; below 4.5:1 small text is hard to read
   - id: large-text-icon-contrast
     area: legibility
     check: Readouts of 24 pt and up, icons, knobs and gauge arcs reach 3:1
@@ -151,7 +151,7 @@ rules:
     op: contrastMin
     threshold: 3.0
     severity: warn
-    why: Tertiary draws chart axis text; at 40% alpha it was 2.3:1, so 65% to 70% is the floor (ch04, midnight pack)
+    why: Tertiary colour draws chart axis text; at 40% opacity it was 2.3:1, so 65% to 70% is the floor
   - id: dark-page-luminance
     area: color
     check: Dark-scheme page gradient stops have relative luminance under 15%
@@ -159,7 +159,7 @@ rules:
     op: maxLuminance
     threshold: 0.15
     severity: warn
-    why: A bright stop washes out white ink; the page carries hue, kept dark (ch03)
+    why: A bright stop washes out white text; the page carries the colour, kept dark
   - id: caption-size
     area: type
     check: Caption text 11 to 12 pt
@@ -167,7 +167,7 @@ rules:
     op: range
     threshold: "11-12"
     severity: info
-    why: Span, not valueFontSize, sizes the hero numbers (ch04)
+    why: The span, not valueFontSize, makes the big numbers big; captions stay small and quiet
   - id: one-type-voice
     area: type
     check: One fontDesign or fontFamily per layout
@@ -175,7 +175,7 @@ rules:
     op: singleValue
     threshold: 1
     severity: info
-    why: Mixing voices reads as accident; rendered once and kept (ch04)
+    why: Mixing type voices reads as an accident
   - id: animation-profile-enum
     area: motion
     check: animation.profile is one of smooth, snappy, bouncy, gentle, instant
@@ -183,7 +183,7 @@ rules:
     op: enum
     threshold: "smooth|snappy|bouncy|gentle|instant"
     severity: error
-    why: A typo is fatal, the control drops its animation block (ch11, animations doc)
+    why: A typo is fatal; the control drops its whole animation block
   - id: pulse-spread
     area: motion
     check: pulse.spread at most 0.1 (22 pt)
@@ -191,7 +191,7 @@ rules:
     op: max
     threshold: 0.1
     severity: warn
-    why: A wider ring spills into neighbouring cards (ch11)
+    why: A wider ring spills into the neighbouring cards
   - id: alarm-twin
     area: state
     check: Nominal and alarm looks are two twins at the same position and span with complementary visibility conditions; red only on the twin that shows a fault
@@ -199,7 +199,7 @@ rules:
     op: complementaryTwins
     threshold: 2
     severity: info
-    why: Styling never drives state; the value does (ch10)
+    why: Styling never drives state; the value does, so the alarm look comes from a second control that shows only on a fault
   - id: ship-bar
     area: review
     check: Every rubric axis (Legibility, Rhythm, Restraint, Parity, Truth) scores 4 or more; the layout scores its lowest axis
@@ -207,7 +207,7 @@ rules:
     op: minOfAxes
     threshold: 4
     severity: info
-    why: One invisible button makes a one-star layout, however good the gauges look (ch16)
+    why: One invisible button makes a poor layout, however good the gauges look
 ---
 
 # Style rules

@@ -1,30 +1,34 @@
 ---
 kind: pattern
 id: storm-alert-board
-family: surface-first
+family: show a feed
 title: Alert level on the lock screen
-intents: ["storm warning on lock screen", "status light for an alert level", "severe weather live activity", "show danger level at a glance", "lock screen accessory widget"]
-parts: [{"type": "statusLight", "role": "alert level, every surface hero"}, {"type": "gauge", "role": "wind"}, {"type": "gauge", "role": "rain rate"}]
+intents: ["storm warning on lock screen", "status light for an alert level", "severe weather live activity", "show danger level at a glance", "lock screen accessory widget", "weather warning level", "is it safe outside", "red amber green alert"]
+parts: [{"type": "statusLight", "role": "alert level, the star of every surface"}, {"type": "gauge", "role": "wind"}, {"type": "gauge", "role": "rain rate"}]
 surfaces: ["app", "liveActivity", "lockScreen", "widget"]
 theme: clinical-ward
-rules: ["Use statusColors so the level reads as a word and a color; accessory widgets draw it monochrome, so the word must carry the meaning.", "Set activity.stale so a quiet feed greys out instead of looking safe.", "Pair the surface with an alert rule: every fired alert also refreshes the glance, even after a force-quit.", "Island and lock screen get one row of two readings; the level light is the hero in every slot."]
+rules: ["Use statusColors so the level reads as a word and a colour; accessory widgets draw it monochrome, so the word must carry the meaning.", "Set activity.stale so a quiet feed greys out instead of looking safe.", "Pair the surface with an alert rule: every fired alert also refreshes the glance, even after a force-quit.", "Island and lock screen get one row of two readings; the level light is the main thing on every surface."]
 exampleRef: template-catalog/storm-alerts
 ---
 
-When the question is “is it bad right now”, a status light answers faster than any gauge. Put it in every surface slot and let the numbers sit beneath.
+When the question is “is it bad right now”, a status light answers faster than any gauge. Put it on every surface and let the numbers sit beneath. See the layout guide's `readouts` page and the layout guide's `states` page.
+
+Looks like: one big alert light across the top, two rows tall, then two half-width gauges (wind and rain rate) side by side, and a small caption at the bottom. Calm clinical colours, with status colours only on the light.
+
+Teaches: the layout guide's `beyond-the-app` page
 
 ## Parts
 
-- **statusLight** (alert level, every surface hero)
+- **statusLight** (alert level, the star of every surface)
 - **gauge** (wind)
 - **gauge** (rain rate)
 
 ## Rules
 
-- Use statusColors so the level reads as a word and a color; accessory widgets draw it monochrome, so the word must carry the meaning.
+- Use statusColors so the level reads as a word and a colour; accessory widgets draw it monochrome, so the word must carry the meaning.
 - Set activity.stale so a quiet feed greys out instead of looking safe.
 - Pair the surface with an alert rule: every fired alert also refreshes the glance, even after a force-quit.
-- Island and lock screen get one row of two readings; the level light is the hero in every slot.
+- Island and lock screen get one row of two readings; the level light is the main thing on every surface.
 
 ## Example
 

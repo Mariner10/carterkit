@@ -1,0 +1,1334 @@
+[
+ {
+  "answers": [
+   "where do I start",
+   "how do I build a good layout",
+   "which control should I use",
+   "what control shows one number",
+   "how do I make a layout look professional",
+   "what are the most important layout rules"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Field depth"
+  ],
+  "id": "start",
+  "path": "README.md",
+  "see": [
+   "words",
+   "readouts",
+   "inputs",
+   "charts",
+   "house-rules",
+   "checking"
+  ],
+  "title": "CAR-TER layout guide",
+  "words": [
+   "layout",
+   "control",
+   "group",
+   "family",
+   "purpose",
+   "accent"
+  ]
+ },
+ {
+  "answers": [
+   "what does this word mean",
+   "what is a card",
+   "what is a row template",
+   "group or container",
+   "family or purpose",
+   "what is the connector"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Field depth"
+  ],
+  "id": "words",
+  "path": "words.md",
+  "see": [
+   "start"
+  ],
+  "title": "Words",
+  "words": [
+   "layout",
+   "tab",
+   "grid",
+   "control",
+   "group",
+   "card",
+   "panel",
+   "row template",
+   "row",
+   "hub",
+   "value",
+   "accent",
+   "theme pack",
+   "pattern",
+   "note"
+  ]
+ },
+ {
+  "answers": [
+   "how is a layout put together",
+   "what goes at the top of a layout",
+   "how do tabs, grids and groups nest",
+   "do positions inside a group count from the tab",
+   "what ids should controls have",
+   "what does a whole layout look like"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "layout-tree",
+  "path": "compose/layout-tree.md",
+  "see": [
+   "grid-and-sizes",
+   "groups",
+   "containers",
+   "colour-map"
+  ],
+  "title": "The layout tree",
+  "words": [
+   "layout",
+   "tab",
+   "grid",
+   "cell",
+   "position",
+   "span",
+   "control",
+   "group"
+  ]
+ },
+ {
+  "answers": [
+   "how big should a control be",
+   "how many rows does a tab have",
+   "how many columns",
+   "why is my toggle cut off",
+   "how tall is a cell",
+   "what span should a gauge have",
+   "how do I lay out for iPad or landscape"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Sizes that work",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "grid-and-sizes",
+  "path": "compose/grid-and-sizes.md",
+  "see": [
+   "layout-tree",
+   "groups",
+   "readouts",
+   "inputs"
+  ],
+  "title": "Grid and sizes",
+  "words": [
+   "grid",
+   "cell",
+   "position",
+   "span",
+   "row"
+  ]
+ },
+ {
+  "answers": [
+   "how do I group controls",
+   "static or dynamic group",
+   "make a group smaller",
+   "how do I theme one group",
+   "what is a side strip",
+   "how do I make a card open up",
+   "how do I make a form",
+   "card inside a card"
+  ],
+  "headings": [
+   "Use it for",
+   "Pick something else when",
+   "How it works",
+   "Where its colours show",
+   "Sizes that work",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "groups",
+  "path": "compose/groups.md",
+  "see": [
+   "containers",
+   "layout-tree",
+   "grid-and-sizes",
+   "colour-map"
+  ],
+  "title": "Groups",
+  "words": [
+   "group",
+   "card",
+   "static group",
+   "dynamic group",
+   "scale",
+   "glass"
+  ]
+ },
+ {
+  "answers": [
+   "what holds groups",
+   "card list or carousel",
+   "how does itemTemplate work",
+   "how do I make a list of cards",
+   "pages to swipe through",
+   "sections that open and close",
+   "what is a panel",
+   "how do rows fill a template"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Where its colours show",
+   "Sizes that work",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "containers",
+  "path": "compose/containers.md",
+  "see": [
+   "groups",
+   "layout-tree",
+   "readouts"
+  ],
+  "title": "Containers",
+  "words": [
+   "container",
+   "group",
+   "panel",
+   "row template",
+   "row",
+   "card"
+  ]
+ },
+ {
+  "answers": [
+   "how do I make a control show a value",
+   "what is defaultValue",
+   "how do I read a number from the hub",
+   "how do I send a command when someone taps",
+   "how do I use MQTT or a web address",
+   "how do I show the phone's compass or battery",
+   "how do I keep a log on the phone",
+   "how do I add two readings together",
+   "why is my control blank"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Works with",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "data",
+  "path": "compose/data.md",
+  "see": [
+   "states",
+   "groups",
+   "containers",
+   "layout-tree",
+   "checking",
+   "readouts",
+   "inputs"
+  ],
+  "title": "Data, the minimum wiring",
+  "words": [
+   "value",
+   "hub",
+   "control",
+   "layout"
+  ]
+ },
+ {
+  "answers": [
+   "what does a control show before data",
+   "how do I show an offline message",
+   "how do I mark old data",
+   "how do I make something turn red when it is wrong",
+   "how do I hide a control until it is needed",
+   "how do I disable a button",
+   "what colours mean ok, warning and error",
+   "how do I show an empty list",
+   "what is an alarm twin"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Works with",
+   "Where its colours show",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "states",
+  "path": "compose/states.md",
+  "see": [
+   "data",
+   "motion",
+   "colour-map",
+   "house-rules",
+   "groups",
+   "readouts"
+  ],
+  "title": "States",
+  "words": [
+   "value",
+   "control",
+   "card",
+   "accent"
+  ]
+ },
+ {
+  "answers": [
+   "how do I animate a control",
+   "what animation profiles are there",
+   "how do I make a button buzz",
+   "how do I make a symbol breathe",
+   "what is a pulse",
+   "how much motion is too much",
+   "should the whole card bounce",
+   "how do I stop an animation"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Works with",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "motion",
+  "path": "compose/motion.md",
+  "see": [
+   "states",
+   "data",
+   "groups",
+   "colour-map",
+   "house-rules",
+   "type-and-numbers"
+  ],
+  "title": "Motion",
+  "words": [
+   "control",
+   "group",
+   "card",
+   "value"
+  ]
+ },
+ {
+  "answers": [
+   "how many tabs should a layout have",
+   "what goes on each tab",
+   "which icon for a tab",
+   "what should the header title say",
+   "how long can headerTitle be",
+   "dark or light for the whole app",
+   "how do I tint the header",
+   "does it work on iPad",
+   "what happens in landscape",
+   "how do I hide a control in landscape"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Where its colours show",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "tabs-and-header",
+  "path": "compose/tabs-and-header.md",
+  "see": [
+   "layout-tree",
+   "grid-and-sizes",
+   "groups",
+   "themes",
+   "house-rules",
+   "checking"
+  ],
+  "title": "Tabs and header",
+  "words": [
+   "layout",
+   "tab",
+   "grid",
+   "control",
+   "accent",
+   "theme pack"
+  ]
+ },
+ {
+  "answers": [
+   "how do I make a home screen widget",
+   "how do I put progress on the lock screen",
+   "how do I use the Dynamic Island",
+   "what is a live activity",
+   "can a slider go in Control Center",
+   "what is the glance block",
+   "how many rows fit in a widget",
+   "which controls does the lock screen show",
+   "why is my island clipped",
+   "how often do widgets update"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Works with",
+   "Where its colours show",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "beyond-the-app",
+  "path": "compose/beyond-the-app.md",
+  "see": [
+   "data",
+   "states",
+   "house-rules",
+   "checking",
+   "readouts",
+   "buttons"
+  ],
+  "title": "Beyond the app",
+  "words": [
+   "layout",
+   "control",
+   "hub",
+   "value",
+   "accent"
+  ]
+ },
+ {
+  "answers": [
+   "how do I make a button",
+   "how do I do something once with a tap",
+   "how do I make a hold menu",
+   "how do I make a whole card tappable",
+   "how do I make a button that shows state",
+   "how big should a button be",
+   "button or toggle",
+   "how do I make a row of scene buttons"
+  ],
+  "headings": [
+   "Use it for",
+   "Pick something else when",
+   "How it works",
+   "Works with",
+   "Where its colours show",
+   "Sizes that work",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "buttons",
+  "path": "controls/buttons.md",
+  "see": [
+   "start",
+   "words",
+   "grid-and-sizes",
+   "groups",
+   "containers",
+   "colour-map",
+   "states",
+   "inputs",
+   "readouts",
+   "layout"
+  ],
+  "title": "Buttons",
+  "words": [
+   "control",
+   "card",
+   "group",
+   "value",
+   "accent",
+   "span",
+   "hub"
+  ]
+ },
+ {
+  "answers": [
+   "how do I let someone pick one option",
+   "slider or stepper",
+   "segmented control or picker",
+   "how do I make a switch",
+   "how do I let someone type",
+   "how do I pick a date or colour",
+   "how do I drag cards between columns",
+   "how big is a labelled input",
+   "what is a joystick for",
+   "how do I place things on a picture"
+  ],
+  "headings": [
+   "Use it for",
+   "Pick something else when",
+   "How it works",
+   "Works with",
+   "Where its colours show",
+   "Sizes that work",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "inputs",
+  "path": "controls/inputs.md",
+  "see": [
+   "start",
+   "words",
+   "grid-and-sizes",
+   "groups",
+   "colour-map",
+   "buttons",
+   "readouts",
+   "layout"
+  ],
+  "title": "Inputs",
+  "words": [
+   "control",
+   "position",
+   "span",
+   "accent",
+   "row",
+   "hub",
+   "value",
+   "colour slot"
+  ]
+ },
+ {
+  "answers": [
+   "how do I show one number",
+   "gauge or stat tile or label",
+   "how do I show how far along something is",
+   "how do I show a list of things",
+   "how do I show several readings about one thing",
+   "how do I show a status light",
+   "how do I show messages as they arrive",
+   "how do I show a QR code",
+   "how do I show an icon that moves"
+  ],
+  "headings": [
+   "Use it for",
+   "Pick something else when",
+   "How it works",
+   "Works with",
+   "Where its colours show",
+   "Sizes that work",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "readouts",
+  "path": "controls/readouts.md",
+  "see": [
+   "start",
+   "words",
+   "grid-and-sizes",
+   "groups",
+   "containers",
+   "colour-map",
+   "data",
+   "states",
+   "buttons",
+   "charts",
+   "inputs"
+  ],
+  "title": "Readouts",
+  "words": [
+   "control",
+   "card",
+   "value",
+   "accent",
+   "row",
+   "row template",
+   "span",
+   "hub"
+  ]
+ },
+ {
+  "answers": [
+   "how do I show a trend",
+   "chart or sparkline",
+   "pie chart or treemap",
+   "how do I show a calendar of activity",
+   "how do I show a schedule",
+   "how do I show where money goes",
+   "how do I compare several scores",
+   "how do I show how things connect",
+   "how big should a chart be",
+   "what does a chart show before data arrives"
+  ],
+  "headings": [
+   "Use it for",
+   "Pick something else when",
+   "How it works",
+   "Works with",
+   "Where its colours show",
+   "Sizes that work",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "charts",
+  "path": "controls/charts.md",
+  "see": [
+   "start",
+   "words",
+   "grid-and-sizes",
+   "colour-map",
+   "readouts",
+   "inputs",
+   "data"
+  ],
+  "title": "Charts",
+  "words": [
+   "control",
+   "grid",
+   "span",
+   "value",
+   "accent",
+   "colour slot",
+   "hub"
+  ]
+ },
+ {
+  "answers": [
+   "how do I show a picture",
+   "how do I show a map",
+   "how do I show a live camera",
+   "how do I scan a barcode or QR code",
+   "how do I show a web page",
+   "how do I choose where the sound plays",
+   "how do I show a 3D model",
+   "image or symbol",
+   "camera or video"
+  ],
+  "headings": [
+   "Use it for",
+   "Pick something else when",
+   "How it works",
+   "Works with",
+   "Where its colours show",
+   "Sizes that work",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "media",
+  "path": "controls/media.md",
+  "see": [
+   "start",
+   "words",
+   "grid-and-sizes",
+   "groups",
+   "colour-map",
+   "data",
+   "readouts",
+   "buttons",
+   "layout"
+  ],
+  "title": "Media",
+  "words": [
+   "control",
+   "card",
+   "value",
+   "accent",
+   "span",
+   "hub"
+  ]
+ },
+ {
+  "answers": [
+   "how do I group controls",
+   "how do I add space between controls",
+   "how do I draw a line between sections",
+   "sections that open and close",
+   "pages to swipe through",
+   "two sides of one thing",
+   "accordion or carousel",
+   "group or spacer or divider"
+  ],
+  "headings": [
+   "Use it for",
+   "Pick something else when",
+   "How it works",
+   "Works with",
+   "Where its colours show",
+   "Sizes that work",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "layout",
+  "path": "controls/layout.md",
+  "see": [
+   "start",
+   "words",
+   "groups",
+   "containers",
+   "grid-and-sizes",
+   "colour-map",
+   "layout-tree"
+  ],
+  "title": "Layout",
+  "words": [
+   "group",
+   "container",
+   "panel",
+   "card",
+   "grid",
+   "span",
+   "row"
+  ]
+ },
+ {
+  "answers": [
+   "where does each colour show",
+   "what does surfacePrimary colour",
+   "how do I make a layout one colour theme",
+   "what is a palette token",
+   "what are colour roles",
+   "why is my colour not showing",
+   "how does the theme cascade work",
+   "how do I recolour a layout"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "colour-map",
+  "path": "look/colour-map.md",
+  "see": [
+   "themes",
+   "packs",
+   "groups",
+   "house-rules"
+  ],
+  "title": "Where colours show",
+  "words": [
+   "accent",
+   "palette",
+   "role",
+   "colour slot",
+   "card",
+   "theme pack"
+  ]
+ },
+ {
+  "answers": [
+   "how do I give a layout a theme",
+   "how do I start from a theme pack",
+   "how do I make it look like a ship's bridge",
+   "how many colours should I use",
+   "how do I support light and dark",
+   "can one group have its own colours",
+   "what are palette tokens for"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "themes",
+  "path": "look/themes.md",
+  "see": [
+   "colour-map",
+   "packs",
+   "groups",
+   "house-rules"
+  ],
+  "title": "Making a layout thematic",
+  "words": [
+   "theme pack",
+   "palette",
+   "accent",
+   "role",
+   "card"
+  ]
+ },
+ {
+  "answers": [
+   "how big should a number be",
+   "how do I format a number",
+   "how do I show units",
+   "why does my ring say 70.0%",
+   "which font should a layout use",
+   "how do I show a time or a date",
+   "how do I show bytes or durations"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "type-and-numbers",
+  "path": "look/type-and-numbers.md",
+  "see": [
+   "colour-map",
+   "themes",
+   "readouts",
+   "grid-and-sizes"
+  ],
+  "title": "Type and numbers",
+  "words": [
+   "value",
+   "card",
+   "theme pack"
+  ]
+ },
+ {
+  "answers": [
+   "what are the house rules",
+   "why does the check say one-row-outgrow",
+   "how many accent colours",
+   "how many rows on a tab",
+   "what contrast do I need",
+   "how do I fix a check failure",
+   "what should I check before handing over a layout"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Field depth"
+  ],
+  "id": "house-rules",
+  "path": "look/house-rules.md",
+  "see": [
+   "checking",
+   "grid-and-sizes",
+   "colour-map",
+   "themes"
+  ],
+  "title": "House rules",
+  "words": [
+   "accent",
+   "card",
+   "row",
+   "tab",
+   "theme pack"
+  ]
+ },
+ {
+  "answers": [
+   "which theme packs are there",
+   "which theme suits a dashboard",
+   "what does each pack look like",
+   "which pack for a dark room",
+   "which pack is light"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Field depth"
+  ],
+  "id": "packs",
+  "path": "look/packs.md",
+  "see": [
+   "themes",
+   "colour-map",
+   "house-rules"
+  ],
+  "title": "Theme packs",
+  "words": [
+   "theme pack",
+   "accent"
+  ]
+ },
+ {
+  "answers": [
+   "how do I show a live reading",
+   "what goes on the first tab of a monitor",
+   "which control for one number that matters",
+   "how do I show where power or flow goes",
+   "how do I show a state like on, idle or fault",
+   "how do I show a trend",
+   "how do I colour a gauge by danger",
+   "where do the settings go on a monitoring layout"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Mistakes models make",
+   "Through the connector"
+  ],
+  "id": "watch-a-machine",
+  "path": "purposes/watch-a-machine.md",
+  "see": [
+   "readouts",
+   "inputs",
+   "charts",
+   "data",
+   "states",
+   "colour-map",
+   "type-and-numbers",
+   "tabs-and-header",
+   "themes",
+   "house-rules"
+  ],
+  "title": "Watch a machine",
+  "words": [
+   "layout",
+   "tab",
+   "control",
+   "group",
+   "hub",
+   "value",
+   "accent",
+   "theme pack",
+   "note"
+  ]
+ },
+ {
+  "answers": [
+   "how do I make a light switch panel",
+   "which control for on and off",
+   "how do I show a door is open",
+   "how do I pick a scene",
+   "how do I lay out a house with rooms",
+   "how do I show where the lights are",
+   "what goes on the first tab of a home control layout",
+   "how do I add an all off button",
+   "how do I log what changed"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Mistakes models make",
+   "Through the connector"
+  ],
+  "id": "control-a-room",
+  "path": "purposes/control-a-room.md",
+  "see": [
+   "buttons",
+   "inputs",
+   "readouts",
+   "states",
+   "groups",
+   "containers",
+   "tabs-and-header",
+   "colour-map",
+   "house-rules"
+  ],
+  "title": "Control a room",
+  "words": [
+   "layout",
+   "tab",
+   "control",
+   "group",
+   "hub",
+   "value",
+   "accent",
+   "theme pack",
+   "note"
+  ]
+ },
+ {
+  "answers": [
+   "how do I show a streak",
+   "how do I show progress toward a daily goal",
+   "which control for a goal I can finish",
+   "how do I make a flash card",
+   "how do I show progress over weeks",
+   "what goes on the first tab of a habit tracker",
+   "how do I show several skills at once",
+   "how do I show a list of lessons or sessions",
+   "where do reminders go"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Mistakes models make",
+   "Through the connector"
+  ],
+  "id": "track-a-habit",
+  "path": "purposes/track-a-habit.md",
+  "see": [
+   "readouts",
+   "charts",
+   "inputs",
+   "buttons",
+   "layout",
+   "tabs-and-header",
+   "colour-map",
+   "themes",
+   "house-rules"
+  ],
+  "title": "Track a habit",
+  "words": [
+   "layout",
+   "tab",
+   "control",
+   "group",
+   "hub",
+   "value",
+   "accent",
+   "theme pack",
+   "note"
+  ]
+ },
+ {
+  "answers": [
+   "how do I show a live feed of readings",
+   "what goes on the first tab of a feed",
+   "how do I show a warning level",
+   "how do I show how fast something is changing",
+   "gauge or stat tile for a reading",
+   "how do I show a forecast",
+   "how do I show a short list of notices",
+   "how do I make a number the phone works out"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Mistakes models make",
+   "Through the connector"
+  ],
+  "id": "show-a-feed",
+  "path": "purposes/show-a-feed.md",
+  "see": [
+   "readouts",
+   "charts",
+   "data",
+   "states",
+   "colour-map",
+   "type-and-numbers",
+   "house-rules",
+   "tabs-and-header"
+  ],
+  "title": "Show a feed",
+  "words": [
+   "layout",
+   "tab",
+   "control",
+   "group",
+   "card",
+   "hub",
+   "value",
+   "accent"
+  ]
+ },
+ {
+  "answers": [
+   "how do I make a control desk for a live event",
+   "how big should the GO button be",
+   "how do I show what is coming next",
+   "how do I show who is standing by",
+   "how do I keep a layout readable in the dark",
+   "how do I log what happened",
+   "how do I show how far through something we are",
+   "how do I stop a wrong tap"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Mistakes models make",
+   "Through the connector"
+  ],
+  "id": "run-a-show",
+  "path": "purposes/run-a-show.md",
+  "see": [
+   "buttons",
+   "readouts",
+   "charts",
+   "inputs",
+   "house-rules",
+   "states",
+   "motion",
+   "themes",
+   "colour-map"
+  ],
+  "title": "Run a show",
+  "words": [
+   "layout",
+   "tab",
+   "control",
+   "group",
+   "card",
+   "hub",
+   "value",
+   "accent"
+  ]
+ },
+ {
+  "answers": [
+   "how do I make a music player layout",
+   "how do I show album covers to swipe",
+   "how do I show a seek bar",
+   "how do I choose where the sound plays",
+   "how do I make play and pause one button",
+   "how do I make a volume slider",
+   "how do I list a library as cards",
+   "how do I control several rooms"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Mistakes models make",
+   "Through the connector"
+  ],
+  "id": "play-media",
+  "path": "purposes/play-media.md",
+  "see": [
+   "media",
+   "buttons",
+   "inputs",
+   "layout",
+   "containers",
+   "data",
+   "states",
+   "themes",
+   "colour-map",
+   "beyond-the-app"
+  ],
+  "title": "Play media",
+  "words": [
+   "layout",
+   "tab",
+   "control",
+   "group",
+   "card",
+   "panel",
+   "row template",
+   "hub",
+   "value",
+   "accent"
+  ]
+ },
+ {
+  "answers": [
+   "how do I make a chat layout",
+   "family or team group chat",
+   "who is home or where is everyone",
+   "show who is online",
+   "one tap message like I'm on my way",
+   "set my own status",
+   "doorbell or intercom reply",
+   "should the chat have its own tab"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Mistakes models make",
+   "Through the connector"
+  ],
+  "id": "talk-to-people",
+  "path": "purposes/talk-to-people.md",
+  "see": [
+   "start",
+   "tabs-and-header",
+   "inputs",
+   "readouts",
+   "states",
+   "themes",
+   "house-rules",
+   "patterns"
+  ],
+  "title": "Talk to people",
+  "words": [
+   "layout",
+   "tab",
+   "control",
+   "group",
+   "hub",
+   "accent",
+   "theme pack",
+   "pattern"
+  ]
+ },
+ {
+  "answers": [
+   "how do I make a booking or schedule layout",
+   "show tasks on a timeline",
+   "keep a log of money or stays",
+   "which control for a calendar of who is where",
+   "how do I show a number worked out from others",
+   "how many tabs for a planner",
+   "list of arrivals or appointments",
+   "totals and trends for the month"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Mistakes models make",
+   "Through the connector"
+  ],
+  "id": "plan-and-keep-records",
+  "path": "purposes/plan-and-keep-records.md",
+  "see": [
+   "start",
+   "tabs-and-header",
+   "groups",
+   "containers",
+   "data",
+   "readouts",
+   "charts",
+   "inputs",
+   "themes",
+   "house-rules",
+   "patterns"
+  ],
+  "title": "Plan and keep records",
+  "words": [
+   "layout",
+   "tab",
+   "control",
+   "group",
+   "card",
+   "static group",
+   "hub",
+   "accent",
+   "theme pack",
+   "pattern"
+  ]
+ },
+ {
+  "answers": [
+   "how do I make a scoreboard",
+   "league or tournament layout",
+   "show several games at once",
+   "flash when something happens like a strike",
+   "show a league table",
+   "how do I show a streak or a run of scores",
+   "which chart for scores",
+   "what colour for a win"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Mistakes models make",
+   "Through the connector"
+  ],
+  "id": "play-a-game",
+  "path": "purposes/play-a-game.md",
+  "see": [
+   "start",
+   "tabs-and-header",
+   "groups",
+   "motion",
+   "readouts",
+   "charts",
+   "inputs",
+   "themes",
+   "colour-map",
+   "house-rules",
+   "patterns"
+  ],
+  "title": "Play a game",
+  "words": [
+   "layout",
+   "tab",
+   "control",
+   "group",
+   "card",
+   "static group",
+   "hub",
+   "accent",
+   "theme pack",
+   "pattern"
+  ]
+ },
+ {
+  "answers": [
+   "is there a worked layout for this",
+   "which pattern fits my request",
+   "where are the patterns",
+   "what does a pattern teach"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Field depth"
+  ],
+  "id": "patterns",
+  "path": "patterns.md",
+  "see": [
+   "start",
+   "groups",
+   "containers",
+   "beyond-the-app"
+  ],
+  "title": "Patterns",
+  "words": [
+   "pattern",
+   "purpose"
+  ]
+ },
+ {
+  "answers": [
+   "how do I check a layout",
+   "what does the layout check say",
+   "what does does not decode mean",
+   "what is one-row-outgrow",
+   "why does it say nothing reads it",
+   "how do I see what a layout looks like",
+   "what are the connector's warnings",
+   "how do I fix a warning"
+  ],
+  "headings": [
+   "In short",
+   "How it works",
+   "Examples",
+   "Mistakes models make",
+   "Field depth",
+   "Through the connector"
+  ],
+  "id": "checking",
+  "path": "checking.md",
+  "see": [
+   "house-rules",
+   "grid-and-sizes",
+   "data",
+   "colour-map",
+   "themes"
+  ],
+  "title": "Checking a layout",
+  "words": [
+   "layout",
+   "tab",
+   "control",
+   "accent",
+   "hub",
+   "value"
+  ]
+ }
+]

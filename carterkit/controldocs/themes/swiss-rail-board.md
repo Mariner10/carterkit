@@ -23,4 +23,6 @@ A station departure board, not a dark app. One solid navy field, white type set 
 
 **Light and dark:** Pinned to dark; theme.dark carries the scheme-sensitive colours. Sibling variants: swiss-rail-board.daylight.
 
+**Where its colours show:** the accent `#FFFFFF` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackground` (`#0B1E3F`); every card's fill in `surfacePrimary` (`#FFFFFF0D`) with a `#00000000` edge; values and titles in `foregroundColor` (`#FFFFFF`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`. See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

@@ -1,17 +1,17 @@
 ---
 kind: pattern
 id: pool-and-spa-panel
-family: home-and-devices
+family: control a room
 title: Pool and spa panel
-intents: ["pool and spa control", "water temperature and chemistry", "hot tub heater and jets", "pool pump schedule", "spa lighting color"]
+intents: ["pool and spa control", "water temperature and chemistry", "hot tub heater and jets", "pool pump schedule", "spa lighting color", "backyard pool controls", "turn the pool pump on", "set the hot tub temperature", "pool light show"]
 parts: [{"type": "gauge", "role": "water temperature and chemistry"}, {"type": "toggle", "role": "pump, heater, jets"}, {"type": "colorPicker", "role": "underwater light"}, {"type": "logConsole", "role": "service events"}]
 surfaces: ["app"]
 theme: botanical-greenhouse
-rules: ["Group equipment toggles in one group card so the panel scans as sections.", "Show chemistry as gauges with colored segments for safe ranges.", "Keep scheduling (datePicker) away from live controls."]
+rules: ["Group equipment toggles in one group card so the tab scans as sections.", "Show chemistry as gauges with coloured segments for safe ranges.", "Keep scheduling (datePicker) away from live controls.", "Keep each tab to 10 rows or fewer: split equipment, schedule and service into their own tabs."]
 exampleRef: intermediate/pool-spa
 ---
 
-A larger home panel mixes live readings, equipment switches and service history. Sections keep it from becoming a wall of controls.
+A larger home panel mixes live readings, equipment switches and service history. Tabs and groups keep it from becoming a wall of controls. See the layout guide's `groups` page and the layout guide's `inputs` page.
 
 ## Parts
 
@@ -22,13 +22,16 @@ A larger home panel mixes live readings, equipment switches and service history.
 
 ## Rules
 
-- Group equipment toggles in one group card so the panel scans as sections.
-- Show chemistry as gauges with colored segments for safe ranges.
+- Group equipment toggles in one group card so the tab scans as sections.
+- Show chemistry as gauges with coloured segments for safe ranges.
 - Keep scheduling (datePicker) away from live controls.
+- Keep each tab to 10 rows or fewer: split equipment, schedule and service into their own tabs.
 
 ## Example
 
 Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
+
+Looks like: a dark green-and-aqua layout on four tabs. “Water” has a big temperature gauge, a small “Chemistry” card with pH and chlorine, and a 12-hour trend line. “Equipment” has one card of four two-row switches (pump, heater, jets, flow light) over a three-way pump speed control. “Schedule” has a heat card (pump times, setpoint, target) over a lighting card. “Service” has a pie chart over the service log.
 
 ```json
 {
@@ -68,7 +71,7 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
       "icon": "drop.fill",
       "grid": {
         "columns": 4,
-        "rows": 9
+        "rows": 5
       },
       "children": [
         {
@@ -224,22 +227,32 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
               "valuePath": "temp_f"
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "title": "Equipment",
+      "icon": "switch.2",
+      "grid": {
+        "columns": 4,
+        "rows": 6
+      },
+      "children": [
         {
           "type": "group",
           "id": "ps-equipment",
           "label": "Equipment",
           "position": [
-            5,
+            0,
             0
           ],
           "span": [
-            3,
+            5,
             4
           ],
           "grid": {
             "columns": 4,
-            "rows": 2
+            "rows": 4
           },
           "children": [
             {
@@ -250,12 +263,11 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Filter Pump",
               "icon": "fan.fill",
-              "tint": "#2FD3E6",
               "defaultValue": true,
               "action": {
                 "method": "meshsocket",
@@ -286,12 +298,11 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
                 2
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Heater",
               "icon": "flame.fill",
-              "tint": "#FF8A3D",
               "defaultValue": true,
               "action": {
                 "method": "meshsocket",
@@ -318,16 +329,15 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
               "type": "toggle",
               "id": "ps-jets",
               "position": [
-                1,
+                2,
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Spa Jets",
               "icon": "bubbles.and.sparkles.fill",
-              "tint": "#8C7CFF",
               "defaultValue": false,
               "action": {
                 "method": "meshsocket",
@@ -354,11 +364,11 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
               "type": "statusLight",
               "id": "ps-flow",
               "position": [
-                1,
+                2,
                 2
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Flow Sensor",
@@ -388,7 +398,7 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
           "type": "segmentedControl",
           "id": "ps-pump-speed",
           "position": [
-            8,
+            5,
             0
           ],
           "span": [
@@ -406,7 +416,6 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
             "Boost"
           ],
           "style": "pills",
-          "tint": "#2FD3E6",
           "defaultValue": "normal",
           "action": {
             "method": "meshsocket",
@@ -427,7 +436,9 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
               },
               "valuePath": "pump_speed"
             }
-          ]
+          ],
+          "label": "Pump speed",
+          "hideLabel": true
         }
       ]
     },
@@ -436,7 +447,7 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
       "icon": "clock.fill",
       "grid": {
         "columns": 4,
-        "rows": 8
+        "rows": 10
       },
       "children": [
         {
@@ -470,7 +481,6 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
               "label": "Pump Starts",
               "datePickerMode": "time",
               "datePickerStyle": "compact",
-              "tint": "#2FD3E6",
               "defaultValue": "2026-09-24T07:00:00Z",
               "action": {
                 "method": "meshsocket",
@@ -497,7 +507,6 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
               "label": "Pump Stops",
               "datePickerMode": "time",
               "datePickerStyle": "compact",
-              "tint": "#2FD3E6",
               "defaultValue": "2026-09-24T15:30:00Z",
               "action": {
                 "method": "meshsocket",
@@ -518,15 +527,14 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
                 0
               ],
               "span": [
-                1,
-                4
+                2,
+                2
               ],
               "label": "Spa Setpoint (°F)",
               "min": 80,
               "max": 104,
               "step": 1,
               "defaultValue": 101,
-              "tint": "#FF8A3D",
               "minIcon": "thermometer.low",
               "maxIcon": "thermometer.high",
               "continuous": false,
@@ -555,16 +563,15 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
               "type": "picker",
               "id": "ps-body",
               "position": [
-                3,
-                0
+                2,
+                2
               ],
               "span": [
-                1,
-                4
+                2,
+                2
               ],
               "label": "Heat Target",
               "pickerStyle": "menu",
-              "tint": "#FF8A3D",
               "options": [
                 "pool",
                 "spa",
@@ -608,12 +615,12 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
             0
           ],
           "span": [
-            3,
+            5,
             4
           ],
           "grid": {
             "columns": 4,
-            "rows": 2
+            "rows": 4
           },
           "children": [
             {
@@ -624,12 +631,11 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Pool Lights",
               "icon": "lightbulb.fill",
-              "tint": "#FFD166",
               "defaultValue": false,
               "action": {
                 "method": "meshsocket",
@@ -660,7 +666,7 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
                 2
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Light Color",
@@ -690,16 +696,15 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
               "type": "picker",
               "id": "ps-light-show",
               "position": [
-                1,
+                2,
                 0
               ],
               "span": [
-                1,
+                2,
                 4
               ],
               "label": "Light Show",
               "pickerStyle": "menu",
-              "tint": "#FFD166",
               "options": [
                 "solid",
                 "caribbean",
@@ -812,6 +817,28 @@ Derived from `layout-library/intermediate/pool-spa`. Decodes as a full layout.
                 "msg_type": "pool_spa_log"
               },
               "valuePath": "line"
+            }
+          ],
+          "defaultValue": [
+            {
+              "text": "Sep 02  Filter cartridge rinsed",
+              "level": "info"
+            },
+            {
+              "text": "Sep 09  Chlorine topped up, 2 tablets",
+              "level": "ok"
+            },
+            {
+              "text": "Sep 14  pH reading high, 7.9",
+              "level": "warn"
+            },
+            {
+              "text": "Sep 15  pH down added, back to 7.5",
+              "level": "ok"
+            },
+            {
+              "text": "Sep 21  Heater error cleared after reset",
+              "level": "error"
             }
           ]
         }

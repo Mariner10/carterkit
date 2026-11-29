@@ -987,6 +987,8 @@ def _validate_child(ch, catalog, where, findings, seen_ids, sources=None, depth=
         if k == "colors":
             _colors_findings(ctype, v, entry, spot, findings)
         fd = fields.get(k)
+        if k == "type" and v == ctype:
+            continue                             # the control's own type; a series field of a chart has the same name
         if fd and fd.get("type") == "enum" and fd.get("values") and isinstance(v, str):
             # The app never rejects a layout for an unrecognized enum — it renders the
             # control with the field's default (e.g. CARGauge treats anything != "full"

@@ -1,29 +1,31 @@
 ---
 kind: pattern
 id: garage-door-remote
-family: home-and-devices
+family: control a room
 title: Door remote with a state light
-intents: ["garage door opener", "open and close a door remotely", "door state indicator", "gate remote", "three button remote"]
-parts: [{"type": "statusLight", "role": "live door state"}, {"type": "button", "role": "open, stop, close commands"}, {"type": "label", "role": "last changed time"}]
+intents: ["garage door opener", "open and close a door remotely", "door state indicator", "gate remote", "three button remote", "is the garage door open", "close the garage from my phone", "stop the door halfway", "remote for a gate"]
+parts: [{"type": "statusLight", "role": "live door state"}, {"type": "button", "role": "open, stop and close commands"}, {"type": "label", "role": "last changed time"}]
 surfaces: ["app", "widget", "controlCenter"]
 theme: midnight
-rules: ["One statusLight is the single source of truth for state; buttons only send commands.", "Color the light by state: green safe, amber moving, red open.", "Keep Open and Close at opposite ends so a thumb cannot hit the wrong one."]
+rules: ["One statusLight is the single source of truth for state. The buttons only send commands.", "Colour the light by state: green for closed, amber for moving, red for open.", "Keep Open and Close at opposite ends, so a thumb cannot hit the wrong one."]
 exampleRef: beginner/garage-door
 ---
 
-A remote that shows what the thing is doing before it lets you change it. Commands are fire and forget; the light updates from the device feed.
+A remote shows what the thing is doing before it lets you change it. Commands are fire and forget. The light updates from the device feed. See the layout guide's `buttons` page and the layout guide's `states` page.
+
+Looks like: a dark three-column tab. A wide badge for the main bay door sits at the top, with a small caption of the last change under it. Open, Stop and Close buttons share one row. A divider and a short note close the tab.
 
 ## Parts
 
 - **statusLight** (live door state)
-- **button** (open, stop, close commands)
+- **button** (open, stop and close commands)
 - **label** (last changed time)
 
 ## Rules
 
-- One statusLight is the single source of truth for state; buttons only send commands.
-- Color the light by state: green safe, amber moving, red open.
-- Keep Open and Close at opposite ends so a thumb cannot hit the wrong one.
+- One statusLight is the single source of truth for state. The buttons only send commands.
+- Colour the light by state: green for closed, amber for moving, red for open.
+- Keep Open and Close at opposite ends, so a thumb cannot hit the wrong one.
 
 ## Example
 
@@ -120,7 +122,6 @@ Derived from `layout-library/beginner/garage-door`. Decodes as a full layout.
           "label": "Open",
           "icon": "arrow.up",
           "style": "tinted",
-          "tint": "#FF9F0A",
           "action": {
             "method": "meshsocket",
             "mode": "broadcast",
@@ -145,7 +146,6 @@ Derived from `layout-library/beginner/garage-door`. Decodes as a full layout.
           "label": "Stop",
           "icon": "stop.fill",
           "style": "filled",
-          "tint": "#FF3B30",
           "haptic": "heavy",
           "action": {
             "method": "meshsocket",
@@ -171,7 +171,6 @@ Derived from `layout-library/beginner/garage-door`. Decodes as a full layout.
           "label": "Close",
           "icon": "arrow.down",
           "style": "tinted",
-          "tint": "#FF9F0A",
           "action": {
             "method": "meshsocket",
             "mode": "broadcast",
@@ -193,8 +192,7 @@ Derived from `layout-library/beginner/garage-door`. Decodes as a full layout.
             1,
             3
           ],
-          "label": "About this layout",
-          "tint": "#8E8E93"
+          "label": "About this layout"
         },
         {
           "type": "label",

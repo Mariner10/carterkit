@@ -1,17 +1,19 @@
 ---
 kind: pattern
 id: doorbell-intercom
-family: home-and-devices
+family: talk to people
 title: Doorbell with reply and unlock
-intents: ["doorbell and intercom", "who is at the door", "reply to a visitor", "unlock the front door", "visitor message"]
+intents: ["doorbell and intercom", "who is at the door", "reply to a visitor", "unlock the front door", "visitor message", "talk to someone at the gate", "speak through the door", "answer the doorbell", "let a visitor in"]
 parts: [{"type": "statusLight", "role": "visitor present"}, {"type": "textInput", "role": "quick reply to speaker"}, {"type": "button", "role": "unlock or talk"}]
 surfaces: ["app", "lockScreen"]
 theme: backstage-blue
-rules: ["The unlock button is its own control with a confirm, never next to a text field.", "Show visitor state at the top so the page is readable at a glance.", "Replies go through a textInput action, not a button per phrase."]
+rules: ["Unlock is its own button, never next to a text field. Add a confirm.", "Show the visitor state at the top, so the tab reads at a glance.", "Send replies with a textInput action, not a button for each phrase."]
 exampleRef: beginner/doorbell-intercom
 ---
 
-A doorbell page answers one question first (is someone there) and then offers the two actions people take: talk and let them in.
+A doorbell tab answers one question first (is someone there?). Then it offers the two actions people take: talk, and let them in. See the layout guide's `inputs` page and the layout guide's `buttons` page.
+
+Looks like: a narrow two-column tab in one teal accent. A Front Porch badge sits at the top with a caption line under it. Talk and Unlock buttons share the next row. A wide Quick message field sits below, then a divider and a short note.
 
 ## Parts
 
@@ -21,9 +23,9 @@ A doorbell page answers one question first (is someone there) and then offers th
 
 ## Rules
 
-- The unlock button is its own control with a confirm, never next to a text field.
-- Show visitor state at the top so the page is readable at a glance.
-- Replies go through a textInput action, not a button per phrase.
+- Unlock is its own button, never next to a text field. Add a confirm.
+- Show the visitor state at the top, so the tab reads at a glance.
+- Send replies with a textInput action, not a button for each phrase.
 
 ## Example
 
@@ -120,7 +122,6 @@ Derived from `layout-library/beginner/doorbell-intercom`. Decodes as a full layo
           "label": "Talk",
           "icon": "mic.fill",
           "style": "tinted",
-          "tint": "#30B0C7",
           "haptic": "light",
           "action": {
             "method": "meshsocket",
@@ -146,7 +147,6 @@ Derived from `layout-library/beginner/doorbell-intercom`. Decodes as a full layo
           "label": "Unlock",
           "icon": "lock.open.fill",
           "style": "filled",
-          "tint": "#34C759",
           "haptic": "heavy",
           "action": {
             "method": "meshsocket",
@@ -174,7 +174,6 @@ Derived from `layout-library/beginner/doorbell-intercom`. Decodes as a full layo
           "placeholder": "Leave it by the side gate, thanks!",
           "autocorrect": true,
           "clearOnSubmit": true,
-          "tint": "#30B0C7",
           "action": {
             "method": "meshsocket",
             "mode": "broadcast",
@@ -196,8 +195,7 @@ Derived from `layout-library/beginner/doorbell-intercom`. Decodes as a full layo
             1,
             2
           ],
-          "label": "About this layout",
-          "tint": "#8E8E93"
+          "label": "About this layout"
         },
         {
           "type": "label",

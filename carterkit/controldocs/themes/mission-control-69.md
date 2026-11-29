@@ -22,4 +22,6 @@ An Apollo-era flight-director console for software releases. The page is warm gr
 
 **Light and dark:** Pinned to dark; theme.dark carries the scheme-sensitive colours.
 
+**Where its colours show:** the accent `#F2A900` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackgroundGradient` (`#1B1D1A`, `#23251F`); every card's fill in `surfacePrimary` (`#F2A9000A`) with a `#F2A90033` edge; values and titles in `foregroundColor` (`#EDE6D6`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`; the selected tab icon in `tabBarTint` (`#F2A900`). See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

@@ -23,4 +23,6 @@ This pack is pinned light (`appearance.colorScheme: "light"`), so `--scheme` cha
 
 **Light and dark:** Pinned to light with scheme-neutral values in the base theme. Sibling variants: paper-and-ink-night.
 
+**Where its colours show:** the accent `#1F3A93` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackground` (`#FAF7F0`); every card's fill in `surfacePrimary` (`#FFFFFF`) with a `#1A1A1A14` edge; values and titles in `foregroundColor` (`#1A1A1A`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`. See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

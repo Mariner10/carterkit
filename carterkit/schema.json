@@ -8237,6 +8237,17 @@
                   "monospaced"
                 ]
               },
+              "typeMotion": {
+                "x-carter-type": "enum",
+                "description": "How text answers actions",
+                "examples": [
+                  "still",
+                  "calm",
+                  "lively",
+                  "inflate",
+                  "wave"
+                ]
+              },
               "valueFontWeight": {
                 "x-carter-type": "string",
                 "description": "Value font weight (e.g. semibold, bold)"

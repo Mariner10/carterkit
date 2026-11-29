@@ -78,7 +78,8 @@ def target(path: str) -> dict:
                 key_hosts[name] = urlsplit(address).hostname
         return {"script": script, "layout": layout, "fetch_hosts": list(sc.get("fetch_hosts") or []),
                 "store_kb": int(sc.get("store_kb") or outside.DEFAULT_STORE_KB), "root": proj.root,
-                "key_hosts": key_hosts, "keys": sorted(proj.toml.get("keys") or {})}
+                "key_hosts": key_hosts, "keys": sorted(proj.toml.get("keys") or {}),
+                "files": project.script_data(proj)}
     if not os.path.isfile(path):
         raise PhoneError(f"{path}: no such file")
     # A bare script has declared no hosts, so, as in the app, it can fetch from none
@@ -196,7 +197,8 @@ class PhoneRun:
 
     def __init__(self, path: str, *, engine: str | None = None, heap: str = "16M",
                  store_path: str | None = None, fetch_hosts=None, allow_private: bool = False,
-                 on_message=None, secrets: dict | None = None, route=None, answer="confirm"):
+                 on_message=None, secrets: dict | None = None, route=None, answer="confirm",
+                 peers: dict | None = None, on_peer=None):
         self.engine = engine or find_engine()
         if not self.engine:
             raise PhoneError("no MicroPython engine: set CARTERKIT_MICROPYTHON to the binary "
@@ -209,11 +211,16 @@ class PhoneRun:
         self.on_message = on_message
         self.route = route
         self.answer = answer
+        #: This copy's identity among the copies of the package (carterkit.peers), and where what it
+        #: says to them goes: ``on_peer(to, data)``. ``testing.PeerRoom.phone`` sets both.
+        self.peers = peers
+        self.on_peer = on_peer
         self.store = outside.FileStore(
             store_path or os.path.join(self.target["root"], ".carterkit", "store", "phone.json"),
             self.target["store_kb"])
         self.secrets = outside.Secrets(self.target["root"], self.target["key_hosts"], secrets,
                                        declared=self.target.get("keys"))
+        self.files = outside.PackageFiles(self.target.get("files"))
         self._tasks: set = set()
         self.messages: list[dict] = []
         self.layout: dict | None = None
@@ -250,7 +257,7 @@ class PhoneRun:
         options = os.path.join(self._tmp, "options.json")
         with open(options, "w", encoding="utf-8") as f:
             json.dump({"layout": self.target["layout"], "fetch_hosts": self.target["fetch_hosts"],
-                       "name": os.path.basename(self.target["script"])}, f)
+                       "name": os.path.basename(self.target["script"]), "peers": self.peers}, f)
         # The engine has no files of its own. It is handed carterkit (this copy, so the
         # engine and the package cannot disagree), the stand-ins, and the script's own
         # modules: nothing else that happens to be installed on this computer.
@@ -331,6 +338,8 @@ class PhoneRun:
             task = asyncio.create_task(self._answer(message))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
+        elif t == "peer" and self.on_peer is not None:
+            self.on_peer(message.get("to"), message.get("data"))
         elif t == "result":
             slot = self._results.get(message.get("id"))
             if slot is not None:
@@ -362,7 +371,7 @@ class PhoneRun:
         try:
             result = await outside.call(call.get("op") or "", call.get("args") or {}, store=self.store,
                                         fetch_hosts=self.target["fetch_hosts"],
-                                        allow_private=self.allow_private, secrets=self.secrets)
+                                        allow_private=self.allow_private, secrets=self.secrets, files=self.files)
             reply = {"t": "reply", "id": call.get("id"), "result": result}
         except outside.OutsideError as e:
             reply = {"t": "reply", "id": call.get("id"), "error": str(e)}
@@ -379,6 +388,25 @@ class PhoneRun:
             await proc.stdin.drain()
         except (BrokenPipeError, ConnectionResetError):
             pass
+
+    async def wake(self, reason: str = "refresh", timeout: float = 10.0):
+        """Run the script's ``on_wake`` handlers as the app does in the background. Returns
+        ``{"handlers": n}`` once they finished (None if they did not in ``timeout``)."""
+        self._next += 1
+        slot = [asyncio.Event(), None]
+        self._results[self._next] = slot
+        await self._send({"t": "wake", "reason": reason, "id": self._next})
+        try:
+            await asyncio.wait_for(slot[0].wait(), timeout)
+        except asyncio.TimeoutError:
+            return None
+        finally:
+            self._results.pop(self._next, None)
+        return slot[1]
+
+    async def peer(self, sender: str, data: dict) -> None:
+        """One message from another copy of the package."""
+        await self._send({"t": "peer", "from": sender, "data": data})
 
     async def stop(self) -> None:
         proc = self._proc

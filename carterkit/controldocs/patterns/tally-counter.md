@@ -1,17 +1,19 @@
 ---
 kind: pattern
 id: tally-counter
-family: trackers-and-logs
+family: track a habit
 title: Tally counter
-intents: ["count things", "tally counter", "click counter", "keep score of taps", "add one and reset"]
+intents: ["count things", "tally counter", "click counter", "keep score of taps", "add one and reset", "keep a running score", "count reps or laps", "plus one button"]
 parts: [{"type": "label", "role": "big running count"}, {"type": "button", "role": "+1 / -1 / reset"}, {"type": "stepper", "role": "step size"}]
 surfaces: ["app", "controlCenter"]
 theme: midnight
-rules: ["The server owns the count; buttons only send events and a label listens for the result.", "Put the count first and biggest; the +1 button is the largest tap target below it.", "Make reset a smaller, tinted button away from +1 so it is not hit by accident."]
+rules: ["The hub owns the count; buttons only send events and a label listens for the result.", "Put the count first and biggest; the +1 button is the biggest thing to tap, just below it.", "Make reset a smaller, red tinted button away from +1 so nobody hits it by accident."]
 exampleRef: beginner/tally-counter
 ---
 
-A counter is one number plus the few verbs that change it. Keep the number as a listening label and send each verb as its own broadcast so any device can add to it.
+A counter is one number plus the few verbs that change it. Keep the number as a listening label and send each verb as its own broadcast, so any device can add to it. See [[label]] and the layout guide's `buttons` page.
+
+Looks like: a big centred count at the top, two rows tall. Below it sit three buttons in one row: an outlined -1, a filled +1 in the accent colour and a small red Reset. A dashed divider and a two-row step size stepper close the tab.
 
 ## Parts
 
@@ -21,9 +23,9 @@ A counter is one number plus the few verbs that change it. Keep the number as a 
 
 ## Rules
 
-- The server owns the count; buttons only send events and a label listens for the result.
-- Put the count first and biggest; the +1 button is the largest tap target below it.
-- Make reset a smaller, tinted button away from +1 so it is not hit by accident.
+- The hub owns the count; buttons only send events and a label listens for the result.
+- Put the count first and biggest; the +1 button is the biggest thing to tap, just below it.
+- Make reset a smaller, red tinted button away from +1 so nobody hits it by accident.
 
 ## Example
 
@@ -42,7 +44,7 @@ Derived from `layout-library/beginner/tally-counter`. Decodes as a full layout.
       "icon": "number.circle.fill",
       "grid": {
         "columns": 3,
-        "rows": 6
+        "rows": 7
       },
       "children": [
         {
@@ -76,7 +78,6 @@ Derived from `layout-library/beginner/tally-counter`. Decodes as a full layout.
           "style": "title",
           "align": "center",
           "icon": "person.2.fill",
-          "tint": "#30D158",
           "sync": [
             {
               "method": "meshsocket",
@@ -129,7 +130,6 @@ Derived from `layout-library/beginner/tally-counter`. Decodes as a full layout.
           "label": "+1",
           "icon": "plus",
           "style": "filled",
-          "tint": "#30D158",
           "haptic": "medium",
           "action": {
             "method": "meshsocket",
@@ -190,7 +190,7 @@ Derived from `layout-library/beginner/tally-counter`. Decodes as a full layout.
             0
           ],
           "span": [
-            1,
+            2,
             3
           ],
           "label": "Step size",

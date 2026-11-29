@@ -141,11 +141,16 @@ def validate_placement(children: list[dict], columns: int, rows: int,
     # Overlaps
     seen: dict[tuple[int, int], str] = {}
     reported: set[tuple[str, str]] = set()
+    # The house rules' "alarm twin": two controls in one spot, each with a `visible` condition, so
+    # that only one shows at a time. That is no overlap. One of them without a condition still is.
+    conditional = {c.get("id", "?") for c in placeable if c.get("visible") is not None}
     for child in placeable:
         cid = child.get("id", "?")
         for cell in child_cells(child):
             other = seen.get(cell)
             if other and other != cid:
+                if other in conditional and cid in conditional:
+                    continue
                 key = (min(other, cid), max(other, cid))
                 if key not in reported:
                     reported.add(key)

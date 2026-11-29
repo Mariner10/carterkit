@@ -35,7 +35,7 @@ io:
     type: json
     shape: [{"id": "text", "title": "text?"}]
     from: [hub, mqtt, http, store]
-    says: "rows: card rows for itemTemplate, a store's rows, or hub pages (paging)"
+    says: "rows: card rows for itemTemplate, a store's rows, or hub pages (paging); a defaultValue of rows needs an itemTemplate, without one seed nodes"
     reacts: one card per row, grouped by categoryField
     example: [{"id": "item-1", "title": "Water ferns"}]
     since: "2.0.1"

@@ -47,8 +47,12 @@ From the script to the outside (``link.post``):
 layout     ``layout``: the layout document the script drives
 frame      ``frame``: one frame for the layout, exactly what a relay would carry
 notify     ``title``, ``body``, ``options``
+peer       ``to`` (an id, or None for every other copy), ``data``: one message for the
+           other copies of this package (:mod:`carterkit.peers`)
 call       ``id``, ``op``, ``args``. Ops: ``fetch``, ``store.get``, ``store.set``,
-           ``store.delete``, ``store.keys``, and ``route`` (args ``type``, ``payload``):
+           ``store.delete``, ``store.keys``, ``file.read`` (args ``path``; result ``text``),
+           ``file.list`` (result ``files``), ``time.now`` (result: ``epoch``, ``offset`` and the
+           local ``year`` ``month`` ``day`` ``hour`` ``minute`` ``second`` ``weekday``), and ``route`` (args ``type``, ``payload``):
            hand one routed message to the app, as a relay would (``prompt``, ``sheet``,
            ``progress``, ``toast``, ``haptic``, ``log``); the reply's ``result`` is the
            app's answer to it, for example ``{"ok": true}``
@@ -68,6 +72,11 @@ event      ``frame``: what a control sent; ``routed`` when it was a routed messa
            broadcasts arrive the same way (``prompt_reply``, ``progress_reply``,
            ``toast_reply``, ``sheet_closed``)
 reply      ``id`` and ``result`` (or ``error``): the answer to a ``call``
+peer       ``from`` (the sender's id, vouched for by the outside), ``data``
+wake       ``reason`` (``refresh``), ``id``: the script was started in the background; its
+           ``on_wake`` handlers run and a ``result`` with ``{"handlers": n}`` follows
+peers      ``identity``: this copy's ``{"id", "name", "package", "build", "version"}``
+           once the layout is shared, or None when it no longer is
 =========  ==========================================================================
 
 :class:`LinkHub` has the same ``push``, ``on``, ``fill``, ``fetch`` and ``store`` as
@@ -81,6 +90,17 @@ import asyncio
 
 from ._compat import format_error, is_awaitable
 from .hubcore import CoreExtras, CoreSurfaces, HubCore, HubError
+
+
+#: The address in a layout's ``connection`` that means "this layout's hub is the script in its own
+#: package". ``carterkit build`` writes it; the CAR-TER app runs the script instead of dialing. An app
+#: without scripts dials its own loopback and finds nothing.
+APP_URL = "ws://127.0.0.1/carter-script"
+
+
+def app_connection(name: str = "CAR-TER") -> dict:
+    """The ``connection`` block of a layout that is driven by its package's script."""
+    return {"url": APP_URL, "identity": {"name": name, "channel": "script", "role": "controller"}}
 
 
 class Link:
@@ -111,6 +131,7 @@ class RecordingLink(Link):
         self.answers = dict(answers or {})
         self.answer = answer
         self.stored = {}
+        self.files = {}                          # path -> text: what hub.files reads
         self.hub = None
         self._tasks = set()
 
@@ -145,6 +166,15 @@ class RecordingLink(Link):
                 result = {}
             elif op == "store.keys":
                 result = {"keys": sorted(self.stored)}
+            elif op == "time.now":
+                from .outside import clock        # a test sets answers["time.now"] to choose the moment
+                result = clock()
+            elif op == "file.list":
+                result = {"files": sorted(self.files)}
+            elif op == "file.read":
+                if args.get("path") not in self.files:
+                    return {"t": "reply", "id": call.get("id"), "error": "no file '%s' in the package" % args.get("path")}
+                result = {"text": self.files[args.get("path")]}
             elif op == "route":
                 result = {"ok": True}
             else:
@@ -174,7 +204,9 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
     ``layout`` is a :class:`carterkit.Layout` or a layout dict; ``link`` is the outside.
     ``fetch_hosts`` is the list of hosts the script declared (None: any)."""
 
-    def __init__(self, layout, link: Link, *, name: str = "script", fetch_hosts=None):
+    def __init__(self, layout, link: Link, *, name: str = "script", fetch_hosts=None, peers=None, woken=None):
+        self._peer_identity = peers
+        self.woken = woken
         self._layout_obj = None
         if layout is not None and not isinstance(layout, dict):
             self._layout_obj = layout           # a carterkit.Layout: bind its handles
@@ -196,6 +228,9 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
         return self
 
     async def close(self) -> None:
+        self._stop_timers()
+        if getattr(self, "_peers_obj", None) is not None:
+            await self._peers_obj.close()
         for slot in list(self._calls.values()):      # nobody will answer now
             slot[1] = {"error": "the script was stopped"}
             slot[0].set()
@@ -222,6 +257,15 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
 
     def _hub_routed(self, msg_type: str, fn) -> None:
         self._routed[msg_type] = fn
+
+    def _hub_peer_identity(self):
+        return self._peer_identity
+
+    async def _hub_peer_out(self, to, envelope: dict) -> None:
+        self.link.post({"t": "peer", "to": to, "data": envelope})
+
+    def _hub_problem(self, where: str, text: str, trace: str = "") -> None:
+        self.link.post({"t": "error", "where": where, "text": text, "trace": trace})
 
     #: Seconds a script waits for the outside to answer a call before it gets a HubError.
     #: A fetch waits its own timeout plus this much.
@@ -268,11 +312,35 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
                 slot[1] = message
                 slot[0].set()
             return
+        if t == "wake":                              # run in the background, the layout is not open
+            waited = 0.0                             # the handlers are registered inside run(): give it its start
+            while not getattr(self, "_wake_handlers", None) and not getattr(self, "_run_over", False) and waited < 3:
+                await asyncio.sleep(0.02)
+                waited += 0.02
+            ran = await self._wake(str(message.get("reason") or "refresh"))
+            if message.get("id") is not None:
+                self.link.post({"t": "result", "id": message["id"], "value": {"handlers": ran}})
+            return
+        if t == "peer":                              # from another copy of this package
+            await self.peers.receive(message.get("from"), message.get("data"))
+            return
+        if t == "peers":                             # the layout was shared, or is no longer
+            self._peer_identity = message.get("identity")
+            self.peers._set_identity(self._peer_identity)
+            self.peers._ensure()
+            return
         if t != "event":
             return
         frame = message.get("frame")
         if not isinstance(frame, dict):
             frame = {}
+        # run() registers the handlers, often after its first wait (a store read). What a control or
+        # a sensor sends in that moment waits for them instead of being lost.
+        waited = 0.0
+        while not self._demux and not self._routed and not self._sensor_handlers \
+                and not getattr(self, "_run_over", False) and waited < 2:
+            await asyncio.sleep(0.02)
+            waited += 0.02
         try:
             value = None
             fn = self._routed.get(message.get("routed") or "")
@@ -343,14 +411,14 @@ class Session:
     :meth:`handle`, and :meth:`stop` to end it."""
 
     def __init__(self, source: str, link: Link, *, layout: dict | None = None,
-                 name: str = "main.py", fetch_hosts=None):
+                 name: str = "main.py", fetch_hosts=None, peers=None, woken=None):
         self.link = link
         self.script = Script(source, name)
         target = self.script.ui if self.script.ui is not None else layout
         if target is None:
             raise ScriptError(f"{name}: no layout to drive: define one with "
                               "`with Layout(\"Name\") as ui:` or ship a layout.json")
-        self.hub = LinkHub(target, link, name=name, fetch_hosts=fetch_hosts)
+        self.hub = LinkHub(target, link, name=name, fetch_hosts=fetch_hosts, peers=peers, woken=woken)
         self.finished = asyncio.Event()
         self.failed = None
         self._task = None
@@ -364,6 +432,7 @@ class Session:
         ``run`` (``@button.on`` needs the hub, which exists only from here on)."""
         self.link.post({"t": "layout", "layout": self.layout})
         if self.script.run is None:
+            self.hub._run_over = True
             self.finished.set()
         else:
             self._task = asyncio.create_task(self._main())
@@ -380,6 +449,7 @@ class Session:
             self.link.post({"t": "error", "where": "run", "text": type(e).__name__ + ": " + str(e),
                             "trace": format_error(e)})
         finally:
+            self.hub._run_over = True
             self.finished.set()
 
     async def handle(self, message: dict) -> None:

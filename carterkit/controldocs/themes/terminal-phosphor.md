@@ -22,4 +22,6 @@ A green P1 phosphor CRT at 3 a.m. in the server closet: a true #000000 page, car
 
 **Light and dark:** Pinned to dark; theme.dark carries the scheme-sensitive colours.
 
+**Where its colours show:** the accent `#33FF66` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackground` (`#000000`); every card's fill in `surfacePrimary` (`#33FF660F`) with a `#33FF6633` edge; values and titles in `foregroundColor` (`#B8FFC8`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`; the selected tab icon in `tabBarTint` (`#33FF66`). See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

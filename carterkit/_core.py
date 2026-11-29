@@ -29,7 +29,7 @@ CORE = (
     "grid", "derive", "local", "local_compute", "localdata", "contract", "links",
     "secrets_lint", "notifications", "glance", "palette", "buffer", "canonical", "patch",
     "validate", "layout", "dynamic", "peer_caps", "hubcore",
-    "script", "background",
+    "peers", "script", "background",
 )
 
 #: Serving a layout from a computer to a phone.

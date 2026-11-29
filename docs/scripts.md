@@ -9,9 +9,20 @@ controls show over time. It is one Python file. The same file runs in three plac
 | Your computer, in the app's engine | `carterkit run --phone main.py` | nothing: the script sits beside the layout |
 | Inside the CAR-TER app, from a `.carter` package | the app starts it | nothing: the script sits beside the layout |
 
-The CAR-TER app does not run package scripts yet. Everything on this page works today on a
-computer, in the engine the app will use; that engine has been run and measured on an
-iPhone (`docs/core-and-host.md`).
+## What a script is, and what it is not
+
+A script is a layout's own logic: it decides how the layout's controls respond and what they show,
+using only what the app already does. It can drive the layout's controls, ask the person through the
+app's own prompts and sheets, keep its own small store, read the web from the hosts its package
+declares, get the phone's sensors the person allowed, and share values with other copies of the same
+layout. It cannot reach anything else: the engine has no files, no sockets and no access to the
+phone's system, it has a fixed amount of memory, and it adds nothing to the app itself. Everything it
+does goes through the app's existing features, the same ones a layout uses without a script.
+
+The CAR-TER app (from 2.0.2) carries the engine, and runs a package's script only when the package is
+sealed with a key the app trusts and scripts are switched on in the app; for now they are switched
+off. Everything on this page works today on a computer, in the same engine the app carries; that
+engine has been run and measured on an iPhone (`docs/core-and-host.md`).
 
 ## The file
 
@@ -158,3 +169,16 @@ the outside through a **link**: `link.post(message)` one way, `hub.handle(messag
 other. Messages are plain dicts (`frame`, `call`, `reply`, `event`...; the table is in
 `carterkit/script.py`). In the app they are function calls; under `carterkit run --phone`
 they are JSON lines on a pipe; in a test they are a list.
+
+## Things worth knowing
+
+- **A frame only changes what it names.** A control whose value path is not in a frame keeps what it
+  shows. Anything that ticks can send just the number that changed instead of the whole screen.
+- **The engine in the app is MicroPython.** Most Python works. Differences that have bitten real scripts:
+  `str.strip(chars)`, `lstrip` and `rstrip` with non-ASCII characters in `chars` cut bytes, not letters
+  (strip ASCII only, or compare characters yourself); `str.lower()` and `upper()` change ASCII letters only;
+  `sorted` is not stable (add the original position to the key when ties must keep their order); there is
+  no `str.capitalize`, `datetime` or `calendar` (use `hub.now`, `hub.day_number`, `hub.date_of`).
+  `carterkit run --phone` and the engine tests find these before a phone does.
+- **A locked phone suspends the script.** Timers do not fire then. Keep moments, not tick counts: store
+  when something started and work out where it stands from `hub.now()` when the script runs again.

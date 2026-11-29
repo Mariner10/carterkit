@@ -23,4 +23,6 @@ A sonar console at 40 m: a green-black page from #001210 to #00261F, cards that 
 
 **Light and dark:** Pinned to dark; theme.dark carries the scheme-sensitive colours. Sibling variants: submarine-sonar-daylight.
 
+**Where its colours show:** the accent `#00E5A0` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackgroundGradient` (`#001210`, `#00261F`); every card's fill in `surfacePrimary` (`#00E5A00A`) with a `#00E5A026` edge; values and titles in `foregroundColor` (`#C9FFF0`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `segmented`. See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

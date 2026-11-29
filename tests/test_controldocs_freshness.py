@@ -12,7 +12,8 @@ sdist/wheel builds have no app repo and skip. Overrides:
   (for example a release tag). Set it empty to compare the working tree.
 
 The default compares the app repo's COMMITTED branch that this kit follows (``branch:``
-in ``carterkit/controldocs/SOURCE``; ``origin/<branch>`` when the checkout has it), so
+in ``carterkit/controldocs/SOURCE``; ``origin/<branch>`` when the checkout has it; the pinned
+commit itself when SOURCE says ``compare: commit``, as the released line does), so
 another session's uncommitted app edits never count. A non-git sibling compares its
 files; a git sibling without that ref skips.
 """
@@ -80,6 +81,12 @@ def _resolve_ref(docs_dir, env=None):
         return env["CARTER_APP_CONTROLDOCS_REF"] or None
     if not _is_git(docs_dir):
         return None
+    # A line that describes a released app compares with that commit (`compare: commit`).
+    pin = dict(line.split(":", 1) for line in (VENDORED / "SOURCE").read_text().splitlines()
+               if ":" in line and not line.startswith("#"))
+    commit = pin.get("commit", "").strip()
+    if pin.get("compare", "").strip() == "commit" and commit and _ref_exists(docs_dir, commit):
+        return commit
     # What Gitea has is newer than a local branch nobody has pulled.
     remote = "origin/" + DEFAULT_REF
     return remote if _ref_exists(docs_dir, remote) else DEFAULT_REF

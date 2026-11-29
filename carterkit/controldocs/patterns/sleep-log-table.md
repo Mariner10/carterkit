@@ -1,17 +1,19 @@
 ---
 kind: pattern
 id: sleep-log-table
-family: trackers-and-logs
+family: plan and keep records
 title: Nightly log table
-intents: ["sleep log", "history of nights", "table of past readings", "daily log with chart", "feed and nap diary"]
+intents: ["sleep log", "history of nights", "table of past readings", "daily log with chart", "feed and nap diary", "record how long I slept", "table of last week", "baby sleep tracker"]
 parts: [{"type": "chart", "role": "last 7 days"}, {"type": "list", "role": "rows with columns"}]
 surfaces: ["app"]
 theme: nordic-aurora
-rules: ["Chart first, table second: the chart answers “how is it going”, the table answers “what exactly”.", "Cap tables at about 7 rows; older history belongs to the server.", "Format numeric columns (decimal:1) and set `align: numeric` so the figures line up in monospaced digits.", "A list with `listColumns` draws as a dense data table with a sticky header; add `rowStyle: inset` and `sectionField` (e.g. the week) for Settings-style groups."]
+rules: ["Chart first, table second: the chart answers “how is it going”, the table answers “what exactly”.", "Cap tables at about 7 rows; older history belongs on the hub.", "Format numeric columns (decimal:1) and set `align: numeric` so the figures line up in monospaced digits.", "A list with `listColumns` draws as a dense data table with a header that stays put; add `rowStyle: inset` and `sectionField` (for example the week) to split it into groups like the Settings app."]
 exampleRef: intermediate/baby-monitor
 ---
 
-A log is read far more than written. Lead with the trend, then give the exact rows below it on the same tab.
+A log is read far more than written. Lead with the trend, then give the exact rows below it on the same tab. See the layout guide's `charts` page and the layout guide's `readouts` page.
+
+Looks like: a compact time picker across the top (two rows, full width), a three-row bar and line chart of the last seven nights in the middle, and a five-row table of nights at the bottom. Soft purple bars, one accent.
 
 ## Parts
 
@@ -21,9 +23,9 @@ A log is read far more than written. Lead with the trend, then give the exact ro
 ## Rules
 
 - Chart first, table second: the chart answers “how is it going”, the table answers “what exactly”.
-- Cap tables at about 7 rows; older history belongs to the server.
+- Cap tables at about 7 rows; older history belongs on the hub.
 - Format numeric columns (decimal:1) and set `align: numeric` so the figures line up in monospaced digits.
-- A list with `listColumns` draws as a dense data table with a sticky header; add `rowStyle: inset` and `sectionField` (e.g. the week) for Settings-style groups.
+- A list with `listColumns` draws as a dense data table with a header that stays put; add `rowStyle: inset` and `sectionField` (for example the week) to split it into groups like the Settings app.
 
 ## Example
 

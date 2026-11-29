@@ -490,3 +490,50 @@ def test_a_call_nobody_answers_ends_with_an_error():
                 await call
         assert hub._calls == {}
     run(go())
+
+
+def test_what_arrives_while_run_is_still_setting_up_waits_for_its_handlers():
+    source = '''
+from carterkit import Layout
+
+with Layout("T", id="t", cols=1, rows=2) as ui:
+    count = ui.label("count", text="0", listen="count")
+    more = ui.button("more", label="+1", send="more")
+
+async def run(hub):
+    n = await hub.store.get("n", 0)          # the first wait: nothing is registered before it returns
+
+    @more.on
+    async def _(frame):
+        await count.push("pressed")
+'''
+    async def go():
+        link = RecordingLink()
+        s = Session(source, link).start()
+        await s.handle({"t": "event", "frame": {"msg_type": "more"}})     # a press in the first instant
+        assert [f.get("count") for f in link.frames()] == ["pressed"]
+        await s.stop()
+    run(go())
+
+
+def test_a_spawned_task_that_raises_is_reported_and_stops_with_the_layout():
+    async def go():
+        with Layout("T", id="t", cols=1, rows=1) as layout:
+            layout.label("n", listen="n")
+        hub = LinkHub(layout, RecordingLink())
+        assert hub.woken is None and LinkHub(layout, RecordingLink(), woken="refresh").woken == "refresh"
+
+        async def broken():
+            raise ValueError("oops")
+
+        async def forever():
+            while True:
+                await asyncio.sleep(0.01)
+        hub.spawn(broken())
+        task = hub.spawn(forever())
+        await asyncio.sleep(0.03)
+        assert [(m["where"], m["text"]) for m in hub.link.of("error")] == [("task", "ValueError: oops")]
+        await hub.close()
+        await asyncio.sleep(0.02)
+        assert task.done()
+    run(go())

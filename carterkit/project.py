@@ -615,8 +615,39 @@ def load(path) -> Project:
     project = Project(root=root, toml=toml, layout=layout, layout_bytes=raw)
     project.toml_text = text  # type: ignore[attr-defined]
     _collect(project)
+    _script_connection(project)
     _build_data(project)
     return project
+
+
+def _script_connection(project: Project) -> None:
+    """A layout with a packaged script is driven by that script: its connection names the script."""
+    if not project.files.get("script"):
+        return
+    from .script import APP_URL, app_connection
+    conn = project.layout.get("connection")
+    if conn is None:
+        project.layout = dict(project.layout, connection=app_connection())
+        project.layout_bytes = _layout_json(project.layout)
+    elif not (isinstance(conn, dict) and conn.get("url") == APP_URL):
+        project.note("warn", "layout.connection", "the layout has its own connection, so the app dials that and "
+                     "does not run the packaged script; remove the connection to have the script drive it")
+
+
+#: When the app may run a script whose layout is not open (``[script] wake``). ``refresh``: now and
+#: then in the background, when the phone decides it is a good moment, for a few seconds.
+#: ``daily``: the same, at most once a day. ``push``: when the layout's hub or the relay sends the
+#: phone a silent push for this layout. ``places``: when the phone arrives at or leaves one of the
+#: places the layout watches (its ``background`` block, ``location.places``).
+WAKE = ("refresh", "daily", "push", "places")
+
+
+def script_data(project) -> dict:
+    """The files the script can read with ``hub.files``: what ``[script] files`` picks, minus the
+    Python. Keyed by the path the script uses (the path in the project folder)."""
+    if not isinstance(project, Project):
+        project = load(project)
+    return {rel[len("script/"):]: blob for rel, blob in project.files.get("script", []) if not rel.endswith(".py")}
 
 
 def default_output(project) -> str:
@@ -845,6 +876,15 @@ def _check_semantics(project: Project, out: list) -> None:
         _add(out, "error", "gallery.cover", "the cover is not a file in keyart/")
     # script: only modules the app's engine has, or the package's own files
     scripts = {rel[len("script/"):]: blob for rel, blob in project.files.get("script", []) if rel.endswith(".py")}
+    from .outside import MAX_FILE
+    for rel, blob in sorted(script_data(project).items()):      # what the script reads with hub.files
+        if len(blob) > MAX_FILE:
+            _add(out, "error", rel, f"a file for the script can be at most {MAX_FILE // 1024} KB")
+        else:
+            try:
+                blob.decode("utf-8")
+            except UnicodeDecodeError:
+                _add(out, "error", rel, "a file for the script must be text (UTF-8); pictures belong in assets/")
     if scripts:
         from .phone import import_problems
         own = {rel.split("/")[0].removesuffix(".py") for rel in scripts}
@@ -862,6 +902,9 @@ def _check_semantics(project: Project, out: list) -> None:
                          "engine does not have (carterkit, asyncio, json, math, random, re, time and "
                          "the script's own files are available)")
     # privacy
+    for when in (toml.get("script") or {}).get("wake") or []:
+        if when not in WAKE:
+            _add(out, "error", "script.wake", f"'{when}' is not a time a script can wake; use one of {list(WAKE)}")
     fetch = (toml.get("script") or {}).get("fetch_hosts") or []
     addrs = [(n, c["address"]) for n, c in sorted(conns.items()) if c.get("address")]
     if "privacy" in toml:

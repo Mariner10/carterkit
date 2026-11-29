@@ -1,9 +1,9 @@
 ---
 kind: pattern
 id: workout-cockpit
-family: dashboards-and-readouts
+family: track a habit
 title: Training cockpit
-intents: ["workout dashboard", "power cadence heart rate", "cycling trainer", "live fitness metrics", "ride screen"]
+intents: ["workout dashboard", "power cadence heart rate", "cycling trainer", "live fitness metrics", "ride screen", "indoor bike session", "heart rate while exercising", "gym machine display"]
 parts: [{"type": "gauge", "role": "power, cadence, heart rate"}, {"type": "slider", "role": "resistance"}, {"type": "button", "role": "start / lap"}]
 surfaces: ["app", "liveActivity"]
 theme: arcade-vapor
@@ -11,7 +11,9 @@ rules: ["Three big dials max; more reads as noise mid-effort.", "Make start and 
 exampleRef: intermediate/bike-trainer
 ---
 
-When hands and eyes are busy, show few things large. The numbers update live, so avoid anything that needs reading closely.
+When hands and eyes are busy, show few things large. The numbers update live, so avoid anything that needs reading closely. See the layout guide's `readouts` page and the layout guide's `inputs` page.
+
+Looks like: three big gauges (power, cadence, heart rate) in a block on the left, each three rows tall and half width, with a resistance card beside the last one holding a two-row level slider and a two-row grade stepper. Below sits a wide two-row power trend line, then speed and elapsed time at the bottom. Neon arcade colours on dark, one accent.
 
 ## Parts
 
@@ -64,7 +66,7 @@ Derived from `layout-library/intermediate/bike-trainer`. Decodes as a full layou
       "icon": "bicycle",
       "grid": {
         "columns": 4,
-        "rows": 9
+        "rows": 10
       },
       "children": [
         {
@@ -213,12 +215,12 @@ Derived from `layout-library/intermediate/bike-trainer`. Decodes as a full layou
             2
           ],
           "span": [
-            3,
+            4,
             2
           ],
           "grid": {
             "columns": 2,
-            "rows": 2
+            "rows": 4
           },
           "children": [
             {
@@ -229,7 +231,7 @@ Derived from `layout-library/intermediate/bike-trainer`. Decodes as a full layou
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Level",
@@ -239,7 +241,6 @@ Derived from `layout-library/intermediate/bike-trainer`. Decodes as a full layou
               "formatValue": "percent",
               "minIcon": "tortoise.fill",
               "maxIcon": "hare.fill",
-              "tint": "#FF6B35",
               "continuous": false,
               "defaultValue": 42,
               "action": {
@@ -267,11 +268,11 @@ Derived from `layout-library/intermediate/bike-trainer`. Decodes as a full layou
               "type": "stepper",
               "id": "bt-grade",
               "position": [
-                1,
+                2,
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Sim Grade %",
@@ -307,7 +308,7 @@ Derived from `layout-library/intermediate/bike-trainer`. Decodes as a full layou
           "type": "sparkline",
           "id": "bt-power-trend",
           "position": [
-            6,
+            7,
             0
           ],
           "span": [
@@ -335,7 +336,7 @@ Derived from `layout-library/intermediate/bike-trainer`. Decodes as a full layou
           "type": "label",
           "id": "bt-elapsed",
           "position": [
-            8,
+            9,
             0
           ],
           "span": [
@@ -362,7 +363,7 @@ Derived from `layout-library/intermediate/bike-trainer`. Decodes as a full layou
           "type": "label",
           "id": "bt-speed",
           "position": [
-            8,
+            9,
             2
           ],
           "span": [

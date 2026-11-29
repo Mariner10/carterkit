@@ -1,3 +1,39 @@
+diff --git a/extmod/modasyncio.c b/extmod/modasyncio.c
+index 6161500..4a875fb 100644
+--- a/extmod/modasyncio.c
++++ b/extmod/modasyncio.c
+@@ -171,7 +171,9 @@ static MP_DEFINE_CONST_OBJ_TYPE(
+ // Task class
+ 
+ // This is the core asyncio context with cur_task, _task_queue and CancelledError.
+-mp_obj_t mp_asyncio_context = MP_OBJ_NULL;
++// carterkit: one per engine thread. Several engines run in one process (one per open layout); with one
++// shared pointer each engine pushed its tasks into the queue of whichever engine made a task last.
++__thread mp_obj_t mp_asyncio_context = MP_OBJ_NULL;
+ 
+ static mp_obj_t task_make_new(const mp_obj_type_t *type, size_t n_args, size_t n_kw, const mp_obj_t *args) {
+     mp_arg_check_num(n_args, n_kw, 1, 2, false);
+diff --git a/extmod/modrandom.c b/extmod/modrandom.c
+index 79a1b18..30c447c 100644
+--- a/extmod/modrandom.c
++++ b/extmod/modrandom.c
+@@ -46,12 +46,12 @@
+ #if !MICROPY_ENABLE_DYNRUNTIME
+ #if SEED_ON_IMPORT
+ // If the state is seeded on import then keep these variables in the BSS.
+-static uint32_t yasmarang_pad, yasmarang_n, yasmarang_d;
+-static uint8_t yasmarang_dat;
++static __thread uint32_t yasmarang_pad, yasmarang_n, yasmarang_d;
++static __thread uint8_t yasmarang_dat;
+ #else
+ // Without seed-on-import these variables must be initialised via the data section.
+-static uint32_t yasmarang_pad = 0xeda4baba, yasmarang_n = 69, yasmarang_d = 233;
+-static uint8_t yasmarang_dat = 0;
++static __thread uint32_t yasmarang_pad = 0xeda4baba, yasmarang_n = 69, yasmarang_d = 233;
++static __thread uint8_t yasmarang_dat = 0;
+ #endif
+ #endif
+ 
 diff --git a/py/modsys.c b/py/modsys.c
 index e90ea22..d02887c 100644
 --- a/py/modsys.c

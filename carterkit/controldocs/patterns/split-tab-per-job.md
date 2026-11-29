@@ -1,9 +1,9 @@
 ---
 kind: pattern
 id: split-tab-per-job
-family: organization-and-nesting
+family: plan and keep records
 title: Sprint board: three tabs, one job each
-intents: ["when to split a tab", "too many controls on one screen", "overview, details, and a form", "separate read and write tabs", "standup view"]
+intents: ["when to split a tab", "too many controls on one screen", "overview, details, and a form", "separate read and write tabs", "standup view", "page is too long to scroll", "separate tabs for reading and editing", "plan a sprint"]
 parts: [{"type": "tab", "role": "overview with charts"}, {"type": "tab", "role": "list of items"}, {"type": "tab", "role": "small action form"}]
 surfaces: ["app"]
 theme: midnight
@@ -11,7 +11,11 @@ rules: ["Split when a tab scrolls more than about two screens or mixes reading a
 exampleRef: intermediate/sprint-board
 ---
 
-If someone has to scroll past charts to reach the form, the form is on the wrong tab. Split by job, and name each tab for it.
+If someone has to scroll past charts to reach the form, the form is on the wrong tab. Split by job, and name each tab for it. See the layout guide's `layout` page and the layout guide's `tabs-and-header` page.
+
+Looks like: three tabs. Sprint has a goal line, a points gauge beside a status pie chart, a four-row burndown chart and two small counts. Tickets has a quick-add card (title, priority, Add to sprint) over a filter switch and a five-row ticket table. Standup has a review date picker, a throughput line and a long activity log. Dark midnight colours, one accent.
+
+Teaches: the layout guide's `tabs-and-header` page
 
 ## Parts
 
@@ -315,7 +319,8 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
                   "msg_type": "sprint_board_ticket_draft",
                   "title": "{{value}}"
                 }
-              }
+              },
+              "label": "Ticket title"
             },
             {
               "type": "segmentedControl",
@@ -341,7 +346,6 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
                 "P3"
               ],
               "style": "pills",
-              "tint": "#7C5CFF",
               "defaultValue": "p2",
               "action": {
                 "method": "meshsocket",
@@ -351,7 +355,9 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
                   "msg_type": "sprint_board_ticket_priority",
                   "priority": "{{value}}"
                 }
-              }
+              },
+              "label": "Priority",
+              "hideLabel": true
             },
             {
               "type": "button",
@@ -367,7 +373,6 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
               "label": "Add to sprint",
               "icon": "tray.and.arrow.down.fill",
               "style": "filled",
-              "tint": "#7C5CFF",
               "action": {
                 "method": "meshsocket",
                 "mode": "broadcast",
@@ -410,7 +415,9 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
               "msg_type": "sprint_board_list_filter",
               "filter": "{{value}}"
             }
-          }
+          },
+          "label": "Show",
+          "hideLabel": true
         },
         {
           "type": "list",
@@ -484,7 +491,6 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
           "label": "Sprint review",
           "datePickerMode": "date",
           "datePickerStyle": "compact",
-          "tint": "#7C5CFF",
           "defaultValue": "2026-10-02T15:00:00Z",
           "action": {
             "method": "meshsocket",
@@ -519,6 +525,22 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
               },
               "valuePath": "closed"
             }
+          ],
+          "defaultValue": [
+            3,
+            5,
+            4,
+            6,
+            2,
+            7,
+            5,
+            8,
+            6,
+            9,
+            7,
+            10,
+            8,
+            9
           ]
         },
         {
@@ -552,6 +574,25 @@ Derived from `layout-library/intermediate/sprint-board`. Decodes as a full layou
               },
               "valuePath": "entry"
             }
+          ],
+          "defaultValue": [
+            {
+              "text": "LH-311 moved to Doing",
+              "level": "moved"
+            },
+            {
+              "text": "LH-318 moved to Review",
+              "level": "moved"
+            },
+            {
+              "text": "LH-305 done",
+              "level": "done"
+            },
+            {
+              "text": "LH-322 blocked by API change",
+              "level": "blocked"
+            },
+            "Standup at 09:30"
           ]
         }
       ]

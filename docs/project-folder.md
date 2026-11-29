@@ -72,7 +72,8 @@ runs it on this computer in the engine the app will use.
 - `entry`: the script. Default `main.py` if present.
 - `files`: globs to pack. Default the entry plus `script/**`.
 - `fetch_hosts`: the only hosts `hub.fetch` may reach. `*.example.com` covers every name under one.
-- `wake`: when the script wakes.
+- `wake`: when the app may run the script while its layout is closed. `["refresh"]`: now and then in the
+  background, for a few seconds, when the phone decides; `["daily"]`: the same, at most once a day (see `hub.on_wake` in script-sharing.md).
 - `store_kb`: store size in KB.
 - `required`: true if the package cannot work without a script. Default false.
 

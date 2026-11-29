@@ -1,27 +1,31 @@
 ---
 kind: pattern
 id: full-page-flow
-family: organization-and-nesting
-title: Full-page content in flow mode
-intents: ["full screen map", "one big list on a tab", "chat tab", "page that is just a log", "scrolling content"]
-parts: [{"type": "logConsole", "role": "single control filling the page"}]
+family: watch a machine
+title: One big control on a tab, in flow mode
+intents: ["full screen map", "one big list on a tab", "chat tab", "page that is just a log", "scrolling content", "a tab that is only a map", "long scrolling list", "drone ground station", "one control fills the screen"]
+parts: [{"type": "logConsole", "role": "single control filling the tab"}]
 surfaces: ["app"]
 theme: mission-control-69
-rules: ["Set grid mode to flow when one control (map, chat, list, log) is the whole tab.", "In flow mode rowSpan is ignored and heights are natural.", "Keep mixed dashboards in the default 2-D grid mode."]
+rules: ["Set the grid mode to flow when one control (map, chat, list, log) is the whole tab.", "In flow mode `rowSpan` is ignored and heights are natural.", "Keep mixed layouts in the default two-dimensional grid mode."]
 exampleRef: advanced/drone-ground-station
 ---
 
-The 2-D grid suits dashboards. A single scrolling control is simpler in flow mode and sizes itself.
+The two-dimensional grid suits a mix of controls. A single scrolling control is simpler in flow mode, where it sizes itself. See the layout guide's `grid-and-sizes` page and the layout guide's `media` page.
+
+Looks like: two dark tabs. Flight has a large map across the top, a compass and two gauges below it, and a row of three link badges. Log is a flow-mode tab: a small monospace caption above one long log console that fills the rest of the screen.
+
+Teaches: the layout guide's `grid-and-sizes` page
 
 ## Parts
 
-- **logConsole** (single control filling the page)
+- **logConsole** (single control filling the tab)
 
 ## Rules
 
-- Set grid mode to flow when one control (map, chat, list, log) is the whole tab.
-- In flow mode rowSpan is ignored and heights are natural.
-- Keep mixed dashboards in the default 2-D grid mode.
+- Set the grid mode to flow when one control (map, chat, list, log) is the whole tab.
+- In flow mode `rowSpan` is ignored and heights are natural.
+- Keep mixed layouts in the default two-dimensional grid mode.
 
 ## Example
 
@@ -78,7 +82,7 @@ Derived from `layout-library/advanced/drone-ground-station`. Decodes as a full l
       "icon": "map.fill",
       "grid": {
         "columns": 4,
-        "rows": 12
+        "rows": 9
       },
       "children": [
         {
@@ -89,7 +93,7 @@ Derived from `layout-library/advanced/drone-ground-station`. Decodes as a full l
             0
           ],
           "span": [
-            6,
+            5,
             4
           ],
           "label": "Flight path · Marymoor Field",
@@ -116,11 +120,11 @@ Derived from `layout-library/advanced/drone-ground-station`. Decodes as a full l
           "type": "compass",
           "id": "dgs-compass",
           "position": [
-            6,
+            5,
             0
           ],
           "span": [
-            4,
+            2,
             2
           ],
           "label": "Heading · point to yaw",
@@ -199,12 +203,12 @@ Derived from `layout-library/advanced/drone-ground-station`. Decodes as a full l
           "type": "gauge",
           "id": "dgs-alt",
           "position": [
-            6,
+            5,
             2
           ],
           "span": [
             2,
-            2
+            1
           ],
           "label": "Altitude AGL",
           "icon": "arrow.up.to.line",
@@ -240,12 +244,12 @@ Derived from `layout-library/advanced/drone-ground-station`. Decodes as a full l
           "type": "gauge",
           "id": "dgs-batt",
           "position": [
-            8,
-            2
+            5,
+            3
           ],
           "span": [
             2,
-            2
+            1
           ],
           "label": "Battery",
           "icon": "battery.75percent",
@@ -283,7 +287,7 @@ Derived from `layout-library/advanced/drone-ground-station`. Decodes as a full l
           "type": "group",
           "id": "dgs-link",
           "position": [
-            10,
+            7,
             0
           ],
           "span": [
@@ -461,6 +465,15 @@ Derived from `layout-library/advanced/drone-ground-station`. Decodes as a full l
               },
               "valuePath": "line"
             }
+          ],
+          "defaultValue": [
+            "Armed. Mode: LOITER",
+            {
+              "text": "Video link weak",
+              "level": "warning"
+            },
+            "Waypoint 3 reached",
+            "Altitude hold 62 m"
           ]
         }
       ]
