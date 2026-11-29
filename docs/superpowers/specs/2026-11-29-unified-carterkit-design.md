@@ -182,8 +182,17 @@ readings = layout.records("readings", when="date", temp="number", note="string")
 def log():
     readings.add(when=layout.now(), temp=thermometer.value)
 
-layout.ui.chart("Last day", source=readings.view(order="-when", limit=48), x="when", y="temp")
+layout.ui.chart("By day", source=readings.view(group="when:day", total="temp:avg"))
+layout.ui.list("Latest", source=readings.view(order="-when", limit=20))
 ```
+
+- **Only bindings the app already reads** (builder check, my call): rows feed a list or carousel, an aggregate feeds
+  a single value, a `groupBy` feeds a chart. Anything else is a build error that names the form that works. No new
+  app work for charts (no x/y fields, no hour buckets); a finer chart is the logic's job (`chart.value = ...`) and
+  then needs the logic running, which `check` says.
+- **On a hub, records replace the chart history ring** (`hub.history`, `hub.record`, `history_query`, a SQLite
+  ring in `history.py`): one records API, served to the phone's charts and lists the same way. `history.py` joins
+  "What goes away" once phase 2 lands.
 
 - `layout.records(name, **fields)` declares a table: field types are today's local-store types (string, number,
   integer, bool, date, json) with their options. `add`, `update`, `delete`, `rows(where=..., order=..., limit=...)`,
@@ -206,6 +215,20 @@ layout.ui.chart("Last day", source=readings.view(order="-when", limit=48), x="wh
 link (smart layout) and the computer link (relay, direct link or loopback). A feature that only a computer has (its
 files, its long-running services, installing a layout on a phone) is on `layout.computer` and is refused with a plain
 message when the same file runs in the app, so a smart layout cannot reach for it by accident.
+
+Builder-check calls (mine, 2026-11-29):
+
+- **Layouts the kit did not write keep working.** `Layout.from_json("layout.json")` gives the same handles over an
+  existing layout's ids, driven through the control's own `sync` paths and actions (today's `HubCore.push` / `on`
+  already do this). Hand-written and connector-built layouts and the layouts on Carter's phone are not rewritten;
+  the workspace bridges (tmux, cider, printer, drive, companion, duo, asc-stats) move to `Layout` / `from_json` in
+  step 3. carter-cloud's imports of `grid`, `validate`, `theming` and `catalog` are not authoring APIs and stay.
+- **One file, two places: two layouts.** A file built as a package and the same file run as a hub are separate
+  layouts on the phone (the hub run's id is the package id plus `.hub`), so neither replaces the other and no data
+  is overwritten. Records and kept values stay where they were written; moving them (export/import) is not in this
+  project.
+- **The template packages finish on today's API** and move in step 3, each keeping the picture Carter reviewed
+  (explicit `row=`/`col=` where flow would differ), checked by new simulator pictures beside the old ones.
 
 ### The package
 
@@ -284,9 +307,12 @@ the generated one.
 
 ## The connector (claude.ai)
 
-Its 15 kinds become aliases resolved onto `layout.ui` constructors (a % with a range becomes a gauge), its option
-errors come from the same generated metadata, and its `build_layout` writes a smart-layout file the same way an
-author would. Its good ideas stay: intent resolution, fuzzy matching to documented names, errors that list options.
+Its 15 kinds become aliases resolved onto `layout.ui` constructors (a % with a range becomes a gauge), and its option
+errors come from the same generated metadata. It keeps sending layout JSON change sets to the phone, built with the
+kit internally (builder check, my call): it does not send Python or packages, since their logic runs only for
+signed packages. Its good ideas stay: intent resolution, fuzzy matching to documented names, errors that list
+options. carter-cloud is deployed separately; deploying it and the website needs Carter's go ("nothing published
+untested").
 
 ## App work this needs (next build, behind the layout-logic switch)
 
@@ -298,7 +324,24 @@ author would. Its good ideas stay: intent resolution, fuzzy matching to document
 kit-guide's harness scores six tasks before and after (a counter that remembers, records to add and tick, a web
 value on a gauge, a computer hub driving the phone, a smart layout with a daily total, a shared list) on: opens and
 passes the house rules, wiring works (the kit's package harness on CPython and in the engine), lines written.
-Baseline numbers go in here when they land.
+**Baseline** (kit-guide, 2026-11-29; Haiku and Sonnet 5.5 at low effort, 2 runs each, 24 answers; write-up
+`/cache/aif/work/kit-guide/eval/wiring-baseline/RESULTS.md`, tools in workspace `tools/guide-eval`):
+
+| Task | works (Haiku a/b, Sonnet a/b) | opens | median lines | median pages read |
+|---|---|---|---|---|
+| counter that remembers | 4/4 | 4/4 | 67 | 5 |
+| records, tick off | 4/4 | 4/4 | 89 | 4.5 |
+| gauge from a web API | 3/4 | 3/4 | 38.5 | 4 |
+| hub on a computer | 4/4 | 4/4 | 59.5 | 9.5 |
+| smart layout, daily total | 4/4 | 4/4 | 49.5 | 7.5 |
+| shared records | 0/4 (3 partial) | 4/4 | 97 | 11 |
+
+What it says: simple asks already work, but at 38–89 lines; the gain to show is under 20. Wiring mistakes seen:
+a push to a control with no sync (empty list), a computer hub declared as a package (`pathlib` refused; nothing
+told the two `run(hub)` forms apart), no name/version, column-first positions; the design removes all four.
+Sharing is the biggest gap and mostly a docs gap: none of the four used `hub.shared` / `hub.peers`, one read the
+sharing page, all four built a computer hub both phones scan. So the "share it with someone" start page and its
+example are in phase 1 and measured first.
 
 - **Clean** means: it opens, it has no house-rule findings, and its wiring passes the harness.
 - Reported per model, with Haiku at low effort as the floor model and Sonnet at low effort beside it.
