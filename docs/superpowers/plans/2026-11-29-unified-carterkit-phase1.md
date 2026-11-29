@@ -112,7 +112,7 @@
 - Consumes: `smart_kinds.KINDS`; `controls.control(ctype, id=..., **props) -> dict` (validates type, fields, enums).
 - Produces:
   - `class LayoutError(ValueError)`.
-  - `class Layout`: `__init__(self, name: str, *, id: str | None = None, version: str = "1.0.0", by: str | None = None, web: tuple = ())`; properties `name`, `id` (default: `slug(name)`; the package id prefix comes later from `carterkit config`), `version`, `ui -> UI`; `tab(title: str, *, icon: str | None = None)` and `ui.group(label: str | None = None, *, cols: int = 4, **group_fields)` as context managers; `theme(*, pack: str | None = None, accent: str | None = None, appearance: str | None = None)` (a second call raises `LayoutError("theme is set once per layout; it was already set to …")`); `to_dict() -> dict` (schema 2 layout: `name`, `version`, `tabs`, wiring); `save(path: str) -> None`.
+  - `class Layout`: `__init__(self, name: str, *, id: str | None = None, version: str = "1.0.0", by: str | None = None, web: tuple = ())`; properties `name`, `id` (default: `slug(name)`; the package id prefix comes later from `carterkit config`), `version`, `ui -> UI`; `tab(title: str, *, icon: str | None = None)` and `ui.group(label: str | None = None, *, columns: int = 4, rows=None, cols=None, **group_fields)` (`columns` = its inner grid's columns; `rows`/`cols` = its own size, like any control) as context managers; `theme(*, pack: str | None = None, accent: str | None = None, appearance: str | None = None)` (a second call raises `LayoutError("theme is set once per layout; it was already set to …")`); `to_dict() -> dict` (schema 2 layout: `name`, `version`, `tabs`, wiring); `save(path: str) -> None`.
   - Controls added outside any `tab` go to an implicit first tab titled with the layout name.
   - `Layout._add(ctype: str, label, kw: dict) -> Control` (called by `UI.__getattr__`).
   - `slug(text: str) -> str`: lowercase ASCII letters/digits/`_`, accents folded (é→e), other runs → `_`, trimmed; empty → the control type in snake case. Duplicates in one layout get `_2`, `_3` in order of appearance.
@@ -123,7 +123,7 @@
   - `test_explicit_row_col_rows_cols`: `row=6, col=2, rows=2, cols=2` lands exactly there and does not move the flow cursor; overlap with an earlier control raises `LayoutError` naming both labels.
   - `test_ten_rows_per_tab`: a tab whose controls reach row 11 raises `LayoutError` whose text names the tab and says "another tab, or a group in a carousel".
   - `test_out_of_bounds`: `col=3, cols=2` in 4 columns raises `LayoutError` (sticks out past column 4).
-  - `test_group_flows_on_its_own_columns`: a `group(cols=2)` places its children on a 2-column grid; the group gets no `sync`.
+  - `test_group_flows_on_its_own_columns`: a `group(columns=2)` places its children on a 2-column grid; the group gets no `sync`.
   - `test_unknown_field_lists_documented`: `ui.statTile("x", colour="red")` raises `LayoutError` whose text starts `statTile has no field 'colour'; documented:`.
   - `test_ids`: two "Total" labels → `total`, `total_2`; "Café ☕" → `cafe`; `ui.spacer()` → `spacer`; the same file built twice gives the same ids; no id contains `.`.
   - `test_needs_seed`: `ui.list("Errands")` with no `value=` raises `LayoutError` naming the control and showing the seed shape from the control's frontmatter io `sample` (one source; kit-guide checks its "Seeds that work" table against the same samples).
