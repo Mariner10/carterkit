@@ -184,7 +184,9 @@ class Layout:
         self._ids = {}
         self._theme = None
         self._ui = UI(self)
-        self._runtime = None           # set while the layout runs (Task 4)
+        self._runtime = None           # set while the layout runs (smart_run.attach)
+        self._controls = []            # every Control added, in order
+        self._decorators = []          # (kind, args, fn, together) recorded before the layout runs
 
     @property
     def ui(self):
@@ -317,7 +319,9 @@ class Layout:
             _wire_emit(data, kind["emits"]["field"], bind.command(cid))
         self._ids[cid] = name
         tab.children.append(data)
-        return Control(self, data, label, keep, daily)
+        ctl = Control(self, data, label, keep, daily)
+        self._controls.append(ctl)
+        return ctl
 
     def _group(self, label, scope, *, id, row, col, rows, cols, columns, spacing, rowHeight, scale, hideBackground):
         parent = self._current(scope)
@@ -346,6 +350,154 @@ class Layout:
         parent.children.append(data)
         inner = _Scope(name, columns, None, grid, children)
         return Group(self, data, label, inner)
+
+    # ---- logic: timers and wake-ups, recorded now, registered when the layout runs ----
+    def _record(self, kind, args, together):
+        def register(fn):
+            entry = (kind, args, fn, together)
+            self._decorators.append(entry)
+            if self._runtime is not None:
+                self._runtime.register_decorator(entry)
+            return fn
+        return register
+
+    def every(self, seconds, *, now=False, together=False):
+        """`@layout.every(60)`: run the function every that many seconds while the layout runs.
+
+        Args:
+            seconds: Time between runs, at least 1.
+            now: Also run once when the layout starts.
+            together: Let it run while another handler is running, instead of waiting its turn.
+        """
+        if not isinstance(seconds, (int, float)) or isinstance(seconds, bool) or seconds < 1:
+            raise LayoutError("every: at least 1 second between runs, not %r" % (seconds,))
+        return self._record("every", (seconds, bool(now)), together)
+
+    def daily(self, at, *, together=False):
+        """`@layout.daily("07:30")`: run the function at that time of day on the phone's clock.
+
+        Args:
+            at: The time as "HH:MM", 24 hours.
+            together: Let it run while another handler is running, instead of waiting its turn.
+        """
+        ok = False
+        if isinstance(at, str):
+            parts = at.split(":")
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                ok = int(parts[0]) < 24 and int(parts[1]) < 60
+        if not ok:
+            raise LayoutError('daily: the time is "HH:MM", like "07:30"; got %r' % (at,))
+        return self._record("daily", (at,), together)
+
+    def _bare_or_called(self, kind, fn, together):
+        if fn is not None and callable(fn):
+            return self._record(kind, (), together)(fn)
+        return self._record(kind, (), together)
+
+    def on_day(self, fn=None, *, together=False):
+        """`@layout.on_day`: run the function with the clock when the date changes while the layout runs.
+
+        Args:
+            fn: The function, when used without brackets.
+            together: Let it run while another handler is running, instead of waiting its turn.
+        """
+        return self._bare_or_called("on_day", fn, together)
+
+    def on_wake(self, fn=None, *, together=False):
+        """`@layout.on_wake`: run the function with the reason when the app wakes the layout in the background.
+
+        Args:
+            fn: The function, when used without brackets.
+            together: Let it run while another handler is running, instead of waiting its turn.
+        """
+        return self._bare_or_called("on_wake", fn, together)
+
+    # ---- the rest of the hub, once the layout runs ----------------------
+    def _hub(self, name):
+        if self._runtime is None:
+            raise LayoutError("%s works once the layout runs: use it inside a handler" % name)
+        return self._runtime.hub
+
+    @property
+    def state(self):
+        """A small store that outlives restarts: `await layout.state.get("k")`, `set`, `delete`, `keys`."""
+        return self._hub("state").store
+
+    @property
+    def shared(self):
+        """Named values every copy of this layout keeps; the newest change wins."""
+        return self._hub("shared").shared
+
+    @property
+    def peers(self):
+        """The other copies of this layout: who is here, messages, the host."""
+        return self._hub("peers").peers
+
+    @property
+    def files(self):
+        """The package's data files: `await layout.files.text(path)`."""
+        return self._hub("files").files
+
+    def sensor(self, name, fn=None):
+        """`@layout.sensor("heading")`: run the function with each reading of a phone sensor.
+
+        Args:
+            name: The sensor: heading, motion, barometer, device, audio or location.
+            fn: The function, when not used as a decorator.
+        """
+        return self._hub("sensor").sensor(name, fn)
+
+    def now(self):
+        """The phone's clock: `clock = await layout.now()` gives epoch, year, month, day, hour, minute, second, weekday."""
+        return self._hub("now").now()
+
+    def fetch(self, url, **kw):
+        """One web request: `r = await layout.fetch(url)`; `r.json()` reads the answer.
+
+        Args:
+            url: The address; its host must be one the package declares.
+            **kw: `method`, `headers`, `json` (a JSON body), `body` (text), `timeout` seconds.
+        """
+        return self._hub("fetch").fetch(url, **kw)
+
+    def feed(self, url, fn=None, **kw):
+        """`@layout.feed(url, every=900)`: read an address on a schedule; the function turns the answer into values to show.
+
+        Args:
+            url: The address to read.
+            fn: Turns the parsed answer into a dict of values, when not used as a decorator.
+            **kw: `every` seconds (at least 60), `name`, `text`, `headers`, `empty`.
+        """
+        return self._hub("feed").feed(url, fn, **kw)
+
+    def toast(self, title, message=None, **kw):
+        """A short message in the app: `await layout.toast("Saved")`.
+
+        Args:
+            title: The headline.
+            message: A line under it.
+            **kw: `style`, `duration_s`, `haptic`, `icon`, `action`, `on_action`, `id`.
+        """
+        return self._hub("toast").toast(title, message, **kw)
+
+    def confirm(self, title, message=None, **kw):
+        """Ask the person to confirm: `await layout.confirm("Reset?")` gives "confirm", "cancel", "timeout" or "busy".
+
+        Args:
+            title: The question.
+            message: More detail.
+            **kw: `confirm_label`, `destructive`, `cancel_label`, `timeout_s`.
+        """
+        return self._hub("confirm").confirm(title, message, **kw)
+
+    def progress(self, title, **kw):
+        """A task the app shows: `async with layout.progress("Syncing") as p:`.
+
+        Args:
+            title: What is happening.
+            **kw: `value`, `done`, `total`, `unit`, `detail`, `cancellable`, `show` and the rest of the hub's progress options.
+        """
+        return self._hub("progress").progress(title, **kw)
 
     # ---- output ---------------------------------------------------------
     def to_dict(self):
