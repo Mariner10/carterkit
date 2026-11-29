@@ -88,7 +88,9 @@ from carterkit import Layout
 layout = Layout("Water")
 glasses = layout.ui.statTile("Glasses today", value=0, keep=True, daily=True)
 
-@layout.ui.button("+1").on
+plus = layout.ui.button("+1")
+
+@plus.on
 def drink():
     glasses.value += 1
 ```
@@ -159,10 +161,13 @@ VScode. I don't want like blank things on hover... people should be able to unde
 - Every control has `.value`, typed from its doc's `io` shape (a key-value table takes rows or a dict; a list takes
   rows with the fields its template uses). Assigning converts or refuses with a message, at the moment of
   assignment, in both engines.
+- Decorators are a name or a dotted name: the phone's MicroPython has no PEP 614 decorator expressions, so a
+  control is named first (`plus = layout.ui.button("+1")`, then `@plus.on`); `check` refuses the one-line form.
 - `@control.on` receives what the person did (a press, a new slider value, a submitted text, a tapped row).
 - The kit writes the wiring into the layout: every control listens to the app's frame at its own id; every input
   sends its event under its own id. Authors never see `listen`, `send`, `msg_type` or `valuePath`. A frame carries
   only what changed.
+- `shared=True` keeps a control's value in `layout.shared`: every copy of the layout shows the same value (refused with `keep`, which it already implies, and with `daily`). `@layout.on_start` runs once per run after restore, before the first frame. `@layout.feed(url, every=..., into=control)` gives the control its own stale look (`staleAfter`, `timestampPath`).
 - `keep=True` remembers a value on this device and restores it at the next opening; `daily=True` resets it at the
   device's midnight (`on_day`). Handlers run one at a time unless an author asks for `@x.on(together=True)`, so a
   read-change-write cannot lose an update.
@@ -178,7 +183,9 @@ VScode. I don't want like blank things on hover... people should be able to unde
 ```python
 readings = layout.records("readings", when="date", temp="number", note="string")
 
-@layout.ui.button("Log").on
+log_button = layout.ui.button("Log")
+
+@log_button.on
 def log():
     readings.add(when=layout.now(), temp=thermometer.value)
 
