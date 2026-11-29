@@ -20,6 +20,25 @@ await hub.data.delete("readings", ["r1"])
 store is a `carterkit.localdata.LocalDataError` whose `code` is the store's own
 (`unknown-collection`, `validation`, `limit`).
 
+## A source on the web: `hub.feed`
+
+```python
+@hub.feed("https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json", every=900,
+          empty={"gauge": None, "rows": []})
+def _(raw):                           # the parsed JSON (text=True: the text)
+    latest = raw[-1]
+    return {"gauge": float(latest[1]), "source_time": latest[0] + " UTC"}
+```
+
+The dict goes to the layout as one frame (`msg_type` is the feed's name, `feed` by default), and
+each control takes its part with a value path. Every frame also says how fresh it is: `status`
+(`LIVE`, `STALE`, `UNAVAILABLE`), `fetched_at` and `freshness`. Last time's values are shown at once
+when the layout opens, also offline. When the source fails they stay and are marked `STALE`; with
+none stored, `empty` is shown as `UNAVAILABLE`. Nothing is ever made up. A background wake reads
+every feed once. `await hub.feeds["feed"].refresh()` reads now, for a refresh button.
+
+The host goes in `[script] fetch_hosts`. An answer can be at most 1 MB.
+
 ## Files the package ships: `hub.files`
 
 Tables, word lists and templates travel in the package. List them in `carter.toml`; the script

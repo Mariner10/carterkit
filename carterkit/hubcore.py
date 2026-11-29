@@ -23,7 +23,7 @@ import logging
 import math
 import time
 
-from ._compat import awaiting, cancel_task, is_awaitable, merged, monotonic, random_hex
+from ._compat import awaiting, cancel_task, is_awaitable, iso_utc, merged, monotonic, random_hex
 from .contract import is_group
 
 log = logging.getLogger("carterkit.hub")
@@ -159,6 +159,88 @@ class Store:
     async def keys(self) -> list:
         reply = await self._hub._hub_call("store.keys", {})
         return list(reply.get("keys") or [])
+
+
+class Feed:
+    """One source on the web that a script reads again and again and shows in the layout
+    (``hub.feed``). ``frame`` is what was pushed last; ``await feed.refresh()`` reads now."""
+
+    #: A frame larger than this (bytes of JSON) is shown but not kept for the next opening.
+    KEEP_BYTES = 48 * 1024
+
+    def __init__(self, hub, url, fn, *, every, name, text, headers, empty):
+        self._hub, self.url, self._fn = hub, url, fn
+        self.every, self.name, self._text, self._headers = float(every), name, text, headers
+        self._empty = dict(empty or {})
+        self.frame = None
+        self._good = None            # the last frame made from a real answer
+        self._busy = None
+
+    async def _start(self) -> None:
+        kept = await self._hub.store.get("_feed:" + self.name, None)
+        wait = 0.0
+        if isinstance(kept, dict) and isinstance(kept.get("frame"), dict):
+            self._good = kept["frame"]
+            age = (await self._hub.now())["epoch"] - float(kept.get("at") or 0)
+            await self._show(self._good if 0 <= age < self.every else self._stale(self._good))
+            wait = self.every - age if 0 <= age < self.every else 0.0
+        while True:
+            if wait > 0:
+                await asyncio.sleep(wait)
+            wait = await self.refresh()
+
+    async def refresh(self) -> float:
+        """Read the source now and show the result. Returns the seconds until the next read.
+        Two callers at once share one request."""
+        if self._busy is not None:
+            await self._busy.wait()
+            return self.every
+        self._busy = asyncio.Event()
+        try:
+            return await self._read()
+        finally:
+            busy, self._busy = self._busy, None
+            busy.set()
+
+    async def _read(self) -> float:
+        retry = 60.0
+        try:
+            reply = await self._hub.fetch(self.url, headers=self._headers)
+            if not reply.ok:
+                after = reply.headers.get("retry-after")
+                if after and str(after).isdigit():
+                    retry = float(after)
+                raise HubError("the source answered " + str(reply.status))
+            values = self._fn(reply.text if self._text else reply.json())
+            if is_awaitable(values):
+                values = await values
+            if not isinstance(values, dict):
+                raise HubError("the feed function must return a dict of values")
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            reason = str(e) if isinstance(e, HubError) else "the answer could not be read (" + type(e).__name__ + ")"
+            await self._show(self._stale(self._good) if self._good is not None else merged(
+                self._empty, {"msg_type": self.name, "status": "UNAVAILABLE", "fetched_at": None,
+                              "freshness": "UNAVAILABLE · no stored reading", "failure_reason": reason}))
+            return min(86400.0, max(60.0, retry))
+        now = (await self._hub.now())["epoch"]
+        stamp = iso_utc(now)
+        frame = merged(self._empty, values, {"msg_type": self.name, "status": values.get("status") or "LIVE",
+                                             "fetched_at": stamp, "freshness": "Retrieved " + stamp})
+        self._good = frame
+        await self._show(frame)
+        if len(_json.dumps(frame)) <= self.KEEP_BYTES:
+            await self._hub.store.set("_feed:" + self.name, {"at": now, "frame": frame})
+        return self.every
+
+    def _stale(self, frame: dict) -> dict:
+        return merged(frame, {"status": "STALE", "freshness": "STALE · last read " + str(frame.get("fetched_at"))
+                              + " · the source did not answer"})
+
+    async def _show(self, frame: dict) -> None:
+        self.frame = frame
+        await self._hub._hub_send(frame)
 
 
 class Files:
@@ -606,6 +688,43 @@ class HubCore:
         for task in self._timers():
             cancel_task(task)
         self._timer_tasks = []
+
+    # ─── a source on the web, shown in the layout ────────────────────────────
+    def feed(self, url: str, fn=None, *, every: float = 900, name: str = "feed", text: bool = False,
+             headers: dict | None = None, empty: dict | None = None):
+        """``@hub.feed("https://api.example.com/today", every=900)``: read that address every
+        ``every`` seconds (at least 60) and show it. ``fn(raw)`` turns the answer (parsed JSON,
+        or the text with ``text=True``) into a dict of values; the dict goes to the layout as one
+        frame, so each control picks its part with ``listen=`` and a value path.
+
+        What the person sees is never empty and never invented:
+
+        - the values from last time are shown at once when the layout opens, also offline;
+        - every frame says how fresh it is: ``status`` (``LIVE``, ``STALE``, ``UNAVAILABLE``),
+          ``fetched_at`` and ``freshness`` (a sentence);
+        - when the source fails, the last real values stay, marked ``STALE``; with none yet,
+          ``empty`` (the values of an empty screen) is shown as ``UNAVAILABLE``;
+        - a background wake (``[script] wake``) reads every feed once.
+
+        The host must be listed in ``[script] fetch_hosts``. The feed is ``hub.feeds[name]``."""
+        if float(every) < 60:
+            raise HubError("hub.feed: at least 60 seconds between reads")
+
+        def register(f):
+            if getattr(self, "feeds", None) is None:
+                self.feeds = {}
+                self.on_wake(self._refresh_feeds)
+            if name in self.feeds:
+                raise HubError("hub.feed: there is already a feed named '" + name + "'; give this one name=")
+            one = Feed(self, url, f, every=every, name=name, text=text, headers=headers, empty=empty)
+            self.feeds[name] = one
+            self._timers().append(asyncio.create_task(one._start()))
+            return f
+        return register if fn is None else register(fn)
+
+    async def _refresh_feeds(self, reason=None) -> None:
+        for one in list(self.feeds.values()):
+            await one.refresh()
 
     def sensor(self, name: str, fn=None):
         """``@hub.sensor("heading")``: ``fn(reading)`` for each reading of that sensor of the
