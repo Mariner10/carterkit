@@ -326,7 +326,7 @@ def _layout_json(obj: dict) -> bytes:
 #: JSON itself still works.
 _LAYOUT_OF = """
 import io, json, sys
-path, as_main = sys.argv[1], sys.argv[2] == "1"
+path, as_main, want_meta = sys.argv[1], sys.argv[2] == "1", sys.argv[3:4] == ["meta"]
 sys.argv = [path]
 sys.path.insert(0, ".")
 from carterkit.script import _is_smart, find_layout
@@ -339,11 +339,23 @@ try:
 finally:
     sys.stdout = real
 ui = find_layout(ns)
-sys.stdout.write(json.dumps(ui.to_dict() if _is_smart(ui) else ui.layout) if ui is not None else out.getvalue())
+if want_meta:
+    if not _is_smart(ui):
+        sys.stderr.write("a single .py file is a project when it builds a Layout: from carterkit import Layout\\n")
+        sys.exit(3)
+    wake = []
+    for kind in [d[0] for d in ui._decorators] + ["daily" for c in ui._controls if c.daily]:
+        w = {"on_wake": "refresh", "daily": "daily"}.get(kind)
+        if w and w not in wake:
+            wake.append(w)
+    meta = {"id": ui.id, "name": ui.name, "version": ui.version, "web": list(ui.web), "wake": wake}
+    sys.stdout.write(json.dumps({"layout": ui.to_dict(), "meta": meta}))
+else:
+    sys.stdout.write(json.dumps(ui.to_dict() if _is_smart(ui) else ui.layout) if ui is not None else out.getvalue())
 """
 
 
-def _run_layout_py(root: str, rel: str, as_main: bool = True) -> bytes:
+def _run_layout_py(root: str, rel: str, as_main: bool = True, meta: bool = False) -> bytes:
     kit = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     # The project's Python runs here, on this computer. It does not get the secrets kept
     # in the environment for scripts (CARTER_SECRET_*).
@@ -351,12 +363,14 @@ def _run_layout_py(root: str, rel: str, as_main: bool = True) -> bytes:
     env.update(PYTHONDONTWRITEBYTECODE="1",
                PYTHONPATH=os.pathsep.join(x for x in (kit, os.environ.get("PYTHONPATH")) if x))
     try:
-        r = subprocess.run([sys.executable, "-c", _LAYOUT_OF, rel, "1" if as_main else "0"], cwd=root, env=env,
+        r = subprocess.run([sys.executable, "-c", _LAYOUT_OF, rel, "1" if as_main else "0"] + (["meta"] if meta else []), cwd=root, env=env,
                            capture_output=True, timeout=PYTHON_TIMEOUT)
     except subprocess.TimeoutExpired:
         raise ProjectError(f"{rel}: took longer than {PYTHON_TIMEOUT} s")
     except OSError as e:
         raise ProjectError(f"{rel}: {e}")
+    if r.returncode == 3 and meta:
+        raise ProjectError(f"{rel}: " + r.stderr.decode("utf-8", "replace").strip())
     if r.returncode != 0:
         tail = r.stderr.decode("utf-8", "replace").strip().splitlines()[-1:] or [""]
         raise ProjectError(f"{rel}: exited {r.returncode}: {tail[0]}")
@@ -593,8 +607,127 @@ def _fail(problems: list[str]) -> ProjectError:
     return err
 
 
+def _is_py_file(path) -> bool:
+    return os.path.isfile(str(path)) and str(path).endswith(".py")
+
+
+def _literal_hosts(src: str, rel: str) -> tuple[list[str], list[str]]:
+    """Hosts of the string-literal addresses given to ``x.fetch(...)`` / ``x.feed(...)``, and one
+    finding for each address that is not a literal."""
+    import ast
+    from urllib.parse import urlsplit
+    try:
+        tree = ast.parse(src)
+    except SyntaxError as e:
+        return [], [f"line {e.lineno}: does not parse as Python"]
+    hosts: list[str] = []
+    loose: list[str] = []
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and node.func.attr in ("fetch", "feed")):
+            continue
+        arg = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "url"), None)
+        if arg is None:
+            continue
+        if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            host = (urlsplit(arg.value).hostname or "").lower()
+            if host:
+                hosts.append(host)
+            else:
+                loose.append(f"line {node.lineno}: '{arg.value[:40]}' has no host; write the whole address, "
+                             "https://host/path")
+        else:
+            loose.append(f"line {node.lineno}: the address is not written out, so the host is unknown; "
+                         "name the host: Layout(..., web=(\"host\",))")
+    return hosts, loose
+
+
+def _line_of(text: str, key: str) -> int:
+    for n, line in enumerate(text.splitlines(), 1):
+        if re.match(r"\s*" + re.escape(key) + r"\s*=", line):
+            return n
+    return 1
+
+
+def _load_file(path) -> Project:
+    """One ``.py`` file that builds a Layout is a project: the package's id, name and version come
+    from the Layout, the hosts it fetches from its source, the wake-ups from its decorators."""
+    path = os.path.abspath(str(path))
+    root, rel = os.path.dirname(path), os.path.basename(path)
+    source = _read(root, rel).decode("utf-8", "replace")
+    from .phone import import_problems, own_modules
+    bad = import_problems(source, rel, own_modules(root))
+    if bad:
+        line, mod = bad[0]
+        raise ProjectError(f"{rel}: line {line}: " + ("does not parse as Python" if mod is None else
+                           f"uses '{mod}', which a package script cannot; nothing was run"))
+    got = _parse_obj(_run_layout_py(root, rel, as_main=False, meta=True), rel)
+    layout, meta = got["layout"], got["meta"]
+    toml_file = os.path.join(root, "carter.toml")
+    text, extra = "", {}
+    if os.path.isfile(toml_file):
+        text = _read(root, "carter.toml").decode("utf-8", "replace")
+        extra = _parse_toml(text)
+        for k in ("id", "name", "version"):
+            if k in (extra.get("package") or {}):
+                raise _fail([f"carter.toml: line {_line_of(text, k)}: [package] {k} comes from "
+                             f"Layout(...) in {rel}; remove it from carter.toml"])
+    literal, loose = _literal_hosts(source, rel)
+    hosts = sorted(set(literal) | set(meta["web"]))
+    doc = {k: dict(v) if isinstance(v, dict) else v for k, v in extra.items()}
+    pkg = doc.setdefault("package", {})
+    pkg.update(id=meta["id"], name=meta["name"], version=meta["version"])
+    pkg.setdefault("kind", "layout")
+    sc = doc.setdefault("script", {})
+    sc["fetch_hosts"] = sorted(set(sc.get("fetch_hosts") or []) | set(hosts))
+    sc["wake"] = [w for w in WAKE if w in set(sc.get("wake") or []) | set(meta["wake"])]
+    for k in ("fetch_hosts", "wake"):
+        if not sc[k]:
+            del sc[k]
+    problems = toml_problems(doc)
+    if problems:
+        raise _fail(problems)
+    for k, spec in SPEC["package"]["keys"].items():
+        if "default" in spec:
+            pkg.setdefault(k, spec["default"])
+    # the user's [script] keys are kept; the packed file is always script/main.py
+    sc["entry"], sc["files"] = "main.py", ["main.py"]
+    obj = dict(layout)
+    pages = (doc.get("layout") or {}).get("pages") or []
+    if pages:
+        obj["tabs"] = list(obj.get("tabs") or []) + [_parse_obj(_read(root, p), p) for p in pages]
+    project = Project(root=root, toml=doc, layout=obj, layout_bytes=_layout_json(obj))
+    project.toml_text = text  # type: ignore[attr-defined]
+    project.single = os.path.splitext(rel)[0]  # type: ignore[attr-defined]
+    if text:
+        # a carter.toml beside the file adds package matters: gather the folder as a project would
+        doc["script"] = dict(sc, entry=rel, files=[rel])
+        _collect(project)
+        doc["script"] = sc
+        project.files["script"] = [("script/main.py", _read(root, rel))] + [
+            (p, b) for p, b in project.files.get("script", []) if p != "script/" + rel]
+    else:
+        project.files["script"] = [("script/main.py", source.encode("utf-8"))]
+        project.files["assets"], project.files["history"] = [], []
+    for msg in loose:
+        if not meta["web"]:
+            project.note("error", rel, msg)
+    _script_connection(project)
+    if text:
+        _build_data(project)
+    return project
+
+
+def layout_of(path) -> dict:
+    """The layout a build of ``path`` (a ``.py`` file or a project folder) would pack, without
+    writing a file."""
+    return load(path).layout
+
+
 def load(path) -> Project:
-    """Read a project folder (or its carter.toml): type-check the file, resolve the layout, gather the files."""
+    """Read a project folder (or its carter.toml, or one ``.py`` file): type-check the file, resolve the layout, gather the files."""
+    if _is_py_file(path):
+        return _load_file(path)
     root, tp = _toml_path(path)
     if not os.path.isfile(tp):
         raise ProjectError(f"{tp}: no carter.toml here")
@@ -655,6 +788,8 @@ def default_output(project) -> str:
     if not isinstance(project, Project):
         project = load(project)
     pkg = project.toml["package"]
+    if getattr(project, "single", None):
+        return os.path.join(project.root, project.single + ".carter")
     return os.path.join(project.root, "dist", f"{pkg['id']}-{pkg['version']}.carter")
 
 
@@ -836,7 +971,7 @@ def _check_semantics(project: Project, out: list) -> None:
     toml = project.toml
     conns, keys = toml.get("connections") or {}, toml.get("keys") or {}
     ids = control_ids(project.layout)
-    if "." not in toml["package"]["id"]:
+    if "." not in toml["package"]["id"] and not getattr(project, "single", False):
         _add(out, "warn", "package.id", "a reverse-DNS id (net.example.my-layout) avoids clashes")
     for n, c in sorted(conns.items()):
         for k in c.get("keys") or []:

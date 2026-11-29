@@ -295,6 +295,15 @@ def _cmd_new(args) -> int:
     if not args.name:
         print("carterkit new: give a directory name (or --list for the starter kits)", file=sys.stderr)
         return 2
+    if not args.folder and not args.template:
+        try:
+            path = scaffold.new_file(args.name)
+        except FileExistsError as e:
+            print(f"carterkit new: {e}", file=sys.stderr)
+            return 1
+        print(f"created {path}  -> carterkit run {path}   (then scan the QR with the app); "
+              f"carterkit check {path}; carterkit build {path}")
+        return 0
     try:
         scaffold.scaffold(args.name, template=args.template)
     except (FileExistsError, ValueError) as e:
@@ -354,8 +363,8 @@ def _cmd_check(args) -> int:
     if os.path.isfile(args.dir) and args.dir.endswith(".json"):
         return _check_layout_file(args.dir)
     if not os.path.isfile(os.path.join(args.dir, "carter.toml")) and not (
-            os.path.isfile(args.dir) and args.dir.endswith(".toml")):
-        print(f"carterkit check: no carter.toml in {args.dir}", file=sys.stderr)
+            os.path.isfile(args.dir) and args.dir.endswith((".toml", ".py"))):
+        print(f"carterkit check: no carter.toml in {args.dir} (or give a .py file)", file=sys.stderr)
         return 2
     findings = project.check(args.dir)
     for f in findings:
@@ -694,25 +703,28 @@ def build_parser() -> argparse.ArgumentParser:
                    help="let hub.fetch reach this computer and the local network (the app never does)")
     c.set_defaults(fn=_cmd_run)
 
-    c = sub.add_parser("new", help="scaffold a starter project (hello.py, or a starter kit with "
-                       "--template), secrets/, VS Code settings")
-    c.add_argument("name", nargs="?", help="directory to create (must not exist or be empty)")
+    c = sub.add_parser("new", help="write a starter: one NAME.py file (or, with --folder, "
+                       "a project folder; with --template, a starter kit)")
+    c.add_argument("name", nargs="?", help="the file to write (NAME.py), or with --folder/--template the directory to create")
     c.add_argument("--template", "-t", metavar="KIT", default=None,
                    help="a starter kit: layout.json + hub.py + README (see --list)")
     c.add_argument("--list", action="store_true", help="list the starter kits")
+    c.add_argument("--folder", action="store_true",
+                   help="the old folder project (hello.py, carter.toml, secrets/) instead of one NAME.py file")
     c.set_defaults(fn=_cmd_new)
 
-    c = sub.add_parser("check", help="check a project folder, or one layout JSON file; exit 1 on errors")
-    c.add_argument("dir", nargs="?", default=".", help="the project folder (default .) or a layout .json")
+    c = sub.add_parser("check", help="check a project folder, a .py file, or one layout JSON file; exit 1 on errors")
+    c.add_argument("dir", nargs="?", default=".", help="the project folder (default .), a .py file or a layout .json")
     c.set_defaults(fn=_cmd_check)
 
     c = sub.add_parser("validate", help="check one layout JSON file; exit 1 on errors (the same as `check FILE`)")
     c.add_argument("dir", metavar="file", help="a layout .json")
     c.set_defaults(fn=_cmd_check)
 
-    c = sub.add_parser("build", help="build a project folder into a .carter file")
-    c.add_argument("dir", nargs="?", default=".", help="the project folder (default .)")
-    c.add_argument("-o", "--output", help="write the file here (default dist/<id>-<version>.carter)")
+    c = sub.add_parser("build", help="build a project folder, or one .py file, into a .carter file")
+    c.add_argument("dir", nargs="?", default=".", help="the project folder (default .) or a .py file")
+    c.add_argument("-o", "--output", help="write the file here (default dist/<id>-<version>.carter; "
+                   "NAME.carter beside a .py file)")
     c.set_defaults(fn=_cmd_build)
 
     c = sub.add_parser("unpack", help="unpack a .carter file into a project folder")

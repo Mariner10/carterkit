@@ -91,6 +91,9 @@ def _kit_ref(name: str) -> Optional[str]:
     parts = name.split(".")[1:]
     obj = next((getattr(carterkit, n) for n in getattr(carterkit, "__all__", [])
                 if n.lower() == parts[0]), None)
+    if parts[0] == "layout":      # the tutorials' starter kits use the flat builder
+        from .layout import Layout
+        obj = Layout
     for p in parts[1:]:
         obj = getattr(obj, p, None)
     if obj is None:

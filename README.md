@@ -10,12 +10,12 @@ computer, and the same file packs into a `.carter` file that anyone can open in 
 
 ```bash
 pip install carterkit
-carterkit new demo && cd demo
-carterkit run
+carterkit new demo
+carterkit run demo.py
 ```
 
 `carterkit run` prints a QR. In CAR-TER open the layout list (tap the title), tap **Scan**
-and point it at the QR. The layout lands on the phone, and every save of `hello.py`
+and point it at the QR. The layout lands on the phone, and every save of `demo.py`
 reaches it. No account and no credential: the hub runs on your LAN.
 
 ## The file
@@ -50,7 +50,7 @@ documentation inside the package is the same text the app shows, so it cannot dr
 
 | Command | What it does |
 |---|---|
-| `carterkit new NAME` | a starter project |
+| `carterkit new NAME` | a starter: one `NAME.py` file (`--folder` for the old project folder) |
 | `carterkit run` | run it live on your phone |
 | `carterkit run --phone` | run it without a phone, in the engine the app uses and under the app's rules |
 | `carterkit check` | say what is wrong, if anything |

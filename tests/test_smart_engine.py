@@ -62,7 +62,7 @@ def test_smart_layout_with_run_is_refused():
 
 def test_old_and_smart_layout_together_are_refused():
     with pytest.raises(ScriptError, match="keep one"):
-        Script(WATER + "\nfrom carterkit import Layout as Old\nwith Old('x') as ui:\n    pass\n")
+        Script(WATER + "\nfrom carterkit.layout import Layout as Old\nwith Old('x') as ui:\n    pass\n")
 
 
 def test_stop_detaches_so_a_restart_works():

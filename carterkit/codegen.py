@@ -1009,8 +1009,8 @@ def generate_hub(layout: dict, layout_ref: str = "layout.json") -> str:
     if loop:
         imports += ["import asyncio", "import random"]
     imports.append("from pathlib import Path")
-    kit = "HubError, Layout" if a["sheets"] else "Layout"
-    out.append("\n".join(imports) + f"\n\nfrom carterkit import {kit}\n")
+    head = "from carterkit import HubError\n" if a["sheets"] else ""
+    out.append("\n".join(imports) + f"\n\n{head}from carterkit.layout import Layout\n")
     if "/" not in layout_ref and "\\" not in layout_ref:
         out.append(f'ui = Layout.load(Path(__file__).with_name("{layout_ref}"))\n')
     else:

@@ -1,0 +1,193 @@
+"""One .py file is a project: build, check, run, new."""
+import asyncio
+import json
+import os
+import zipfile
+
+import pytest
+
+from carterkit import bundle, cli, livefile, project
+
+WATER = '''\
+from carterkit import Layout
+
+layout = Layout("Water")
+glasses = layout.ui.statTile("Glasses today", value=0, keep=True)
+
+
+@layout.ui.button("+1").on
+def drink():
+    glasses.value += 1
+'''
+
+LOOSE = WATER + """
+URL = "https://x.example/"
+
+
+@layout.ui.button("Go").on
+def go():
+    layout.fetch(URL)
+"""
+
+
+def write(tmp_path, text=WATER, name="water.py"):
+    p = tmp_path / name
+    p.write_text(text)
+    return str(p)
+
+
+def test_build_one_file(tmp_path):
+    path = write(tmp_path)
+    out = project.build(path)
+    assert out == str(tmp_path / "water.carter")
+    z = zipfile.ZipFile(out)
+    assert {"carter.json", "layout.json", "script/main.py"} <= set(z.namelist())
+    assert z.read("script/main.py").decode() == WATER
+    info = json.loads(z.read("carter.json"))
+    b = info["bundle"]
+    assert (b["id"], b["title"], b["version"]) == ("water", "Water", "1.0.0")
+    assert "script" in info["sections"]
+    assert bundle.read_zip(open(out, "rb").read())
+
+
+def test_package_identity_comes_from_layout(tmp_path):
+    p = project.load(write(tmp_path, WATER.replace('Layout("Water")', 'Layout("Water", id="net.me.water", version="2.1.0")')))
+    assert p.toml["package"] == {"id": "net.me.water", "name": "Water", "version": "2.1.0", "kind": "layout",
+                                 "revision": 1}
+    assert p.toml["script"]["entry"] == "main.py" and p.toml["script"]["files"] == ["main.py"]
+
+
+def test_fetch_hosts_from_literals(tmp_path):
+    src = WATER + '''
+
+@layout.ui.button("Go").on
+def go():
+    layout.fetch("https://api.Example.com/v1/x")
+
+
+@layout.feed("https://feeds.example.org/a.json", every=900)
+def rain(data):
+    pass
+'''
+    p = project.load(write(tmp_path, src.replace('Layout("Water")', 'Layout("Water", web=("extra.example.net",))')))
+    assert p.toml["script"]["fetch_hosts"] == ["api.example.com", "extra.example.net", "feeds.example.org"]
+
+
+def test_non_literal_url_needs_web(tmp_path):
+    src = LOOSE
+    findings = project.check(write(tmp_path, src))
+    errs = [f for f in findings if f["severity"] == "error"]
+    assert errs and 'name the host: Layout(..., web=("host",))' in errs[0]["detail"]
+    with pytest.raises(project.ProjectError, match="name the host"):
+        project.build(str(tmp_path / "water.py"))
+    ok = src.replace('Layout("Water")', 'Layout("Water", web=("x.example",))')
+    assert not [f for f in project.check(write(tmp_path, ok)) if f["severity"] == "error"]
+
+
+def test_wake_from_decorators_and_daily_controls(tmp_path):
+    assert "wake" not in project.load(write(tmp_path)).toml["script"]
+    src = WATER + "\n@layout.on_wake\ndef w(reason):\n    pass\n"
+    assert project.load(write(tmp_path, src)).toml["script"]["wake"] == ["refresh"]
+    d = WATER.replace("keep=True", "keep=True, daily=True")
+    assert project.load(write(tmp_path, d)).toml["script"]["wake"] == ["daily"]
+    both = src + '\n@layout.daily("07:30")\ndef m():\n    pass\n'
+    assert project.load(write(tmp_path, both)).toml["script"]["wake"] == ["refresh", "daily"]
+
+
+def test_toml_beside_adds_package_matters(tmp_path):
+    (tmp_path / "carter.toml").write_text('[package]\nauthor = "Me"\n[privacy]\nreads = []\nsends = []\n')
+    p = project.load(write(tmp_path))
+    assert p.toml["package"]["author"] == "Me" and p.toml["package"]["id"] == "water"
+    out = project.build(str(tmp_path / "water.py"))
+    assert zipfile.ZipFile(out).read("script/main.py").decode() == WATER
+
+
+def test_toml_may_not_repeat_name(tmp_path):
+    (tmp_path / "carter.toml").write_text('[package]\nauthor = "Me"\nname = "Other"\n')
+    with pytest.raises(project.ProjectError, match=r"line 3.*name"):
+        project.load(write(tmp_path))
+    assert any("line 3" in f["detail"] for f in project.check(str(tmp_path / "water.py")))
+
+
+def test_layout_of_writes_nothing(tmp_path):
+    path = write(tmp_path)
+    before = sorted(os.listdir(tmp_path))
+    layout = project.layout_of(path)
+    assert sorted(os.listdir(tmp_path)) == before
+    out = project.build(path)
+    assert layout == json.loads(zipfile.ZipFile(out).read("layout.json"))
+    # a project folder too
+    folder = tmp_path / "f"
+    folder.mkdir()
+    cli.main(["new", "--folder", str(folder / "p")])
+    assert project.layout_of(str(folder / "p"))["tabs"]
+
+
+def test_cli_build_and_check(tmp_path, capsys):
+    path = write(tmp_path)
+    assert cli.main(["check", path]) == 0
+    assert "ok:" in capsys.readouterr().out
+    assert cli.main(["build", path]) == 0
+    assert (tmp_path / "water.carter").is_file()
+    bad = write(tmp_path, LOOSE, "bad.py")
+    assert cli.main(["check", bad]) == 1
+    assert "name the host" in capsys.readouterr().out
+
+
+def test_old_builder_file_is_not_a_single_file_project(tmp_path):
+    src = 'from carterkit.layout import Layout\nwith Layout("Old", id="old") as ui:\n    ui.label("l", text="x")\n'
+    with pytest.raises(project.ProjectError, match="Layout"):
+        project.load(write(tmp_path, src, "old.py"))
+
+
+def test_new_writes_one_file_that_builds(tmp_path, capsys):
+    target = str(tmp_path / "my-water")
+    assert cli.main(["new", target]) == 0
+    path = target + ".py"
+    assert os.path.isfile(path) and not os.path.isdir(target)
+    text = open(path).read()
+    assert "carterkit build my-water.py" in text and "carterkit check" in text and "carterkit run" in text
+    assert "keep=True" in text
+    assert cli.main(["check", path]) == 0
+    assert cli.main(["build", path]) == 0
+    assert (tmp_path / "my-water.carter").is_file()
+    assert cli.main(["new", target]) == 1          # never overwrites
+
+
+def test_run_uses_hub_id(tmp_path, monkeypatch):
+    from carterkit.hub import Hub
+    path = write(tmp_path)
+    pushed = []
+
+    async def push_layout(self, install=False):
+        pushed.append(self.layout)
+        return {}
+
+    async def first_peer(self):
+        return True
+
+    monkeypatch.setattr(Hub, "push_layout", push_layout)
+    monkeypatch.setattr(Hub, "_first_peer", first_peer)
+    lines = []
+    import socket
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        monkeypatch.setenv("CARTERKIT_PORT", str(s.getsockname()[1]))
+
+    async def go():
+        task = asyncio.create_task(livefile.serve(path, session_path=str(tmp_path / "session.json"),
+                                                  out=lines.append))
+        for _ in range(400):
+            await asyncio.sleep(0.05)
+            if pushed:
+                break
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+    asyncio.run(go())
+    assert pushed, lines
+    assert pushed[0]["id"] == "water.hub"
+    assert pushed[0]["name"] == "Water"

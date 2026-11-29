@@ -3,7 +3,7 @@
 `carterkit` alone prints this list in short. There are eighteen commands.
 
 ```bash
-carterkit new NAME                # a starter project (hello.py, carter.toml); -t KIT for a starter kit, --list names them
+carterkit new NAME                # one NAME.py file (build, check, run it); --folder: the old project folder; -t KIT for a starter kit, --list names them
 carterkit run [PATH]              # run a script or project live on your phone (default: this folder)
 carterkit run --prompt [PATH]     # the same with a live prompt, controls bound by id
 carterkit run                     # outside a project: the Playground layout and a prompt (--fresh pairs anew)

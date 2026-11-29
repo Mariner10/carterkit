@@ -263,7 +263,7 @@ def test_starter_script_and_examples_run_in_the_engine(tmp_path):
 
 def test_new_project_runs_in_the_engine(tmp_path, capsys):
     root = str(tmp_path / "desk")
-    assert cli.main(["new", root]) == 0
+    assert cli.main(["new", "--folder", root]) == 0
     assert cli.main(["check", root]) == 0
     assert cli.main(["run", "--phone", root, "--use", "reset", "--seconds", "0.3"]) == 0
     assert 'frame   {"level": 0}' in capsys.readouterr().out

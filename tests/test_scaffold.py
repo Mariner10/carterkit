@@ -10,7 +10,7 @@ from carterkit import cli, scaffold
 
 def test_new_creates_project(tmp_path, capsys):
     d = tmp_path / "demo"
-    assert cli.main(["new", str(d)]) == 0
+    assert cli.main(["new", "--folder", str(d)]) == 0
     hello = (d / "hello.py").read_text()
     assert "secrets" in hello and "Scan the QR" in hello and "asyncio.sleep(2)" in hello
     py_compile.compile(str(d / "hello.py"), doraise=True)
@@ -24,7 +24,7 @@ def test_new_creates_project(tmp_path, capsys):
 def test_the_starter_is_a_project_that_checks_and_builds(tmp_path, capsys):
     """One folder shape: what `new` writes is also what `check` and `build` take."""
     d = tmp_path / "demo"
-    assert cli.main(["new", str(d)]) == 0
+    assert cli.main(["new", "--folder", str(d)]) == 0
     assert cli.main(["check", str(d)]) == 0
     assert cli.main(["build", str(d)]) == 0
     built = list((d / "dist").glob("*.carter"))
@@ -84,7 +84,7 @@ def test_new_refuses_non_empty(tmp_path, capsys):
     d = tmp_path / "x"
     d.mkdir()
     (d / "keep.txt").write_text("hi")
-    assert cli.main(["new", str(d)]) == 1
+    assert cli.main(["new", "--folder", str(d)]) == 1
     assert not (d / "hello.py").exists()
     assert "not empty" in capsys.readouterr().err
     with pytest.raises(FileExistsError):

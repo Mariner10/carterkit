@@ -94,13 +94,14 @@ class LiveFile:
         self.run_task: asyncio.Task | None = None
         self.ns: dict | None = None
         self.mtime: int | None = None
+        self.first_module = None      # a module `serve` already imported to look at it: used once
 
     # ─── the file ────────────────────────────────────────────────────────────
     def load(self):
         """Import the file fresh: ``(ui, module_hub, run)``; SystemExit with one line when it
         cannot be used."""
         from .repl import find_targets, load_module
-        mod = load_module(self.path)
+        mod, self.first_module = self.first_module or load_module(self.path), None
         ui, hub = find_targets(mod)
         if ui is None and self.project:
             ui = _project_layout(self.project)
@@ -236,6 +237,142 @@ class LiveFile:
                 self.out(f"{self.name}: reload failed: {type(e).__name__}: {e} (still watching)")
 
 
+#: What a file's layout is called when the file runs on this computer: the package keeps
+#: ``<id>``, the hub's copy is ``<id>.hub`` (one file, two places, two layouts).
+HUB_SUFFIX = ".hub"
+
+
+def smart_hub_layout(layout) -> dict:
+    """The layout dict a computer hub serves for a smart ``Layout``: its id with ``.hub`` added."""
+    d = layout.to_dict()
+    d["id"] = str(d["id"]) + HUB_SUFFIX
+    return d
+
+
+def _smart_of(mod):
+    from .script import ScriptError, _is_smart, find_layout
+    try:
+        found = find_layout(vars(mod))
+    except ScriptError:
+        return None
+    return found if _is_smart(found) else None
+
+
+def _smart_hosts(path: str, layout) -> list[str]:
+    from .project import _literal_hosts
+    with open(path, encoding="utf-8") as f:
+        literal, _ = _literal_hosts(f.read(), path)
+    return sorted(set(literal) | set(layout.web))
+
+
+def _smart_hub(path: str, session_path: str, layout_dict: dict):
+    """The hub for a smart file: its credential, else a LAN hub on the saved pairing."""
+    from .hub import Hub
+    credential = os.path.join(os.path.dirname(os.path.abspath(path)), "secrets", "hub.json")
+    if os.path.isfile(credential):
+        from .connection import Connection
+        return Hub(layout_dict, Connection.parse(credential)), False
+    session = load_session(session_path)
+    overrides: dict = {}
+    if session:
+        overrides = {"channel": session["channel"], "key": session["key"]}
+        if session.get("port"):
+            overrides["port"] = int(session["port"])
+    if "port" not in overrides and default_port() is not None:
+        overrides["port"] = default_port()
+    hub = Hub(layout_dict, host=default_host(), **overrides)
+    save_session(hub.connection, session_path)
+    return hub, bool(session)
+
+
+async def serve_smart(path: str, mod, layout, *, timeout: float | None = None, session_path: str = SESSION,
+                      out=None, install: bool = False) -> int:
+    """Run a file that builds a smart ``Layout`` as a hub on this computer: the layout is served
+    as ``<id>.hub`` and the handlers run here (``smart_run``), until Ctrl-C. A save reloads it."""
+    from . import smart_run
+    from .hub import HubError, describe_push_reply
+    out = out or (lambda s: print(s, flush=True))
+    name = os.path.basename(path)
+    quiet_logs()
+    hub, reused = _smart_hub(path, session_path, smart_hub_layout(layout))
+    hub.fetch_hosts = _smart_hosts(path, layout)
+    if hub.connection.kind == "local":
+        warning = session_gitignore_warning(session_path)
+        if warning:
+            out(warning)
+    if not await start_hub(hub, out, name=name):
+        return 1
+    current = layout
+
+    async def show(lay):
+        hub.adopt_layout(smart_hub_layout(lay))
+        try:
+            res = await hub.push_layout(install=install)
+            out(f"{describe_push_reply(res, name)} ({len(hub._index)} control(s)); watching it for saves.")
+        except Exception as e:  # noqa: BLE001
+            out(f"{name}: push failed: {type(e).__name__}: {e}; fix the file and save, it is being watched.")
+        await smart_run.attach(lay, hub)
+
+    async def watch(interval: float = 0.5):
+        nonlocal current
+        last = os.stat(path).st_mtime_ns
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                m = os.stat(path).st_mtime_ns
+            except OSError:
+                continue
+            if m == last:
+                continue
+            await asyncio.sleep(0.1)
+            last = os.stat(path).st_mtime_ns
+            from .repl import load_module
+            try:
+                new = _smart_of(load_module(path))
+                if new is None:
+                    raise SystemExit(f"{name}: no Layout found")
+            except SystemExit as e:
+                out(f"{e} (keeping the last good version)")
+                continue
+            try:
+                await smart_run.detach(current)
+                hub.reset_handlers()
+                hub.fetch_hosts = _smart_hosts(path, new)
+                current = new
+                await show(new)
+                out(f"{name}: reloaded")
+            except Exception as e:  # noqa: BLE001 — the watcher must survive any save
+                out(f"{name}: reload failed: {type(e).__name__}: {e} (still watching)")
+
+    try:
+        if not await hub._first_peer():
+            timeout = default_timeout() if timeout is None else timeout
+            if hub.connection.kind == "local":
+                for line in pairing_lines(hub, reused=reused):
+                    out(line)
+            else:
+                out(f"Open the layout in CAR-TER (hub {hub.connection.app_url()}, "
+                    f"channel {hub.connection.channel}).")
+            out(f"Waiting for the phone (up to {timeout:.0f} s; Ctrl-C stops)...")
+            try:
+                peer = await hub.wait_for_device(timeout=timeout)
+            except HubError:
+                out(f"No phone joined in {timeout:.0f} s. Keep the app on the scanner and run it again.")
+                return 1
+            out(await paired_line(hub, peer))
+        await show(layout)
+        watcher = asyncio.create_task(watch())
+        try:
+            out("Ctrl-C stops.")
+            await asyncio.Event().wait()
+        finally:
+            watcher.cancel()
+            await smart_run.detach(current)
+        return 0
+    finally:
+        await hub.close()
+
+
 async def serve(path: str, *, repl: bool = False, timeout: float | None = None,
                 session_path: str = SESSION, out=None, install: bool = False) -> int:
     """Serve ``path`` live until Ctrl-C (or EOF at the prompt). ``install=True`` keeps the
@@ -245,6 +382,13 @@ async def serve(path: str, *, repl: bool = False, timeout: float | None = None,
     live = LiveFile(path, session_path=session_path, out=out, install=install)
     out = live.out
     quiet_logs()
+    if os.path.isfile(path) and path.endswith(".py"):
+        from .repl import load_module
+        live.first_module = load_module(live.path)
+        smart = _smart_of(live.first_module)
+        if smart is not None:
+            return await serve_smart(live.path, live.first_module, smart, timeout=timeout,
+                                     session_path=session_path, out=out, install=install)
     ui, module_hub, run = live.load()
     hub, reused = live.make_hub(ui, module_hub)
     live.hub = hub

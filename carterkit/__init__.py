@@ -51,7 +51,8 @@ if TYPE_CHECKING:                                     # what editors and type ch
     from . import bind
     from . import derive
     from .controls import build, control
-    from .layout import Layout, Fragment, Control, Condition, CompoundCondition
+    from .smart import Layout
+    from .layout import Fragment, Control, Condition, CompoundCondition
     from .connection import Connection
     from .hub import Hub
     from .hubcore import HubError
@@ -142,7 +143,7 @@ _LAZY = {
     "lan_ip": ("relay", "lan_ip"),
     "build": ("controls", "build"),
     "control": ("controls", "control"),
-    "Layout": ("layout", "Layout"),
+    "Layout": ("smart", "Layout"),
     "Fragment": ("layout", "Fragment"),
     "Control": ("layout", "Control"),
     "Condition": ("layout", "Condition"),

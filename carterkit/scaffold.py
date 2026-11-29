@@ -71,3 +71,36 @@ def scaffold(path: str, template: str | None = None) -> list[str]:
         written.append(dest)
     return written
 
+
+
+_FILE = '''"""__TITLE__: one file is the whole project.
+
+    carterkit run __FILE__      show it on your phone (scan the QR once; every save reaches it)
+    carterkit check __FILE__    the house rules and the logic rules, in the app's words
+    carterkit build __FILE__    pack it as __STEM__.carter, which anyone can open in the app
+"""
+from carterkit import Layout
+
+layout = Layout("__TITLE__")
+count = layout.ui.statTile("Count", value=0, keep=True)
+
+
+@layout.ui.button("+1").on
+def add():
+    count.value += 1
+'''
+
+
+def new_file(name: str) -> str:
+    """``carterkit new NAME``: write ``NAME.py``, one file that is the layout and what it does.
+    Returns the path written."""
+    path = name if name.endswith(".py") else name + ".py"
+    if os.path.exists(path):
+        raise FileExistsError(f"{path} exists; pick a new name")
+    stem = os.path.splitext(os.path.basename(path))[0]
+    title = " ".join(w.capitalize() for w in re.split(r"[^A-Za-z0-9]+", stem) if w) or "Counter"
+    text = _FILE.replace("__TITLE__", title).replace("__FILE__", os.path.basename(path)).replace("__STEM__", stem)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
