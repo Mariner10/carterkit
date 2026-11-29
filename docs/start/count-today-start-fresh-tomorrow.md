@@ -24,6 +24,8 @@ def add():
     total.value += 250
 ```
 
+Name the control first, then decorate the name: the phone's Python can't take `@layout.ui.button(...).on`.
+
 ## How it works
 
 - `value=0` is the number the day starts with; `daily=True` puts it back there at the start of each day, by the phone's

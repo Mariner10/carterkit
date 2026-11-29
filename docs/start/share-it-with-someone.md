@@ -24,14 +24,16 @@ def add():
     tally.value += 1
 ```
 
+Name the control first, then decorate the name: the phone's Python can't take `@layout.ui.button(...).on`.
+
 ## How the other person gets it
 
-1. Share the layout with them through a Room in the app, as an invite.
-2. They accept the invite and open the layout. Both of you now have a copy of the same layout.
-3. Press on either phone: both show the new number.
+The copies meet through a Room the layout is shared in; the app's part of that is still to come. Today the tally is
+the same on every copy that meets, which means the kit's two-copy test (`testing.PeerRoom`); `carterkit run` starts
+one copy and does not connect it to others.
 
-Both copies must be the same build of the layout. A copy of another build is not listened to, and the app tells you
-once that someone has another version; update the older copy and they meet again.
+Copies must be the same build of the layout. A copy of another build is not listened to, and it is reported once;
+update the older copy and they meet again.
 
 ## How it works
 

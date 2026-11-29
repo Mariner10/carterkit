@@ -78,6 +78,8 @@ _FILE = '''"""__TITLE__: one file is the whole project.
     carterkit run __FILE__      show it on your phone (scan the QR once; every save reaches it)
     carterkit check __FILE__    the house rules and the logic rules, in the app's words
     carterkit build __FILE__    pack it as __STEM__.carter, which anyone can open in the app
+
+Name the control first, then decorate the name: the phone's Python can't take @layout.ui.button(...).on.
 """
 from carterkit import Layout
 

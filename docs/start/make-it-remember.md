@@ -25,6 +25,8 @@ def add():
     count.value += 1
 ```
 
+Name the control first, then decorate the name: the phone's Python can't take `@layout.ui.button(...).on`.
+
 ## How it works
 
 - `layout.ui.statTile("Count", value=0, keep=True)` puts a stat tile on the layout. `value=0` is what it shows the
