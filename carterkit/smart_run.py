@@ -136,14 +136,39 @@ class Runtime:
             self._flusher = asyncio.create_task(self._flush())
 
     async def _flush(self):
+        """Send, save and share what changed. Each step has its own try: a step that fails puts its work
+        back and reports once, the others still run, and the next change tries the failed one again."""
         try:
             while self.pending or self.dirty or self.shared_dirty:
+                failed = False
                 if self.pending:
                     frame = self.pending
                     self.pending = {}
-                    await self.hub.broadcast(STATE, frame)
-                await self._save()
-                await self._share()
+                    try:
+                        await self.hub.broadcast(STATE, frame)
+                    except asyncio.CancelledError:
+                        raise
+                    except Exception as e:
+                        self.report("state", e)
+                        for cid in frame:
+                            self.pending.setdefault(cid, frame[cid])    # a newer value wins
+                        failed = True
+                try:
+                    await self._save()
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:
+                    self.report("keep", e)
+                    failed = True
+                try:
+                    await self._share()
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:
+                    self.report("shared", e)
+                    failed = True
+                if failed:
+                    break
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -170,10 +195,17 @@ class Runtime:
         by_id = {}
         for c in self.layout._controls:
             by_id[c.id] = c
-        for cid in ids:
-            c = by_id.get(cid)
-            if c is not None:
-                await self.hub.store.set(KEEP + cid, {"v": _copy(c.value), "day": day})
+        left = list(ids)
+        try:
+            while left:
+                cid = left[0]
+                c = by_id.get(cid)
+                if c is not None:
+                    await self.hub.store.set(KEEP + cid, {"v": _copy(c.value), "day": day})
+                left.pop(0)
+        finally:
+            for cid in left:                       # not saved: the next flush tries again
+                self.dirty.add(cid)
 
     async def _share(self):
         """Write what changed here to the shared values; the other copies pick it up from there."""

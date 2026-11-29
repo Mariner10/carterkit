@@ -180,3 +180,77 @@ def test_attach_twice_without_detach_does_not_orphan():
         assert hub._timers() == [] and not mine(hub) and hub.shared._changed == []
         await hub.close()
     run(go())
+
+
+# ---- 11: one failing step does not strand the others ---------------------------------------
+def kept_and_shared():
+    layout = Layout("T")
+    k = layout.ui.statTile("Kept", value=0, keep=True)
+    s = layout.ui.statTile("Shared", value=0, shared=True)
+    b = layout.ui.button("Go")
+
+    @b.on
+    def go():
+        k.value = 1
+        s.value = 2
+    return layout, k, s, b
+
+
+async def settle(turns=80):
+    for _ in range(turns):
+        await asyncio.sleep(0)
+
+
+def test_failing_keep_save_does_not_stop_shared_values(monkeypatch, caplog):
+    from carterkit.hubcore import Store
+    real = Store.set
+    fail = {"on": True}
+
+    async def flaky(self, key, value):
+        if fail["on"] and str(key).startswith("keep."):
+            raise RuntimeError("disk full")
+        return await real(self, key, value)
+    monkeypatch.setattr(Store, "set", flaky)
+
+    async def go():
+        layout, k, s, b = kept_and_shared()
+        hub = LinkHub(layout.to_dict(), RecordingLink())
+        await smart_run.attach(layout, hub)
+        await hub.handle({"t": "event", "frame": {"msg_type": b.id, "value": ""}})
+        await settle()
+        assert hub.shared.get(s.id) == 2                     # still went out
+        assert layout._runtime.dirty == {k.id}               # the keep save is put back, not lost
+        fail["on"] = False
+        s.value = 3                                          # the next change retries it
+        await settle()
+        assert layout._runtime.dirty == set()
+        assert (await hub.store.get("keep." + k.id))["v"] == 1
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_failing_broadcast_puts_the_frame_back_and_the_rest_goes_on(monkeypatch):
+    async def go():
+        layout, k, s, b = kept_and_shared()
+        hub = LinkHub(layout.to_dict(), RecordingLink())
+        await smart_run.attach(layout, hub)
+        real = hub.broadcast
+        fail = {"on": True}
+
+        async def flaky(msg_type, data):
+            if fail["on"]:
+                raise RuntimeError("link down")
+            return await real(msg_type, data)
+        hub.broadcast = flaky
+        await hub.handle({"t": "event", "frame": {"msg_type": b.id, "value": ""}})
+        await settle()
+        assert hub.shared.get(s.id) == 2 and (await hub.store.get("keep." + k.id))["v"] == 1
+        assert layout._runtime.pending == {k.id: 1, s.id: 2}
+        fail["on"] = False
+        k.value = 5
+        await settle()
+        assert {k.id: 5, s.id: 2}.items() <= hub.link.frames("state")[-1].items()
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
