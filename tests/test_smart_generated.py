@@ -29,6 +29,13 @@ def test_kinds_cover_every_placeable_control():
     assert set(KINDS) == set(CAT)
 
 
+def test_kinds_say_what_they_show():
+    assert KINDS["slider"]["says"] == "a number to move the handle to"
+    assert KINDS["statTile"]["numbers"] is True and KINDS["chart"]["numbers"] is False
+    for t, k in KINDS.items():
+        assert bool(k["says"]) == bool(k["receives"]), t
+
+
 def test_kinds_values():
     assert KINDS["statTile"]["span"] == (3, 2)
     assert KINDS["toggle"]["span"] == (2, 1)

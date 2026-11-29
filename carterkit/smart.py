@@ -13,10 +13,12 @@ no `{**a}` or `[*a]`).
 import json
 
 from . import _resources
+from . import bind
 from .controls import control
 from .smart_kinds import KINDS, THEMES
-from .smart_ui import Control, Group, UI, near
+from .smart_ui import Control, Group, UI, convert, near
 
+STATE = "state"                # msg_type of the one frame the logic sends
 MAX_ROWS = 10
 _DEFAULT_ICON = "square.grid.2x2"
 _GROUP_SPAN = (3, 2)           # group-def defaultSpan
@@ -86,6 +88,19 @@ def _clone(v):
     if isinstance(v, (list, tuple)):
         return [_clone(x) for x in v]
     return v
+
+
+def _wire_emit(data, field, action):
+    """Write `action` at `field` ('action' or nested 'chartConfig.datumAction'), keeping settings
+    already folded into the parent object. An action the author gave is left alone."""
+    parts = field.split(".")
+    node = data
+    for key in parts[:-1]:
+        if not isinstance(node.get(key), dict):
+            node[key] = {}
+        node = node[key]
+    if parts[-1] not in node:
+        node[parts[-1]] = action
 
 
 class _Scope:
@@ -169,6 +184,7 @@ class Layout:
         self._ids = {}
         self._theme = None
         self._ui = UI(self)
+        self._runtime = None           # set while the layout runs (Task 4)
 
     @property
     def ui(self):
@@ -264,7 +280,7 @@ class Layout:
             if key == "value":
                 if "defaultValue" in kw:
                     raise LayoutError("%s: give value= or defaultValue=, not both" % name)
-                props["defaultValue"] = val
+                props["defaultValue"] = convert(ctype, label, val)
             elif key in fold:
                 parent = fold[key]
                 inner = props.get(parent)
@@ -277,6 +293,8 @@ class Layout:
                 inner[key] = val
             elif key not in props:
                 props[key] = _clone(val)
+        if daily and "defaultValue" not in props:
+            raise LayoutError("%s: daily needs a value to go back to: pass value=" % name)
         if kind["needs_seed"] and "defaultValue" not in props:
             raise LayoutError("%s needs a starting value: pass value=. It shows until real data arrives, "
                               "for example value=%s" % (name, json.dumps(kind["sample"])))
@@ -293,6 +311,10 @@ class Layout:
         r, c = tab.place(name, rows, cols, row, col)
         data["position"] = [r, c]
         data["span"] = [rows, cols]
+        if kind["receives"] and "sync" not in data:
+            data["sync"] = [bind.listen(cid, filter={"msg_type": STATE})]
+        if kind["emits"]:
+            _wire_emit(data, kind["emits"]["field"], bind.command(cid))
         self._ids[cid] = name
         tab.children.append(data)
         return Control(self, data, label, keep, daily)

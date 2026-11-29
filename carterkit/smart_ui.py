@@ -4,6 +4,8 @@
 grid) and returns a `Control`. The real work (ids, placement, house rules) is in `smart.py`.
 Written to run on the phone engine too: no regex flags, no `{**a}` or `[*a]`.
 """
+import json
+
 from .smart_kinds import KINDS
 
 
@@ -28,6 +30,44 @@ def near(name, names):
                                         _distance(name, n), n))
 
 
+def _is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def convert(ctype, label, v):
+    """`v` if the control `ctype` can show it, else a LayoutError that says what it does show.
+    Lives here (not in smart.py) so the constructor's `value=` and the setter share it."""
+    from .smart import LayoutError
+    kind = KINDS.get(ctype)
+    recv = kind["receives"] if kind else ()
+    ok = False
+    for t in recv:
+        if t == "number":
+            ok = _is_num(v)
+        elif t == "bool":
+            ok = isinstance(v, bool)
+        elif t in ("string", "id", "color", "date"):
+            ok = isinstance(v, str)
+        elif t == "scalar":
+            ok = _is_num(v) or isinstance(v, (str, bool))
+        elif t == "json":
+            if kind["numbers"]:
+                ok = isinstance(v, (list, tuple)) and all(_is_num(x) for x in v)
+            elif isinstance(v, (dict, list, tuple)):
+                try:
+                    json.dumps(v)
+                    ok = True
+                except (TypeError, ValueError):
+                    ok = False
+        if ok:
+            break
+    if not ok:
+        if not recv:
+            raise LayoutError("%s: a %s has no value to set; got %s" % (label or ctype, ctype, repr(v)[:60]))
+        raise LayoutError("%s: a %s shows %s; got %s" % (label or ctype, ctype, kind["says"], repr(v)[:60]))
+    return list(v) if isinstance(v, tuple) else v
+
+
 class Control:
     """One control placed on the layout: what `layout.ui.<type>(...)` returns."""
 
@@ -37,6 +77,40 @@ class Control:
         self._label = label
         self.keep = keep
         self.daily = daily
+        self._value = data.get("defaultValue")
+        self._handlers = []            # (fn, together) pairs; the runtime calls them
+
+    @property
+    def value(self):
+        return self._value
+
+    @value.setter
+    def value(self, v):
+        v = convert(self._d["type"], self._label, v)
+        self._value = v
+        runtime = self._layout._runtime
+        if runtime is None:
+            self._d["defaultValue"] = v
+        else:
+            runtime.changed(self, v)
+
+    def _convert(self, v):
+        return convert(self._d["type"], self._label, v)
+
+    def on(self, fn=None, *, together=False):
+        """`@ctl.on` or `@ctl.on(together=True)`: run the function when the control is used."""
+        kind = KINDS.get(self._d["type"])
+        if not kind or not kind["emits"]:
+            from .smart import LayoutError
+            raise LayoutError("%s only shows values; nothing happens when it is used" % self._d["type"])
+        if fn is not None and callable(fn):
+            self._handlers.append((fn, together))
+            return fn
+
+        def register(f):
+            self._handlers.append((f, together))
+            return f
+        return register
 
     @property
     def id(self):

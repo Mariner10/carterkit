@@ -177,9 +177,12 @@ def _kind(ctype: str, doc: dict) -> dict:
         sample = samples[0]["sample"]
     else:
         sample = next((r["example"] for r in rec if r.get("example") is not None), None)
+    jsons = [r for r in rec if r["type"] == "json"]
     return {
         "span": tuple(doc.get("defaultSpan") or (1, 1)),
         "receives": tuple(types),
+        "says": _one_line(rec[0].get("says") or "") if rec else "",
+        "numbers": bool(jsons) and all(r.get("shape") == ["number"] for r in jsons),
         "emits": {"field": e["field"], "type": e["type"], "what": e["emits"]} if e else None,
         "needs_seed": bool(rec) and all(r["type"] == "json" for r in rec),
         "fold": _flat_fields(doc)[1],
