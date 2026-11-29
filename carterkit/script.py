@@ -333,6 +333,13 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
         frame = message.get("frame")
         if not isinstance(frame, dict):
             frame = {}
+        # run() registers the handlers, often after its first wait (a store read). What a control or
+        # a sensor sends in that moment waits for them instead of being lost.
+        waited = 0.0
+        while not self._demux and not self._routed and not self._sensor_handlers \
+                and not getattr(self, "_run_over", False) and waited < 2:
+            await asyncio.sleep(0.02)
+            waited += 0.02
         try:
             value = None
             fn = self._routed.get(message.get("routed") or "")

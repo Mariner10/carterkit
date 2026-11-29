@@ -490,3 +490,27 @@ def test_a_call_nobody_answers_ends_with_an_error():
                 await call
         assert hub._calls == {}
     run(go())
+
+
+def test_what_arrives_while_run_is_still_setting_up_waits_for_its_handlers():
+    source = '''
+from carterkit import Layout
+
+with Layout("T", id="t", cols=1, rows=2) as ui:
+    count = ui.label("count", text="0", listen="count")
+    more = ui.button("more", label="+1", send="more")
+
+async def run(hub):
+    n = await hub.store.get("n", 0)          # the first wait: nothing is registered before it returns
+
+    @more.on
+    async def _(frame):
+        await count.push("pressed")
+'''
+    async def go():
+        link = RecordingLink()
+        s = Session(source, link).start()
+        await s.handle({"t": "event", "frame": {"msg_type": "more"}})     # a press in the first instant
+        assert [f.get("count") for f in link.frames()] == ["pressed"]
+        await s.stop()
+    run(go())

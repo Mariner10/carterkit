@@ -335,3 +335,18 @@ def test_two_copies_in_the_phone_engine_share_their_values(tmp_path):
             for r in runs.values():
                 await r.stop()
     run(go())
+
+
+def test_a_copy_that_only_reads_shared_values_still_receives_them():
+    async def go():
+        room = PeerRoom()
+        writer, reader = copy(room, "a"), copy(room, "b")
+        seen = []
+        reader.shared.on_change(lambda key, value, by: seen.append((key, value)))     # never sets, never awaits load()
+        await asyncio.sleep(0.05)
+        await writer.shared.set("status", "running")
+        await room.settle()
+        assert reader.shared.get("status") == "running" and seen == [("status", "running")]
+        assert [p["id"] for p in writer.peers.present] == ["a", "b"]                 # the reader said hello
+        await writer.close(), await reader.close()
+    run(go())

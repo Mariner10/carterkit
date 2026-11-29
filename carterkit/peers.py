@@ -333,6 +333,12 @@ class Shared:
         self._changed = []
         self._bound = {}             # key -> [(target, default)]
         peers._shared = self
+        # A copy that only reads (get, items, on_change) must still load what it kept and say hello
+        # to the others, or it would never receive their values.
+        try:
+            asyncio.create_task(self.load())
+        except RuntimeError:
+            pass                                     # no loop yet: the first awaited call loads
 
     # ─── reading ─────────────────────────────────────────────────────────────
     async def load(self) -> "Shared":
