@@ -102,3 +102,81 @@ def test_keep_needs_a_value_like_daily():
 def test_label_must_be_text():
     with pytest.raises(LayoutError, match="label"):
         Layout("T").ui.toggle(5)
+
+
+# ---- 4: live reload takes everything it put on the hub off again --------------------------------
+def feed_layout():
+    layout = Layout("Weather")
+    g = layout.ui.gauge("Temp", value=0)
+    s = layout.ui.statTile("Shared", value=0, shared=True)
+
+    @layout.feed("https://api.open-meteo.com/v1/forecast?x=1", every=600, into=g)
+    def temp(raw):
+        return raw["t"]
+
+    @layout.every(60)
+    def tick():
+        pass
+
+    @layout.daily("07:30")
+    def morning():
+        pass
+
+    @layout.on_day
+    def newday(clock):
+        pass
+
+    @layout.on_wake
+    def woke(reason):
+        pass
+
+    @layout.sensor("heading")
+    def heading(reading):
+        pass
+    return layout
+
+
+def mine(hub):
+    """The wake handlers the layout added (the hub's own feed refresh is not one of them)."""
+    return [f for f in hub._wake_handlers if f != hub._refresh_feeds]
+
+
+def run(coro):
+    async def bounded():
+        await asyncio.wait_for(coro, 5)
+    asyncio.run(bounded())
+
+
+def test_reload_with_a_feed_does_not_raise_and_leaves_nothing_behind():
+    async def go():
+        link = RecordingLink()
+        a = feed_layout()
+        hub = LinkHub(a.to_dict(), link, fetch_hosts=["api.open-meteo.com"])
+        await smart_run.attach(a, hub)
+        assert hub._timers() and hub.feeds
+        await smart_run.detach(a)
+        assert hub._timers() == [] and hub.feeds == {}
+        assert not mine(hub) and not any(hub._sensor_handlers.values())
+        assert hub.shared._changed == []
+        hub.reset_handlers()
+        b = feed_layout()
+        await smart_run.attach(b, hub)          # used to raise "there is already a feed named"
+        assert list(hub.feeds) == ["feed_temp"]
+        await smart_run.detach(b)
+        await hub.close()
+    run(go())
+
+
+def test_attach_twice_without_detach_does_not_orphan():
+    async def go():
+        link = RecordingLink()
+        a = feed_layout()
+        hub = LinkHub(a.to_dict(), link, fetch_hosts=["api.open-meteo.com"])
+        await smart_run.attach(a, hub)
+        n = len(hub._timers())
+        await smart_run.attach(a, hub)
+        assert len(hub._timers()) == n and len(mine(hub)) == 1
+        await smart_run.detach(a)
+        assert hub._timers() == [] and not mine(hub) and hub.shared._changed == []
+        await hub.close()
+    run(go())

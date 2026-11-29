@@ -428,6 +428,11 @@ class Shared:
         self._changed.append(fn)
         return fn
 
+    def off_change(self, fn) -> None:
+        """Stop calling a function given to ``on_change`` (nothing happens if it is not there)."""
+        if fn in self._changed:
+            self._changed.remove(fn)
+
     def bind(self, key: str, target, default=None) -> None:
         """Show ``key`` on a control: its value is pushed now and after every change."""
         self._bound.setdefault(key, []).append((target, default))

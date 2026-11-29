@@ -16,7 +16,7 @@ import asyncio
 import logging
 
 from . import bind
-from ._compat import day_number, format_error, is_awaitable
+from ._compat import cancel_task, day_number, format_error, is_awaitable
 from .smart import STATE, LayoutError
 from .smart_kinds import KINDS
 from .smart_ui import _copy
@@ -98,6 +98,13 @@ class Runtime:
         self.starting = False          # on_start handlers are running: hold frames, the first one carries it all
         self.start_handlers = []       # (fn, together)
         self.shared_dirty = set()      # shared ids changed here and not yet written to layout.shared
+        # everything this runtime put on the hub, so `detach` can take it off again (a live reload attaches anew)
+        self._tasks = []               # timers, feeds and the day watcher it started
+        self._feeds = []               # feed names it registered
+        self._wakes = []               # on_wake functions
+        self._sensors = []             # (sensor name, function)
+        self._handlers = []            # functions given to hub.on
+        self._shared_hook = None       # the layout.shared on_change function
 
     # ---- reporting ------------------------------------------------------
     def report(self, name, error, text=None, scope=""):
@@ -202,6 +209,57 @@ class Runtime:
             if c is not None and not self.closed and value is not None:
                 self._take(c, value, True)
         shared.on_change(changed)
+        self._shared_hook = changed
+
+    def _on_hub(self, register, *args, **kw):
+        """Call a hub registration (`hub.every`, `hub.feed`...) and note the timers and feed names it made."""
+        hub = self.hub
+        before = len(hub._timers())
+        feeds = set(getattr(hub, "feeds", None) or ())
+        out = register(*args, **kw)
+        for task in hub._timers()[before:]:
+            self._tasks.append(task)
+        for name in list(getattr(hub, "feeds", None) or ()):
+            if name not in feeds:
+                self._feeds.append(name)
+        return out
+
+    def forget_hub(self):
+        """Take off the hub everything this runtime registered on it."""
+        hub = self.hub
+        timers = hub._timers()
+        for task in self._tasks:
+            cancel_task(task)
+            if task in timers:
+                timers.remove(task)
+        feeds = getattr(hub, "feeds", None)
+        for name in self._feeds:
+            if feeds is not None:
+                feeds.pop(name, None)
+        wakes = getattr(hub, "_wake_handlers", None)
+        for fn in self._wakes:
+            if wakes is not None and fn in wakes:
+                wakes.remove(fn)
+        for name, fn in self._sensors:
+            fns = hub._sensor_handlers.get(name)
+            if fns is not None and fn in fns:
+                fns.remove(fn)
+        for fn in self._handlers:
+            for fns in hub._demux.values():
+                if fn in fns:
+                    fns.remove(fn)
+            routed = getattr(hub, "_routed", None)
+            if isinstance(routed, dict):
+                for key in [k for k, v in routed.items() if v is fn]:
+                    del routed[key]
+        if self._shared_hook is not None:
+            hub.shared.off_change(self._shared_hook)
+        self._tasks = []
+        self._feeds = []
+        self._wakes = []
+        self._sensors = []
+        self._handlers = []
+        self._shared_hook = None
 
     def put_back(self, c):
         """What could not be shared is not kept: the control and the screen show the shared value again."""
@@ -366,20 +424,22 @@ class Runtime:
             return
         run = self.guarded(fn, together, kind, kind == "feed")
         if kind == "every":
-            hub.every(args[0], run, now=args[1])
+            self._on_hub(hub.every, args[0], run, now=args[1])
         elif kind == "daily":
-            hub.daily(args[0], run)
+            self._on_hub(hub.daily, args[0], run)
         elif kind == "feed":
             if len(args) > 2:                    # into=: the function's answer is the control's one value
                 inner = run
 
                 async def run(raw):
                     return {"value": await inner(raw)}
-            hub.feed(args[0], run, **args[1])
+            self._on_hub(hub.feed, args[0], run, **args[1])
         elif kind == "sensor":
             hub.sensor(args[0], run)
+            self._sensors.append((args[0], run))
         else:
             hub.on_wake(run)
+            self._wakes.append(run)
 
     def _hook_day(self):
         """One on_day watcher: the author's handlers first (they may read yesterday's value), then
@@ -387,7 +447,7 @@ class Runtime:
         if self._day_hooked:
             return
         self._day_hooked = True
-        self.hub.on_day(self._day_turn)
+        self._on_hub(self.hub.on_day, self._day_turn)
 
     async def _day_turn(self, clock):
         if self.closed:
@@ -417,6 +477,8 @@ def _check_actions(layout):
 async def attach(layout, hub):
     """Start `layout` on `hub`: restore kept values, register every handler, send the first frame."""
     _check_actions(layout)
+    if layout._runtime is not None:              # attached before and not detached: take that one off first
+        await detach(layout)
     rt = Runtime(layout, hub)
     layout._runtime = rt
     layout._ran = True
@@ -434,10 +496,12 @@ async def attach(layout, hub):
             if not emit:
                 continue
             target = {"id": c.id, "action": bind.command(c.id)}     # nested emit fields too
-            for fn, together in c._handlers:
-                hub.on(target, rt.control_handler(c, fn, together, emit))
+            made = [rt.control_handler(c, fn, together, emit) for fn, together in c._handlers]
             if not c._handlers and emit["what"] == "value":
-                hub.on(target, rt.control_handler(c, None, False, emit))    # .value stays live
+                made.append(rt.control_handler(c, None, False, emit))       # .value stays live
+            for handler in made:
+                hub.on(target, handler)
+                rt._handlers.append(handler)
         for entry in layout._decorators:
             rt.register_decorator(entry)
         rt.starting = True                       # what on_start sets goes out with the first frame
@@ -456,6 +520,7 @@ async def attach(layout, hub):
     except BaseException:
         layout._runtime = None
         rt.close()
+        rt.forget_hub()
         raise
 
 
@@ -476,6 +541,7 @@ async def detach(layout):
             except Exception:
                 pass                             # _flush reported its own failure
         rt.close()
+        rt.forget_hub()
 
 
 async def run_forever(layout, hub):
