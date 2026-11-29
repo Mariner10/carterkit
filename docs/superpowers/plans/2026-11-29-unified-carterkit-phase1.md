@@ -50,7 +50,7 @@
 | `carterkit/project.py`, `carterkit/cli.py` | One `.py` file as a project: build, check, run, new |
 | `carterkit/__init__.py` | Export `Layout` from `smart` (the old builder stays importable as `carterkit.layout.Layout`) |
 | `examples/start/*.py` (new) | Three start examples, built and run by tests |
-| `docs/smart-layouts.md` (new) | Kit half of the start pages; every block executed |
+| `docs/start/*.md` (new) | The kit's four start pages, one per request; every block is an example file |
 | `tests/test_smart_*.py` (new) | One test file per task |
 
 **Name collision note:** today `carterkit.Layout` is the old fluent builder and `script._is_layout` matches by class name `Layout`. Task 5 changes `_is_layout` to tell them apart by module (`type(v).__module__.endswith("smart")`); Task 6 switches the `carterkit.Layout` export.
@@ -126,7 +126,7 @@
   - `test_group_flows_on_its_own_columns`: a `group(cols=2)` places its children on a 2-column grid; the group gets no `sync`.
   - `test_unknown_field_lists_documented`: `ui.statTile("x", colour="red")` raises `LayoutError` whose text starts `statTile has no field 'colour'; documented:`.
   - `test_ids`: two "Total" labels → `total`, `total_2`; "Café ☕" → `cafe`; `ui.spacer()` → `spacer`; the same file built twice gives the same ids; no id contains `.`.
-  - `test_needs_seed`: `ui.list("Errands")` with no `value=` raises `LayoutError` naming the control and showing the seed shape from the guide's "Seeds that work" (the io example).
+  - `test_needs_seed`: `ui.list("Errands")` with no `value=` raises `LayoutError` naming the control and showing the seed shape from the control's frontmatter io `sample` (one source; kit-guide checks its "Seeds that work" table against the same samples).
   - `test_theme_once`: a second `theme()` raises.
 
 - [ ] **Step 2: Run; expect FAIL (no module).**
@@ -228,8 +228,9 @@
   - `project.load("water.py")` with no `carter.toml` beside it: toml synthesised as `{"package": {"id", "name", "version", "kind": "layout"}, "script": {"entry": "main.py", "files": ["main.py"], "fetch_hosts": [...], "wake": [...]}}` from the `Layout`'s metadata; the file is packed as `script/main.py`. A `carter.toml` beside the file still adds package matters (privacy, gallery, keys, setup, locales, assets, update) and may not repeat `id`/`name`/`version` (a repeat is an error naming the line).
   - `fetch_hosts`: hosts of string-literal URLs passed as the first argument of `layout.fetch(`/`layout.feed(`, found with `ast`, plus `Layout(web=(...))`; a non-literal URL with no `web=` is a `check` error: "name the host: Layout(..., web=(\"host\",))".
   - `wake`: `"daily"` when `@layout.daily` or `daily=True` is used, `"refresh"` when `@layout.on_wake` is; otherwise none.
+  - `project.layout_of(path: str) -> dict`: the layout dict a build of `path` (a `.py` file or a project folder) would pack, without writing a file. kit-guide's guide-check calls it to run each start example through the app's Swift layout-check.
   - `carterkit build water.py` → `water.carter` beside it; `carterkit check water.py` prints the same findings `build` would raise, in the app's words; `carterkit run water.py` runs it as a hub on this computer with layout id `<id>.hub`; `carterkit new <name>` writes one file `<name>.py` with the Water example adapted to the name.
-- [ ] **Step 1: Write the failing tests:** `test_build_one_file` (the built package has `layout.json`, `script/main.py`, `sections.script`, `carter.json` id/name/version; `bundle` reader opens it); `test_fetch_hosts_from_literals`; `test_non_literal_url_needs_web`; `test_toml_may_not_repeat_name`; `test_run_uses_hub_id` (the layout `carterkit run` serves has id ending `.hub`); `test_new_writes_one_file_that_builds`.
+- [ ] **Step 1: Write the failing tests:** `test_build_one_file` (the built package has `layout.json`, `script/main.py`, `sections.script`, `carter.json` id/name/version; `bundle` reader opens it); `test_fetch_hosts_from_literals`; `test_non_literal_url_needs_web`; `test_toml_may_not_repeat_name`; `test_run_uses_hub_id` (the layout `carterkit run` serves has id ending `.hub`); `test_new_writes_one_file_that_builds`; `test_layout_of_writes_nothing` (returns the same dict as the built package's `layout.json`, and the folder is unchanged).
 - [ ] **Step 2: Run; expect FAIL.**
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run the full suite; expect PASS, skips unchanged.**
@@ -238,13 +239,13 @@
 ### Task 7: Start examples and the kit's start pages
 
 **Files:**
-- Create: `examples/start/counter.py`, `examples/start/web_gauge.py`, `examples/start/daily_total.py`, `examples/start/share.py`, `docs/smart-layouts.md`
+- Create: `examples/start/counter.py`, `examples/start/web_gauge.py`, `examples/start/daily_total.py`, `examples/start/share.py`, and four pages `docs/start/make-it-remember.md`, `docs/start/show-a-number-from-the-web.md`, `docs/start/count-today-start-fresh-tomorrow.md`, `docs/start/share-it-with-someone.md`
 - Test: `tests/test_smart_examples.py`
 
 **Interfaces:**
 - Consumes: everything above; `testing.PeerRoom` for `share.py`.
-- Produces: four files under 20 lines each (excluding the docstring): a counter that remembers (`keep=True`); a gauge fed by `layout.feed` from Open-Meteo (`api.open-meteo.com`, a fixed place); a daily total with `daily=True` and a +250 button; a tally two people share through `layout.shared`. `docs/smart-layouts.md`: one section per example in the words of a person asking ("Make it remember", "Show a number from the web", "Count today, start fresh tomorrow", "Share it with someone"), each with the file, a two-line explanation, and links to the control docs it uses. Vocabulary per the spec's table.
-- [ ] **Step 1: Write the failing tests:** each example builds with `project.build` and has no `check` findings; each is under 20 code lines; `counter` and `daily_total` run their press checks on CPython and in the engine; `share` run in a two-copy `PeerRoom` shows the same tally on both; every fenced `python` block in `docs/smart-layouts.md` is one of the example files verbatim (test compares them).
+- Produces: four files under 20 lines each (excluding the docstring): a counter that remembers (`keep=True`); a gauge fed by `layout.feed` from Open-Meteo (`api.open-meteo.com`, a fixed place); a daily total with `daily=True` and a +250 button; a tally two people share through `layout.shared`. Four pages (kit-guide: one page per request, since models open the file named like the request), each with the guide's frontmatter (`id`, `title`, `answers` in the user's words, `words`, `see`), a first sentence saying what it is for, the example included verbatim, a short explanation, and `[[id]]` links to the control docs it uses (never relative `.md` links: `[[gauge]]` resolves in the app and on the website through doclinks). "Show a number from the web" and the guide's "Show a feed" link to each other under "Pick something else when". Vocabulary per the spec's table and kit-guide's words.md rows. These pages stay out of the public website ladder until layout logic ships in the App Store app (kit-guide adds them then).
+- [ ] **Step 1: Write the failing tests:** each example builds with `project.build` and has no `check` findings; each is under 20 code lines; `counter` and `daily_total` run their press checks on CPython and in the engine; `share` run in a two-copy `PeerRoom` shows the same tally on both; each built example's `layout.json` has no `carterkit.validate` findings; every fenced `python` block in `docs/start/*.md` is one of the example files verbatim (test compares them); every `[[id]]` in those pages names an existing control doc or guide page.
 - [ ] **Step 2: Run; expect FAIL.**
 - [ ] **Step 3: Write the examples and the page.**
 - [ ] **Step 4: Run the full suite; expect PASS, skips unchanged.**
@@ -253,5 +254,6 @@
 ### Task 8: Hand to kit-guide and measure
 
 - [ ] **Step 1:** Push `kit/unified-design`; message kit-guide (atlas-32, SendMessage) the commit, the four examples, `docs/smart-layouts.md`, and the measurement asked for in the spec's "Measuring it": the six tasks × Haiku and Sonnet at low effort × 10 runs, plus the composition guard; the docs given are the new page plus the ControlDocs and the generated stubs.
+      Ask for the files read per run and which pages, as the baseline recorded, and the composition guard's lopsided-tab count (line-based flow leaves holes beside taller controls).
 - [ ] **Step 2:** Put kit-guide's numbers into the spec's "Measuring it" next to the baseline; commit.
 - [ ] **Step 3:** Write the phase 2 plan (records on both sides) only after the numbers are in.
