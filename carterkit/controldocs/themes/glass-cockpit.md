@@ -22,4 +22,6 @@ An avionics primary flight display in your pocket: a #05070A page that is almost
 
 **Light and dark:** Pinned to dark; theme.light and theme.dark are both set for the scheme-sensitive colours.
 
+**Where its colours show:** the accent `#00D1FF` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackgroundGradient` (`#05070A`, `#0B1017`); every card's fill in `surfacePrimary` (`#FFFFFF0A`) with a `#FFFFFF14` edge; values and titles in `foregroundColor` (`#FFFFFF`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`; the selected tab icon in `tabBarTint` (`#00D1FF`). See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

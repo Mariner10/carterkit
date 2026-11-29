@@ -1,21 +1,21 @@
 ---
 kind: pattern
 id: group-cards
-family: organization-and-nesting
+family: watch a machine
 title: Group related controls into cards
-intents: ["group related controls", "card with a heading", "status box", "cluster of readouts", "section of a screen"]
-parts: [{"type": "group", "role": "titled glass card with its own grid"}, {"type": "label", "role": "status lines inside the card"}]
+intents: ["group related controls", "card with a heading", "status box", "cluster of readouts", "section of a screen", "put controls in a box", "title over a set of controls", "keep related readouts together", "hide a set of controls as one"]
+parts: [{"type": "group", "role": "titled card with its own grid"}, {"type": "label", "role": "status lines inside the card"}]
 surfaces: ["app"]
 theme: grouped
 rules: ["A group has its own grid; children’s positions are relative to the group.", "Use a group when 2-6 controls share a title or a visibility rule; otherwise leave them on the tab grid.", "Span the group by the space its content needs, not the whole row."]
 exampleRef: intermediate/3d-printer
 ---
 
-A group is a labelled card. Use it to say “these belong together”, or to hide, enable or theme a cluster as one unit.
+A group is a card with a title. Use it to say “these belong together”, or to hide, enable or theme a cluster as one unit. See the layout guide's `groups` page.
 
 ## Parts
 
-- **group** (titled glass card with its own grid)
+- **group** (titled card with its own grid)
 - **label** (status lines inside the card)
 
 ## Rules
@@ -27,6 +27,10 @@ A group is a labelled card. Use it to say “these belong together”, or to hid
 ## Example
 
 Derived from `layout-library/intermediate/3d-printer`. Decodes as a full layout.
+
+Looks like: a dark teal tab on four columns. The file name runs across the top. Below it sit a progress ring and a small “Status” card holding layer count and time left. Two temperature gauges sit side by side, with a nozzle trend line across the full width and Pause and Cancel buttons at the bottom.
+
+Teaches: the layout guide's `groups` page
 
 ```json
 {
@@ -336,7 +340,6 @@ Derived from `layout-library/intermediate/3d-printer`. Decodes as a full layout.
           "label": "Pause",
           "icon": "pause.fill",
           "style": "tinted",
-          "tint": "#FFB703",
           "haptic": "medium",
           "action": {
             "method": "meshsocket",
@@ -363,7 +366,6 @@ Derived from `layout-library/intermediate/3d-printer`. Decodes as a full layout.
           "label": "Cancel",
           "icon": "xmark.octagon.fill",
           "style": "tinted",
-          "tint": "#FB5607",
           "haptic": "warning",
           "action": {
             "method": "meshsocket",

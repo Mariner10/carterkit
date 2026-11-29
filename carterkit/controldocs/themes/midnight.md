@@ -16,10 +16,12 @@ appearance: {"colorScheme":"system"}
 
 # Midnight
 
-Harbor at 2 a.m.: a navy page that is never black, glass cards at 6% white, one #0A84FF accent that carries every live value, and labels in a navy-tinted steel (#9FB3D1) instead of the default 60% white. Midnight is the house default and the reference every other pack is measured against. Themes are Pro-only: without Connect+ Pro a phone ignores the layout `theme` and draws the default look.
+Harbor at 2 a.m.: a navy page that is never black, cards of glass at 6% white, one #0A84FF accent that carries every live value, and labels in a navy-tinted steel (#9FB3D1) instead of the default 60% white. Midnight is the house default and the reference every other pack is measured against. Themes are Pro-only: without Connect+ Pro a phone ignores the layout `theme` and draws the default look.
 
 **When to use:** The house dark default and the reference every other pack is measured against.
 
 **Light and dark:** Follows the device scheme; theme.light and theme.dark each set the page, surfaces, ink and border.
+
+**Where its colours show:** the accent `#0A84FF` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackgroundGradient` (`#0A0F1E`, `#0E1A33`); every card's fill in `surfacePrimary` (`#FFFFFF0F`) with a `#FFFFFF1A` edge; values and titles in `foregroundColor` (`#F2F5FA`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`. See the layout guide's `colour-map` page for every key.
 
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

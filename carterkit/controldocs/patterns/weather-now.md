@@ -1,9 +1,9 @@
 ---
 kind: pattern
 id: weather-now
-family: dashboards-and-readouts
+family: show a feed
 title: Current conditions readout
-intents: ["weather dashboard", "current temperature and wind", "conditions at a glance", "station readout", "live sensor tiles"]
+intents: ["weather dashboard", "current temperature and wind", "conditions at a glance", "station readout", "live sensor readings", "is it windy outside", "weather station", "outdoor conditions now"]
 parts: [{"type": "statTile", "role": "temperature, wind, rain"}, {"type": "gauge", "role": "pressure or humidity"}, {"type": "sparkline", "role": "recent trend"}]
 surfaces: ["app", "widget", "lockScreen"]
 theme: nordic-aurora
@@ -11,7 +11,9 @@ rules: ["Use statTile for numbers you read and gauge only when range matters.", 
 exampleRef: intermediate/weather-station
 ---
 
-A readout dashboard is a grid of tiles, each one value with its unit and a faint trend. Order them by how often people look.
+A readout dashboard is a grid of cards, each one value with its unit and a faint trend. See the layout guide's `readouts` page and the layout guide's `charts` page.
+
+Looks like: two half-width gauges across the top (temperature and wind, three rows tall), then four small labels in two columns (gust, humidity, rain and a sensor light), a wide two-row pressure sparkline, and a one-row units switch at the bottom. Cool blue-green colours, one accent. Order them by how often people look.
 
 ## Parts
 
@@ -317,7 +319,8 @@ Derived from `layout-library/intermediate/weather-station`. Decodes as a full la
               },
               "valuePath": "units"
             }
-          ]
+          ],
+          "hideLabel": true
         }
       ]
     }

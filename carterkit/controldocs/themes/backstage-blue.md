@@ -22,4 +22,6 @@ The prompt desk in the blackout. A stage manager calls the show from the wings w
 
 **Light and dark:** Pinned to dark; theme.dark carries the scheme-sensitive colours.
 
+**Where its colours show:** the accent `#3D7BFF` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackground` (`#000000`); every card's fill in `surfacePrimary` (`#FFFFFF08`) with a `#3D7BFF1F` edge; values and titles in `foregroundColor` (`#C9D7FF`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`; the selected tab icon in `tabBarTint` (`#3D7BFF`). See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

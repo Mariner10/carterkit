@@ -1,31 +1,35 @@
 ---
 kind: pattern
 id: eta-countdown-live-activity
-family: surface-first
+family: show a feed
 title: Delivery or trip countdown
-intents: ["delivery tracking live activity", "rideshare eta on the island", "countdown to arrival", "package on its way", "track a trip from the lock screen"]
-parts: [{"type": "progressRing", "role": "trip percent, minimal slot"}, {"type": "label", "role": "ETA as a ticking timer tile"}, {"type": "statusLight", "role": "phase"}, {"type": "button", "role": "contact"}]
+intents: ["delivery tracking live activity", "rideshare eta on the island", "countdown to arrival", "package on its way", "track a trip from the lock screen", "where is my order", "time until my ride arrives", "follow a delivery", "progress of a journey"]
+parts: [{"type": "progressRing", "role": "trip percent, shown small in the minimal view"}, {"type": "label", "role": "arrival time as a ticking timer"}, {"type": "statusLight", "role": "phase"}, {"type": "button", "role": "contact"}]
 surfaces: ["app", "liveActivity", "lockScreen"]
 theme: nordic-aurora
-rules: ["Bind a timer tile to the arrival time so the clock ticks on the device with no per-second updates.", "Start remotely (activity.start remote): the trip begins on a server event, not an app launch.", "Keep compactTrailing to the timer; a ring there would hide the ETA people open the island for.", "Activities end after 8 hours and carry 4 KB of state; send only the percent, phase and arrival time."]
+rules: ["Bind a timer to the arrival time, so the clock ticks on the device with no update each second.", "Start the activity remotely (`activity.start` set to remote). The trip begins on a server event, not an app launch.", "Keep `compactTrailing` to the timer. A ring there would hide the arrival time people open the Dynamic Island for.", "Activities end after 8 hours and carry 4 KB of state. Send only the percent, phase and arrival time."]
 exampleRef: template-catalog/orbit-iss
 ---
 
-A trip is a countdown with a phase. The timer tile is the hero, the bar is context, and the server pushes the start and the finish.
+A trip is a countdown with a phase. The timer is the main thing, the bar is context, and the server pushes the start and the finish. See the layout guide's `readouts` page and the layout guide's `states` page.
+
+Looks like: a four-column tab in one green accent. A large progress ring fills the top left. An Arrives timer and a phase badge sit to its right. Contact and Share ETA buttons sit side by side below.
+
+Teaches: the layout guide's `beyond-the-app` page
 
 ## Parts
 
-- **progressRing** (trip percent, minimal slot)
-- **label** (ETA as a ticking timer tile)
+- **progressRing** (trip percent, shown small in the minimal view)
+- **label** (arrival time as a ticking timer)
 - **statusLight** (phase)
 - **button** (contact)
 
 ## Rules
 
-- Bind a timer tile to the arrival time so the clock ticks on the device with no per-second updates.
-- Start remotely (activity.start remote): the trip begins on a server event, not an app launch.
-- Keep compactTrailing to the timer; a ring there would hide the ETA people open the island for.
-- Activities end after 8 hours and carry 4 KB of state; send only the percent, phase and arrival time.
+- Bind a timer to the arrival time, so the clock ticks on the device with no update each second.
+- Start the activity remotely (`activity.start` set to remote). The trip begins on a server event, not an app launch.
+- Keep `compactTrailing` to the timer. A ring there would hide the arrival time people open the Dynamic Island for.
+- Activities end after 8 hours and carry 4 KB of state. Send only the percent, phase and arrival time.
 
 ## Example
 
@@ -72,7 +76,7 @@ Derived from `template-catalog/orbit-iss`. Decodes as a full layout.
             0
           ],
           "span": [
-            2,
+            3,
             2
           ]
         },
@@ -130,7 +134,7 @@ Derived from `template-catalog/orbit-iss`. Decodes as a full layout.
             2
           ],
           "span": [
-            1,
+            2,
             2
           ]
         },

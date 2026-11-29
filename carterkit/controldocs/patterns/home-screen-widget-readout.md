@@ -1,34 +1,38 @@
 ---
 kind: pattern
 id: home-screen-widget-readout
-family: surface-first
+family: watch a machine
 title: Home Screen widget readout
-intents: ["widget for room temperature", "home screen widget with live numbers", "glanceable readout widget", "medium widget with a trend", "smart home widget"]
-parts: [{"type": "gauge", "role": "hero number, widget tile"}, {"type": "gauge", "role": "companion number"}, {"type": "sparkline", "role": "24-point history under the numbers"}]
+intents: ["widget for room temperature", "home screen widget with live numbers", "glanceable readout widget", "medium widget with a trend", "smart home widget", "small widget with one number", "glance at the room without opening the app", "widget that shows temperature and humidity", "widget sizes small and medium"]
+parts: [{"type": "gauge", "role": "main number, the first thing on the widget"}, {"type": "gauge", "role": "second number"}, {"type": "sparkline", "role": "24-point history under the numbers"}]
 surfaces: ["app", "widget"]
 theme: grouped
-rules: ["Declare widgets[] with a scene per size family; give systemSmall its own one-tile scene so it is never a cropped medium.", "Widgets cannot scroll or animate freely, so a scene is at most three rows.", "Use tier periodic for a readout that changes slowly; reserve realtime for live sessions.", "Tile control ids that do not exist are dropped, so keep them in step with the layout ids."]
+rules: ["Declare widgets[] with a scene per size family; give systemSmall its own one-gauge scene so it is never a cropped medium.", "Widgets cannot scroll or animate freely, so a scene is at most three rows.", "Use tier periodic for a readout that changes slowly; reserve realtime for live sessions.", "Control ids in a scene that do not exist are dropped, so keep them in step with the layout ids."]
 exampleRef: intermediate/home-energy
 ---
 
-A widget is a tiny dashboard the user never opens. Pick the one number, add a trend, and let each size family show a cut of the same scene.
+A widget is a tiny readout the person never opens. Pick the one number, add a trend, and let each size family show a cut of the same scene. See the layout guide's `readouts` page.
 
 ## Parts
 
-- **gauge** (hero number, widget tile)
-- **gauge** (companion number)
+- **gauge** (main number, the first thing on the widget)
+- **gauge** (second number)
 - **sparkline** (24-point history under the numbers)
 
 ## Rules
 
-- Declare widgets[] with a scene per size family; give systemSmall its own one-tile scene so it is never a cropped medium.
+- Declare widgets[] with a scene per size family; give systemSmall its own one-gauge scene so it is never a cropped medium.
 - Widgets cannot scroll or animate freely, so a scene is at most three rows.
 - Use tier periodic for a readout that changes slowly; reserve realtime for live sessions.
-- Tile control ids that do not exist are dropped, so keep them in step with the layout ids.
+- Control ids in a scene that do not exist are dropped, so keep them in step with the layout ids.
 
 ## Example
 
 Derived from `intermediate/home-energy`. Decodes as a full layout.
+
+Looks like: a warm orange tab on four columns. A temperature gauge and a blue humidity gauge sit side by side at the top, a full-width temperature trend line runs under them, and a CO₂ line closes the tab. The small widget shows only the temperature gauge; the medium one shows both gauges over the trend.
+
+Teaches: the layout guide's `beyond-the-app` page
 
 ```json
 {
@@ -53,7 +57,7 @@ Derived from `intermediate/home-energy`. Decodes as a full layout.
           "min": 0,
           "max": 40,
           "defaultValue": 22,
-          "formatValue": "suffix:\u00b0",
+          "formatValue": "suffix:°",
           "tint": "#FF9F0A",
           "sync": [
             {
@@ -134,7 +138,7 @@ Derived from `intermediate/home-energy`. Decodes as a full layout.
         {
           "type": "label",
           "id": "co2",
-          "label": "CO\u2082",
+          "label": "CO₂",
           "defaultValue": 620,
           "formatValue": "suffix: ppm",
           "icon": "aqi.low",

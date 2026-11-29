@@ -1,17 +1,21 @@
 ---
 kind: pattern
 id: tabs-by-task
-family: organization-and-nesting
+family: watch a machine
 title: Split tabs by job
-intents: ["how many tabs", "organize into tabs", "live, schedule and history", "split a big layout", "what goes on which tab"]
+intents: ["how many tabs", "organize into tabs", "live, schedule and history", "split a big layout", "what goes on which tab", "too many controls on one page", "greenhouse controller", "separate settings from live view"]
 parts: [{"type": "tab", "role": "live readouts and quick controls"}, {"type": "tab", "role": "schedules and settings"}, {"type": "tab", "role": "history and charts"}]
 surfaces: ["app"]
 theme: botanical-greenhouse
-rules: ["One tab per job: see now, set up, look back.", "Aim for three to five tabs; more means split into a second layout.", "Put the thing used most on the first tab; the tab bar is the navigation."]
+rules: ["One tab per job: see now, set up, look back.", "Aim for three to five tabs; more means moving some of it to a second layout.", "Put the thing used most on the first tab; the tab bar is the navigation."]
 exampleRef: intermediate/greenhouse
 ---
 
-Tabs are for different tasks, not for fitting more controls. If two sets of controls are never used together, they belong on separate tabs.
+Tabs are for different tasks, not for fitting more controls. If two sets of controls are never used together, they belong on separate tabs. See the layout guide's `layout` page and the layout guide's `tabs-and-header` page.
+
+Looks like: four tabs. Climate shows three gauges and a card with two toggles, a soil moisture line, a controller light and a mode switch. Schedule holds a misting card (two time pickers, burst slider, zone picker) and a vent threshold slider. Lights has a time picker and a colour picker. History has a chart over an event log. Green and earth colours, one accent.
+
+Teaches: the layout guide's `tabs-and-header` page
 
 ## Parts
 
@@ -22,7 +26,7 @@ Tabs are for different tasks, not for fitting more controls. If two sets of cont
 ## Rules
 
 - One tab per job: see now, set up, look back.
-- Aim for three to five tabs; more means split into a second layout.
+- Aim for three to five tabs; more means moving some of it to a second layout.
 - Put the thing used most on the first tab; the tab bar is the navigation.
 
 ## Example
@@ -68,7 +72,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
       "icon": "leaf.fill",
       "grid": {
         "columns": 4,
-        "rows": 9
+        "rows": 10
       },
       "children": [
         {
@@ -221,12 +225,12 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
             2
           ],
           "span": [
-            3,
+            4,
             2
           ],
           "grid": {
             "columns": 2,
-            "rows": 2
+            "rows": 4
           },
           "children": [
             {
@@ -237,12 +241,11 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Roof Vent",
               "icon": "wind",
-              "tint": "#7BD88F",
               "defaultValue": true,
               "action": {
                 "method": "meshsocket",
@@ -269,16 +272,15 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               "type": "toggle",
               "id": "gh-mister",
               "position": [
-                1,
+                2,
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Mister",
               "icon": "drop.fill",
-              "tint": "#5AC8FA",
               "defaultValue": false,
               "action": {
                 "method": "meshsocket",
@@ -307,7 +309,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
           "type": "sparkline",
           "id": "gh-soil",
           "position": [
-            6,
+            7,
             0
           ],
           "span": [
@@ -315,7 +317,6 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
             4
           ],
           "label": "Soil Moisture · Bed A",
-          "tint": "#C8A46E",
           "sparklineFill": true,
           "sparklinePoints": 60,
           "defaultValue": "[41,40,40,39,38,38,37,52,55,54,53,52,51,50,49]",
@@ -335,7 +336,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
           "type": "statusLight",
           "id": "gh-controller",
           "position": [
-            8,
+            9,
             0
           ],
           "span": [
@@ -367,7 +368,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
           "type": "segmentedControl",
           "id": "gh-mode",
           "position": [
-            8,
+            9,
             2
           ],
           "span": [
@@ -383,7 +384,6 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
             "Manual"
           ],
           "style": "pills",
-          "tint": "#7BD88F",
           "defaultValue": "auto",
           "action": {
             "method": "meshsocket",
@@ -404,7 +404,9 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               },
               "valuePath": "mode"
             }
-          ]
+          ],
+          "label": "Mode",
+          "hideLabel": true
         }
       ]
     },
@@ -413,7 +415,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
       "icon": "calendar.badge.clock",
       "grid": {
         "columns": 4,
-        "rows": 9
+        "rows": 8
       },
       "children": [
         {
@@ -425,12 +427,12 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
             0
           ],
           "span": [
-            5,
+            6,
             4
           ],
           "grid": {
             "columns": 4,
-            "rows": 4
+            "rows": 6
           },
           "children": [
             {
@@ -447,7 +449,6 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               "label": "First Cycle",
               "datePickerMode": "time",
               "datePickerStyle": "compact",
-              "tint": "#5AC8FA",
               "defaultValue": "2026-09-24T06:30:00Z",
               "action": {
                 "method": "meshsocket",
@@ -474,7 +475,6 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               "label": "Last Cycle",
               "datePickerMode": "time",
               "datePickerStyle": "compact",
-              "tint": "#5AC8FA",
               "defaultValue": "2026-09-24T18:45:00Z",
               "action": {
                 "method": "meshsocket",
@@ -495,7 +495,7 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
                 0
               ],
               "span": [
-                1,
+                2,
                 4
               ],
               "label": "Burst Length (s)",
@@ -503,7 +503,6 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               "max": 120,
               "step": 5,
               "defaultValue": 30,
-              "tint": "#5AC8FA",
               "minIcon": "drop",
               "maxIcon": "drop.fill",
               "continuous": false,
@@ -522,16 +521,15 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               "type": "picker",
               "id": "gh-mist-zone",
               "position": [
-                3,
+                4,
                 0
               ],
               "span": [
-                1,
+                2,
                 4
               ],
               "label": "Zone",
               "pickerStyle": "menu",
-              "tint": "#5AC8FA",
               "options": [
                 "all",
                 "propagation",
@@ -564,11 +562,11 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
           "type": "slider",
           "id": "gh-vent-threshold",
           "position": [
-            5,
+            6,
             0
           ],
           "span": [
-            1,
+            2,
             4
           ],
           "label": "Auto-Vent Above (°C)",
@@ -588,12 +586,22 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
               "temp_c": "{{value}}"
             }
           }
-        },
+        }
+      ]
+    },
+    {
+      "title": "Lights",
+      "icon": "lightbulb.fill",
+      "grid": {
+        "columns": 4,
+        "rows": 4
+      },
+      "children": [
         {
           "type": "datePicker",
           "id": "gh-lights-off",
           "position": [
-            6,
+            0,
             0
           ],
           "span": [
@@ -603,7 +611,6 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
           "label": "Grow Lights Off",
           "datePickerMode": "time",
           "datePickerStyle": "compact",
-          "tint": "#FFB340",
           "defaultValue": "2026-09-24T21:00:00Z",
           "action": {
             "method": "meshsocket",
@@ -619,11 +626,11 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
           "type": "colorPicker",
           "id": "gh-light-color",
           "position": [
-            8,
+            2,
             0
           ],
           "span": [
-            1,
+            2,
             4
           ],
           "label": "Grow Light Spectrum",
@@ -660,7 +667,6 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
             4
           ],
           "label": "Last 24 Hours",
-          "tint": "#7BD88F",
           "formatValue": "decimal",
           "chartConfig": {
             "showLegend": true,
@@ -699,7 +705,6 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
           "showTimestamps": true,
           "fontSize": 11,
           "controlHeight": 220,
-          "tint": "#7BD88F",
           "logColors": {
             "info": "#9CC7AA",
             "ok": "#7BD88F",
@@ -715,6 +720,24 @@ Derived from `layout-library/intermediate/greenhouse`. Decodes as a full layout.
                 "msg_type": "greenhouse_log"
               },
               "valuePath": "line"
+            }
+          ],
+          "defaultValue": [
+            {
+              "text": "Roof vent opened at 24.5 °C",
+              "level": "ok"
+            },
+            {
+              "text": "Mister ran 20 s in zone A",
+              "level": "info"
+            },
+            {
+              "text": "CO2 above 900 ppm",
+              "level": "warn"
+            },
+            {
+              "text": "Soil probe B offline",
+              "level": "error"
             }
           ]
         }

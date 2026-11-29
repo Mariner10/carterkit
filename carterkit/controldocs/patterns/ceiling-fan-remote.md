@@ -1,17 +1,19 @@
 ---
 kind: pattern
 id: ceiling-fan-remote
-family: home-and-devices
+family: control a room
 title: Fan remote with speed steps
-intents: ["ceiling fan remote", "fan speed low medium high", "bedroom fan control", "power and speed selector", "fan with a timer"]
+intents: ["ceiling fan remote", "fan speed low medium high", "bedroom fan control", "power and speed selector", "fan with a timer", "turn the fan on and off", "change how fast the fan spins", "summer and winter fan direction", "remote for a room fan"]
 parts: [{"type": "toggle", "role": "power"}, {"type": "segmentedControl", "role": "speed steps"}, {"type": "stepper", "role": "timer minutes"}]
 surfaces: ["app", "controlCenter"]
 theme: paper-and-ink
-rules: ["Power is a toggle so on/off state is visible; speed steps are a segmentedControl.", "Offer three to four speeds; more than that belongs on a slider.", "A stepper handles bounded counts like timer minutes."]
+rules: ["Power is a toggle, so the on or off state is always visible. Speed steps go in a segmentedControl.", "Offer three or four speeds. For more than that, use a slider.", "Use a stepper for small counted values, such as timer minutes."]
 exampleRef: beginner/fan-remote
 ---
 
-Appliance remotes are an on/off switch plus a small set of steps. Use controls that show their current value.
+An appliance remote is an on and off switch plus a few steps. Use controls that show what they are set to. See the layout guide's `inputs` page and the layout guide's `buttons` page.
+
+Looks like: a two-column tab in one accent colour. A caption sits on top. Below it, a Fan Power toggle sits beside a status badge, then a wide Speed stepper, then a slim Summer or Winter segmented control. A Fan Light toggle and an All Off button share the last row.
 
 ## Parts
 
@@ -21,9 +23,9 @@ Appliance remotes are an on/off switch plus a small set of steps. Use controls t
 
 ## Rules
 
-- Power is a toggle so on/off state is visible; speed steps are a segmentedControl.
-- Offer three to four speeds; more than that belongs on a slider.
-- A stepper handles bounded counts like timer minutes.
+- Power is a toggle, so the on or off state is always visible. Speed steps go in a segmentedControl.
+- Offer three or four speeds. For more than that, use a slider.
+- Use a stepper for small counted values, such as timer minutes.
 
 ## Example
 
@@ -42,7 +44,7 @@ Derived from `layout-library/beginner/fan-remote`. Decodes as a full layout.
       "icon": "fan.ceiling.fill",
       "grid": {
         "columns": 2,
-        "rows": 6
+        "rows": 9
       },
       "children": [
         {
@@ -68,13 +70,12 @@ Derived from `layout-library/beginner/fan-remote`. Decodes as a full layout.
             0
           ],
           "span": [
-            1,
+            2,
             1
           ],
           "label": "Fan Power",
           "icon": "power",
           "defaultValue": true,
-          "tint": "#30B0C7",
           "action": {
             "method": "meshsocket",
             "mode": "broadcast",
@@ -93,7 +94,7 @@ Derived from `layout-library/beginner/fan-remote`. Decodes as a full layout.
             1
           ],
           "span": [
-            1,
+            2,
             1
           ],
           "label": "Fan Reports",
@@ -120,11 +121,11 @@ Derived from `layout-library/beginner/fan-remote`. Decodes as a full layout.
           "type": "stepper",
           "id": "fan-speed",
           "position": [
-            3,
+            4,
             0
           ],
           "span": [
-            1,
+            2,
             2
           ],
           "label": "Speed",
@@ -147,7 +148,7 @@ Derived from `layout-library/beginner/fan-remote`. Decodes as a full layout.
           "type": "segmentedControl",
           "id": "fan-direction",
           "position": [
-            4,
+            6,
             0
           ],
           "span": [
@@ -175,23 +176,24 @@ Derived from `layout-library/beginner/fan-remote`. Decodes as a full layout.
               "msg_type": "fan_remote_direction",
               "direction": "{{value}}"
             }
-          }
+          },
+          "label": "Direction",
+          "hideLabel": true
         },
         {
           "type": "toggle",
           "id": "fan-light",
           "position": [
-            5,
+            7,
             0
           ],
           "span": [
-            1,
+            2,
             1
           ],
           "label": "Fan Light",
           "icon": "lightbulb.fill",
           "defaultValue": false,
-          "tint": "#FFD60A",
           "action": {
             "method": "meshsocket",
             "mode": "broadcast",
@@ -206,11 +208,11 @@ Derived from `layout-library/beginner/fan-remote`. Decodes as a full layout.
           "type": "button",
           "id": "fan-all-off",
           "position": [
-            5,
+            7,
             1
           ],
           "span": [
-            1,
+            2,
             1
           ],
           "label": "All Off",

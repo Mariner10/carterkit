@@ -1,29 +1,31 @@
 ---
 kind: pattern
 id: goal-ring-tracker
-family: trackers-and-logs
+family: track a habit
 title: Daily goal ring with quick-log buttons
-intents: ["track water intake", "daily goal progress", "log a drink", "habit tracker with a goal", "steps toward a target"]
-parts: [{"type": "progressRing", "role": "percent of goal, hero"}, {"type": "button", "role": "one-tap log amounts"}, {"type": "stepper", "role": "edit the goal"}]
+intents: ["track water intake", "daily goal progress", "log a drink", "habit tracker with a goal", "steps toward a target", "how much have I drunk today", "one tap to add a glass", "ring that fills up through the day", "count towards a daily target"]
+parts: [{"type": "progressRing", "role": "percent of goal, the big ring"}, {"type": "button", "role": "one-tap log amounts"}, {"type": "stepper", "role": "edit the goal"}]
 surfaces: ["app", "widget", "liveActivity"]
 theme: nordic-aurora
-rules: ["The ring takes a 0-100 percent from the server; do the arithmetic server-side, not in the layout.", "Offer two or three quick-log amounts as buttons, never a text field.", "Put the goal stepper below a divider so logging stays the main action."]
+rules: ["The ring takes a 0 to 100 percent from the server. Do the arithmetic on the server, not in the layout.", "Offer two or three quick-log amounts as buttons, never a text field.", "Put the goal stepper below a divider, so logging stays the main action."]
 exampleRef: beginner/water-tracker
 ---
 
-Progress toward a daily goal reads best as one ring with the common log amounts under it. Logging is a tap, the goal is set rarely.
+Progress toward a daily goal reads best as one ring with the common log amounts under it. Logging is a tap. The goal is set rarely. See the layout guide's `readouts` page and the layout guide's `buttons` page.
+
+Looks like: a four-column tab in one blue accent. A caption sits on top, a large progress ring takes the middle, and two log buttons (+250 ml, +500 ml) sit side by side below it. A dashed Daily goal divider leads to a wide goal stepper at the bottom.
 
 ## Parts
 
-- **progressRing** (percent of goal, hero)
+- **progressRing** (percent of goal, the big ring)
 - **button** (one-tap log amounts)
 - **stepper** (edit the goal)
 
 ## Rules
 
-- The ring takes a 0-100 percent from the server; do the arithmetic server-side, not in the layout.
+- The ring takes a 0 to 100 percent from the server. Do the arithmetic on the server, not in the layout.
 - Offer two or three quick-log amounts as buttons, never a text field.
-- Put the goal stepper below a divider so logging stays the main action.
+- Put the goal stepper below a divider, so logging stays the main action.
 
 ## Example
 
@@ -42,7 +44,7 @@ Derived from `layout-library/beginner/water-tracker`. Decodes as a full layout.
       "icon": "drop.fill",
       "grid": {
         "columns": 4,
-        "rows": 7
+        "rows": 8
       },
       "children": [
         {
@@ -105,7 +107,6 @@ Derived from `layout-library/beginner/water-tracker`. Decodes as a full layout.
           "label": "+250 ml",
           "icon": "cup.and.saucer.fill",
           "style": "tinted",
-          "tint": "#64D2FF",
           "haptic": "light",
           "action": {
             "method": "meshsocket",
@@ -131,7 +132,6 @@ Derived from `layout-library/beginner/water-tracker`. Decodes as a full layout.
           "label": "+500 ml",
           "icon": "waterbottle.fill",
           "style": "filled",
-          "tint": "#0A84FF",
           "haptic": "medium",
           "action": {
             "method": "meshsocket",
@@ -155,8 +155,7 @@ Derived from `layout-library/beginner/water-tracker`. Decodes as a full layout.
             4
           ],
           "label": "Daily goal",
-          "style": "dashed",
-          "tint": "#8E8E93"
+          "style": "dashed"
         },
         {
           "type": "stepper",
@@ -166,7 +165,7 @@ Derived from `layout-library/beginner/water-tracker`. Decodes as a full layout.
             0
           ],
           "span": [
-            1,
+            2,
             4
           ],
           "label": "Goal (ml)",

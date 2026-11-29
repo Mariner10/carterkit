@@ -1,30 +1,34 @@
 ---
 kind: pattern
 id: control-center-switches
-family: surface-first
+family: control a room
 title: Control Center and Action button switches
-intents: ["garage door from control center", "action button opens the door", "lock screen shortcut for a switch", "one tap control without opening the app", "toggle from the lock screen corner"]
-parts: [{"type": "button", "role": "the verb a user wants without opening the app"}, {"type": "toggle", "role": "a state worth flipping from the lock screen"}, {"type": "statusLight", "role": "current state beside the switch"}]
+intents: ["garage door from control center", "action button opens the door", "lock screen shortcut for a switch", "one tap control without opening the app", "toggle from the lock screen corner", "switch on the lock screen", "press the action button to open", "control centre shortcut", "one tap from outside the app"]
+parts: [{"type": "button", "role": "the action you want without opening the app"}, {"type": "toggle", "role": "a state worth flipping from the lock screen"}, {"type": "statusLight", "role": "current state beside the switch"}]
 surfaces: ["app", "controlCenter", "widget"]
 theme: darkroom-safelight
-rules: ["Control Center takes only toggles and buttons: model every surface verb as a button or toggle first.", "Declare glance.controls[] with kind button/toggle/cycle/step; a slider becomes step or set buttons.", "Keep to three or fewer controls; the user places each one by hand.", "Give toggles on/off labels and icons so the control reads without color."]
+rules: ["Control Center takes only toggles and buttons. Model every action you want there as a button or toggle first.", "Declare `glance.controls[]` with kind button, toggle, cycle or step. A slider becomes step or set buttons.", "Keep to three controls or fewer. The user places each one by hand.", "Give toggles on and off labels and icons, so the control reads without colour."]
 exampleRef: beginner/garage-door
 ---
 
-Some layouts are mostly a handful of switches the user wants within one tap of the lock screen. Build the in-app tab around the same buttons so the surface mirrors it.
+Some layouts are mostly a handful of switches the user wants within one tap of the lock screen. Build the tab in the app around the same buttons, so the surface mirrors it. See the layout guide's `buttons` page and the layout guide's `states` page.
+
+Looks like: a four-column tab in one green accent. A wide status light shows the garage door state, a big Open / close button fills the middle, and a Garage light toggle sits beside a Lock side door button at the bottom.
+
+Teaches: the layout guide's `beyond-the-app` page
 
 ## Parts
 
-- **button** (the verb a user wants without opening the app)
+- **button** (the action you want without opening the app)
 - **toggle** (a state worth flipping from the lock screen)
 - **statusLight** (current state beside the switch)
 
 ## Rules
 
-- Control Center takes only toggles and buttons: model every surface verb as a button or toggle first.
-- Declare glance.controls[] with kind button/toggle/cycle/step; a slider becomes step or set buttons.
-- Keep to three or fewer controls; the user places each one by hand.
-- Give toggles on/off labels and icons so the control reads without color.
+- Control Center takes only toggles and buttons. Model every action you want there as a button or toggle first.
+- Declare `glance.controls[]` with kind button, toggle, cycle or step. A slider becomes step or set buttons.
+- Keep to three controls or fewer. The user places each one by hand.
+- Give toggles on and off labels and icons, so the control reads without colour.
 
 ## Example
 
@@ -43,7 +47,7 @@ Derived from `beginner/garage-door`. Decodes as a full layout.
       "icon": "door.garage.closed",
       "grid": {
         "columns": 4,
-        "rows": 5
+        "rows": 6
       },
       "children": [
         {
@@ -73,7 +77,7 @@ Derived from `beginner/garage-door`. Decodes as a full layout.
             0
           ],
           "span": [
-            1,
+            2,
             4
           ]
         },
@@ -92,7 +96,7 @@ Derived from `beginner/garage-door`. Decodes as a full layout.
             }
           },
           "position": [
-            1,
+            2,
             0
           ],
           "span": [
@@ -115,11 +119,11 @@ Derived from `beginner/garage-door`. Decodes as a full layout.
             }
           },
           "position": [
-            3,
+            4,
             0
           ],
           "span": [
-            1,
+            2,
             2
           ]
         },
@@ -138,11 +142,11 @@ Derived from `beginner/garage-door`. Decodes as a full layout.
             }
           },
           "position": [
-            3,
+            4,
             2
           ],
           "span": [
-            1,
+            2,
             2
           ]
         }

@@ -1,17 +1,17 @@
 ---
 kind: pattern
 id: nested-groups
-family: organization-and-nesting
+family: watch a machine
 title: Groups inside groups
-intents: ["nested sections", "a card within a card", "rooms and devices hierarchy", "sub-sections", "zone with several machines"]
+intents: ["nested sections", "a card within a card", "rooms and devices hierarchy", "sub-sections", "zone with several machines", "fermenter cards inside a hall card", "several machines per zone", "outer and inner cards", "group of groups"]
 parts: [{"type": "group", "role": "outer zone card"}, {"type": "group", "role": "inner machine card"}]
 surfaces: ["app"]
 theme: foundry-ember
-rules: ["Nest at most two levels; a third makes the cards smaller than a thumb.", "The inner grid is independent: pick its own columns, usually 2.", "Ids stay unique across the whole layout, including inside nested groups."]
+rules: ["Nest at most two levels; a third makes the cards smaller than a thumb.", "The inner grid is independent: pick its own columns, usually 2.", "Ids stay unique across the whole layout, including inside nested groups.", "Keep each tab to 10 rows or fewer: give each zone its own tab when two will not fit."]
 exampleRef: advanced/brewery-ops
 ---
 
-When a tab holds several instances of the same kind of thing (fermenters, rooms, machines), make one outer card per zone and an inner card per instance.
+When a tab holds several of the same kind of thing (fermenters, rooms, machines), make one outer card per zone and an inner card per one. See the layout guide's `groups` page and the layout guide's `containers` page.
 
 ## Parts
 
@@ -23,10 +23,15 @@ When a tab holds several instances of the same kind of thing (fermenters, rooms,
 - Nest at most two levels; a third makes the cards smaller than a thumb.
 - The inner grid is independent: pick its own columns, usually 2.
 - Ids stay unique across the whole layout, including inside nested groups.
+- Keep each tab to 10 rows or fewer: give each zone its own tab when two will not fit.
 
 ## Example
 
 Derived from `layout-library/advanced/brewery-ops`. Decodes as a full layout.
+
+Looks like: a dark amber layout on two tabs. “Cellar” opens with a summary (active ferment, glycol light, ambient and CO₂ readings), then a “Hall A” card holding two fermenter cards side by side, each with a temperature gauge above a gravity trend line. “Hall B” holds one card with the other two fermenters.
+
+Teaches: the layout guide's `containers` page
 
 ```json
 {
@@ -81,7 +86,7 @@ Derived from `layout-library/advanced/brewery-ops`. Decodes as a full layout.
       "icon": "drop.halffull",
       "grid": {
         "columns": 4,
-        "rows": 15
+        "rows": 9
       },
       "children": [
         {
@@ -331,7 +336,8 @@ Derived from `layout-library/advanced/brewery-ops`. Decodes as a full layout.
                       },
                       "valuePath": "gravity"
                     }
-                  ]
+                  ],
+                  "defaultValue": 1.05
                 }
               ]
             },
@@ -429,18 +435,29 @@ Derived from `layout-library/advanced/brewery-ops`. Decodes as a full layout.
                       },
                       "valuePath": "gravity"
                     }
-                  ]
+                  ],
+                  "defaultValue": 1.05
                 }
               ]
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "title": "Hall B",
+      "icon": "snowflake",
+      "grid": {
+        "columns": 4,
+        "rows": 6
+      },
+      "children": [
         {
           "type": "group",
           "id": "hall-b",
           "label": "Hall B · Lagers & Farmhouse",
           "position": [
-            9,
+            0,
             0
           ],
           "span": [
@@ -546,7 +563,8 @@ Derived from `layout-library/advanced/brewery-ops`. Decodes as a full layout.
                       },
                       "valuePath": "gravity"
                     }
-                  ]
+                  ],
+                  "defaultValue": 1.05
                 }
               ]
             },
@@ -644,7 +662,8 @@ Derived from `layout-library/advanced/brewery-ops`. Decodes as a full layout.
                       },
                       "valuePath": "gravity"
                     }
-                  ]
+                  ],
+                  "defaultValue": 1.05
                 }
               ]
             }

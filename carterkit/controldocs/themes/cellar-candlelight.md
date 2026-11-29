@@ -16,10 +16,12 @@ appearance: {"colorScheme":"dark","statusBarStyle":"light"}
 
 # Cellar Candlelight
 
-A wine cellar at 12 °C, lit by one candle. The page falls from a near-black claret (#140A0A) to a deep oxblood (#241012). Cards are cream at 5% alpha, so they read as smoke on the stone rather than slabs. Every card has a brass hairline (#C8A165 at 15%). The header capsule picks up the stone through its glass, and the top-level brass `accentColor` warms it. Type is Didot throughout, which makes the readouts look like an engraved cellar book. Brass (#C8A165) is the only accent. Claret (#B0343F) is kept for alarms and nothing else: the fault badge and the top zone of each gauge. Motion is slow: toggles and segments use the `gentle` profile (easeInOut 0.6 s). Themes are Pro-only: without Pro the phone ignores the layout `theme` and shows the default look.
+A wine cellar at 12 °C, lit by one candle. The page falls from a near-black claret (#140A0A) to a deep oxblood (#241012). Cards are cream at 5% alpha, so they read as smoke on the stone rather than solid blocks. Every card has a brass hairline (#C8A165 at 15%). The header capsule picks up the stone through its glass, and the top-level brass `accentColor` warms it. Type is Didot throughout, which makes the readouts look like an engraved cellar book. Brass (#C8A165) is the only accent. Claret (#B0343F) is kept for alarms and nothing else: the fault badge and the top zone of each gauge. Motion is slow: toggles and segments use the `gentle` profile (easeInOut 0.6 s). Themes are Pro-only: without Pro the phone ignores the layout `theme` and shows the default look.
 
 **When to use:** Wine cellars, humidor and pantry monitoring, slow evening dashboards.
 
 **Light and dark:** Pinned to dark; theme.dark carries the scheme-sensitive colours.
+
+**Where its colours show:** the accent `#C8A165` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackgroundGradient` (`#140A0A`, `#241012`); every card's fill in `surfacePrimary` (`#F3E7D30D`) with a `#C8A16526` edge; values and titles in `foregroundColor` (`#F3E7D3`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`. See the layout guide's `colour-map` page for every key.
 
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

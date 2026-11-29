@@ -1,17 +1,19 @@
 ---
 kind: pattern
 id: vehicle-live-gauges
-family: dashboards-and-readouts
+family: watch a machine
 title: Instrument cluster
-intents: ["car dashboard", "engine gauges", "obd readout", "rpm and speed", "instrument cluster"]
+intents: ["car dashboard", "engine gauges", "obd readout", "rpm and speed", "instrument cluster", "check my car live", "engine temperature and speed", "warning light on"]
 parts: [{"type": "gauge", "role": "rpm, coolant"}, {"type": "statTile", "role": "speed, fuel, battery"}, {"type": "statusLight", "role": "warning lamp"}]
 surfaces: ["app"]
 theme: racing-livery
-rules: ["Give the primary dial the most cells and put it top-left.", "Use segments for redline and cold bands so the dial self-explains.", "Keep a warning lamp visible, never off-screen below the fold."]
+rules: ["Give the primary dial the most cells and put it top-left.", "Use segments for redline and cold zones so the dial explains itself.", "Keep a warning lamp visible, never off-screen below the fold."]
 exampleRef: intermediate/car-diagnostics
 ---
 
-Instruments are read by position. Keep each dial where the eye expects it and let colour bands flag trouble.
+Instruments are read by position. Keep each dial where the eye expects it and let coloured zones flag trouble. See the layout guide's `readouts` page and the layout guide's `colour-map` page.
+
+Looks like: two small status lights side by side at the top (link and check engine), then two half-width gauges for revs and coolant, three rows tall. Speed and fuel sit below, then battery, and a wide trace of revs over the last two minutes at the bottom. Red and white racing colours, one accent.
 
 ## Parts
 
@@ -22,7 +24,7 @@ Instruments are read by position. Keep each dial where the eye expects it and le
 ## Rules
 
 - Give the primary dial the most cells and put it top-left.
-- Use segments for redline and cold bands so the dial self-explains.
+- Use segments for redline and cold zones so the dial explains itself.
 - Keep a warning lamp visible, never off-screen below the fold.
 
 ## Example

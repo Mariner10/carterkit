@@ -1,17 +1,19 @@
 ---
 kind: pattern
 id: thermostat-stepper
-family: home-and-devices
+family: control a room
 title: Thermostat with stepper setpoint
-intents: ["home thermostat", "raise or lower the temperature", "heating and cooling mode", "setpoint with plus and minus", "room temperature control"]
+intents: ["home thermostat", "raise or lower the temperature", "heating and cooling mode", "setpoint with plus and minus", "room temperature control", "turn the heating up", "set the air conditioning", "warmer and cooler buttons"]
 parts: [{"type": "gauge", "role": "current room temperature"}, {"type": "stepper", "role": "target temperature"}, {"type": "segmentedControl", "role": "heat, cool, off mode"}]
 surfaces: ["app", "widget"]
 theme: nordic-aurora
-rules: ["Use a stepper, not a slider, for setpoints people change by one degree.", "Mode is a segmentedControl so every option is visible.", "Show current and target as separate controls; never overwrite one with the other."]
+rules: ["Use a stepper, not a slider, for setpoints people change by one degree.", "Mode is a segmented control, so every option is visible.", "Show current and target as separate controls; never overwrite one with the other."]
 exampleRef: beginner/thermostat-basic
 ---
 
-A thermostat is one reading, one target and one mode. Keeping them as three separate controls stops the target from being mistaken for the measurement.
+A thermostat is one reading, one target and one mode. Keeping them as three separate controls stops the target from being mistaken for the measurement. See the layout guide's `inputs` page and the layout guide's `readouts` page.
+
+Looks like: a short note at the top, then a tall round gauge for the current temperature across the full width. Under it sit a two-row stepper for the target, a one-row heat, cool and off switch with no label, a divider, and two small buttons side by side (Eco and Schedule). Nordic aurora colours, one accent.
 
 ## Parts
 
@@ -22,7 +24,7 @@ A thermostat is one reading, one target and one mode. Keeping them as three sepa
 ## Rules
 
 - Use a stepper, not a slider, for setpoints people change by one degree.
-- Mode is a segmentedControl so every option is visible.
+- Mode is a segmented control, so every option is visible.
 - Show current and target as separate controls; never overwrite one with the other.
 
 ## Example
@@ -42,7 +44,7 @@ Derived from `layout-library/beginner/thermostat-basic`. Decodes as a full layou
       "icon": "thermometer.medium",
       "grid": {
         "columns": 2,
-        "rows": 9
+        "rows": 10
       },
       "children": [
         {
@@ -111,7 +113,7 @@ Derived from `layout-library/beginner/thermostat-basic`. Decodes as a full layou
             0
           ],
           "span": [
-            1,
+            2,
             2
           ],
           "label": "Target °F",
@@ -135,7 +137,7 @@ Derived from `layout-library/beginner/thermostat-basic`. Decodes as a full layou
           "type": "segmentedControl",
           "id": "thermo-mode",
           "position": [
-            6,
+            7,
             0
           ],
           "span": [
@@ -166,13 +168,15 @@ Derived from `layout-library/beginner/thermostat-basic`. Decodes as a full layou
               "msg_type": "thermostat_basic_set_mode",
               "mode": "{{value}}"
             }
-          }
+          },
+          "hideLabel": true,
+          "label": "Mode"
         },
         {
           "type": "divider",
           "id": "thermo-divider",
           "position": [
-            7,
+            8,
             0
           ],
           "span": [
@@ -184,7 +188,7 @@ Derived from `layout-library/beginner/thermostat-basic`. Decodes as a full layou
           "type": "button",
           "id": "thermo-eco",
           "position": [
-            8,
+            9,
             0
           ],
           "span": [
@@ -207,7 +211,7 @@ Derived from `layout-library/beginner/thermostat-basic`. Decodes as a full layou
           "type": "button",
           "id": "thermo-schedule",
           "position": [
-            8,
+            9,
             1
           ],
           "span": [

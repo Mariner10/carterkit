@@ -1,13 +1,13 @@
 ---
 kind: pattern
 id: printer-job-live-activity
-family: surface-first
+family: watch a machine
 title: Long job on the Dynamic Island
-intents: ["3d printer progress on lock screen", "dynamic island for a long job", "live activity for a print", "watch a job from the lock screen", "island shows progress and eta"]
-parts: [{"type": "progressRing", "role": "job percent, island hero"}, {"type": "gauge", "role": "nozzle and bed temperature"}, {"type": "statusLight", "role": "job state, island minimal"}, {"type": "button", "role": "pause"}]
+intents: ["3d printer progress on lock screen", "dynamic island for a long job", "live activity for a print", "watch a job from the lock screen", "island shows progress and eta", "print time left on the island", "pause a print from my phone", "long running job glance", "show nozzle and bed temperature"]
+parts: [{"type": "progressRing", "role": "job percent, the one value on the island’s compact end"}, {"type": "gauge", "role": "nozzle and bed temperature"}, {"type": "statusLight", "role": "job state, shown when the island is minimal"}, {"type": "button", "role": "pause"}]
 surfaces: ["app", "liveActivity", "lockScreen"]
 theme: glass-cockpit
-rules: ["Pick one hero (the progress ring) for compactTrailing; the minimal slot gets a statusLight so it still reads when another activity shares the island.", "Keep expanded.bottom to two rows: the island clips anything taller.", "Bind a timer tile to a unix-seconds ETA so it ticks with no updates; use tier fresh unless the job needs second-by-second data.", "A slider cannot go on the island; offer a button or step tile instead."]
+rules: ["Pick one main value (the progress ring) for compactTrailing; the minimal island gets a statusLight so it still reads when another activity shares the island.", "Keep expanded.bottom to two rows: the island clips anything taller.", "Bind a timer to a unix-seconds ETA so it ticks with no updates; use tier fresh unless the job needs second-by-second data.", "A slider cannot go on the island; offer a button or a toggle instead."]
 exampleRef: intermediate/3d-printer
 ---
 
@@ -15,21 +15,25 @@ A job that runs for hours is read from the lock screen, not the app. Design the 
 
 ## Parts
 
-- **progressRing** (job percent, island hero)
+- **progressRing** (job percent, the one value on the island’s compact end)
 - **gauge** (nozzle and bed temperature)
-- **statusLight** (job state, island minimal)
+- **statusLight** (job state, shown when the island is minimal)
 - **button** (pause)
 
 ## Rules
 
-- Pick one hero (the progress ring) for compactTrailing; the minimal slot gets a statusLight so it still reads when another activity shares the island.
+- Pick one main value (the progress ring) for compactTrailing; the minimal island gets a statusLight so it still reads when another activity shares the island.
 - Keep expanded.bottom to two rows: the island clips anything taller.
-- Bind a timer tile to a unix-seconds ETA so it ticks with no updates; use tier fresh unless the job needs second-by-second data.
-- A slider cannot go on the island; offer a button or step tile instead.
+- Bind a timer to a unix-seconds ETA so it ticks with no updates; use tier fresh unless the job needs second-by-second data.
+- A slider cannot go on the island; offer a button or a toggle instead.
 
 ## Example
 
 Derived from `intermediate/3d-printer`. Decodes as a full layout.
+
+Looks like: an orange tab on four columns. Nozzle and bed gauges sit side by side on top, with a progress ring and a two-row state light under them. A full-width ETA line follows, then a two-row Pause button beside a two-row chamber light switch. The island shows the ring at its trailing end and the state light when minimal.
+
+Teaches: the layout guide's `beyond-the-app` page
 
 ```json
 {
@@ -44,7 +48,7 @@ Derived from `intermediate/3d-printer`. Decodes as a full layout.
       "icon": "printer.fill",
       "grid": {
         "columns": 4,
-        "rows": 6
+        "rows": 7
       },
       "children": [
         {
@@ -54,7 +58,7 @@ Derived from `intermediate/3d-printer`. Decodes as a full layout.
           "min": 0,
           "max": 260,
           "defaultValue": 213,
-          "formatValue": "suffix:\u00b0",
+          "formatValue": "suffix:°",
           "tint": "#FF9F0A",
           "sync": [
             {
@@ -83,7 +87,7 @@ Derived from `intermediate/3d-printer`. Decodes as a full layout.
           "min": 0,
           "max": 110,
           "defaultValue": 60,
-          "formatValue": "suffix:\u00b0",
+          "formatValue": "suffix:°",
           "tint": "#64D2FF",
           "sync": [
             {
@@ -161,7 +165,7 @@ Derived from `intermediate/3d-printer`. Decodes as a full layout.
             2
           ],
           "span": [
-            1,
+            2,
             2
           ]
         },
@@ -173,12 +177,12 @@ Derived from `intermediate/3d-printer`. Decodes as a full layout.
           "formatValue": "relative",
           "icon": "clock",
           "position": [
-            3,
-            2
+            4,
+            0
           ],
           "span": [
             1,
-            2
+            4
           ],
           "sync": [
             {
@@ -207,11 +211,11 @@ Derived from `intermediate/3d-printer`. Decodes as a full layout.
             }
           },
           "position": [
-            4,
+            5,
             0
           ],
           "span": [
-            1,
+            2,
             2
           ]
         },
@@ -230,11 +234,11 @@ Derived from `intermediate/3d-printer`. Decodes as a full layout.
             }
           },
           "position": [
-            4,
+            5,
             2
           ],
           "span": [
-            1,
+            2,
             2
           ]
         }

@@ -22,4 +22,6 @@ Molten metal on a cold floor. A near-black to dull-rust page, cards lit at 5% or
 
 **Light and dark:** Pinned to dark; theme.dark carries the scheme-sensitive colours.
 
+**Where its colours show:** the accent `#FF8A1F` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackgroundGradient` (`#0D0806`, `#2A1208`); every card's fill in `surfacePrimary` (`#FF8A1F0D`) with a `#FF8A1F26` edge; values and titles in `foregroundColor` (`#FFE8D6`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`; the selected tab icon in `tabBarTint` (`#FF8A1F`). See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

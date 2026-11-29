@@ -1,21 +1,21 @@
 ---
 kind: pattern
 id: session-timer
-family: trackers-and-logs
+family: track a habit
 title: Session progress timer
-intents: ["pomodoro timer", "focus session", "countdown with progress", "workout interval timer", "timer with start and stop"]
-parts: [{"type": "progressRing", "role": "session percent, hero"}, {"type": "button", "role": "start / pause / skip"}, {"type": "stepper", "role": "session length"}]
+intents: ["pomodoro timer", "focus session", "countdown with progress", "workout interval timer", "timer with start and stop", "time boxed work", "study timer", "start pause reset", "interval countdown ring"]
+parts: [{"type": "progressRing", "role": "session percent, the biggest thing on the tab"}, {"type": "button", "role": "start / pause / skip"}, {"type": "stepper", "role": "session length"}]
 surfaces: ["app", "liveActivity", "widget"]
 theme: kyoto-washi
 rules: ["The server ticks and reports percent; the layout never runs its own clock.", "This is a good Live Activity subject: one ring plus one button.", "Keep start and pause adjacent and the same size."]
 exampleRef: beginner/pomodoro-lite
 ---
 
-A timed session is one progress value and a few verbs. Because it is short-lived and glanceable it carries over to a Live Activity.
+A timed session is one progress value and a few verbs. Because it is short-lived and glanceable it carries over to a Live Activity. See the layout guide's `readouts` page and the layout guide's `buttons` page.
 
 ## Parts
 
-- **progressRing** (session percent, hero)
+- **progressRing** (session percent, the biggest thing on the tab)
 - **button** (start / pause / skip)
 - **stepper** (session length)
 
@@ -28,6 +28,8 @@ A timed session is one progress value and a few verbs. Because it is short-lived
 ## Example
 
 Derived from `layout-library/beginner/pomodoro-lite`. Decodes as a full layout.
+
+Looks like: a coral tab on three columns. A Focus / Break switch runs across the top, then a big coral progress ring three rows tall. Start, Pause and Reset buttons sit side by side under it, followed by a short caption.
 
 ```json
 {
@@ -77,7 +79,9 @@ Derived from `layout-library/beginner/pomodoro-lite`. Decodes as a full layout.
               "msg_type": "pomodoro_lite_mode",
               "mode": "{{value}}"
             }
-          }
+          },
+          "label": "Mode",
+          "hideLabel": true
         },
         {
           "type": "progressRing",
@@ -119,7 +123,6 @@ Derived from `layout-library/beginner/pomodoro-lite`. Decodes as a full layout.
           "label": "Start",
           "icon": "play.fill",
           "style": "filled",
-          "tint": "#34C759",
           "haptic": "success",
           "action": {
             "method": "meshsocket",
@@ -141,7 +144,6 @@ Derived from `layout-library/beginner/pomodoro-lite`. Decodes as a full layout.
           "label": "Pause",
           "icon": "pause.fill",
           "style": "tinted",
-          "tint": "#FF9F0A",
           "action": {
             "method": "meshsocket",
             "mode": "broadcast",
@@ -162,7 +164,6 @@ Derived from `layout-library/beginner/pomodoro-lite`. Decodes as a full layout.
           "label": "Reset",
           "icon": "arrow.counterclockwise",
           "style": "outlined",
-          "tint": "#8E8E93",
           "haptic": "warning",
           "action": {
             "method": "meshsocket",

@@ -1,17 +1,19 @@
 ---
 kind: pattern
 id: spending-log
-family: trackers-and-logs
+family: plan and keep records
 title: Spending log: add, review, trend
-intents: ["log expenses", "budget tracker", "track spending", "enter a transaction", "expense history"]
+intents: ["log expenses", "budget tracker", "track spending", "enter a transaction", "expense history", "where does my money go", "add a purchase", "monthly budget"]
 parts: [{"type": "textInput", "role": "amount and note"}, {"type": "picker", "role": "category"}, {"type": "button", "role": "save entry"}, {"type": "list", "role": "recent entries table"}, {"type": "chart", "role": "trend"}]
 surfaces: ["app"]
 theme: paper-and-ink
-rules: ["Entry and review are different jobs: put Add and History on separate tabs.", "A list with listColumns reads as a table; give it the tab’s remaining height.", "Use a two-column grid on phones when the tab is mostly inputs."]
+rules: ["Entry and review are different jobs: put Add and History on separate tabs.", "A list with listColumns reads as a table; give it the rest of the tab’s height.", "Use a two-column grid on phones when the tab is mostly inputs."]
 exampleRef: intermediate/budget-tracker
 ---
 
-Anything you both write to and read back wants an input tab and a history tab. The input tab stays short so the keyboard never covers a button.
+Anything you both write to and read back wants an input tab and a history tab. The input tab stays short so the keyboard never covers a button. See the layout guide's `inputs` page, the layout guide's `charts` page and the layout guide's `tabs-and-header` page.
+
+Looks like: two tabs. History has a four-row chart of spent against budget on top and a five-row table of recent transactions below. Add has one card, seven rows tall, holding merchant, amount, category and date, then a one-row Debit, Credit or Cash switch, a full-width Log expense button and a last-logged line. Warm paper colours, one accent.
 
 ## Parts
 
@@ -24,7 +26,7 @@ Anything you both write to and read back wants an input tab and a history tab. T
 ## Rules
 
 - Entry and review are different jobs: put Add and History on separate tabs.
-- A list with listColumns reads as a table; give it the tab’s remaining height.
+- A list with listColumns reads as a table; give it the rest of the tab’s height.
 - Use a two-column grid on phones when the tab is mostly inputs.
 
 ## Example
@@ -143,7 +145,7 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
       "icon": "plus.circle.fill",
       "grid": {
         "columns": 2,
-        "rows": 9
+        "rows": 10
       },
       "children": [
         {
@@ -155,12 +157,12 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
             0
           ],
           "span": [
-            6,
+            7,
             2
           ],
           "grid": {
             "columns": 2,
-            "rows": 5
+            "rows": 7
           },
           "children": [
             {
@@ -197,7 +199,7 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Amount ($)",
@@ -221,11 +223,11 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
               "type": "picker",
               "id": "bt-category",
               "position": [
-                2,
+                3,
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Category",
@@ -273,7 +275,7 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
               "type": "datePicker",
               "id": "bt-date",
               "position": [
-                3,
+                5,
                 0
               ],
               "span": [
@@ -302,7 +304,7 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
           "type": "segmentedControl",
           "id": "bt-payment",
           "position": [
-            6,
+            7,
             0
           ],
           "span": [
@@ -330,13 +332,14 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
               "field": "payment",
               "value": "{{value}}"
             }
-          }
+          },
+          "hideLabel": true
         },
         {
           "type": "button",
           "id": "bt-save",
           "position": [
-            7,
+            8,
             0
           ],
           "span": [
@@ -346,7 +349,6 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
           "label": "Log expense",
           "icon": "checkmark.circle.fill",
           "style": "filled",
-          "tint": "#34D399",
           "haptic": "success",
           "action": {
             "method": "meshsocket",
@@ -362,7 +364,7 @@ Derived from `layout-library/intermediate/budget-tracker`. Decodes as a full lay
           "type": "label",
           "id": "bt-last-saved",
           "position": [
-            8,
+            9,
             0
           ],
           "span": [

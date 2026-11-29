@@ -23,4 +23,6 @@ Rice paper, sumi ink and one hanko stamp. Kyoto Washi is a light, borderless, se
 
 **Light and dark:** Pinned to light with scheme-neutral values in the base theme. Sibling variants: sumi-night.
 
+**Where its colours show:** the accent `#B7282E` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackground` (`#F3EEE3`); every card's fill in `surfacePrimary` (`#FFFFFFB3`) with a `#00000000` edge; values and titles in `foregroundColor` (`#2B2622`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`. See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

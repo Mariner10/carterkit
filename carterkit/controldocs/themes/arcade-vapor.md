@@ -16,10 +16,12 @@ appearance: {"colorScheme":"dark","statusBarStyle":"light"}
 
 # Arcade Vapor
 
-Synthwave arcade, kept legible. The page is the three-stop all-dark gradient from the brief, #12021F -> #2A0645 -> #4A0B4F, and no stop gets bright enough to wash out white ink. Hot pink #FF4ECD is the one accent and carries every action. Cyan #00E5FF is the second series and the "reading, not doing" colour. Corners are soft at 20pt, type is SF Rounded, and the two heroes are the pieChart `menu` radial pad and the curved "smile switch". Themes are Pro-only: on a free phone the layout theme is ignored and the page renders in the default look.
+Synthwave arcade, kept legible. The page is the three-stop all-dark gradient from the brief, #12021F -> #2A0645 -> #4A0B4F, and no stop gets bright enough to wash out white ink. Hot pink #FF4ECD is the one accent and carries every action. Cyan #00E5FF is the second series and the "reading, not doing" colour. Corners are soft at 20pt, type is SF Rounded, and the two large controls are the pieChart `menu` radial pad and the curved "smile switch". Themes are Pro-only: on a free phone the layout theme is ignored and the page renders in the default look.
 
 **When to use:** Game scoreboards, streaming overlays and anything meant to feel like a cabinet at night.
 
 **Light and dark:** Pinned to dark; theme.dark carries the scheme-sensitive colours.
+
+**Where its colours show:** the accent `#FF4ECD` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackgroundGradient` (`#12021F`, `#2A0645`, `#4A0B4F`); every card's fill in `surfacePrimary` (`#FFFFFF14`) with a `#FF4ECD33` edge; values and titles in `foregroundColor` (`#FFF0FB`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`; the selected tab icon in `tabBarTint` (`#FF4ECD`). See the layout guide's `colour-map` page for every key.
 
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

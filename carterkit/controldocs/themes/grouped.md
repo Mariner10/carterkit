@@ -22,4 +22,6 @@ Settings.app at noon: a #F2F2F7 page, opaque white cards with no stroke at all, 
 
 **Light and dark:** Pinned to light with scheme-neutral values in the base theme.
 
+**Where its colours show:** the accent `#FF6A00` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackground` (`#F2F2F7`); every card's fill in `surfacePrimary` (`#FFFFFF`) with a `#00000000` edge; values and titles in `foregroundColor` (`#1C1C1E`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`. See the layout guide's `colour-map` page for every key.
+
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

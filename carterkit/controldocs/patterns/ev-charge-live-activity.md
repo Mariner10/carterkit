@@ -1,31 +1,35 @@
 ---
 kind: pattern
 id: ev-charge-live-activity
-family: surface-first
+family: watch a machine
 title: Charging session with remote start
-intents: ["ev charging live activity", "car charging on lock screen", "see when my car is full", "charging session island", "electric car charge status"]
-parts: [{"type": "progressRing", "role": "battery percent, island hero"}, {"type": "gauge", "role": "charge rate"}, {"type": "label", "role": "time until full (relative)"}, {"type": "button", "role": "stop"}]
+intents: ["ev charging live activity", "car charging on lock screen", "see when my car is full", "charging session island", "electric car charge status", "how long until the car is charged", "stop charging from the lock screen", "battery level of my car", "charging progress"]
+parts: [{"type": "progressRing", "role": "battery percent, the main number on the Dynamic Island"}, {"type": "gauge", "role": "charge rate"}, {"type": "label", "role": "time until full (relative)"}, {"type": "button", "role": "stop"}]
 surfaces: ["app", "liveActivity", "widget"]
 theme: glass-cockpit
-rules: ["Set activity.start to remote so the hub starts the activity when the car plugs in, with no app open.", "The same ring serves compactTrailing and minimal: one number the user cares about.", "Replace the charge-limit slider on the island with a step tile (delta 5); sliders exist only in the app.", "Add a small widget with the ring for when no session is running."]
+rules: ["Set `activity.start` to remote, so the hub starts the activity when the car plugs in, with no app open.", "The same ring serves `compactTrailing` and `minimal`: one number the user cares about.", "On the Dynamic Island, replace the charge limit slider with a step button (delta 5). Sliders exist only in the app.", "Add a small home-screen widget with the ring for when no session is running."]
 exampleRef: advanced/ev-charger
 ---
 
-A charging session starts and ends on its own. Let the relay start the activity and keep the surface to battery, rate and time-to-full.
+A charging session starts and ends on its own. Let the relay start the activity and keep the surface to battery, rate and time to full. See the layout guide's `readouts` page and the layout guide's `charts` page.
+
+Looks like: a four-column tab. A large green battery ring sits top left with a charge-rate gauge beside it. A Charger badge and a Full at timer sit below, then a wide Charge limit slider, then a Stop charging button.
+
+Teaches: the layout guide's `beyond-the-app` page
 
 ## Parts
 
-- **progressRing** (battery percent, island hero)
+- **progressRing** (battery percent, the main number on the Dynamic Island)
 - **gauge** (charge rate)
 - **label** (time until full (relative))
 - **button** (stop)
 
 ## Rules
 
-- Set activity.start to remote so the hub starts the activity when the car plugs in, with no app open.
-- The same ring serves compactTrailing and minimal: one number the user cares about.
-- Replace the charge-limit slider on the island with a step tile (delta 5); sliders exist only in the app.
-- Add a small widget with the ring for when no session is running.
+- Set `activity.start` to remote, so the hub starts the activity when the car plugs in, with no app open.
+- The same ring serves `compactTrailing` and `minimal`: one number the user cares about.
+- On the Dynamic Island, replace the charge limit slider with a step button (delta 5). Sliders exist only in the app.
+- Add a small home-screen widget with the ring for when no session is running.
 
 ## Example
 
@@ -44,7 +48,7 @@ Derived from `advanced/ev-charger`. Decodes as a full layout.
       "icon": "bolt.car.fill",
       "grid": {
         "columns": 4,
-        "rows": 6
+        "rows": 7
       },
       "children": [
         {
@@ -132,7 +136,7 @@ Derived from `advanced/ev-charger`. Decodes as a full layout.
             0
           ],
           "span": [
-            1,
+            2,
             2
           ]
         },
@@ -148,7 +152,7 @@ Derived from `advanced/ev-charger`. Decodes as a full layout.
             2
           ],
           "span": [
-            1,
+            2,
             2
           ],
           "sync": [
@@ -182,11 +186,11 @@ Derived from `advanced/ev-charger`. Decodes as a full layout.
             }
           },
           "position": [
-            3,
+            4,
             0
           ],
           "span": [
-            1,
+            2,
             4
           ]
         },
@@ -205,7 +209,7 @@ Derived from `advanced/ev-charger`. Decodes as a full layout.
             }
           },
           "position": [
-            4,
+            6,
             0
           ],
           "span": [

@@ -1,17 +1,21 @@
 ---
 kind: pattern
 id: dense-four-column-deck
-family: organization-and-nesting
+family: run a show
 title: Four-column control deck
-intents: ["button grid", "control deck", "stream deck layout", "four columns", "many small buttons"]
+intents: ["button grid", "control deck", "stream deck layout", "four columns", "many small buttons", "live stream controls", "switch scenes while streaming", "panel of quick actions", "mic and camera switches"]
 parts: [{"type": "button", "role": "one-cell scene or action"}, {"type": "toggle", "role": "mic and camera"}, {"type": "statTile", "role": "viewers and health"}]
 surfaces: ["app", "controlCenter"]
 theme: backstage-blue
-rules: ["Four columns is the phone default: size things 1, 2 or 4 columns wide.", "Pair 2 + 2 or 1 + 1 + 2 so every row sums to 4.", "Buttons need at least one row of height; do not shrink below a thumb."]
+rules: ["Four columns is the phone default. Size things 1, 2 or 4 columns wide.", "Pair 2 + 2 or 1 + 1 + 2, so every row adds up to 4.", "Buttons need at least one row of height. Do not shrink them below a thumb."]
 exampleRef: intermediate/stream-deck
 ---
 
-The 4-column grid gives quarter, half and full widths. Plan each row to total four and the layout stays aligned.
+The four-column grid gives quarter, half and full widths. Plan each row to total four and the layout stays aligned. See the layout guide's `grid-and-sizes` page and the layout guide's `groups` page.
+
+Looks like: two dark blue four-column tabs. Live holds an on-air badge, a Scenes group of six two-column buttons, and a Sources group with Mic and Cam toggles above a Game audio slider. Stats holds a viewers trend and two gauges for bitrate and dropped frames.
+
+Teaches: the layout guide's `grid-and-sizes` page
 
 ## Parts
 
@@ -21,9 +25,9 @@ The 4-column grid gives quarter, half and full widths. Plan each row to total fo
 
 ## Rules
 
-- Four columns is the phone default: size things 1, 2 or 4 columns wide.
-- Pair 2 + 2 or 1 + 1 + 2 so every row sums to 4.
-- Buttons need at least one row of height; do not shrink below a thumb.
+- Four columns is the phone default. Size things 1, 2 or 4 columns wide.
+- Pair 2 + 2 or 1 + 1 + 2, so every row adds up to 4.
+- Buttons need at least one row of height. Do not shrink them below a thumb.
 
 ## Example
 
@@ -66,7 +70,7 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
       "icon": "dot.radiowaves.left.and.right",
       "grid": {
         "columns": 4,
-        "rows": 13
+        "rows": 10
       },
       "children": [
         {
@@ -133,7 +137,6 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
               "label": "Starting Soon",
               "icon": "clock.fill",
               "style": "tinted",
-              "tint": "#9B7BFF",
               "haptic": "medium",
               "action": {
                 "method": "meshsocket",
@@ -160,7 +163,6 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
               "label": "Just Chatting",
               "icon": "person.wave.2.fill",
               "style": "tinted",
-              "tint": "#5AC8FA",
               "haptic": "medium",
               "action": {
                 "method": "meshsocket",
@@ -187,7 +189,6 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
               "label": "Gameplay",
               "icon": "gamecontroller.fill",
               "style": "filled",
-              "tint": "#34C759",
               "haptic": "medium",
               "action": {
                 "method": "meshsocket",
@@ -214,7 +215,6 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
               "label": "Gameplay + Cam",
               "icon": "rectangle.inset.bottomright.filled",
               "style": "tinted",
-              "tint": "#2ECC9A",
               "haptic": "medium",
               "action": {
                 "method": "meshsocket",
@@ -241,7 +241,6 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
               "label": "BRB",
               "icon": "cup.and.saucer.fill",
               "style": "tinted",
-              "tint": "#FFB347",
               "haptic": "medium",
               "action": {
                 "method": "meshsocket",
@@ -268,7 +267,6 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
               "label": "Ending",
               "icon": "moon.stars.fill",
               "style": "tinted",
-              "tint": "#FF5A8A",
               "haptic": "medium",
               "action": {
                 "method": "meshsocket",
@@ -292,12 +290,12 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
             0
           ],
           "span": [
-            3,
+            5,
             4
           ],
           "grid": {
             "columns": 4,
-            "rows": 2
+            "rows": 4
           },
           "children": [
             {
@@ -308,12 +306,11 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
                 0
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Mic · Shure SM7B",
               "icon": "mic.fill",
-              "tint": "#34C759",
               "defaultValue": true,
               "action": {
                 "method": "meshsocket",
@@ -334,12 +331,11 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
                 2
               ],
               "span": [
-                1,
+                2,
                 2
               ],
               "label": "Cam · Sony ZV-E10",
               "icon": "video.fill",
-              "tint": "#34C759",
               "defaultValue": true,
               "action": {
                 "method": "meshsocket",
@@ -356,11 +352,11 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
               "type": "slider",
               "id": "sd-desktop-vol",
               "position": [
-                1,
+                2,
                 0
               ],
               "span": [
-                1,
+                2,
                 4
               ],
               "label": "Game audio",
@@ -370,7 +366,6 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
               "formatValue": "percent",
               "minIcon": "speaker.fill",
               "maxIcon": "speaker.wave.3.fill",
-              "tint": "#9B7BFF",
               "defaultValue": 62,
               "continuous": false,
               "action": {
@@ -385,20 +380,29 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
               }
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "title": "Stats",
+      "icon": "chart.xyaxis.line",
+      "grid": {
+        "columns": 4,
+        "rows": 6
+      },
+      "children": [
         {
           "type": "sparkline",
           "id": "sd-viewers",
           "position": [
-            8,
+            0,
             0
           ],
           "span": [
-            2,
+            3,
             4
           ],
           "label": "Viewers",
-          "tint": "#9B7BFF",
           "sparklineFill": true,
           "sparklinePoints": 60,
           "defaultValue": "[412,430,455,471,468,502,538,561,549,587,612,640,633,671,698,724]",
@@ -418,7 +422,7 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
           "type": "gauge",
           "id": "sd-bitrate",
           "position": [
-            10,
+            3,
             0
           ],
           "span": [
@@ -461,7 +465,7 @@ Derived from `layout-library/intermediate/stream-deck`. Decodes as a full layout
           "type": "gauge",
           "id": "sd-dropped",
           "position": [
-            10,
+            3,
             2
           ],
           "span": [

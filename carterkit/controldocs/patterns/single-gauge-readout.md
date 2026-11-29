@@ -1,33 +1,35 @@
 ---
 kind: pattern
 id: single-gauge-readout
-family: dashboards-and-readouts
-title: One big gauge with bands
-intents: ["show one sensor reading", "soil moisture gauge", "simple meter", "a gauge with a good and bad range", "monitor a value"]
-parts: [{"type": "gauge", "role": "hero reading with colour segments"}, {"type": "statusLight", "role": "plain-words state"}, {"type": "button", "role": "one action (water now)"}]
+family: watch a machine
+title: One big gauge with colour ranges
+intents: ["show one sensor reading", "soil moisture gauge", "simple meter", "a gauge with a good and bad range", "monitor a value", "plant needs water", "one number with healthy range", "single big dial", "sensor with a water now button"]
+parts: [{"type": "gauge", "role": "main reading with colour segments"}, {"type": "statusLight", "role": "state in plain words"}, {"type": "button", "role": "one action (water now)"}]
 surfaces: ["app", "widget", "controlCenter"]
 theme: botanical-greenhouse
-rules: ["Use gauge segments for bands so colour carries meaning: warn, good, high.", "One hero reading per screen; everything else is secondary.", "Pair the number with a state word so colour is not the only signal."]
+rules: ["Use gauge segments for ranges so colour carries meaning: low, good, high.", "One main reading per screen; everything else is secondary.", "Pair the number with a state word so colour is not the only signal."]
 exampleRef: beginner/plant-monitor
 ---
 
-The simplest useful dashboard is one number, its healthy range, and the one thing you can do about it.
+The simplest useful screen is one number, its healthy range, and the one thing you can do about it. See the layout guide's `readouts` page.
 
 ## Parts
 
-- **gauge** (hero reading with colour segments)
-- **statusLight** (plain-words state)
+- **gauge** (main reading with colour segments)
+- **statusLight** (state in plain words)
 - **button** (one action (water now))
 
 ## Rules
 
-- Use gauge segments for bands so colour carries meaning: warn, good, high.
-- One hero reading per screen; everything else is secondary.
+- Use gauge segments for ranges so colour carries meaning: low, good, high.
+- One main reading per screen; everything else is secondary.
 - Pair the number with a state word so colour is not the only signal.
 
 ## Example
 
 Derived from `layout-library/beginner/plant-monitor`. Decodes as a full layout.
+
+Looks like: a green two-column tab. A caption sits on top, then a large “Soil Moisture” gauge three rows tall with colour ranges. A “Needs Water” badge sits beside the last-watered time, a two-row dose stepper follows, and a wide “Water Now” button closes the tab.
 
 ```json
 {
@@ -42,7 +44,7 @@ Derived from `layout-library/beginner/plant-monitor`. Decodes as a full layout.
       "icon": "leaf.fill",
       "grid": {
         "columns": 2,
-        "rows": 7
+        "rows": 8
       },
       "children": [
         {
@@ -159,7 +161,7 @@ Derived from `layout-library/beginner/plant-monitor`. Decodes as a full layout.
             0
           ],
           "span": [
-            1,
+            2,
             2
           ],
           "label": "Dose (ml)",
@@ -182,7 +184,7 @@ Derived from `layout-library/beginner/plant-monitor`. Decodes as a full layout.
           "type": "button",
           "id": "plant-water-now",
           "position": [
-            6,
+            7,
             0
           ],
           "span": [
@@ -192,7 +194,6 @@ Derived from `layout-library/beginner/plant-monitor`. Decodes as a full layout.
           "label": "Water Now",
           "icon": "drop.fill",
           "style": "filled",
-          "tint": "#0A84FF",
           "haptic": "success",
           "action": {
             "method": "meshsocket",

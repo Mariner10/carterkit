@@ -16,10 +16,12 @@ appearance: {"colorScheme":"dark"}
 
 # Nordic Aurora
 
-A polar night over a fjord cabin: three dark stops of sky, frosted glass cards at 8%, and one aurora-green accent with violet and magenta as the second and third curtains of light.
+A polar night over a fjord cabin: three dark stops of sky, frosted cards of glass at 8%, and one aurora-green accent with violet and magenta as the second and third curtains of light.
 
 **When to use:** Ambient home scenes, weather and lighting, evening dashboards.
 
 **Light and dark:** Pinned to dark; theme.dark carries the scheme-sensitive colours.
+
+**Where its colours show:** the accent `#5CFFC1` on switches, sliders, steppers, buttons, gauge arcs and the first chart series; the page in `pageBackgroundGradient` (`#050B14`, `#0B2233`, `#0E3B3A`); every card's fill in `surfacePrimary` (`#FFFFFF14`) with a `#FFFFFF1F` edge; values and titles in `foregroundColor` (`#E6FFF5`), labels in `secondaryColor`; its own knobs and tracks for `toggle`, `slider`, `stepper`, `segmented`; the selected tab icon in `tabBarTint` (`#5CFFC1`). See the layout guide's `colour-map` page for every key.
 
 Apply it by copying the `tokens` object into the layout `theme` (see [[theming]]) and the `appearance` object into the layout `appearance`. Rules that still apply to it are in [[style-rules]]. Themes need Connect+ Pro on the phone; without it the default glass look is drawn.

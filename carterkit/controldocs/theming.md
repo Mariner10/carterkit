@@ -299,6 +299,14 @@ fields:
     summary: The look of the system font
     does: Switches the system font between its default, rounded, serif and monospaced designs.
     valueHelp: {"default": "the normal system design", "rounded": "a rounded design", "serif": "a serif design", "monospaced": "a fixed-width design"}
+  - name: typeMotion
+    values: [still, calm, lively, inflate, wave]
+    type: enum
+    description: How text answers actions
+    summary: Letters that swell under a finger and run hot while numbers change
+    does: Moves the weight and width of the system font in buttons and number readouts, letter by letter. A held button's caption swells, and in some styles morphs into another design of the system font; the digits that changed turn heavier (and may morph into a racing face) and flow back to the base font when the value stops; a refused press shivers through the letters; a new font design morphs out of the old one's letter shapes. The text never leaves its box. still keeps the base font; a control's own theme can set its own value. Custom fontFamily text stays still.
+    valueHelp: {"still": "the base font, no motion", "calm": "a hint of weight", "lively": "held letters swell out from the middle into the rounded design; racing digits round too", "inflate": "held letters fill one by one into the rounded design, a tick each", "wave": "a quick wave of serif letters; racing digits turn mono and flow back"}
+    since: "2.0.2"
   - name: valueFontWeight
     type: string
     description: Value font weight (e.g. semibold, bold)
@@ -784,6 +792,7 @@ The live builder above re-themes a small demo layout as you change values — fl
 | `blurEnabled` | bool | `true` | Glass material blur |
 | `fontFamily` | string | — | Custom font (e.g. `"Times New Roman"`) |
 | `fontDesign` | string | `default` | `default`, `rounded`, `serif`, `monospaced` |
+| `typeMotion` | string | `still` | How text answers actions: `still`, `calm`, `lively`, `inflate`, `wave` |
 | `labelFontSize` | number | `12` | Label text size |
 | `valueFontSize` | number | `14` | Value text size |
 | `valueFontWeight` | string | `semibold` | Value weight |
