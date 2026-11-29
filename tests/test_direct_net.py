@@ -13,6 +13,15 @@ async def _frame(hub, frame):
     await hub._dx()["sidecar"].send({"op": "inject", "frame": frame})
 
 
+async def _config(fake_bin):
+    """The last config the sidecar logged. The fake sidecar is a separate process: right after `_direct_start`
+    it may not have written the frame yet, so wait for it (reading at once failed about one run in four)."""
+    def configs():
+        return [e["h"] for e in _logs(fake_bin) if e["h"]["op"] == "config"]
+    await _until(lambda: configs())
+    return configs()[-1]
+
+
 def _run(body, **hub_kw):
     async def go():
         hub = Hub(**hub_kw)
@@ -26,7 +35,7 @@ def _run(body, **hub_kw):
 
 def test_the_sidecar_gets_the_port_options_and_nothing_about_routers(fake_bin):
     async def body(hub):
-        cfg = [e["h"] for e in _logs(fake_bin) if e["h"]["op"] == "config"][-1]
+        cfg = await _config(fake_bin)
         assert cfg["udp_port"] == direct.DEFAULT_PORT and cfg["tcp"] is True
         assert "port_map" not in cfg
     _run(body)
@@ -37,7 +46,7 @@ def test_the_sidecar_gets_the_port_options_and_nothing_about_routers(fake_bin):
         hub.direct_options(port=50123, tcp=False)
         await hub._direct_start()
         try:
-            cfg = [e["h"] for e in _logs(fake_bin) if e["h"]["op"] == "config"][-1]
+            cfg = await _config(fake_bin)
             assert cfg["udp_port"] == 50123 and cfg["tcp"] is False
         finally:
             await hub._direct_stop()
