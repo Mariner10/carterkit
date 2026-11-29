@@ -88,16 +88,20 @@ class Runtime:
         self.pending = {}              # id -> value, sent as one frame
         self.dirty = set()             # kept ids changed since the last save
         self._flusher = None
-        self._seen = set()             # (handler name, message) already reported
+        self._seen = set()             # (scope, handler name, message) already reported
         self._day = None
+        self.closed = False
+        self.day_handlers = []         # (fn, together) of the author's on_day, run before the daily reset
+        self._day_hooked = False
 
     # ---- reporting ------------------------------------------------------
-    def report(self, name, error, text=None):
-        """Log a failed handler and tell the host, once per handler per distinct message."""
+    def report(self, name, error, text=None, scope=""):
+        """Log a failed handler and tell the host, once per handler (in its `scope`: a control id or
+        a decorator kind) per distinct message."""
         if text is None:
             text = type(error).__name__ + ": " + str(error)
         text = name + ": " + text
-        key = (name, text)
+        key = (scope, name, text)
         if key in self._seen:
             return
         self._seen.add(key)
@@ -111,15 +115,19 @@ class Runtime:
         self.pending[control.id] = value
         if control.keep:
             self.dirty.add(control.id)
-        if self._flusher is None:
+        self._kick()
+
+    def _kick(self):
+        if self._flusher is None and not self.closed:
             self._flusher = asyncio.create_task(self._flush())
 
     async def _flush(self):
         try:
-            while self.pending:
-                frame = self.pending
-                self.pending = {}
-                await self.hub.broadcast(STATE, frame)
+            while self.pending or self.dirty:
+                if self.pending:
+                    frame = self.pending
+                    self.pending = {}
+                    await self.hub.broadcast(STATE, frame)
                 await self._save()
         except asyncio.CancelledError:
             raise
@@ -194,71 +202,112 @@ class Runtime:
                 self.changed(c, _copy(v))
 
     # ---- handlers -------------------------------------------------------
-    def guarded(self, fn, together):
-        """`fn` run under the lock (or beside it), sync or async, errors reported not raised."""
+    def guarded(self, fn, together, scope=""):
+        """`fn` run under the lock (or beside it), sync or async, errors reported not raised.
+        What `fn` returns is returned (a feed's values)."""
         name = _name_of(fn)
 
         async def run(*args):
+            if self.closed:
+                return None
             if together:
-                await self._call(name, fn, args)
-                return
+                return await self._call(name, fn, args, scope)
             async with self.lock:
-                await self._call(name, fn, args)
+                return await self._call(name, fn, args, scope)
         return run
 
-    async def _call(self, name, fn, args):
+    async def _call(self, name, fn, args, scope=""):
         try:
             r = fn(*args)
             if is_awaitable(r):
-                await r
+                r = await r
+            return r
         except asyncio.CancelledError:
             raise
         except Exception as e:
-            self.report(name, e)
+            self.report(name, e, None, scope)
+            return None
 
     def control_handler(self, control, fn, together, emit):
-        name = _name_of(fn)
+        """The function `hub.on` calls for `control`'s command. `fn` None: only track the live value."""
+        name = _name_of(fn) if fn is not None else (control.label or control.type)
         press = emit["what"] == "press"
+        live = emit["what"] == "value"
 
         async def run(frame):
+            if self.closed:
+                return
             raw = frame.get("value") if isinstance(frame, dict) else None
-            value = None
-            if not press:
+            value = raw
+            if live:
                 try:
                     value = incoming(emit["type"], raw)
                 except ValueError as e:
                     self.report(name, e, "%s sent %s, which is not a %s" % (control.label or control.type,
-                                                                              repr(raw)[:40], emit["type"]))
+                                                                              repr(raw)[:40], emit["type"]),
+                                control.id)
                     return
+            elif not press and emit["type"] != "json":
+                try:                              # a tapped row or datum: the handler gets it as its type
+                    value = incoming(emit["type"], raw)
+                except ValueError:
+                    value = raw
             if together:
-                await self._deliver(control, name, fn, press, value)
+                await self._deliver(control, name, fn, press, live, value)
                 return
             async with self.lock:
-                await self._deliver(control, name, fn, press, value)
+                await self._deliver(control, name, fn, press, live, value)
         return run
 
-    async def _deliver(self, control, name, fn, press, value):
-        if press:
-            await self._call(name, fn, ())
+    async def _deliver(self, control, name, fn, press, live, value):
+        if self.closed:
             return
-        control._value = value                 # straight in: the app already shows it, no frame back
-        self.pending.pop(control.id, None)
-        await self._call(name, fn, (value,))
+        if live:
+            control._value = value             # straight in: the app already shows it, no frame back
+            self.pending.pop(control.id, None)
+            if control.keep:
+                self.dirty.add(control.id)
+                self._kick()
+        if fn is None:
+            return
+        await self._call(name, fn, () if press else (value,), control.id)
 
     def register_decorator(self, entry):
         kind, args, fn, together = entry
         hub = self.hub
-        run = self.guarded(fn, together)
+        if kind == "on_day":
+            self.day_handlers.append((fn, together))
+            self._hook_day()
+            return
+        run = self.guarded(fn, together, kind)
         if kind == "every":
             hub.every(args[0], run, now=args[1])
         elif kind == "daily":
             hub.daily(args[0], run)
-        elif kind == "on_day":
-            hub.on_day(run)
+        elif kind == "feed":
+            hub.feed(args[0], run, **args[1])
+        elif kind == "sensor":
+            hub.sensor(args[0], run)
         else:
             hub.on_wake(run)
 
+    def _hook_day(self):
+        """One on_day watcher: the author's handlers first (they may read yesterday's value), then
+        the daily controls go back to their seeds."""
+        if self._day_hooked:
+            return
+        self._day_hooked = True
+        self.hub.on_day(self._day_turn)
+
+    async def _day_turn(self, clock):
+        if self.closed:
+            return
+        for fn, together in list(self.day_handlers):
+            await self.guarded(fn, together, "on_day")(clock)
+        await self.guarded(self.reset_daily, False, "daily")(clock)
+
     def close(self):
+        self.closed = True
         task = self._flusher
         self._flusher = None
         if task is not None:
@@ -272,7 +321,7 @@ def _check_actions(layout):
         emit = KINDS[c.type]["emits"]
         if _field(c._d, emit["field"]) != bind.command(c.id):
             raise LayoutError("%s: its action was written by hand, so .on cannot receive it; "
-                              "remove action= or the handler" % (c.label or c.type))
+                              "remove the handler or the hand-written action" % (c.label or c.type))
 
 
 async def attach(layout, hub):
@@ -287,10 +336,16 @@ async def attach(layout, hub):
             if c.daily:
                 daily = True
         if daily:
-            hub.on_day(rt.guarded(rt.reset_daily, False))
+            rt._hook_day()
         for c in layout._controls:
+            emit = KINDS[c.type]["emits"]
+            if not emit:
+                continue
+            target = {"id": c.id, "action": bind.command(c.id)}     # nested emit fields too
             for fn, together in c._handlers:
-                hub.on(c.id, rt.control_handler(c, fn, together, KINDS[c.type]["emits"]))
+                hub.on(target, rt.control_handler(c, fn, together, emit))
+            if not c._handlers and emit["what"] == "value":
+                hub.on(target, rt.control_handler(c, None, False, emit))    # .value stays live
         for entry in layout._decorators:
             rt.register_decorator(entry)
         frame = rt.first_frame()
@@ -307,6 +362,15 @@ async def detach(layout):
     rt = layout._runtime
     layout._runtime = None
     if rt is not None:
+        task = rt._flusher
+        rt.closed = True
+        if task is not None:                     # let the last frame and keep save finish
+            try:
+                await asyncio.wait_for(task, 2)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                pass
         rt.close()
 
 

@@ -42,7 +42,9 @@ async def press(hub, ctl, value=""):
 
 
 def run(coro):
-    asyncio.run(coro)
+    async def bounded():
+        await asyncio.wait_for(coro, 5)        # a regression hangs: fail instead
+    asyncio.run(bounded())
 
 
 def states(link):
@@ -51,10 +53,16 @@ def states(link):
 
 def test_press_changes_value_one_frame():
     async def go():
-        layout, t, b = water()
+        layout = Layout("Water")
+        glasses = layout.ui.statTile("Glasses today", value=0)
+
+        @layout.ui.button("+1").on
+        def add():
+            glasses.value += 1
         hub, link = await start(layout)
+        button = layout._controls[1]
         n = len(states(link))
-        await press(hub, b)
+        await press(hub, button)
         assert states(link)[n:] == [{"msg_type": "state", "glasses_today": 1}]
         await smart_run.detach(layout)
         await hub.close()
@@ -243,7 +251,7 @@ def test_daily_resets_at_midnight_and_on_stale_day(monkeypatch):
     run(go())
 
 
-def test_handler_error_keeps_running():
+def test_handler_error_keeps_running(caplog):
     async def go():
         layout = Layout("E")
         t = layout.ui.statTile("Count", value=0)
@@ -263,7 +271,10 @@ def test_handler_error_keeps_running():
         errs = link.of("error")
         assert len(errs) == 1 and "add" in errs[0]["text"] and "boom" in errs[0]["text"]
         await smart_run.detach(layout)
-    run(go())
+    with caplog.at_level("ERROR", logger="carterkit.smart"):
+        run(go())
+    recs = [r for r in caplog.records if r.name == "carterkit.smart"]
+    assert len(recs) == 1 and "add" in recs[0].getMessage() and "boom" in recs[0].getMessage()
 
 
 def test_same_error_is_reported_once():
@@ -287,7 +298,7 @@ def test_surface_before_run_raises():
     for call in (lambda: layout.fetch("https://x"), lambda: layout.state, lambda: layout.toast("hi"),
                  lambda: layout.now(), lambda: layout.peers, lambda: layout.files,
                  lambda: layout.shared, lambda: layout.progress("p"), lambda: layout.confirm("t"),
-                 lambda: layout.feed("https://x", lambda r: {}), lambda: layout.sensor("heading")):
+                 ):
         with pytest.raises(LayoutError, match="works once the layout runs"):
             call()
 
@@ -365,7 +376,155 @@ def test_hand_written_action_cannot_receive():
             pass
         link = RecordingLink()
         hub = LinkHub(layout.to_dict(), link)
-        with pytest.raises(LayoutError, match="Mine: its action was written by hand, so .on cannot receive it"):
+        with pytest.raises(LayoutError, match="Mine: its action was written by hand, so .on cannot receive it; remove the handler or the hand-written action"):
             await smart_run.attach(layout, hub)
         assert layout._runtime is None
+    run(go())
+
+
+def _sample(ctype):
+    from carterkit.smart_kinds import KINDS
+    return KINDS[ctype]["sample"]
+
+
+def test_on_works_on_nested_emit_controls():
+    from carterkit.smart_kinds import KINDS
+    async def go():
+        layout = Layout("N")
+        seen = []
+        for ctype in ("chart", "pieChart"):
+            assert "." in KINDS[ctype]["emits"]["field"]
+            kw = {"value": _sample(ctype)} if KINDS[ctype]["needs_seed"] else {}
+            c = getattr(layout.ui, ctype)(ctype, **kw)
+            c.on(lambda v=None, ctype=ctype: seen.append(ctype))
+        hub, link = await start(layout)
+        for c in layout._controls:
+            await press(hub, c, "x")
+        assert seen == ["chart", "pieChart"]
+        await smart_run.detach(layout)
+    run(go())
+
+
+def test_tap_on_a_display_control_keeps_its_value():
+    async def go():
+        layout = Layout("L")
+        lst = layout.ui.list("Things", value=[{"id": "a", "title": "A"}])
+        got = []
+        lst.on(lambda row: got.append(row))
+        hub, link = await start(layout)
+        await press(hub, lst, "a")
+        assert got == ["a"]
+        assert lst.value == [{"id": "a", "title": "A"}]
+        await smart_run.detach(layout)
+    run(go())
+
+
+def test_kept_input_is_saved_without_a_frame():
+    async def go():
+        layout = Layout("K")
+        lamp = layout.ui.toggle("Lamp", keep=True)
+        hub, link = await start(layout)
+        n = len(states(link))
+        await press(hub, lamp, True)
+        assert link.stored["keep.lamp"]["v"] is True
+        assert states(link)[n:] == []
+        await smart_run.detach(layout)
+    run(go())
+
+
+def test_input_without_handler_tracks_its_value():
+    async def go():
+        layout = Layout("S")
+        s = layout.ui.slider("Level")
+        hub, link = await start(layout)
+        await press(hub, s, "7")
+        assert s.value == 7
+        await smart_run.detach(layout)
+    run(go())
+
+
+def test_detach_keeps_the_last_save():
+    async def go():
+        layout, t, b = water(keep=True)
+        hub, link = await start(layout)
+        await hub.handle({"t": "event", "frame": {"msg_type": b.id, "value": ""}})
+        await smart_run.detach(layout)                     # no settle: the save is still in flight
+        assert link.stored["keep.glasses_today"]["v"] == 1
+    run(go())
+
+
+def test_feed_and_sensor_register_at_attach():
+    async def go():
+        layout, t, b = water()
+
+        @layout.feed("https://x.test/a", every=120)
+        def parse(raw):
+            return {"glasses_today": raw["n"]}
+
+        @layout.sensor("heading")
+        def heading(reading):
+            pass
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        got = []
+        hub.feed = lambda url, fn=None, **kw: got.append(("feed", url, kw)) or fn
+        hub.sensor = lambda name, fn=None: got.append(("sensor", name)) or fn
+        await smart_run.attach(layout, hub)
+        assert got == [("feed", "https://x.test/a", {"every": 120}), ("sensor", "heading")]
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_on_day_handlers_run_before_the_daily_reset(monkeypatch):
+    async def go():
+        real_sleep = asyncio.sleep
+        moment = [outside.clock(time.mktime((2026, 11, 28, 23, 59, 0, 0, 0, -1)))]
+
+        async def sleep(seconds):
+            await real_sleep(0)
+        layout, t, b = water(daily=True)
+        archived = []
+
+        @layout.on_day
+        def archive(clock):
+            archived.append(t.value)
+        monkeypatch.setattr(asyncio, "sleep", sleep)
+        hub, link = await start(layout, answers={"time.now": lambda args: dict(moment[0])})
+        await press(hub, b)
+        await press(hub, b)
+        moment[0] = outside.clock(moment[0]["epoch"] + 120)
+        await settle(200)
+        assert archived == [2] and t.value == 0
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_late_events_after_detach_are_ignored():
+    async def go():
+        layout = Layout("S")
+        s = layout.ui.slider("Level", value=3)
+        s.on(lambda v: None)
+        hub, link = await start(layout)
+        await smart_run.detach(layout)
+        await press(hub, s, "9")
+        assert s.value == 3 and s._d["defaultValue"] == 3
+    run(go())
+
+
+def test_same_name_on_two_buttons_reports_both():
+    async def go():
+        layout = Layout("E")
+        a = layout.ui.button("A")
+        b = layout.ui.button("B")
+        for ctl in (a, b):
+            def add():
+                raise ValueError("boom")
+            ctl.on(add)
+        hub, link = await start(layout)
+        await press(hub, a)
+        await press(hub, b)
+        assert len(link.of("error")) == 2
+        await smart_run.detach(layout)
     run(go())

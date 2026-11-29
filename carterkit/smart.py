@@ -389,10 +389,10 @@ class Layout:
             raise LayoutError('daily: the time is "HH:MM", like "07:30"; got %r' % (at,))
         return self._record("daily", (at,), together)
 
-    def _bare_or_called(self, kind, fn, together):
+    def _bare_or_called(self, kind, fn, together, args=()):
         if fn is not None and callable(fn):
-            return self._record(kind, (), together)(fn)
-        return self._record(kind, (), together)
+            return self._record(kind, args, together)(fn)
+        return self._record(kind, args, together)
 
     def on_day(self, fn=None, *, together=False):
         """`@layout.on_day`: run the function with the clock when the date changes while the layout runs.
@@ -411,6 +411,36 @@ class Layout:
             together: Let it run while another handler is running, instead of waiting its turn.
         """
         return self._bare_or_called("on_wake", fn, together)
+
+    def feed(self, url, fn=None, *, together=False, **kw):
+        """`@layout.feed(url, every=900)`: read an address on a schedule while the layout runs; the function turns the answer into values to show.
+
+        Registered when the layout starts, like `every`; use it at the top level, not inside a handler.
+
+        Args:
+            url: The address to read.
+            fn: Turns the parsed answer into a dict of values, when not used as a decorator.
+            together: Let it run while another handler is running, instead of waiting its turn.
+            **kw: `every` seconds (at least 60), `name`, `text`, `headers`, `empty`.
+        """
+        every = kw.get("every", 900)
+        if not isinstance(every, (int, float)) or isinstance(every, bool) or every < 60:
+            raise LayoutError("feed: at least 60 seconds between reads, not %r" % (every,))
+        return self._bare_or_called("feed", fn, together, (url, kw))
+
+    def sensor(self, name, fn=None, *, together=False):
+        """`@layout.sensor("heading")`: run the function with each reading of a phone sensor while the layout runs.
+
+        Registered when the layout starts, like `every`; use it at the top level, not inside a handler.
+
+        Args:
+            name: The sensor: heading, motion, barometer, device, audio or location.
+            fn: The function, when not used as a decorator.
+            together: Let it run while another handler is running, instead of waiting its turn.
+        """
+        if not isinstance(name, str) or not name:
+            raise LayoutError("sensor: give the sensor's name, like \"heading\"")
+        return self._bare_or_called("sensor", fn, together, (name,))
 
     # ---- the rest of the hub, once the layout runs ----------------------
     def _hub(self, name):
@@ -438,15 +468,6 @@ class Layout:
         """The package's data files: `await layout.files.text(path)`."""
         return self._hub("files").files
 
-    def sensor(self, name, fn=None):
-        """`@layout.sensor("heading")`: run the function with each reading of a phone sensor.
-
-        Args:
-            name: The sensor: heading, motion, barometer, device, audio or location.
-            fn: The function, when not used as a decorator.
-        """
-        return self._hub("sensor").sensor(name, fn)
-
     def now(self):
         """The phone's clock: `clock = await layout.now()` gives epoch, year, month, day, hour, minute, second, weekday."""
         return self._hub("now").now()
@@ -459,16 +480,6 @@ class Layout:
             **kw: `method`, `headers`, `json` (a JSON body), `body` (text), `timeout` seconds.
         """
         return self._hub("fetch").fetch(url, **kw)
-
-    def feed(self, url, fn=None, **kw):
-        """`@layout.feed(url, every=900)`: read an address on a schedule; the function turns the answer into values to show.
-
-        Args:
-            url: The address to read.
-            fn: Turns the parsed answer into a dict of values, when not used as a decorator.
-            **kw: `every` seconds (at least 60), `name`, `text`, `headers`, `empty`.
-        """
-        return self._hub("feed").feed(url, fn, **kw)
 
     def toast(self, title, message=None, **kw):
         """A short message in the app: `await layout.toast("Saved")`.
