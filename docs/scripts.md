@@ -9,9 +9,20 @@ controls show over time. It is one Python file. The same file runs in three plac
 | Your computer, in the app's engine | `carterkit run --phone main.py` | nothing: the script sits beside the layout |
 | Inside the CAR-TER app, from a `.carter` package | the app starts it | nothing: the script sits beside the layout |
 
-The CAR-TER app does not run package scripts yet. Everything on this page works today on a
-computer, in the engine the app will use; that engine has been run and measured on an
-iPhone (`docs/core-and-host.md`).
+## What a script is, and what it is not
+
+A script is a layout's own logic: it decides how the layout's controls respond and what they show,
+using only what the app already does. It can drive the layout's controls, ask the person through the
+app's own prompts and sheets, keep its own small store, read the web from the hosts its package
+declares, get the phone's sensors the person allowed, and share values with other copies of the same
+layout. It cannot reach anything else: the engine has no files, no sockets and no access to the
+phone's system, it has a fixed amount of memory, and it adds nothing to the app itself. Everything it
+does goes through the app's existing features, the same ones a layout uses without a script.
+
+The CAR-TER app (from 2.0.2) carries the engine, and runs a package's script only when the package is
+sealed with a key the app trusts and scripts are switched on in the app; for now they are switched
+off. Everything on this page works today on a computer, in the same engine the app carries; that
+engine has been run and measured on an iPhone (`docs/core-and-host.md`).
 
 ## The file
 
