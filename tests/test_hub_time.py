@@ -144,3 +144,21 @@ def test_on_day_fires_when_the_date_changes_also_late(monkeypatch):
         assert len(days) == 2 and days[1][0] == 2                # told once, late, with the new date (2 December)
         await hub.close()
     asyncio.run(go())
+
+
+def test_every_does_not_drift_when_a_run_takes_time():
+    async def go():
+        hub = make()
+        from carterkit._compat import monotonic
+        starts = []
+
+        @hub.every(1)
+        async def _():
+            starts.append(monotonic())
+            await asyncio.sleep(0.3)                             # each run takes a third of the interval
+
+        await asyncio.sleep(3.6)
+        await hub.close()
+        gaps = [b - a for a, b in zip(starts, starts[1:])]
+        assert len(starts) == 3 and all(abs(g - 1.0) < 0.1 for g in gaps), gaps     # 1 s apart, not 1.3 s
+    asyncio.run(go())

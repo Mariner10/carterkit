@@ -680,9 +680,16 @@ class HubCore:
             async def loop():
                 if now:
                     await self._timer_run(f, "hub.every")
+                # Aim at fixed moments, not "the run plus the interval": a run that takes 30 ms does not
+                # push every later one back, so a one-second timer never skips a second. A run that
+                # overran its slot, or a phone that slept, starts again from now and does not catch up.
+                due = monotonic() + seconds
                 while True:
-                    await asyncio.sleep(seconds)
+                    await asyncio.sleep(max(0.0, due - monotonic()))
                     await self._timer_run(f, "hub.every")
+                    due += seconds
+                    if due < monotonic():
+                        due = monotonic() + seconds
             self._timers().append(asyncio.create_task(loop()))
             return f
         return register if fn is None else register(fn)

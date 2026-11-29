@@ -158,3 +158,16 @@ the outside through a **link**: `link.post(message)` one way, `hub.handle(messag
 other. Messages are plain dicts (`frame`, `call`, `reply`, `event`...; the table is in
 `carterkit/script.py`). In the app they are function calls; under `carterkit run --phone`
 they are JSON lines on a pipe; in a test they are a list.
+
+## Things worth knowing
+
+- **A frame only changes what it names.** A control whose value path is not in a frame keeps what it
+  shows. Anything that ticks can send just the number that changed instead of the whole screen.
+- **The engine in the app is MicroPython.** Most Python works. Differences that have bitten real scripts:
+  `str.strip(chars)`, `lstrip` and `rstrip` with non-ASCII characters in `chars` cut bytes, not letters
+  (strip ASCII only, or compare characters yourself); `str.lower()` and `upper()` change ASCII letters only;
+  `sorted` is not stable (add the original position to the key when ties must keep their order); there is
+  no `str.capitalize`, `datetime` or `calendar` (use `hub.now`, `hub.day_number`, `hub.date_of`).
+  `carterkit run --phone` and the engine tests find these before a phone does.
+- **A locked phone suspends the script.** Timers do not fire then. Keep moments, not tick counts: store
+  when something started and work out where it stands from `hub.now()` when the script runs again.
