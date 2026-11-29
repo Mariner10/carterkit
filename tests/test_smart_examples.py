@@ -1,0 +1,247 @@
+"""The start examples: each builds, checks clean, stays short, and does what its page says."""
+import ast
+import asyncio
+import glob
+import importlib.util
+import os
+import re
+
+import pytest
+
+from carterkit import _resources, phone, project, smart_run, validate
+from carterkit.script import LinkHub, RecordingLink
+from carterkit.testing import PeerRoom
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+START = os.path.join(ROOT, "examples", "start")
+PAGES = os.path.join(ROOT, "docs", "start")
+NAMES = ["counter", "web_gauge", "daily_total", "share"]
+CONTROLDOCS = os.path.join(ROOT, "carterkit", "controldocs")
+
+
+def path(name):
+    return os.path.join(START, name + ".py")
+
+
+def load_layout(name):
+    spec = importlib.util.spec_from_file_location("start_" + name, path(name))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.layout
+
+
+def code_lines(name):
+    src = open(path(name)).read()
+    tree = ast.parse(src)
+    first = tree.body[0]
+    skip = set(range(first.lineno, first.end_lineno + 1)) if isinstance(first, ast.Expr) else set()
+    return [n for n, line in enumerate(src.splitlines(), 1)
+            if n not in skip and line.strip() and not line.strip().startswith("#")]
+
+
+def run(coro):
+    asyncio.run(asyncio.wait_for(coro, 10))
+
+
+async def settle(turns=60):
+    for _ in range(turns):
+        await asyncio.sleep(0)
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_builds_checks_and_validates(name, tmp_path):
+    assert project.check(path(name)) == []
+    out = project.build(path(name), str(tmp_path / (name + ".carter")))
+    assert os.path.isfile(out)
+    assert validate.validate_layout(project.layout_of(path(name)), _resources.catalog()) == []
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_under_twenty_lines(name):
+    assert len(code_lines(name)) < 20
+
+
+async def press(hub, ctl):
+    await hub.handle({"t": "event", "frame": {"msg_type": ctl.id, "value": ""}})
+    await settle()
+
+
+def test_counter_remembers():
+    async def go():
+        layout = load_layout("counter")
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        await settle()
+        for _ in range(3):
+            await press(hub, layout._controls[1])
+        assert link.frames("state")[-1] == {"msg_type": "state", "count": 3}
+        await smart_run.detach(layout)
+        again = load_layout("counter")
+        hub2 = LinkHub(again.to_dict(), RecordingLink())
+        hub2.link.stored.update(link.stored)
+        await smart_run.attach(again, hub2)
+        await settle()
+        assert hub2.link.frames("state")[0] == {"msg_type": "state", "count": 3}
+        await smart_run.detach(again)
+    run(go())
+
+
+def test_daily_total_adds_250_and_resets():
+    async def go():
+        layout = load_layout("daily_total")
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        await settle()
+        await press(hub, layout._controls[1])
+        await press(hub, layout._controls[1])
+        assert link.frames("state")[-1]["millilitres_today"] == 500
+        await layout._runtime.reset_daily()
+        await settle()
+        assert link.frames("state")[-1]["millilitres_today"] == 0
+        await smart_run.detach(layout)
+    run(go())
+
+
+def test_web_gauge_shows_a_recorded_answer():
+    async def go():
+        layout = load_layout("web_gauge")
+        answer = {"status": 200, "headers": {}, "text": '{"current": {"temperature_2m": 7.5}}'}
+        link = RecordingLink({"fetch": answer})
+        hub = LinkHub(layout.to_dict(), link, fetch_hosts=["api.open-meteo.com"])
+        await smart_run.attach(layout, hub)
+        for _ in range(300):
+            await asyncio.sleep(0)
+            if hub.feeds["feed"].frame is not None:
+                break
+        assert hub.feeds["feed"].frame["status"] == "LIVE"
+        await settle()
+        assert link.frames("state")[-1]["oslo_now"] == 7.5
+        gauge = layout.to_dict()["tabs"][0]["children"][0]
+        assert gauge["min"] == -20 and gauge["max"] == 40 and gauge["unit"] == "celsius"
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_web_gauge_says_so_when_the_source_is_down():
+    async def go():
+        layout = load_layout("web_gauge")
+        link = RecordingLink({"fetch": {"status": 503, "headers": {}, "text": ""}})
+        hub = LinkHub(layout.to_dict(), link, fetch_hosts=["api.open-meteo.com"])
+        await smart_run.attach(layout, hub)
+        for _ in range(300):
+            await asyncio.sleep(0)
+            if hub.feeds["feed"].frame is not None:
+                break
+        assert hub.feeds["feed"].frame["status"] == "UNAVAILABLE"
+        await settle()
+        assert link.frames("state")[-1]["oslo_now"] == 0      # nothing invented: the starting value stays
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_share_shows_the_same_tally_on_both_copies():
+    async def go():
+        room = PeerRoom()
+        copies = []
+        for who in ("a", "b"):
+            layout = load_layout("share")
+            hub = LinkHub(layout.to_dict(), room.link(who), peers=room.identity(who))
+            hub.peers.beat, hub.peers.gone = 0.05, 0.2
+            await smart_run.attach(layout, hub)
+            copies.append((layout, hub))
+        await room.settle()
+        (la, ha), (lb, hb) = copies
+        await press(ha, la._controls[1])
+        await press(hb, lb._controls[1])
+        await press(ha, la._controls[1])
+        await room.settle()
+        for layout, hub in copies:
+            shown = [f for f in hub.link.frames() if "tally" in f][-1]["tally"]
+            assert shown == 3
+        for layout, hub in copies:
+            await smart_run.detach(layout)
+            await hub.close()
+    run(go())
+
+
+def fences(text):
+    return re.findall(r"```python\n(.*?)```", text, re.S)
+
+
+def test_every_page_includes_an_example_verbatim():
+    pages = sorted(glob.glob(os.path.join(PAGES, "*.md")))
+    assert len(pages) == 4
+    sources = {open(path(n)).read() for n in NAMES}
+    used = set()
+    for page in pages:
+        blocks = fences(open(page).read())
+        assert blocks, page
+        for block in blocks:
+            assert block in sources, page
+            used.add(block)
+    assert used == sources
+
+
+def link_ids():
+    out = set(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(CONTROLDOCS, "*.md")))
+    out |= set(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(CONTROLDOCS, "guide", "**", "*.md"), recursive=True))
+    out |= set(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(PAGES, "*.md")))
+    return out
+
+
+def test_page_links_name_real_docs():
+    known = link_ids()
+    for page in glob.glob(os.path.join(PAGES, "*.md")):
+        text = open(page).read()
+        assert not re.search(r"\]\([^)]*\.md", text), page
+        for target in re.findall(r"\[\[([^\]]+)\]\]", text):
+            name = target.split("|")[0].split("#")[0].strip()
+            assert name in known, (page, target)
+
+
+def test_pages_have_the_guide_frontmatter():
+    for page in glob.glob(os.path.join(PAGES, "*.md")):
+        text = open(page).read()
+        head = text.split("---")[1]
+        for key in ("id:", "title:", "answers:", "words:", "see:"):
+            assert key in head, (page, key)
+        assert re.search(r"^id: " + re.escape(os.path.basename(page)[:-3]) + "$", head, re.M), page
+        assert "mini app" not in text.lower()
+
+
+ENGINE = phone.find_engine()
+
+
+@pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set CARTERKIT_MICROPYTHON)")
+@pytest.mark.parametrize("name", ["counter", "daily_total"])
+def test_press_checks_run_in_the_engine_like_on_cpython(name, tmp_path):
+    from carterkit.script import Session
+
+    src = open(path(name)).read()
+    button = load_layout(name)._controls[1].id
+
+    async def cpython():
+        link = RecordingLink()
+        s = Session(src, link).start()
+        await asyncio.sleep(0.05)
+        for _ in range(2):
+            await s.handle({"t": "event", "frame": {"msg_type": button, "value": ""}})
+            await asyncio.sleep(0.05)
+        await s.stop()
+        return link.frames("state")
+
+    async def engine():
+        async with phone.PhoneRun(path(name), engine=ENGINE, store_path=str(tmp_path / 'store.json')) as r:
+            for _ in range(2):
+                await r.event({"msg_type": button, "value": ""})
+                await asyncio.sleep(0.05)
+            assert not r.errors, r.errors
+            return r.frames("state")
+
+    want = asyncio.run(asyncio.wait_for(cpython(), 20))
+    got = asyncio.run(asyncio.wait_for(engine(), 60))
+    assert len(want) >= 3 and got == want
