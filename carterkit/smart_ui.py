@@ -193,5 +193,4 @@ class UI:
 
         def make(label=None, **kw):
             return layout._add(name, label, kw, scope)
-        make.__name__ = name
         return make

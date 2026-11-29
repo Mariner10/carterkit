@@ -372,15 +372,26 @@ class ScriptError(Exception):
     layout to drive."""
 
 
-def _is_layout(value) -> bool:
+def _is_smart(value) -> bool:
+    """A ``carterkit.smart.Layout`` (the one with handlers, no ``run(hub)``)."""
+    return type(value).__name__ == "Layout" and str(getattr(type(value), "__module__", "")).endswith("smart")
+
+
+def _is_old(value) -> bool:
     return type(value).__name__ == "Layout" and hasattr(value, "layout") and hasattr(value, "_buf")
+
+
+def _is_layout(value) -> bool:
+    return _is_old(value) or _is_smart(value)
 
 
 def find_layout(namespace: dict):
     """The script's ``Layout``: the name ``ui`` if it is one, else the only one defined."""
+    found = [v for k, v in namespace.items() if not k.startswith("_") and _is_layout(v)]
+    if len({_is_smart(v) for v in found}) > 1:
+        raise ScriptError("the script defines an old Layout and a smart Layout; keep one")
     if _is_layout(namespace.get("ui")):
         return namespace["ui"]
-    found = [v for k, v in namespace.items() if not k.startswith("_") and _is_layout(v)]
     if len(found) > 1:
         raise ScriptError("the script defines several layouts; name the one to show `ui`")
     return found[0] if found else None
@@ -401,6 +412,9 @@ class Script:
         self.ui = find_layout(self.namespace)
         run = self.namespace.get("run")
         self.run = run if callable(run) else None
+        self.smart = self.ui is not None and _is_smart(self.ui)
+        if self.smart and self.run is not None:
+            raise ScriptError(f"{name}: a smart layout needs no run(hub); move its body into handlers")
 
 
 class Session:
@@ -415,6 +429,8 @@ class Session:
         self.link = link
         self.script = Script(source, name)
         target = self.script.ui if self.script.ui is not None else layout
+        if self.script.smart:
+            target = target.to_dict()
         if target is None:
             raise ScriptError(f"{name}: no layout to drive: define one with "
                               "`with Layout(\"Name\") as ui:` or ship a layout.json")
@@ -431,7 +447,9 @@ class Session:
         """Announce the layout and start ``run(hub)``. Handlers are registered inside
         ``run`` (``@button.on`` needs the hub, which exists only from here on)."""
         self.link.post({"t": "layout", "layout": self.layout})
-        if self.script.run is None:
+        if self.script.smart:
+            self._task = asyncio.create_task(self._main())
+        elif self.script.run is None:
             self.hub._run_over = True
             self.finished.set()
         else:
@@ -440,7 +458,11 @@ class Session:
 
     async def _main(self) -> None:
         try:
-            await self.script.run(self.hub)
+            if self.script.smart:
+                from .smart_run import run_forever      # runs until stop() cancels it, then detaches
+                await run_forever(self.script.ui, self.hub)
+            else:
+                await self.script.run(self.hub)
             self.link.post({"t": "done"})
         except asyncio.CancelledError:
             raise

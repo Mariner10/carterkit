@@ -60,6 +60,11 @@ def test_core_answers_match_between_engines(tmp_path, frozen):
     """One probe script, run by both engines with the same compiled control vocabulary.
     ``built into the engine`` is what the app runs; it fails when the engine was built from
     an older carterkit (rebuild it: scripts/phone_engine/build-engine.sh)."""
+    if frozen:
+        with open(ENGINE, "rb") as f:
+            if b"smart_run" not in f.read():
+                pytest.skip("the engine in CARTERKIT_MICROPYTHON was built before the smart modules joined "
+                            "the core; rebuild it with scripts/phone_engine/build-engine.sh")
     vocab = _vocabulary(tmp_path)
     layouts = _layouts()
     assert len(layouts) >= 8

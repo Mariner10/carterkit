@@ -329,7 +329,7 @@ import io, json, sys
 path, as_main = sys.argv[1], sys.argv[2] == "1"
 sys.argv = [path]
 sys.path.insert(0, ".")
-from carterkit.script import find_layout
+from carterkit.script import _is_smart, find_layout
 out, real = io.StringIO(), sys.stdout
 ns = {"__name__": "__main__" if as_main else "carter_script", "__file__": path}
 sys.stdout = out
@@ -339,7 +339,7 @@ try:
 finally:
     sys.stdout = real
 ui = find_layout(ns)
-sys.stdout.write(json.dumps(ui.layout) if ui is not None else out.getvalue())
+sys.stdout.write(json.dumps(ui.to_dict() if _is_smart(ui) else ui.layout) if ui is not None else out.getvalue())
 """
 
 

@@ -30,6 +30,7 @@ CORE = (
     "secrets_lint", "notifications", "glance", "palette", "buffer", "canonical", "patch",
     "validate", "layout", "dynamic", "peer_caps", "hubcore",
     "peers", "script", "background",
+    "smart_kinds", "smart_ui", "smart", "smart_run",
 )
 
 #: Serving a layout from a computer to a phone.
@@ -44,8 +45,6 @@ TOOLS = (
     "cli", "__main__", "project", "bundle", "phone", "drive", "scaffold", "livefile", "repl",
     "start", "playground", "share", "provision", "qr", "codegen", "infer", "theming", "tune",
     "layout_schema", "testing", "tutorials",
-    "smart_kinds",   # generated table; moves to CORE when the engine learns it (a later task)
-    "smart", "smart_ui", "smart_run",   # written phone-safe; move to CORE with smart_kinds (Task 5)
 )
 
 #: Modules for writing a layout on a computer that cannot run in the app, and why. A
