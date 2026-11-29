@@ -122,3 +122,9 @@ def test_pyright_accepts_good_and_flags_bad(tmp_path):
     assert _pyright(tmp_path, GOOD)[0] == 0, _pyright(tmp_path, GOOD)[1]
     assert _pyright(tmp_path, BAD_KW)[0] >= 1
     assert _pyright(tmp_path, BAD_ENUM)[0] >= 1
+
+
+def test_group_keywords():
+    group = next(m for m in _ui_methods() if m.name == "group")
+    names = {p.arg for p in group.args.args + group.args.kwonlyargs}
+    assert {"columns", "rows", "cols"} <= names and "width" not in names

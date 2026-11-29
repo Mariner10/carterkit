@@ -600,8 +600,8 @@ class UI:
         row: int | None = None,
         col: int | None = None,
         rows: int | None = None,
-        width: int | None = None,
-        cols: int = 4,
+        cols: int | None = None,
+        columns: int = 4,
         spacing: float | None = None,
         rowHeight: float | None = None,
         scale: float | str | None = None,
@@ -616,16 +616,16 @@ class UI:
             id: A fixed id for this group (letters, digits, _). Default: made from the label.
             row: Grid row to place it at (0-based). Default: the next free place in reading order.
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
-            rows: Height in grid rows. Default: as many as its controls need.
-            width: Width in grid columns of the whole group on the layout. Default: the full width.
-            cols: How many columns the group's own inner grid has (1 to 12). Default 4.
+            rows: Height of the whole group in grid rows, in the layout it sits in. Default: as many as its controls need.
+            cols: Width of the whole group in grid columns, in the layout it sits in. Default: the full width.
+            columns: How many columns the group's own inner grid has (1 to 12). Default 4.
             spacing: Points between the group's cells, across and down (grid.spacing; default 8, the theme's grid gap)
             rowHeight: Points per row of the group's inner grid (grid.rowHeight; default 56)
             scale: Size the group's controls draw at (grid.scale): a number from 0.3 to 1.5, or "auto" (from the group's shape: the smaller of span rows / grid rows and span columns / grid columns, at most 1; rowHeight / 56 when the grid sets a rowHeight); default 1. See Scale
             hideBackground: Remove the glass card behind the group
 
         Example:
-            with layout.ui.group('Lights', cols=4) as g:
+            with layout.ui.group('Lights', columns=4) as g:
                 g.ui.toggle('Lamp')
         """
         ...

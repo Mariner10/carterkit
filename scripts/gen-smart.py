@@ -276,9 +276,9 @@ def _group_method(gdoc: dict) -> str:
         ("id", "A fixed id for this group (letters, digits, _). Default: made from the label.", "id: str | None = None", None),
         ("row", "Grid row to place it at (0-based). Default: the next free place in reading order.", "row: int | None = None", None),
         ("col", "Grid column to place it at (0-based). Default: the next free place in reading order.", "col: int | None = None", None),
-        ("rows", "Height in grid rows. Default: as many as its controls need.", "rows: int | None = None", None),
-        ("width", "Width in grid columns of the whole group on the layout. Default: the full width.", "width: int | None = None", None),
-        ("cols", "", "cols: int = 4", by.get("columns")),
+        ("rows", "Height of the whole group in grid rows, in the layout it sits in. Default: as many as its controls need.", "rows: int | None = None", None),
+        ("cols", "Width of the whole group in grid columns, in the layout it sits in. Default: the full width.", "cols: int | None = None", None),
+        ("columns", "", "columns: int = 4", by.get("columns")),
         ("spacing", "", "spacing: float | None = None", by.get("spacing")),
         ("rowHeight", "", "rowHeight: float | None = None", by.get("rowHeight")),
         ("scale", "", "scale: float | str | None = None", by.get("scale")),
@@ -289,7 +289,7 @@ def _group_method(gdoc: dict) -> str:
         params.append(sig)
         if f is not None:
             d = _one_line(f.get("description") or f.get("title") or "")
-            if n == "cols":
+            if n == "columns":
                 d = "How many columns the group's own inner grid has (1 to 12). Default 4."
             args.append(f"{n}: {d}")
         else:
@@ -298,7 +298,7 @@ def _group_method(gdoc: dict) -> str:
     lines = ["A card that holds other controls, laid out on its own inner grid.", "",
              "Use it as a context manager and add controls through the handle's `ui`.", "", "Args:"]
     lines += ["    " + a for a in args]
-    lines += ["", "Example:", "    with layout.ui.group('Lights', cols=4) as g:", "        g.ui.toggle('Lamp')"]
+    lines += ["", "Example:", "    with layout.ui.group('Lights', columns=4) as g:", "        g.ui.toggle('Lamp')"]
     body = "\n".join(("        " + ln).rstrip() for ln in esc("\n".join(lines)).split("\n")).lstrip()
     sig = ",\n        ".join(params)
     return f'    def group(\n        {sig},\n    ) -> Group:\n        """{body}\n        """\n        ...\n'
