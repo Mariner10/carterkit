@@ -24,6 +24,7 @@ from .smart_ui import _copy
 log = logging.getLogger("carterkit.smart")
 
 KEEP = "keep."
+DETACH_WAIT = 2          # seconds detach waits for the last frame and save
 
 
 def _name_of(fn):
@@ -202,21 +203,24 @@ class Runtime:
                 self.changed(c, _copy(v))
 
     # ---- handlers -------------------------------------------------------
-    def guarded(self, fn, together, scope=""):
+    def guarded(self, fn, together, scope="", reraise=False):
         """`fn` run under the lock (or beside it), sync or async, errors reported not raised.
-        What `fn` returns is returned (a feed's values)."""
+        What `fn` returns is returned (a feed's values). With `reraise` an error is reported and
+        then raised again, for a feed that has its own failure path."""
         name = _name_of(fn)
 
         async def run(*args):
             if self.closed:
                 return None
             if together:
-                return await self._call(name, fn, args, scope)
+                return await self._call(name, fn, args, scope, reraise)
             async with self.lock:
-                return await self._call(name, fn, args, scope)
+                if self.closed:                  # detached while it waited its turn
+                    return None
+                return await self._call(name, fn, args, scope, reraise)
         return run
 
-    async def _call(self, name, fn, args, scope=""):
+    async def _call(self, name, fn, args, scope="", reraise=False):
         try:
             r = fn(*args)
             if is_awaitable(r):
@@ -226,6 +230,8 @@ class Runtime:
             raise
         except Exception as e:
             self.report(name, e, None, scope)
+            if reraise:
+                raise
             return None
 
     def control_handler(self, control, fn, together, emit):
@@ -279,7 +285,7 @@ class Runtime:
             self.day_handlers.append((fn, together))
             self._hook_day()
             return
-        run = self.guarded(fn, together, kind)
+        run = self.guarded(fn, together, kind, kind == "feed")
         if kind == "every":
             hub.every(args[0], run, now=args[1])
         elif kind == "daily":
@@ -329,6 +335,7 @@ async def attach(layout, hub):
     _check_actions(layout)
     rt = Runtime(layout, hub)
     layout._runtime = rt
+    layout._ran = True
     try:
         await rt.restore()
         daily = False
@@ -366,11 +373,13 @@ async def detach(layout):
         rt.closed = True
         if task is not None:                     # let the last frame and keep save finish
             try:
-                await asyncio.wait_for(task, 2)
+                await asyncio.wait_for(task, DETACH_WAIT)
             except asyncio.CancelledError:
                 raise
+            except asyncio.TimeoutError as e:
+                rt.report("keep", e, "the last save did not finish within %s s" % DETACH_WAIT)
             except Exception:
-                pass
+                pass                             # _flush reported its own failure
         rt.close()
 
 

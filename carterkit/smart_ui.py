@@ -115,7 +115,8 @@ class Control:
         self._value = v
         runtime = self._layout._runtime
         if runtime is None:
-            self._d["defaultValue"] = _copy(v)
+            if not self._layout._ran:          # before the first run it sets the seed; after it, never
+                self._d["defaultValue"] = _copy(v)
         else:
             runtime.changed(self, v)
 

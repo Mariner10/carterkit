@@ -185,6 +185,7 @@ class Layout:
         self._theme = None
         self._ui = UI(self)
         self._runtime = None           # set while the layout runs (smart_run.attach)
+        self._ran = False              # True once the layout has run: the seeds are then fixed
         self._controls = []            # every Control added, in order
         self._decorators = []          # (kind, args, fn, together) recorded before the layout runs
 

@@ -528,3 +528,130 @@ def test_same_name_on_two_buttons_reports_both():
         assert len(link.of("error")) == 2
         await smart_run.detach(layout)
     run(go())
+
+
+def test_detach_timeout_is_reported():
+    class Silent(RecordingLink):
+        async def _reply(self, call):
+            if call.get("op") != "store.set":
+                await RecordingLink._reply(self, call)      # the store never answers a save
+
+    async def go(monkeypatch_wait):
+        layout, t, b = water(keep=True)
+        link = Silent()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        await settle()
+        await hub.handle({"t": "event", "frame": {"msg_type": b.id, "value": ""}})
+        await settle()
+        await smart_run.detach(layout)
+        errs = link.of("error")
+        assert len(errs) == 1 and "did not finish" in errs[0]["text"]
+    old = smart_run.DETACH_WAIT
+    smart_run.DETACH_WAIT = 0.05
+    try:
+        run(go(None))
+    finally:
+        smart_run.DETACH_WAIT = old
+
+
+def _gated_layout():
+    layout = Layout("G")
+    t = layout.ui.statTile("Count", value=0)
+    b = layout.ui.button("Hold")
+    gate = asyncio.Event()
+    ran = []
+
+    @b.on
+    async def hold():
+        await gate.wait()
+        ran.append("hold")
+        t.value = 99
+    return layout, t, b, gate, ran
+
+
+def test_queued_handler_does_not_run_after_detach():
+    async def go():
+        layout, t, b, gate, ran = _gated_layout()
+
+        @layout.every(60)
+        def tick():
+            ran.append("tick")
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        seen = []
+        hub.every = lambda seconds, fn=None, **kw: seen.append(fn)
+        await smart_run.attach(layout, hub)
+        first = asyncio.create_task(hub.handle({"t": "event", "frame": {"msg_type": b.id, "value": ""}}))
+        await settle()
+        queued = asyncio.create_task(seen[0]())            # waits on the lock behind "hold"
+        await settle()
+        await smart_run.detach(layout)
+        gate.set()
+        await first
+        await queued
+        assert "tick" not in ran
+    run(go())
+
+
+def test_running_handler_cannot_rewrite_the_seed_after_detach():
+    async def go():
+        layout, t, b, gate, ran = _gated_layout()
+        hub, link = await start(layout)
+        n = len(states(link))
+        first = asyncio.create_task(hub.handle({"t": "event", "frame": {"msg_type": b.id, "value": ""}}))
+        await settle()
+        await smart_run.detach(layout)
+        gate.set()
+        await first
+        await settle()
+        assert ran == ["hold"]                              # it was already running: it finishes
+        assert t._d["defaultValue"] == 0 and len(states(link)) == n
+    run(go())
+
+
+def test_feed_error_reaches_the_feed():
+    async def go():
+        layout, t, b = water()
+
+        @layout.feed("https://x.test/a", every=120)
+        def parse(raw):
+            raise KeyError("n")
+        link = RecordingLink({"fetch": {"status": 200, "headers": {}, "text": "{}"}})
+        hub = LinkHub(layout.to_dict(), link, fetch_hosts=["x.test"])
+        await smart_run.attach(layout, hub)
+        for _ in range(200):
+            await asyncio.sleep(0)
+            if hub.feeds["feed"].frame is not None:
+                break
+        frame = hub.feeds["feed"].frame
+        assert frame["status"] == "UNAVAILABLE"
+        assert "KeyError" in frame["failure_reason"] and "must return a dict" not in frame["failure_reason"]
+        assert len(link.of("error")) == 1 and "parse" in link.of("error")[0]["text"]
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_raising_on_day_handler_still_lets_the_reset_run(monkeypatch):
+    async def go():
+        real_sleep = asyncio.sleep
+        moment = [outside.clock(time.mktime((2026, 11, 28, 23, 59, 0, 0, 0, -1)))]
+
+        async def sleep(seconds):
+            await real_sleep(0)
+        layout, t, b = water(daily=True)
+
+        @layout.on_day
+        def archive(clock):
+            raise ValueError("nope")
+        monkeypatch.setattr(asyncio, "sleep", sleep)
+        hub, link = await start(layout, answers={"time.now": lambda args: dict(moment[0])})
+        await press(hub, b)
+        moment[0] = outside.clock(moment[0]["epoch"] + 120)
+        await settle(200)
+        assert t.value == 0
+        assert len(link.of("error")) == 1
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
