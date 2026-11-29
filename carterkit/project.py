@@ -613,20 +613,42 @@ def _is_py_file(path) -> bool:
 
 def _layout_names(tree) -> set:
     """The module-level names assigned from the smart ``Layout(...)`` (plain or annotated): the
-    one imported from ``carterkit`` (``carterkit.layout`` is the older builder)."""
+    one from ``carterkit`` or ``carterkit.smart``, however imported (``carterkit.layout`` is the
+    older builder)."""
     import ast
-    smart = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
-             and n.module in ("carterkit", "carterkit.smart") for a in n.names if a.name == "Layout"}
+    smart, kit, smart_mods = set(), set(), set()      # Layout names; carterkit aliases; carterkit.smart aliases
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.module in ("carterkit", "carterkit.smart"):
+            for a in n.names:
+                if a.name == "Layout":
+                    smart.add(a.asname or a.name)
+                elif a.name == "smart" and n.module == "carterkit":
+                    smart_mods.add(a.asname or a.name)
+        elif isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name == "carterkit":
+                    kit.add(a.asname or a.name)
+                elif a.name == "carterkit.smart":
+                    (smart_mods.add(a.asname) if a.asname else kit.add("carterkit"))
+    mods = kit | smart_mods
+
+    def is_layout(f) -> bool:
+        if isinstance(f, ast.Name):
+            return f.id in smart
+        if not (isinstance(f, ast.Attribute) and f.attr == "Layout"):
+            return False
+        v = f.value
+        if isinstance(v, ast.Name):
+            return v.id in mods
+        return (isinstance(v, ast.Attribute) and v.attr == "smart" and isinstance(v.value, ast.Name)
+                and v.value.id in kit)
+
     names = set()
     for node in tree.body:
         value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
-        if isinstance(value, ast.Call):
-            f = value.func
-            if (isinstance(f, ast.Name) and f.id in smart) or (
-                    isinstance(f, ast.Attribute) and f.attr == "Layout" and isinstance(f.value, ast.Name)
-                    and f.value.id in ("carterkit", "smart")):
-                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                names.update(x.id for x in targets if isinstance(x, ast.Name))
+        if isinstance(value, ast.Call) and is_layout(value.func):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            names.update(x.id for x in targets if isinstance(x, ast.Name))
     return names
 
 
@@ -657,9 +679,13 @@ def _literal_hosts(src: str, rel: str) -> tuple[list[str], list[str]]:
                 and node.func.attr in ("fetch", "feed") and isinstance(node.func.value, ast.Name)):
             continue
         if node.func.value.id not in bound:
+            first = node.args[0] if node.args else None
+            if not (isinstance(first, ast.Constant) and isinstance(first.value, str)
+                    and first.value.startswith(("http://", "https://"))):
+                continue                 # some other object's fetch: not an address
             loose.append(f"line {node.lineno}: {node.func.attr} is called on '{node.func.value.id}', not on the "
-                         f"layout; call it as {(sorted(bound) or ['layout'])[0]}.{node.func.attr}(...) "
-                         "or name the host in Layout(web=...)")
+                         f"layout, so its host is not allowed; call {(sorted(bound) or ['layout'])[0]}."
+                         f"{node.func.attr}(...) or name the host in Layout(web=...)")
             continue
         arg = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "url"), None)
         if arg is None:

@@ -245,9 +245,31 @@ def test_annotated_layout_is_found(tmp_path):
 
 
 def test_fetch_on_another_name_is_said(tmp_path):
-    src = WEB + '\n\ndef other(session):\n    session.fetch("https://other.example")\n'
+    src = WEB + '\n\ndef other(session):\n    session.fetch("https://other.example/x")\n'
     findings = project.check(write(tmp_path, src))
     msg = [f["detail"] for f in findings if f["severity"] == "error"]
-    assert msg and "fetch is called on 'session', not on the layout; call it as layout.fetch(...) or name the host in Layout(web=...)" in msg[0]
+    assert msg and "fetch is called on 'session', not on the layout, so its host is not allowed; call layout.fetch(...) or name the host in Layout(web=...)" in msg[0]
     ok = src.replace('Layout("Water")', 'Layout("Water", web=("other.example",))')
     assert not [f for f in project.check(write(tmp_path, ok)) if f["severity"] == "error"]
+
+
+def test_fetch_on_other_objects_is_ignored_unless_it_is_a_url(tmp_path):
+    src = WEB + '\n\ndef other(cache, k):\n    cache.fetch(k)\n    cache.fetch("key")\n'
+    assert project.check(write(tmp_path, src)) == []
+
+
+@pytest.mark.parametrize("head,make", [
+    ("import carterkit as ck", "ck.Layout"),
+    ("import carterkit", "carterkit.Layout"),
+    ("import carterkit.smart as sm", "sm.Layout"),
+    ("from carterkit import smart as sm", "sm.Layout"),
+    ("from carterkit import smart", "smart.Layout"),
+    ("import carterkit.smart", "carterkit.smart.Layout"),
+    ("from carterkit.smart import Layout as L", "L"),
+])
+def test_import_forms_find_the_layout(tmp_path, head, make):
+    src = WEB.replace("from carterkit import Layout", head).replace('Layout("Water")', make + '("Water")')
+    assert project.check(write(tmp_path, src)) == []
+    assert project.load(str(tmp_path / "water.py")).toml["script"]["fetch_hosts"] == ["api.open-meteo.com"]
+    from carterkit import phone
+    assert phone.target(str(tmp_path / "water.py"))["fetch_hosts"] == ["api.open-meteo.com"]
