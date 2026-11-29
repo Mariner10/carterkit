@@ -117,7 +117,7 @@ def _real_field(f: dict, doc: dict) -> dict:
             d = ""
     f = dict(f)
     if kids:
-        d = (d.rstrip(".") + ". " if d else "") + "Groups these options: " + kids
+        d = (d.rstrip(".") + ". " if d else "") + "Groups these options: " + kids + ". Those that are also keywords can be given directly instead"
     if not d:
         d = _one_line(f.get("does") or "")
         f["does"] = ""
@@ -145,6 +145,24 @@ def _a(word: str) -> str:
     return "An" if word[0] in "AEIOU" else "A"
 
 
+def _flat_fields(doc: dict) -> tuple[list[dict], dict[str, str]]:
+    """Keyword fields of a control, and the fold map (flat name -> parent object field).
+
+    A field with `group: <parent>` is a setting inside the parent object. It becomes a flat
+    keyword when the parent has no "." (a dotted parent, like data.series, is part of the value
+    shape) and its name is used by no other field on the control.
+    """
+    fields = doc.get("fields", [])
+    count: dict[str, int] = {}
+    for f in fields:
+        count[f.get("name", "")] = count.get(f.get("name", ""), 0) + 1
+    keep = [f for f in fields
+            if not f.get("group") or ("." not in f["group"] and count[f["name"]] == 1)]
+    fs = fields_of({"fields": keep}, SKIP)
+    fold = {f["name"]: f["group"] for f in fs if f.get("group")}
+    return fs, fold
+
+
 def _kind(ctype: str, doc: dict) -> dict:
     io = doc.get("io") or {}
     rec = io.get("receives") or []
@@ -159,6 +177,7 @@ def _kind(ctype: str, doc: dict) -> dict:
         "receives": tuple(types),
         "emits": {"field": e["field"], "type": e["type"], "what": e["emits"]} if e else None,
         "needs_seed": bool(rec) and all(r["type"] == "json" for r in rec),
+        "fold": _flat_fields(doc)[1],
     }
 
 
@@ -257,7 +276,7 @@ def _common_args(doc: dict, span: tuple, has_value: bool, needs_label: bool) -> 
 
 
 def _method(ctype: str, doc: dict, handle: str) -> str:
-    fs = [f for f in fields_of(doc, SKIP) if not f.get("group")]   # grouped = nested under another field
+    fs = _flat_fields(doc)[0]
     needs_label = any(f["name"] == "label" for f in doc.get("fields", []))
     vt = _value_types(doc)
     has_value = bool(vt)

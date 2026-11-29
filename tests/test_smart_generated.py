@@ -169,15 +169,21 @@ def test_handles_have_on_only_when_the_control_emits():
     assert "takes no arguments" in ast.get_docstring(on)
 
 
-def test_nested_fields_are_not_keywords():
+def test_grouped_settings_are_flat_keywords_with_a_fold_map():
     docs = {d["type"]: d for d in catalog.parse_all(controldocs_dir()).values()}
     for m in _ui_methods():
         if m.name == "group":
             continue
-        nested = {f["name"] for f in docs[m.name]["fields"] if f.get("group")}
-        top = {p.arg for p in m.args.kwonlyargs}
-        assert not (nested & top), (m.name, sorted(nested & top))
+        top = [p.arg for p in m.args.kwonlyargs]
+        assert len(top) == len(set(top)), (m.name, "repeated keyword")
+        fold = KINDS[m.name]["fold"]
+        assert all("." not in parent for parent in fold.values()), m.name
+        assert set(fold) <= set(top), m.name
+        for f in docs[m.name]["fields"]:
+            if f.get("group") and "." in f["group"]:
+                assert f["name"] not in fold, (m.name, f["name"])
     chart = next(m for m in _ui_methods() if m.name == "chart")
     top = {p.arg for p in chart.args.kwonlyargs}
+    assert "showLegend" in top and "chartConfig" in top
     assert not ({"values", "points", "sizes", "totals", "color", "name"} & top)
-    assert "chartConfig" in top
+    assert KINDS["chart"]["fold"]["showLegend"] == "chartConfig"
