@@ -616,8 +616,8 @@ class UI:
             id: A fixed id for this group (letters, digits, _). Default: made from the label.
             row: Grid row to place it at (0-based). Default: the next free place in reading order.
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
-            rows: Height of the whole group in grid rows, in the layout it sits in. Default: as many as its controls need.
-            cols: Width of the whole group in grid columns, in the layout it sits in. Default: the full width.
+            rows: Height of the whole group in grid rows, in the layout it sits in. Default: 3 (the documented default size of a group, [3, 2]).
+            cols: Width of the whole group in grid columns, in the layout it sits in. Default: 2 (the documented default size of a group, [3, 2]).
             columns: How many columns the group's own inner grid has (1 to 12). Default 4.
             spacing: Points between the group's cells, across and down (grid.spacing; default 8, the theme's grid gap)
             rowHeight: Points per row of the group's inner grid (grid.rowHeight; default 56)

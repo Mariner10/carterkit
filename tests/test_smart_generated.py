@@ -187,3 +187,15 @@ def test_grouped_settings_are_flat_keywords_with_a_fold_map():
     assert "showLegend" in top and "chartConfig" in top
     assert not ({"values", "points", "sizes", "totals", "color", "name"} & top)
     assert KINDS["chart"]["fold"]["showLegend"] == "chartConfig"
+
+
+def test_group_stub_keywords():
+    group = next(m for m in _ui_methods() if m.name == "group")
+    names = [p.arg for p in group.args.args + group.args.kwonlyargs]
+    assert {"columns", "rows", "cols"} <= set(names) and "width" not in names
+
+
+def test_every_seed_type_has_a_sample():
+    for t, k in KINDS.items():
+        if k["needs_seed"]:
+            assert k["sample"] is not None, t

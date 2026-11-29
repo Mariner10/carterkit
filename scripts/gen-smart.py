@@ -172,12 +172,18 @@ def _kind(ctype: str, doc: dict) -> dict:
         if r["type"] not in types:
             types.append(r["type"])
     e = emits[0] if emits else None
+    samples = io.get("samples") or []
+    if samples:
+        sample = samples[0]["sample"]
+    else:
+        sample = next((r["example"] for r in rec if r.get("example") is not None), None)
     return {
         "span": tuple(doc.get("defaultSpan") or (1, 1)),
         "receives": tuple(types),
         "emits": {"field": e["field"], "type": e["type"], "what": e["emits"]} if e else None,
         "needs_seed": bool(rec) and all(r["type"] == "json" for r in rec),
         "fold": _flat_fields(doc)[1],
+        "sample": sample,
     }
 
 
@@ -348,8 +354,8 @@ def _group_method(gdoc: dict) -> str:
         ("id", "A fixed id for this group (letters, digits, _). Default: made from the label.", "id: str | None = None", None),
         ("row", "Grid row to place it at (0-based). Default: the next free place in reading order.", "row: int | None = None", None),
         ("col", "Grid column to place it at (0-based). Default: the next free place in reading order.", "col: int | None = None", None),
-        ("rows", "Height of the whole group in grid rows, in the layout it sits in. Default: as many as its controls need.", "rows: int | None = None", None),
-        ("cols", "Width of the whole group in grid columns, in the layout it sits in. Default: the full width.", "cols: int | None = None", None),
+        ("rows", "Height of the whole group in grid rows, in the layout it sits in. Default: 3 (the documented default size of a group, [3, 2]).", "rows: int | None = None", None),
+        ("cols", "Width of the whole group in grid columns, in the layout it sits in. Default: 2 (the documented default size of a group, [3, 2]).", "cols: int | None = None", None),
         ("columns", "", "columns: int = 4", by.get("columns")),
         ("spacing", "", "spacing: float | None = None", by.get("spacing")),
         ("rowHeight", "", "rowHeight: float | None = None", by.get("rowHeight")),

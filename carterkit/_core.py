@@ -45,6 +45,7 @@ TOOLS = (
     "start", "playground", "share", "provision", "qr", "codegen", "infer", "theming", "tune",
     "layout_schema", "testing", "tutorials",
     "smart_kinds",   # generated table; moves to CORE when the engine learns it (a later task)
+    "smart", "smart_ui",   # written phone-safe; move to CORE with smart_kinds (Task 5)
 )
 
 #: Modules for writing a layout on a computer that cannot run in the app, and why. A
