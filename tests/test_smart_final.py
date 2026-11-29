@@ -254,3 +254,42 @@ def test_failing_broadcast_puts_the_frame_back_and_the_rest_goes_on(monkeypatch)
         await smart_run.detach(layout)
         await hub.close()
     run(go())
+
+
+# ---- 5: pyright over the start examples -----------------------------------------------------
+def test_pyright_is_clean_on_the_start_examples(tmp_path):
+    import json
+    import shutil
+    import subprocess
+    import sys
+    exe = shutil.which("pyright") or str(pathlib.Path(sys.executable).parent / "pyright")
+    if not pathlib.Path(exe).exists():
+        pytest.skip("pyright is not installed")
+    (tmp_path / "pyrightconfig.json").write_text(json.dumps(
+        {"extraPaths": [str(ROOT)], "reportMissingModuleSource": "none", "pythonVersion": "3.10"}))
+    names = []
+    for src in sorted((ROOT / "examples" / "start").glob("*.py")):
+        (tmp_path / src.name).write_text(src.read_text())
+        names.append(src.name)
+    assert names
+    r = subprocess.run([exe, "--outputjson"] + names, cwd=tmp_path, capture_output=True, text=True)
+    errs = [d for d in json.loads(r.stdout)["generalDiagnostics"] if d["severity"] == "error"]
+    assert errs == [], errs
+
+
+# ---- 7: the history group is not flat ---------------------------------------------------------
+def test_chart_has_no_history_keywords_but_keeps_history():
+    from carterkit.smart_kinds import KINDS
+    tree = ast.parse((ROOT / "carterkit" / "smart_ui.pyi").read_text())
+    ui = next(c for c in tree.body if isinstance(c, ast.ClassDef) and c.name == "UI")
+    chart = next(f for f in ui.body if isinstance(f, ast.FunctionDef) and f.name == "chart")
+    kws = {a.arg for a in chart.args.kwonlyargs}
+    assert "history" in kws and not ({"series", "limit", "default", "hub", "ranges"} & kws)
+    assert "history" not in KINDS["chart"]["fold"].values()
+    assert not [k for k, v in KINDS.items() if "history" in v["fold"].values()]
+
+
+def test_shared_hover_says_the_app_part_is_not_there_yet():
+    text = (ROOT / "carterkit" / "smart_ui.pyi").read_text()
+    assert "Sharing between phones needs the app's part, which is not in the app yet" in text
+    assert "letters, digits, _ and -" in text

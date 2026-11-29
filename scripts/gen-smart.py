@@ -149,6 +149,9 @@ def _a(word: str) -> str:
     return "An" if word[0] in "AEIOU" else "A"
 
 
+NOT_FLAT = ("history",)
+
+
 def _flat_fields(doc: dict) -> tuple[list[dict], dict[str, str]]:
     """Keyword fields of a control, and the fold map (flat name -> parent object field).
 
@@ -160,8 +163,11 @@ def _flat_fields(doc: dict) -> tuple[list[dict], dict[str, str]]:
     count: dict[str, int] = {}
     for f in fields:
         count[f.get("name", "")] = count.get(f.get("name", ""), 0) + 1
+    # `history` is the one group that stays an object: its series/limit/default read like the chart's own
+    # settings as flat keywords, but they are the history's, so they are written as history={...}.
     keep = [f for f in fields
-            if not f.get("group") or ("." not in f["group"] and count[f["name"]] == 1)]
+            if not f.get("group") or ("." not in f["group"] and count[f["name"]] == 1
+                                      and f["group"] not in NOT_FLAT)]
     fs = fields_of({"fields": keep}, SKIP)
     fold = {f["name"]: f["group"] for f in fs if f.get("group")}
     return fs, fold
@@ -268,7 +274,7 @@ def _common_args(doc: dict, span: tuple, has_value: bool, needs_label: bool) -> 
     if needs_label:
         out.append(("label", "The control's title; its id comes from it unless id= is given."))
     out += [
-        ("id", "A fixed id for this control (letters, digits, _). "
+        ("id", "A fixed id for this control (letters, digits, _ and -). "
                + ("Default: made from the label. Give one when you rename a label but want kept values to stay."
                   if needs_label else "Default: made from the control's type.")),
         ("row", "Grid row to place it at (0-based). Default: the next free place in reading order."),
@@ -291,7 +297,8 @@ def _common_args(doc: dict, span: tuple, has_value: bool, needs_label: bool) -> 
                        f"can be at most {_peers.MAX_VALUE // 1024} KB (a longer one is refused, nothing changes), "
                        f"all shared values together {_peers.MAX_SHARED // 1024} KB, and the id at most "
                        f"{_peers.MAX_KEY} characters. Already remembered, so not with keep=True or daily=True "
-                       "(both refused)."),
+                       "(both refused). Sharing between phones needs the app's part, which is not in the app yet; "
+                       "until then every phone keeps its own copy."),
         ]
     return out
 
@@ -346,7 +353,12 @@ def _handle(ctype: str, doc: dict, name: str) -> str:
             if s and s not in says:
                 says.append(s[0].upper() + s[1:])
         text = ". ".join(says) + "." if says else "The control's current value."
-        out += [f"    value: {' | '.join(vt)}", f'    """Its current value. Set it to change what is shown. {esc(text)}"""']
+        # Reading gives the one type a handler can compute with (so `count.value += 1` is clean);
+        # setting takes everything the control shows.
+        primary = next((t for t in vt if t not in ("_Floats", "_Json")), vt[0])
+        out += ["    @property", f"    def value(self) -> {primary}:",
+                f'        """Its current value. Set it to change what is shown. {esc(text)}"""', "        ...",
+                "    @value.setter", f"    def value(self, v: {' | '.join(vt)}) -> None: ..."]
     emits = io.get("emits") or []
     if emits:
         e = emits[0]
@@ -375,7 +387,7 @@ TOGETHER_TEXT = ("Let this handler run at the same time as others instead of one
 def _group_method(gdoc: dict) -> str:
     by = {f["name"]: f for f in gdoc["fields"]}
     spec = [
-        ("id", "A fixed id for this group (letters, digits, _). Default: made from the label.", "id: str | None = None", None),
+        ("id", "A fixed id for this group (letters, digits, _ and -). Default: made from the label.", "id: str | None = None", None),
         ("row", "Grid row to place it at (0-based). Default: the next free place in reading order.", "row: int | None = None", None),
         ("col", "Grid column to place it at (0-based). Default: the next free place in reading order.", "col: int | None = None", None),
         ("rows", "Height of the whole group in grid rows, in the layout it sits in. Default: 3 (the documented default size of a group, [3, 2]).", "rows: int | None = None", None),
