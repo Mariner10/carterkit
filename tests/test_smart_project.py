@@ -216,10 +216,38 @@ def test_toml_privacy_beside_the_file_wins(tmp_path):
 
 def test_only_the_layouts_own_name_counts(tmp_path):
     src = WEB + '\n\ndef other(session):\n    session.fetch("https://other.example")\n'
-    assert project.load(write(tmp_path, src)).toml["script"]["fetch_hosts"] == ["api.open-meteo.com"]
+    assert project.load(write(tmp_path, src)).toml["script"]["fetch_hosts"] == ["api.open-meteo.com"]  # said by check, not added
 
 
 def test_run_phone_target_allows_the_files_hosts(tmp_path):
     from carterkit import phone
     assert phone.target(write(tmp_path, WEB))["fetch_hosts"] == ["api.open-meteo.com"]
     assert phone.target(write(tmp_path, WATER, "w2.py"))["fetch_hosts"] == []
+
+
+def test_old_style_script_is_not_run_by_phone_target(tmp_path):
+    from carterkit import phone
+    marker = tmp_path / "marker"
+    src = f"open({str(marker)!r}, 'w').write('ran')\nasync def run(hub):\n    pass\n"
+    assert phone.target(write(tmp_path, src, "old.py"))["fetch_hosts"] == []
+    assert not marker.exists()
+
+
+def test_phone_target_shows_a_smart_files_build_problem(tmp_path):
+    from carterkit import phone
+    with pytest.raises(phone.PhoneError, match="name the host"):
+        phone.target(write(tmp_path, LOOSE))
+
+
+def test_annotated_layout_is_found(tmp_path):
+    src = WEB.replace('layout = Layout("Water")', 'layout: Layout = Layout("Water")')
+    assert project.load(write(tmp_path, src)).toml["script"]["fetch_hosts"] == ["api.open-meteo.com"]
+
+
+def test_fetch_on_another_name_is_said(tmp_path):
+    src = WEB + '\n\ndef other(session):\n    session.fetch("https://other.example")\n'
+    findings = project.check(write(tmp_path, src))
+    msg = [f["detail"] for f in findings if f["severity"] == "error"]
+    assert msg and "fetch is called on 'session', not on the layout; call it as layout.fetch(...) or name the host in Layout(web=...)" in msg[0]
+    ok = src.replace('Layout("Water")', 'Layout("Water", web=("other.example",))')
+    assert not [f for f in project.check(write(tmp_path, ok)) if f["severity"] == "error"]

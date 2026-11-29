@@ -86,12 +86,20 @@ def target(path: str) -> dict:
     # (pass fetch_hosts= or --fetch-host to try one).
     hosts: list = []
     if path.endswith(".py"):
-        # a file that builds a Layout names its own hosts, as `build` reads them
+        # a file that builds a Layout names its own hosts, as `build` reads them; any other
+        # script is not run here. A problem in a smart file is the build's, so it shows now.
         from . import project
-        try:
-            hosts = list(project.load(path).toml.get("script", {}).get("fetch_hosts") or [])
-        except project.ProjectError:
-            hosts = []
+        with open(path, encoding="utf-8", errors="replace") as f:
+            smart = project.builds_layout(f.read())
+        if smart:
+            try:
+                proj = project.load(path)
+            except project.ProjectError as e:
+                raise PhoneError(f"{path}: {e}")
+            bad = [f"{n['where']}: {n['detail']}" for n in proj.notes if n["severity"] == "error"]
+            if bad:
+                raise PhoneError(f"{path}: " + "; ".join(bad))
+            hosts = list(proj.toml.get("script", {}).get("fetch_hosts") or [])
     return {"script": os.path.abspath(path), "layout": None, "fetch_hosts": hosts,
             "store_kb": outside.DEFAULT_STORE_KB, "root": os.path.dirname(os.path.abspath(path)),
             "key_hosts": {}}

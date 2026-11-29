@@ -611,6 +611,34 @@ def _is_py_file(path) -> bool:
     return os.path.isfile(str(path)) and str(path).endswith(".py")
 
 
+def _layout_names(tree) -> set:
+    """The module-level names assigned from the smart ``Layout(...)`` (plain or annotated): the
+    one imported from ``carterkit`` (``carterkit.layout`` is the older builder)."""
+    import ast
+    smart = {a.asname or a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
+             and n.module in ("carterkit", "carterkit.smart") for a in n.names if a.name == "Layout"}
+    names = set()
+    for node in tree.body:
+        value = node.value if isinstance(node, (ast.Assign, ast.AnnAssign)) else None
+        if isinstance(value, ast.Call):
+            f = value.func
+            if (isinstance(f, ast.Name) and f.id in smart) or (
+                    isinstance(f, ast.Attribute) and f.attr == "Layout" and isinstance(f.value, ast.Name)
+                    and f.value.id in ("carterkit", "smart")):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                names.update(x.id for x in targets if isinstance(x, ast.Name))
+    return names
+
+
+def builds_layout(src: str) -> bool:
+    """Does the file bind a module-level ``Layout(...)``? Read from the source; nothing is run."""
+    import ast
+    try:
+        return bool(_layout_names(ast.parse(src)))
+    except SyntaxError:
+        return False
+
+
 def _literal_hosts(src: str, rel: str) -> tuple[list[str], list[str]]:
     """Hosts of the string-literal addresses given to ``x.fetch(...)`` / ``x.feed(...)``, and one
     finding for each address that is not a literal."""
@@ -623,16 +651,15 @@ def _literal_hosts(src: str, rel: str) -> tuple[list[str], list[str]]:
     hosts: list[str] = []
     loose: list[str] = []
     # only calls on the name(s) the Layout is bound to: `session.fetch(...)` is someone else's
-    bound = set()
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
-            f = node.value.func
-            if (isinstance(f, ast.Name) and f.id == "Layout") or (isinstance(f, ast.Attribute) and f.attr == "Layout"):
-                bound.update(x.id for x in node.targets if isinstance(x, ast.Name))
+    bound = _layout_names(tree)
     for node in ast.walk(tree):
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and node.func.attr in ("fetch", "feed")
-                and isinstance(node.func.value, ast.Name) and node.func.value.id in bound):
+                and node.func.attr in ("fetch", "feed") and isinstance(node.func.value, ast.Name)):
+            continue
+        if node.func.value.id not in bound:
+            loose.append(f"line {node.lineno}: {node.func.attr} is called on '{node.func.value.id}', not on the "
+                         f"layout; call it as {(sorted(bound) or ['layout'])[0]}.{node.func.attr}(...) "
+                         "or name the host in Layout(web=...)")
             continue
         arg = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "url"), None)
         if arg is None:
