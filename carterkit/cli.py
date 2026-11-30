@@ -374,6 +374,9 @@ def _cmd_check(args) -> int:
     if errors:
         print(f"{errors} error(s)")
         return 1
+    if any(f["severity"] == "info" and f["detail"].endswith("can't be built into a package") for f in findings):
+        print(f"ok: {args.dir} checks clean as a hub")
+        return 0
     print(f"ok: {args.dir} builds" + (f" ({warns} warnings)" if warns else ""))
     return 0
 

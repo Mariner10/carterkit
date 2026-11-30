@@ -342,3 +342,10 @@ def test_the_pages_use_no_word_from_the_guides_not_column():
             for a in allowed:
                 plain = plain.replace(a, " ")
             assert not re.search(r"\b" + re.escape(word.lower()) + r"s?\b", plain), (page, word)
+
+
+def test_check_command_says_hub_not_builds(capsys):
+    from carterkit import cli
+    rc = cli.main(["check", path("computer")])
+    out = capsys.readouterr().out
+    assert rc == 0 and "checks clean as a hub" in out and "builds" not in out.split("ok:")[1]
