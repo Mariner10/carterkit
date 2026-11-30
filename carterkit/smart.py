@@ -148,6 +148,7 @@ class _Scope:
         self.line_height = 0
         self.bottom = 0
         self.last = None
+        self.owner = None              # the Group this grid belongs to (it grows as controls land in it)
 
     def place(self, name, rows, cols, row, col):
         if (row is None) != (col is None):
@@ -376,9 +377,20 @@ class Layout:
         for f in _resources.catalog()[ctype].get("fields", []):
             names.add(f["name"])
         fold = KINDS[ctype]["fold"]
+        for f in _resources.catalog()[ctype].get("fields", []):
+            if f.get("group") == "history" and f["name"] not in fold:
+                names.discard(f["name"])           # the history's own settings: written inside history=
         names.update(fold)
         names.update(fold.values())
         return names
+
+    def _history_field(self, ctype, key):
+        for f in _resources.catalog()[ctype].get("fields", []):
+            if f["name"] == key and f.get("group") == "history":
+                return True
+            if f["name"] == "history" and key in ("hub", "series", "ranges", "default", "limit"):
+                return True
+        return False
 
     def _add(self, ctype, label, kw, scope=None):
         kind = KINDS[ctype]
@@ -397,6 +409,9 @@ class Layout:
         known = self._fields(ctype)
         for key in kw:
             if key not in known and key != "value":
+                if self._history_field(ctype, key):
+                    raise LayoutError("%s: '%s' is a setting of the chart's history; write it inside history=, "
+                                      "for example history={'%s': ...}" % (ctype, key, key))
                 names = near(key, sorted(known - set(["type", "id", "position", "span"])))
                 raise LayoutError("%s has no field '%s'; documented: %s" % (ctype, key, ", ".join(names)))
         props = {}
@@ -459,7 +474,18 @@ class Layout:
         tab.children.append(data)
         ctl = Control(self, data, label, keep, daily, shared)
         self._controls.append(ctl)
+        self._grow(tab)
         return ctl
+
+    def _grow(self, scope):
+        """A control landed in `scope`: the group that owns it (and the group around that) grows to fit now,
+        so what is added next flows below it, with or without `with`."""
+        while scope is not None and scope.owner is not None:
+            group = scope.owner
+            if not group._sized:
+                return                 # rows= was given: checked when the group is finished
+            self._finish_group(group)
+            scope = group._parent
 
     def _group(self, label, scope, *, id, row, col, rows, cols, columns, spacing, rowHeight, scale, hideBackground):
         parent = self._current(scope)
@@ -489,6 +515,7 @@ class Layout:
         parent.children.append(data)
         inner = _Scope(name, columns, None, grid, children)
         group = Group(self, data, label, inner)
+        inner.owner = group
         group._parent = parent
         group._rect = parent.last
         group._name = name
@@ -502,6 +529,8 @@ class Layout:
         have = group._d["span"][0]
         if not need:
             return
+        if group._d.get("label"):
+            need += 1                  # the title above the controls takes a row (groups.md: rows for what it holds, plus its title)
         if group._sized:
             if need != have:
                 group._parent.resize(group._rect, need)

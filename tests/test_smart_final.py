@@ -46,9 +46,9 @@ def test_group_grows_to_its_contents():
         for n in "abc":
             layout.ui.statTile(n, value=1)
     g = layout.to_dict()["tabs"][0]["children"][0]
-    assert g["span"][0] == 6 and g["grid"]["rows"] == 6
+    assert g["span"][0] == 7 and g["grid"]["rows"] == 6      # six rows of controls plus the title row
     layout.ui.divider("After")               # flows below the grown group, no overlap
-    assert layout.to_dict()["tabs"][0]["children"][1]["position"][0] >= 6
+    assert layout.to_dict()["tabs"][0]["children"][1]["position"][0] >= 7
 
 
 def test_group_with_rows_refuses_contents_that_do_not_fit():
@@ -203,6 +203,7 @@ async def settle(turns=80):
 
 def test_failing_keep_save_does_not_stop_shared_values(monkeypatch, caplog):
     from carterkit.hubcore import Store
+    monkeypatch.setattr(smart_run, "RETRY", ())              # no backoff here: the next change retries
     real = Store.set
     fail = {"on": True}
 
@@ -231,6 +232,7 @@ def test_failing_keep_save_does_not_stop_shared_values(monkeypatch, caplog):
 
 
 def test_failing_broadcast_puts_the_frame_back_and_the_rest_goes_on(monkeypatch):
+    monkeypatch.setattr(smart_run, "RETRY", ())              # no backoff here: the next change retries
     async def go():
         layout, k, s, b = kept_and_shared()
         hub = LinkHub(layout.to_dict(), RecordingLink())
@@ -385,14 +387,17 @@ def test_fetch_refusal_in_a_smart_layout_names_layout_web():
     assert 'Layout(web=["other.test"])' in msg and "carter.toml" not in msg
 
 
-def test_single_file_check_does_not_run_a_sibling_module(tmp_path):
+def test_single_file_hub_check_loads_a_sibling_module_but_a_build_never_does(tmp_path):
     from carterkit import project
     (tmp_path / "helper.py").write_text("open(%r, 'w').write('ran')\n" % str(tmp_path / "marker"))
     f = tmp_path / "one.py"
     f.write_text("import helper\nfrom carterkit import Layout\nlayout = Layout('One')\n")
-    found = project.check(str(f))
-    assert found and "helper" in found[0]["detail"]
+    with pytest.raises(project.ProjectError):
+        project.build(str(f), str(tmp_path / "x.carter"))
     assert not (tmp_path / "marker").exists()
+    found = project.check(str(f))            # the hub is the author's own program: loaded as `carterkit run` does
+    assert [x["severity"] for x in found] == ["info"] and "helper" in found[0]["detail"]
+    assert (tmp_path / "marker").exists()
 
 
 # ---- 6: hover text on the hand-written names -----------------------------------------------------

@@ -182,7 +182,7 @@ class Control:
 class Group(Control):
     """A card that holds other controls, with its own grid: `with ui.group("Lights") as g:`.
 
-    Controls made inside the `with` land in the group. Without `rows=` the group is sized to its contents.
+    Controls made inside the `with` land in the group. Without `rows=` the group grows to its contents as they are added (plus one row for its title when it has a label).
     """
 
     def __init__(self, layout, data, label, scope):
@@ -222,7 +222,7 @@ class UI:
             id: The group's id: letters, digits, _ and -. Leave out to derive it from the label.
             row: Row to pin the card to. Leave out to place it after the last control.
             col: Column to pin the card to.
-            rows: How many grid rows tall the card is. Leave out to size it to its contents; if you give it
+            rows: How many grid rows tall the card is. Leave out to size it to its contents (plus one row for the title of a labelled group); if you give it
                 and the contents are taller, adding them is refused.
             cols: How many columns wide the card is.
             columns: How many columns the card's own grid has.

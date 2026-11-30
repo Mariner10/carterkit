@@ -120,7 +120,9 @@ def _real_field(f: dict, doc: dict) -> dict:
         if d in ("", name):
             d = ""
     f = dict(f)
-    if kids:
+    if kids and name in NOT_FLAT:
+        d = (d.rstrip(".") + ". " if d else "") + "Its options are written inside " + name + "=, not as keywords: " + kids
+    elif kids:
         d = (d.rstrip(".") + ". " if d else "") + "Groups these options: " + kids + ". Those that are also keywords can be given directly instead"
     if not d:
         d = _one_line(f.get("does") or "")
@@ -288,7 +290,7 @@ def _common_args(doc: dict, span: tuple, has_value: bool, needs_label: bool) -> 
         out += [
             ("value", "The starting value shown before the layout's logic runs (its seed). "
                       f"Takes {_value_words(doc)}.{ex}"),
-            ("keep", "Remember the value on this device and show it again next time."),
+            ("keep", "Remember the value on this device and show it again next time (needs value=)."),
             ("daily", "Go back to the starting value at the device's midnight (needs value=)."),
             ("shared", "Keep the value in layout.shared under this control's id: a change on any copy of the layout "
                        "(by assignment or by the person) reaches every copy's .value and screen. The newest "
@@ -390,7 +392,7 @@ def _group_method(gdoc: dict) -> str:
         ("id", "A fixed id for this group (letters, digits, _ and -). Default: made from the label.", "id: str | None = None", None),
         ("row", "Grid row to place it at (0-based). Default: the next free place in reading order.", "row: int | None = None", None),
         ("col", "Grid column to place it at (0-based). Default: the next free place in reading order.", "col: int | None = None", None),
-        ("rows", "Height of the whole group in grid rows, in the layout it sits in. Default: 3 (the documented default size of a group, [3, 2]).", "rows: int | None = None", None),
+        ("rows", "Height of the whole group in grid rows, in the layout it sits in. Default: sized to what is in it (the rows of its controls, plus one for a title when it has a label); give it to fix the height, and a group whose controls do not fit is refused.", "rows: int | None = None", None),
         ("cols", "Width of the whole group in grid columns, in the layout it sits in. Default: 2 (the documented default size of a group, [3, 2]).", "cols: int | None = None", None),
         ("columns", "", "columns: int = 4", by.get("columns")),
         ("spacing", "", "spacing: float | None = None", by.get("spacing")),

@@ -25,6 +25,7 @@ log = logging.getLogger("carterkit.smart")
 
 KEEP = "keep."
 DETACH_WAIT = 2          # seconds detach waits for the last frame and save
+RETRY = (0.5, 1, 2)      # seconds to wait before each retry of a failed flush; then it stops (the next change tries again)
 
 
 def _name_of(fn):
@@ -89,6 +90,7 @@ class Runtime:
         self.pending = {}              # id -> value, sent as one frame
         self.dirty = set()             # kept ids changed since the last save
         self._flusher = None
+        self._backing_off = False      # the flusher is waiting out a retry delay
         self._seen = set()             # (scope, handler name, message) already reported
         self._day = None
         self.closed = False
@@ -138,6 +140,7 @@ class Runtime:
     async def _flush(self):
         """Send, save and share what changed. Each step has its own try: a step that fails puts its work
         back and reports once, the others still run, and the next change tries the failed one again."""
+        tries = 0
         try:
             while self.pending or self.dirty or self.shared_dirty:
                 failed = False
@@ -167,8 +170,18 @@ class Runtime:
                 except Exception as e:
                     self.report("shared", e)
                     failed = True
-                if failed:
-                    break
+                if not failed:
+                    tries = 0
+                    continue
+                if self.closed or tries >= len(RETRY):
+                    break                      # gave up (reported above); the next change starts it afresh
+                delay = RETRY[tries]
+                tries += 1
+                self._backing_off = True
+                try:
+                    await asyncio.sleep(delay)
+                finally:
+                    self._backing_off = False
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -565,7 +578,10 @@ async def detach(layout):
     if rt is not None:
         task = rt._flusher
         rt.closed = True
-        if task is not None:                     # let the last frame and keep save finish
+        if task is not None and rt._backing_off:
+            task.cancel()                        # waiting to retry a failure: closing ends it
+            await asyncio.sleep(0)
+        elif task is not None:                   # let the last frame and keep save finish
             try:
                 await asyncio.wait_for(task, DETACH_WAIT)
             except asyncio.CancelledError:

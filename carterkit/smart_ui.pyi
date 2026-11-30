@@ -1231,7 +1231,7 @@ class UI:
             id: A fixed id for this group (letters, digits, _ and -). Default: made from the label.
             row: Grid row to place it at (0-based). Default: the next free place in reading order.
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
-            rows: Height of the whole group in grid rows, in the layout it sits in. Default: 3 (the documented default size of a group, [3, 2]).
+            rows: Height of the whole group in grid rows, in the layout it sits in. Default: sized to what is in it (the rows of its controls, plus one for a title when it has a label); give it to fix the height, and a group whose controls do not fit is refused.
             cols: Width of the whole group in grid columns, in the layout it sits in. Default: 2 (the documented default size of a group, [3, 2]).
             columns: How many columns the group's own inner grid has (1 to 12). Default 4.
             spacing: Points between the group's cells, across and down (grid.spacing; default 8, the theme's grid gap)
@@ -1272,7 +1272,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a number. For example value=1.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             accordionMode: Whether one or many sections can be open. Does: Single keeps one section open at a time; multi lets any number stay open together. Values: single = opening a section closes the one that was open, multi = every section opens and closes on its own. (enum, default single)
@@ -1365,7 +1365,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (a column of raw numbers per category (or ready-made quartile stats, which win when both are sent)). For example value={'categories': ['Bedroom', 'Office'], 'samples': [[1, 2, 3, 4, 5], [2, 3, 4, 5, 6]]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you tap or scrub the plot, on supported hardware. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a cushioned, muffled tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
@@ -1432,7 +1432,7 @@ class UI:
             rows: Height in grid rows. Default 1 for this control.
             cols: Width in grid columns. Default 1 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes text. For example value='true'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             icon: SF Symbol shown before label. Does: Draws the chosen SF Symbol before the label, or alone with Symbol only. (string)
@@ -1541,7 +1541,7 @@ class UI:
             rows: Height in grid rows. Default 10 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (a frame (position and size, as fractions from 0 to 1) for each card id). For example value={'frames': {'item-1': {'x': 0.25, 'y': 0.5, 'w': 0.25, 'h': 0.25}}}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you long-press and lift a card. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a muted cushioned bump, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
@@ -1592,7 +1592,7 @@ class UI:
             rows: Height in grid rows. Default 4 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (nodes: an id with an optional name, category and icon each (links between nodes are ignored)) or a list or dict (rows: card rows for itemTemplate, a store's rows, or hub pages (paging); a defaultValue of rows needs an itemTemplate, without one seed nodes). For example value={'nodes': [{'id': 'item-1', 'label': 'Water ferns', 'group': 'Today'}], 'edges': []}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             itemTemplate: A group definition ({grid, children}) drawn once per card; {{item.<field>}} in its children is replaced from that row. With grid.scale auto a card whose group is 1x5 holding a 3x15 inner grid draws its children at 1/3. Absent: the docs-browser card. Does: Lays out each card as its own small grid of controls filled in from that row; the inner grid shrinks to fit the card. (object)
@@ -1643,7 +1643,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a number. For example value=1.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             carouselMode: Presentation style for the panels. Does: Switches between one full page at a time, a tilted row of neighbors, or a stack of cards. Values: paged = one full-width page at a time that snaps into place, coverflow = the active page centered with smaller tilted neighbors at the sides, deck = pages stacked like cards; the front card swipes away to show the next. (enum, default paged)
@@ -1720,7 +1720,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (series: a list of numbers (or [x, y] pairs) each, with optional category names). For example value={'categories': ['Mon', 'Tue', 'Wed'], 'series': [{'name': 'kWh', 'values': [1, 3, 2]}]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays a vibration of the chosen strength when someone touches the chart on supported phones. Values: none = no vibration, light = a faint tap, medium = a clear tap, heavy = a strong thump, soft = a muffled cushioned tap, rigid = a sharp crisp tap, selection = the tiny tick used for scrolling pickers, success = a short double pulse for good news, warning = a firm pulse for caution, error = a harsh triple pulse for failure. (enum)
@@ -1737,7 +1737,7 @@ class UI:
             glowRadius: Soft glow behind bars, lines and points in their own colours, in points (0 = none). Cross-control, same on every control. Does: Adds a glow behind the marks in their own colors, 0 (off) to 30 points wide. (number, default 0)
             lineCap: End shape of the lines. Cross-control, same on every control. Does: Rounds, flattens or squares the ends of line strokes. Values: round = soft half-circle ends, butt = flat ends cut exactly at the last point, square = flat ends that extend a little past the last point. (enum, default round)
             maxPoints: Rolling window applied to {'append': …} pushes. Does: Caps a streaming series at 10 to 1000 points so the oldest drop off as new ones are appended. (number, default 100)
-            history: A time range asked of the hub's history (carterkit hub.history / hub.record): {hub, series, ranges, default, limit}. When the chart appears and when a range is picked it sends history_query for each series and draws the reply as [t, v] points on a time axis; streamed appends extend it. No reply keeps what the chart shows. Groups these options: hub (Which hub keeps the history); series (Which of the hub's recorded series to draw); ranges (The time ranges you can switch between); default (The range shown when the chart opens); limit (How detailed the loaded line is). Those that are also keywords can be given directly instead. Does: Asks the hub for the chosen time range of each named series when the chart appears, draws it along a time axis, and keeps adding live readings to its end. (object)
+            history: A time range asked of the hub's history (carterkit hub.history / hub.record): {hub, series, ranges, default, limit}. When the chart appears and when a range is picked it sends history_query for each series and draws the reply as [t, v] points on a time axis; streamed appends extend it. No reply keeps what the chart shows. Its options are written inside history=, not as keywords: hub (Which hub keeps the history); series (Which of the hub's recorded series to draw); ranges (The time ranges you can switch between); default (The range shown when the chart opens); limit (How detailed the loaded line is). Does: Asks the hub for the chosen time range of each named series when the chart appears, draws it along a time axis, and keeps adding live readings to its end. (object)
             negativeColor: Falling waterfall delta. Does: Paints waterfall bars with a negative change in this color instead of system red. (color)
             pointSize: Scatter point / vertex dot diameter. Does: Sets the diameter of scatter points and line vertex dots from 2 to 20 points. (number, default 6)
             positiveColor: Rising waterfall delta. Does: Paints waterfall bars with a positive change in this color instead of system green. (color)
@@ -1802,7 +1802,7 @@ class UI:
             rows: Height in grid rows. Default 4 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (a reply broadcast with its text and an optional sender name) or a list or dict (a hub's streamed reply text, step and approval updates (chat_update), session state (chat_state) and session list (chat_sessions)). For example value={'event': 'chat_response', 'text': 'Lights off'}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             config: ChatConfig: target, style, showTypingIndicators, showReadReceipts, allowReactions, allowReplies, allowImages, historyCount, markdown, slashCommands, quickReplies, tint. Groups these options: allowClear (Lets you wipe the chat from here); allowImages (Not wired up yet); allowReactions (Lets people react to messages); allowReplies (Lets people reply to a message); historyCount (How many messages are kept); markdown (Shows formatting in replies); quickReplies (Ready-made replies to tap); showReadReceipts (Shows when messages are delivered); showTypingIndicators (Shows when someone is typing); slashCommands (Commands offered when you type /); style (Chat bubbles or an assistant transcript); systemMessageEvents (Events that show as notices); target (Who to chat with); tint (The color of your messages). Those that are also keywords can be given directly instead. Does: Holds the chat's options (target, look, typing dots, receipts, reactions, replies, images, history, formatting, commands, quick replies, color) in one object. (object)
@@ -1865,7 +1865,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 3 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (a name per group and a square grid of numbers, where row one column two is the flow from group one to group two). For example value={'labels': ['Kitchen', 'Hall'], 'matrix': [[0, 3], [2, 0]]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this vibration when you tap an arc, on supported phones. Values: none = no vibration, light = a gentle tap, medium = a firm tap, heavy = a strong thump, soft = a muted, cushioned tap, rigid = a sharp, hard tap, selection = a tiny tick like scrolling a picker, success = a double tap for done, warning = a sharp double tap for caution, error = a buzzy triple tap for failure. (enum)
@@ -1918,7 +1918,7 @@ class UI:
             rows: Height in grid rows. Default 1 for this control.
             cols: Width in grid columns. Default 1 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a colour as text, for example '#ff8800'. For example value='#7F8CFF'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             icon: SF Symbol shown beside the label, tinted with tint. Does: Draws this SF Symbol beside the label; leave it empty for no icon. (string)
@@ -1971,7 +1971,7 @@ class UI:
             rows: Height in grid rows. Default 7 for this control.
             cols: Width in grid columns. Default 3 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a number. For example value=90.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic when a puck is picked up, dropped or fires; the action firing uses medium when not set. Values: none = no haptic, light = a small light tap, medium = a medium tap and the default for firing, heavy = a strong tap, soft = a rounded cushioned tap, rigid = a sharp firm tap, selection = a tiny tick like scrolling a picker, success = a success pattern, warning = a warning pattern, error = an error pattern. (enum)
@@ -2028,7 +2028,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a date as text. For example value='2026-01-01T00:00:00Z'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             datePickerStyle: Display style. Does: Switches between a small tappable field, a spinning wheel, or a full calendar grid. Values: compact = a small field that opens a pop-up when tapped, wheel = spinning columns you scroll to pick, graphical = a full month calendar shown inline. (enum, default compact)
@@ -2109,7 +2109,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a number. For example value=1.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             flipTrigger: Gesture that advances to the next face. Does: Chooses whether a tap or a long press turns the card to its next face. Values: tap = a quick tap flips the card, longPress = press and hold to flip, so taps reach controls on the face. (enum, default tap)
@@ -2165,7 +2165,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (tasks with a name, a start and an end (dates or plain numbers, not mixed) and optional progress, color or milestone flag). For example value={'tasks': [{'name': 'Dig beds', 'start': 0, 'end': 3, 'progress': 0.5}]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you tap or drag on the timeline. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a muted cushioned tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
@@ -2240,7 +2240,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a number. For example value=40.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The needle or arc eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
@@ -2333,7 +2333,7 @@ class UI:
             rows: Height in grid rows. Default 4 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (nodes, each with an id and an optional label, group, color and size, and edges joining two node ids). For example value={'nodes': [{'id': 'Hub'}, {'id': 'Lamp'}], 'edges': [{'from': 'Hub', 'to': 'Lamp'}]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             graphConfig: Full configuration object. Groups these options: attractionForce (How tightly linked dots hug each other); backgroundColor (The backdrop behind the network); centerForce (How strongly the network gathers in the middle); contentEvent (Does nothing yet); damping (How quickly the dots stop moving); draggable (Whether a dot can be pulled around); edgeColor (The color of the connecting lines); edgeCurved (Straight or bowed connections); edgeOpacity (How faint the lines are); edgeWidth (How thick the lines are); glowColor (The color of the halo around dots); glowEnabled (A soft halo behind each dot); glowRadius (How wide the halo spreads); groupColors (A color for each kind of dot); interactive (Whether you can pan and zoom); labelColor (The color of the dot names); labelOffset (How far the name sits from its dot); labelSize (How big the dot names are); nodeAction (What happens when you tap a dot); nodeBorderColor (The color of the ring around each dot); nodeBorderWidth (A ring around each dot); nodeColor (The default fill of the dots); nodeHighlightColor (Does nothing yet); nodeSize (How big the dots are); particleColor (The color of the moving particles); particleSpeed (How fast the particles move); repulsionForce (How hard the dots push each other away); showLabels (Names under the dots); showParticles (Little lights traveling along the lines); velocityDecay (How fast the network settles); zoomRange (How far you can zoom out and in). Those that are also keywords can be given directly instead. Does: Holds every graph setting below; any setting left out uses its default. (object)
@@ -2428,7 +2428,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (a grid of numbers, with optional row and column labels (a bare list of lists works too)). For example value={'values': [[1, 2], [3, 4]], 'rows': ['Kitchen', 'Office'], 'cols': ['Morning', 'Noon']}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: A tap on the phone gives a short vibration of the chosen strength; none is silent. Values: none = no vibration, light = a faint tap, medium = a medium tap, heavy = a strong thud, soft = a muffled cushioned tap, rigid = a sharp crisp tap, selection = a tiny tick like a picker moving, success = a happy double pulse, warning = a cautionary pulse, error = a harsh triple buzz. (enum)
@@ -2497,7 +2497,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes text. For example value='1'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             systemName: SF Symbol name (fallback/placeholder). Does: Draws this SF Symbol when no image loads or none is given, scaled to fill the cell (never below about 28 pt) and tinted. (string)
@@ -2598,7 +2598,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (one object whose keys become labeled rows (or a list of key and value pairs to fix the order)). For example value={'Kitchen': 1, 'Porch': 2}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             keyValueStyle: rows = label left / value right; chips = wrapping pills; grid = cards. Does: Redraws the same readings as a list of lines, wrapping pills or small cards. Values: rows = one line per reading with the name on the left and the value on the right, chips = short wrapping pills that are good for scanning many values, grid = small cards that suit a handful of headline numbers. (enum, default rows)
@@ -2669,7 +2669,7 @@ class UI:
             rows: Height in grid rows. Default 1 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a number, text or true/false. For example value='Door locked'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             text: Static display text (overridden by sync). Does: Sets the words on the label; a synced value replaces them as soon as one arrives. (string)
@@ -2764,7 +2764,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (a list of rows, each with the values for its columns and an optional id). For example value=[{'id': 'row-1', 'name': 'Basil'}].
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             formatValue: Default date format for columns with no `format` of their own: relative:day (4 days ago), relative, date, date:time. Applies to date text and epoch numbers; other text shows as is. Does: Dates in columns without their own format show as e.g. 4 days ago (relative:day) or a calendar date; other text is unchanged. Values: relative:day, relative, date, date:time. (string)
@@ -2846,7 +2846,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (one log line per message, a text and an optional level). For example value={'text': 'Backup finished'}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             style: default (dark bg) or transparent. Does: Picks whether the lines sit on the theme's second background fill or on a clear background. Values: default = the lines sit on a filled panel, transparent = no panel fill, so the card behind shows through. (enum, default default)
@@ -2920,7 +2920,7 @@ class UI:
             rows: Height in grid rows. Default 4 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (pins, each a coordinate with an optional label and color, paths through several points, and an optional center). For example value={'markers': [{'coordinate': [0, 0], 'label': 'Pin 1'}]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             mapStyle: Map rendering style (globe frames the whole Earth). Does: Draws the map as a street map, satellite photos, photos with labels, or a whole-Earth globe. Values: standard = a normal street map, satellite = satellite photos with no labels, hybrid = satellite photos with street and place labels, globe = the whole Earth seen from space, ignoring Zoom. (enum, default standard)
@@ -2998,7 +2998,7 @@ class UI:
             rows: Height in grid rows. Default 4 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (how the model is turned (a quaternion or roll, pitch and yaw), where it sits, how big it is, which arrows to draw and any live points (a LiDAR sweep)). For example value={'euler': [0, 20, 45]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             hideLabel: Hide the title. Does: Removes the title line when on so the model takes the whole card. (bool, default false)
@@ -3058,7 +3058,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes text. For example value='Heat'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             animation: Motion profile for value changes. Does: Sets how the shown choice transitions when the value changes, from instant swap to a soft glide. Values: smooth = an even natural transition, snappy = a quick firm change, bouncy = overshoots slightly then settles, gentle = a slow soft change, instant = swaps with no transition. (enum)
@@ -3129,7 +3129,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 3 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (slices: a label and a number each (a missing number counts as 1)). For example value={'slices': [{'label': 'Heating', 'value': 3}]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays the chosen buzz on the phone when a slice is tapped or a wheel lands; none stays silent. Values: none = no buzz, light = a faint tick, medium = a normal tap, heavy = a firm thump, soft = a muffled cushioned bump, rigid = a crisp hard click, selection = a tiny click like scrolling a picker, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz for failure. (enum)
@@ -3199,7 +3199,7 @@ class UI:
             rows: Height in grid rows. Default 10 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (where each pin sits on the surface, as a fraction across and down). For example value={'points': {'item-1': {'x': 0.5, 'y': 0.5}}}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you interact with the board. Values: none = no buzz, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a gentle muffled tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
@@ -3265,7 +3265,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a number. For example value=40.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The fill eases to each new value; instant jumps with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
@@ -3327,7 +3327,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes text. For example value='https://example.com/wifi'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             text: Static content to encode (overridden by sync). Does: Sets the content the code encodes; a synced value replaces it as soon as one arrives. (string)
@@ -3388,7 +3388,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 3 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (axes (the spokes) and series: a list of numbers, one per axis, each). For example value={'axes': ['Sleep', 'Steps', 'Water'], 'series': [{'name': 'This week', 'values': [3, 2, 1]}]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you let go of a dragged vertex; light if unset. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a gentle cushioned bump, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
@@ -3458,7 +3458,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (nodes, and links between them each with an amount). For example value={'nodes': [{'name': 'Solar'}, {'name': 'Grid'}], 'links': [{'source': 'Solar', 'target': 'Grid', 'value': 3}]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Gives a small physical tap when you interact, on phones that support it. Values: none = no vibration, light = a faint tap, medium = a normal tap, heavy = a strong thump, soft = a gentle cushioned tap, rigid = a crisp hard tap, selection = a tiny tick like scrolling a picker, success = a pattern that feels like done, warning = a pattern that feels like careful, error = a sharp pattern that feels like failed. (enum)
@@ -3519,7 +3519,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes text. For example value='Low'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             animation: Motion profile for value changes. Does: The selected highlight eases to a new choice; instant makes it jump with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new choice with no travel. (enum)
@@ -3598,7 +3598,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a number. For example value=42.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             animation: Motion profile for value changes. Does: Sets how the handle and fill travel when the value changes, from instant jump to a soft glide. Values: smooth = an even, natural glide, snappy = a quick, firm move, bouncy = overshoots slightly, then settles, gentle = a slow, soft drift, instant = jumps with no travel. (enum)
@@ -3677,7 +3677,7 @@ class UI:
             rows: Height in grid rows. Default 10 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (which cards sit in which column). For example value={'zones': {'column-1': ['item-2']}}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you interact with the board. Values: none = no buzz, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a gentle muffled tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
@@ -3760,7 +3760,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list of numbers or a number. For example value=[41, 40, 44, 43, 47, 45].
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             sparklinePoints: Max data points retained in the buffer. Does: Keeps only the newest this-many readings on the line; older ones drop off the left. (number, default 50)
@@ -3771,7 +3771,7 @@ class UI:
             colorByValue: Color zones [{limit, color}] — the line and fill take the zone colour of the value at each height. Overrides tint. Does: Colors the line and fill by height: each part takes the color of the zone its value falls in. (array)
             colorBlend: How much the zone colors blend, 0–1. 0 = hard boundaries, 1 = one smooth gradient. Needs colorByValue. Does: Softens the edges between the color zones, from sharp bands at 0 to one smooth gradient at 1. (number, default 0)
             tint: Line and fill color. Does: Colors the line and its fill; color zones replace it when set. (color, default #667eea)
-            history: A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. Groups these options: hub (Which hub keeps the history); series (Which of the hub's recorded series to draw); default (How far back the line starts). Those that are also keywords can be given directly instead. Does: Fills the line with the hub's recorded readings over the chosen span when it appears, then keeps adding live ones. (object)
+            history: A time range asked of the hub's history when the line appears: {hub, series, default}. The values of the first series become the line, trimmed to sparklinePoints (the hub averages the range into that many points); live readings keep appending. No reply keeps the line as it is. Its options are written inside history=, not as keywords: hub (Which hub keeps the history); series (Which of the hub's recorded series to draw); default (How far back the line starts). Does: Fills the line with the hub's recorded readings over the chosen span when it appears, then keeps adding live ones. (object)
             animation: Motion profile for value changes: one of the values, or an object with a profile and a duration in seconds for a custom length (AnimationConfig). Does: The line eases as new points arrive; instant redraws it at once. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new value with no travel. (enum)
             hideLabel: Hide the title. Does: Removes the title line so the line and its number take the whole card. (bool, default false)
 
@@ -3829,7 +3829,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list of numbers or a number. For example value=[31, 34, 33, 36, 35, 38, 37, 40].
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             hideLabel: Hide the title. Does: Removes the title line when on, leaving the number alone. (bool, default false)
@@ -3894,7 +3894,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 1 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes text. For example value='online'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             tint: Default indicator color. Does: Colors the dot or badge and its glow in this color until a state with its own color in statusColors is received. (color, default #34C759)
@@ -3949,7 +3949,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a number. For example value=5.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             animation: Motion profile for value changes. Does: Sets how the readout animates between values, from an instant swap to a soft glide. Values: smooth = an even natural transition, snappy = a quick firm change, bouncy = overshoots slightly then settles, gentle = a slow soft transition, instant = changes with no animation. (enum)
@@ -4026,7 +4026,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a number, text or true/false. For example value='leaf.fill'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             systemName: SF Symbol name (the glyph at rest). Does: Draws this SF Symbol as the main glyph; a synced text value can swap it live. (string)
@@ -4107,7 +4107,7 @@ class UI:
             rows: Height in grid rows. Default 1 for this control.
             cols: Width in grid columns. Default 2 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes text. For example value='Water the ferns'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             placeholder: Placeholder text when empty. Does: Shows this text in grey inside the field until something is typed. (string)
@@ -4173,7 +4173,7 @@ class UI:
             rows: Height in grid rows. Default 2 for this control.
             cols: Width in grid columns. Default 1 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes true or false. For example value=True.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             animation: Motion profile for value changes. Does: Sets the speed and feel of the knob's travel between off and on, from instant to a slow ease. Values: smooth = an even natural glide, snappy = quick with a crisp stop, bouncy = overshoots slightly and settles, gentle = slow and soft, instant = no travel, it jumps straight to the new state. (enum)
@@ -4246,7 +4246,7 @@ class UI:
             rows: Height in grid rows. Default 4 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (what the pad is controlling, a hint, a cursor position and a progress, all optional). For example value={'title': 'Living Room TV', 'symbol': 'tv', 'hint': 'swipe to browse'}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             mode: What one finger's drag means: remote (swipe steps), pointer (a move stream) or scrub (left-right steps). Does: Chooses whether a drag sends swipe steps like a TV remote, a stream of movement for a cursor, or left-right steps for scrubbing. Values: remote = a drag sends one swipe per step distance, a hold after a swipe repeats it faster and faster, a quick short drag is a flick, pointer = a drag sends move events with the travel and speed, then moveEnd with the velocity; a long press that then moves sends drag events, for carrying something, scrub = left-right travel sends signed scrub steps; sliding the finger up or down away from the line makes it finer. (enum, default remote)
@@ -4319,7 +4319,7 @@ class UI:
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes a list or dict (items: a label and a size each, which can hold more items inside). For example value={'items': [{'label': 'Rent', 'value': 3}, {'label': 'Groceries', 'value': 2}]}.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this touch feedback when a cell is tapped; leave it empty for a light tap. Values: none = no feedback, light = a gentle tap, medium = a medium tap, heavy = a strong tap, soft = a cushioned tap, rigid = a sharp tap, selection = a tiny tick like scrolling a picker, success = a confirming pattern, warning = a cautioning pattern, error = a sharp error pattern. (enum)
@@ -4411,7 +4411,7 @@ class UI:
             rows: Height in grid rows. Default 4 for this control.
             cols: Width in grid columns. Default 4 for this control.
             value: The starting value shown before the layout's logic runs (its seed). Takes text. For example value='https://example.com'.
-            keep: Remember the value on this device and show it again next time.
+            keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
             url: URL to load. Does: Loads this web address inside the control; a missing address shows a globe and "No URL". A live synced value that is a full URL replaces it. (string)

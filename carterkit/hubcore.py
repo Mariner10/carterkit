@@ -601,13 +601,17 @@ class HubCore:
         ``background`` entry of type ``refresh``): push and publish what it should fetch."""
         if getattr(self, "_wake_handlers", None) is None:
             self._wake_handlers = []
-            # A hub (not in the app) is told by the phone: a layout's `background` entry of type
-            # `refresh` names the message the sleeping phone sends on a wake. The same handlers run.
-            for entry in (self.layout or {}).get("background") or []:
-                send = entry.get("send") if isinstance(entry, dict) else None
-                if isinstance(send, dict) and entry.get("type") == "refresh" and isinstance(send.get("event"), str):
+        # A hub (not in the app) is told by the phone: a layout's `background` entry of type
+        # `refresh` names the message the sleeping phone sends on a wake. The same handlers run.
+        # Checked on every call: a live reload clears the demux (`reset_handlers`) and the handlers
+        # that registered before it are gone, so the wake route must be put back.
+        for entry in (self.layout or {}).get("background") or []:
+            send = entry.get("send") if isinstance(entry, dict) else None
+            if isinstance(send, dict) and entry.get("type") == "refresh" and isinstance(send.get("event"), str):
+                fns = self._demux.setdefault(send["event"], [])
+                if self._woken_by_phone not in fns:
                     self._hub_routed(send["event"], self._woken_by_phone)
-                    self._demux.setdefault(send["event"], []).append(self._woken_by_phone)
+                    fns.append(self._woken_by_phone)
         self._wake_handlers.append(fn)
         return fn
 

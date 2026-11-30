@@ -44,8 +44,10 @@ update the older copy and they meet again.
   too short to notice may only catch up at the next change.
 - If both press at once, the newest write wins, so two near-simultaneous presses can count as one. A score that must
   never lose a press does not fit `shared=True`.
-- A shared value is small: numbers, short words, short lists, not pictures. One value too big to share, or all the
-  shared values together passing 48 KB, is put back to what it was and reported, and the tool names the limit.
+- A shared value is small: numbers, short words, short lists, not pictures. When your code assigns one that is too
+  big to share, the assignment is refused: nothing changes, the handler stops there, and the error names the limit.
+  A too-big value that comes from a person moving the control is put back to what it was and reported. All the
+  shared values together may not pass 48 KB.
   `shared=True` already remembers the value, so it is not used with `keep=True`.
 
 ## Pick something else when

@@ -1201,11 +1201,30 @@ def _scan_secrets(project: Project, out: list, toml_text: str, archive: list | N
                      "(declare a [keys.<name>] and the app asks for it at install)")
 
 
-def _check(path) -> tuple[list[dict], Project | None]:
+def _check_hub(path, out: list) -> None:
+    """A single-file hub is the author's own program, so `check` loads it the way `carterkit run` does
+    (here, on this computer; a build or a phone run never does) and validates the layout it builds: a typo'd
+    field, a file that builds no Layout and an import found nowhere are errors, not a silent pass."""
+    path = os.path.abspath(str(path))
+    root, rel = os.path.dirname(path), os.path.basename(path)
+    try:
+        got = _parse_obj(_run_layout_py(root, rel, as_main=False, meta=True), rel)
+    except ProjectError as e:
+        _add(out, "error", rel, str(e))
+        return
+    import carterkit
+    for f in carterkit.validate_layout(got["layout"]):
+        sev = "error" if f.get("kind") == "embedded_secret" else f.get("severity", "warn")
+        _add(out, sev, "layout:" + str(f.get("where", "")), f.get("detail", ""), kind=f.get("kind"))
+
+
+def _check(path, hub: bool = False) -> tuple[list[dict], Project | None]:
     out: list[dict] = []
     try:
         project = load(path)
     except HubOnly as e:
+        if hub:
+            _check_hub(path, out)
         _add(out, "info", os.path.basename(str(path)), str(e))
         return out, None
     except ProjectError as e:
@@ -1239,7 +1258,7 @@ def _assemble_and_write(project: Project) -> bytes:
 def check(path) -> list[dict]:
     """Findings {severity: error|warn|info, where, detail}. Never raises for content problems."""
     try:
-        return _check(path)[0]
+        return _check(path, True)[0]
     except ProjectError as e:
         return [{"severity": "error", "where": "project", "detail": str(e)}]
 
