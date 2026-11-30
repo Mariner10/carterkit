@@ -368,7 +368,7 @@ if want_meta:
             handlers.append(name)
     meta = {"id": ui.id, "name": ui.name, "version": ui.version, "hosts": list(ui.hosts), "wake": wake,
             "plan": plan, "plan_errors": [list(e) for e in errs], "handlers": handlers,
-            "kept": {c.id: c._label or c.id for c in ui._controls if c.keep}}
+            "kept": {c.id: {"label": c._label or c.id, "runs": plan[c.id]["runs"]} for c in ui._controls if c.keep}}
     sys.stdout.write(json.dumps({"layout": ui.to_dict(None if errs else plan), "meta": meta}))
 else:
     sys.stdout.write(json.dumps(ui.to_dict() if _is_smart(ui) else ui.layout) if ui is not None else out.getvalue())
@@ -796,7 +796,7 @@ def _load_file(path) -> Project:
     pkg.setdefault("kind", "layout")
     plan = meta["plan"]
     logic = bool(meta["handlers"]) or any(v["runs"] == "logic" for v in plan.values())
-    keep_script = logic or "script" in extra            # nothing needs logic: the app keeps the Python, does not run it
+    keep_script = logic                                  # nothing needs logic: the app keeps the Python, does not run it
     sc = doc.setdefault("script", {})
     sc["fetch_hosts"] = sorted(set(sc.get("fetch_hosts") or []) | set(hosts))
     sc["wake"] = [w for w in WAKE if w in set(sc.get("wake") or []) | set(meta["wake"])]
@@ -823,6 +823,9 @@ def _load_file(path) -> Project:
     project = Project(root=root, toml=doc, layout=obj, layout_bytes=_layout_json(obj))
     project.toml_text = text  # type: ignore[attr-defined]
     project.single = os.path.splitext(rel)[0]  # type: ignore[attr-defined]
+    project.hosts = list(hosts)  # type: ignore[attr-defined]
+    if "script" in extra and not logic:
+        project.note("warn", "carter.toml", f"carter.toml's [script] is ignored: nothing in {rel} needs layout logic")
     project.logic = {"needs_logic": logic, "handlers": list(meta["handlers"]),       # type: ignore[attr-defined]
                      "controls": {cid: {"runs": v["runs"], "why": v["why"]} for cid, v in plan.items()}}
     project.kept = dict(meta["kept"])  # type: ignore[attr-defined]
@@ -1186,7 +1189,7 @@ def _check_semantics(project: Project, out: list) -> None:
     for when in (toml.get("script") or {}).get("wake") or []:
         if when not in WAKE:
             _add(out, "error", "script.wake", f"'{when}' is not a time a script can wake; use one of {list(WAKE)}")
-    fetch = (toml.get("script") or {}).get("fetch_hosts") or []
+    fetch = sorted(set((toml.get("script") or {}).get("fetch_hosts") or []) | set(getattr(project, "hosts", [])))
     addrs = [(n, c["address"]) for n, c in sorted(conns.items()) if c.get("address")]
     if "privacy" in toml:
         sends = {_host(s) for s in toml["privacy"].get("sends") or []}
@@ -1202,20 +1205,39 @@ def _check_semantics(project: Project, out: list) -> None:
 
 def _check_renames(project: Project, out: list) -> None:
     """A kept control's id comes from its label, so a new label is a new field and the kept value is
-    left behind. The last build beside the file says which kept fields there were."""
+    left behind; a control that moves between the app and layout logic keeps its count in another
+    place. The last build beside the file says which kept fields there were and who kept them."""
     kept = getattr(project, "kept", None)
     if kept is None or not getattr(project, "single", None):
         return
     try:
         with zipfile.ZipFile(default_output(project)) as z:
-            names = z.namelist()
-            old = json.loads(z.read(next(n for n in names if n.endswith("/kept.json") and n.split("/")[0] in ("script", "source"))))
+            name = next(n for n in z.namelist() if n.endswith("/kept.json") and n.split("/")[0] in ("script", "source"))
+            old = json.loads(z.read(name))
     except (OSError, StopIteration, KeyError, ValueError, zipfile.BadZipFile):
         return
-    for cid, label in sorted(old.items()):
-        if cid not in kept and isinstance(label, str):
-            _add(out, "warn", "layout:" + cid, f"the kept value of '{label}' would start again, because its id "
-                 f"'{cid}' is not in the layout now; if you renamed it, give the control id=\"{cid}\" to keep it")
+    ids = control_ids(project.layout)
+    controls = (getattr(project, "logic", None) or {}).get("controls", {})
+    for cid, rec in sorted(old.items()):
+        label = rec.get("label") if isinstance(rec, dict) else rec
+        was = rec.get("runs") if isinstance(rec, dict) else None
+        if not isinstance(label, str):
+            continue
+        where = "layout:" + cid
+        if cid in kept:
+            now = kept[cid]["runs"]
+            if was in ("app", "logic") and was != now:
+                who = ("layout logic (" + (controls.get(cid, {}).get("why") or "layout logic uses it") + ")"
+                       if now == "logic" else "the app")
+                left = "the app" if now == "logic" else "layout logic"
+                _add(out, "warn", where, f"'{label}' is now kept by {who}, so its count starts again from its "
+                     f"starting value; the count {left} kept stays behind")
+        elif cid in ids:
+            _add(out, "warn", where, f"'{label}' is no longer kept (keep=True is gone), so its kept value is dropped "
+                 "and it starts again from its starting value")
+        else:
+            _add(out, "warn", where, f"the kept value of '{label}' would start again, because its id '{cid}' is "
+                 f"not in the layout now; if you renamed it, give the control id=\"{cid}\" to keep it")
 
 
 def logic_report(path) -> dict:
@@ -1352,6 +1374,18 @@ def check(path) -> list[dict]:
         return [{"severity": "error", "where": "project", "detail": str(e)}]
 
 
+def check_with_report(path) -> tuple[list[dict], dict | None]:
+    """`check`'s findings and, for a file that builds a Layout, where each control runs: one load of the file."""
+    try:
+        findings, project = _check(path, True)
+    except ProjectError as e:
+        return [{"severity": "error", "where": "project", "detail": str(e)}], None
+    got = getattr(project, "logic", None)
+    report = None if got is None else {"needs_logic": got["needs_logic"], "handlers": list(got["handlers"]),
+                                       "controls": {k: dict(v) for k, v in got["controls"].items()}}
+    return findings, report
+
+
 def build_bytes(path) -> bytes:
     findings, project = _check(path)
     errors = [f for f in findings if f["severity"] == "error"]
@@ -1362,9 +1396,12 @@ def build_bytes(path) -> bytes:
     return _assemble_and_write(project)
 
 
-def build(path, out: str | None = None) -> str:
-    """Check, refuse on any error finding, write the archive atomically, return its path."""
+def build(path, out: str | None = None, warnings: list | None = None) -> str:
+    """Check, refuse on any error finding, write the archive atomically, return its path.
+    `warnings`, when given, receives the warning findings."""
     findings, project = _check(path)
+    if warnings is not None:
+        warnings.extend(f for f in findings if f["severity"] == "warn")
     errors = [f for f in findings if f["severity"] == "error"]
     if project is None and not errors and findings:
         raise ProjectError(findings[0]["detail"])
@@ -1478,7 +1515,7 @@ def _toml_from_manifest(m: dict) -> dict:
     return doc
 
 
-_ROOT_FILES = ("carter.toml", "layout.json", "README.md", "info.json", "info.generated.json", "preview.png")
+_ROOT_FILES = ("carter.toml", "layout.json", "layout.py", "README.md", "info.json", "info.generated.json", "preview.png")
 _ROOT_DIRS = ("data", "assets", "keyart", "history", "examples", "locales", "server", "demo")
 _CAUGHT = (_bundle.BundleError, ValueError, KeyError, TypeError, AttributeError, UnicodeError, RecursionError)
 
@@ -1519,6 +1556,11 @@ def _unpack_files(b: dict) -> tuple[dict, list]:
             continue
         for path, blob in sorted(sec["entries"].items()):
             rel = path[len(name) + 1:]
+            if rel in ("kept.json", "layout.sha256") and name in ("script", "source"):
+                continue                      # records of the build, not project files
+            if name == "source":
+                put("layout.py", blob)         # the Python the app kept; layout.json stays the layout
+                continue
             if name == "script":
                 if rel.startswith(".") or rel in _ROOT_FILES or rel.split("/", 1)[0] in _ROOT_DIRS:
                     raise ProjectError(f"script file '{rel}' would unpack over a project file")

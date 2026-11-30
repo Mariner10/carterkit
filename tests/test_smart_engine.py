@@ -177,7 +177,7 @@ def test_stripped_wiring_means_the_app_runs_it(tmp_path):
     assert not any("fast" in str(f) for f in frames)           # treated as app: logic never writes it
 
 
-def test_no_plan_file_means_everything_runs_as_logic(tmp_path):
+def test_no_built_layout_means_everything_runs_as_logic(tmp_path):
     async def go_():
         link = RecordingLink()
         s = Session(MIXED, link).start()

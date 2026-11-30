@@ -790,13 +790,13 @@ def test_fixture_behaviour_as_logic(path):
 def test_fixture_behaviour_as_logic_in_engine(tmp_path, path):
     with open(path) as f:
         fx = json.load(f)
-    if "layout.web(" in fx["python"]:
-        pytest.skip("the app reads a web source itself: the phone's built layout leaves nothing for logic to run")
     p = tmp_path / "main.py"
     p.write_text(fx["python"] + ALL_LOGIC)
 
     async def go():
-        async with phone.PhoneRun(str(p), engine=ENGINE) as r:
+        run = phone.PhoneRun(str(p), engine=ENGINE)
+        run.target["layout"] = None                   # no built layout: the whole file runs as logic, on purpose
+        async with run as r:
             await asyncio.sleep(0.5)                  # the first frame
             for fr in _presses(fx):
                 await r.event(fr)

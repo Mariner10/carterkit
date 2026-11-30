@@ -350,7 +350,8 @@ def test_all_fast_package_has_no_script(tmp_path):
     assert z.read("source/main.py").decode() == FAST
     assert "meshsocket" not in z.read("layout.json").decode()       # the app's own forms, no logic wiring
     assert "connection" not in json.loads(z.read("layout.json"))
-    assert bundle.read_zip(open(tmp_path / "water.carter", "rb").read())
+    with open(tmp_path / "water.carter", "rb") as fh:
+        assert bundle.read_zip(fh.read())
 
 
 def test_logic_package_keeps_script_and_the_plan(tmp_path):
@@ -452,3 +453,82 @@ def test_rename_warns_for_a_logic_package_too(tmp_path):
     write(tmp_path, WATER.replace("Glasses today", "Glasses"))
     warns = [f for f in project.check(path) if f["severity"] == "warn"]
     assert len(warns) == 1 and "Glasses today" in warns[0]["detail"]
+
+
+WEBONLY = '''\
+from carterkit import Layout
+
+layout = Layout("Temp")
+t = layout.ui.gauge("Temp", value=0, source=layout.web("https://api.example.com/t", path="main.temp"))
+'''
+
+
+@pytest.mark.parametrize("text", [FAST, WATER])
+def test_unpack_round_trip(tmp_path, text):
+    path = write(tmp_path, text)
+    out = project.build(path)
+    dest = tmp_path / "un"
+    written, _ = project.unpack(out, str(dest))
+    assert not [w for w in written if w.endswith(("kept.json", "layout.sha256"))]
+    assert text in [(dest / w).read_text() for w in written if w.endswith(".py")]
+    again = project.build(str(dest), str(tmp_path / "again.carter"))
+    assert zipfile.ZipFile(again).read("layout.json") == zipfile.ZipFile(out).read("layout.json")
+
+
+def test_privacy_checks_web_hosts_beside_a_toml(tmp_path):
+    (tmp_path / "carter.toml").write_text('[privacy]\nreads = []\nsends = ["other.example.org"]\n')
+    errs = [f for f in project.check(write(tmp_path, WEBONLY, "temp.py")) if f["severity"] == "error"]
+    assert errs and errs[0]["where"] == "privacy.sends" and "api.example.com" in errs[0]["detail"]
+    (tmp_path / "carter.toml").write_text('[package]\nsubtitle = "x"\n')
+    warns = [f for f in project.check(str(tmp_path / "temp.py")) if f["severity"] == "warn"]
+    assert any(f["where"] == "privacy" for f in warns)
+
+
+def test_toml_script_is_ignored_when_nothing_needs_logic(tmp_path):
+    (tmp_path / "carter.toml").write_text('[script]\nstore_kb = 64\n')
+    path = write(tmp_path, FAST)
+    warns = [f for f in project.check(path) if f["severity"] == "warn"]
+    assert any("[script] is ignored" in f["detail"] and "water.py" in f["detail"] for f in warns)
+    z = zipfile.ZipFile(project.build(path))
+    assert not [n for n in z.namelist() if n.startswith("script/")]
+    assert "script" not in json.loads(z.read("carter.json"))["sections"]
+
+
+USED = FAST + "\nreset = layout.ui.button('Reset')\n\n\n@reset.on\ndef zero():\n    glasses.value = 0\n"
+
+
+def test_path_change_warns_both_ways(tmp_path):
+    path = write(tmp_path, FAST)
+    project.build(path)
+    write(tmp_path, USED)
+    w = [f for f in project.check(path) if f["severity"] == "warn"]
+    assert len(w) == 1 and "'Glasses today' is now kept by layout logic" in w[0]["detail"]
+    assert "zero" in w[0]["detail"] and "starts again" in w[0]["detail"]
+    project.build(path)
+    write(tmp_path, FAST)
+    w = [f for f in project.check(path) if f["severity"] == "warn"]
+    assert len(w) == 1 and "'Glasses today' is now kept by the app" in w[0]["detail"]
+
+
+def test_removed_keep_says_so(tmp_path):
+    path = write(tmp_path, FAST)
+    project.build(path)
+    write(tmp_path, FAST.replace(", keep=True", ""))
+    w = [f for f in project.check(path) if f["severity"] == "warn"]
+    assert len(w) == 1 and "keep=True" in w[0]["detail"] and "not in the layout now" not in w[0]["detail"]
+
+
+def test_build_prints_warnings(tmp_path, capsys):
+    path = write(tmp_path, FAST)
+    project.build(path)
+    write(tmp_path, FAST.replace("Glasses today", "Glasses"))
+    assert cli.main(["build", path]) == 0
+    assert "Glasses today" in capsys.readouterr().out
+
+
+def test_check_loads_the_file_once(tmp_path, monkeypatch, capsys):
+    calls = []
+    real = project._run_layout_py
+    monkeypatch.setattr(project, "_run_layout_py", lambda *a, **k: calls.append(1) or real(*a, **k))
+    assert cli.main(["check", write(tmp_path, FAST)]) == 0
+    assert len(calls) == 1

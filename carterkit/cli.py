@@ -366,7 +366,7 @@ def _cmd_check(args) -> int:
             os.path.isfile(args.dir) and args.dir.endswith((".toml", ".py"))):
         print(f"carterkit check: no carter.toml in {args.dir} (or give a .py file)", file=sys.stderr)
         return 2
-    findings = project.check(args.dir)
+    findings, report = project.check_with_report(args.dir)
     for f in findings:
         print(f"{f['severity']}  {f['where']}: {f['detail']}")
     errors = sum(f["severity"] == "error" for f in findings)
@@ -378,11 +378,7 @@ def _cmd_check(args) -> int:
         print(f"ok: {args.dir} checks clean as a hub")
         return 0
     print(f"ok: {args.dir} builds" + (f" ({warns} warnings)" if warns else ""))
-    if os.path.isfile(args.dir) and args.dir.endswith(".py"):
-        try:
-            report = project.logic_report(args.dir)
-        except project.ProjectError:
-            return 0
+    if report is not None:
         if not report["needs_logic"]:
             print("runs on every phone")
         else:
@@ -396,10 +392,13 @@ def _cmd_build(args) -> int:
     import os
     from . import project
     try:
-        out = project.build(args.dir, out=args.output)
+        warns: list = []
+        out = project.build(args.dir, out=args.output, warnings=warns)
     except project.ProjectError as e:
         print(f"carterkit build: {e}", file=sys.stderr)
         return 1
+    for f in warns:
+        print(f"warn  {f['where']}: {f['detail']}")
     print(f"built {out} ({os.path.getsize(out)} bytes)")
     return 0
 
