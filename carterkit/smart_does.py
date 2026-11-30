@@ -578,6 +578,25 @@ def _drop(node, path, value):
         del chain[i - 1][parts[i - 1]]
 
 
+def lower_sources(layout, out):
+    """Without a plan (every other control wired for layout logic), a web source is still the app's own http
+    sync: the app reads it by itself on every copy, a computer hub's too."""
+    from .bind import command
+    ids = set(c.id for c in layout._controls if c._source is not None)
+    if not ids:
+        return
+    found = {}
+    _find(out["tabs"], ids, found)
+    for c in layout._controls:
+        node = found.get(c.id)
+        if c._source is None or node is None:
+            continue
+        node["sync"] = [c._source.lower()]
+        k = _kind(c)
+        if k["emits"]:
+            _drop(node, k["emits"]["field"], command(c.id))
+
+
 def lower(layout, plan, out):
     """Write the fast path into `out` (the dict `Layout.to_dict` is building): the `kept` local source and,
     on the controls the plan puts in the app, the app's own sync and actions. Controls it leaves

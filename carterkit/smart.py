@@ -799,7 +799,8 @@ class Layout:
         Args:
             plan: What `plan()` returned. Controls it puts in the app get the app's own store and actions
                 (a `local` source, `increment`, `toggle`...) instead of wiring for layout logic. Leave out
-                and every control is wired for layout logic.
+                and every control is wired for layout logic, except one with `source=`: the app always
+                reads the web for that one itself.
         """
         if not self._tabs:
             self._current(None)
@@ -818,6 +819,8 @@ class Layout:
         out["tabs"] = [_clone(d) for _, d in self._tabs]
         if plan is not None:
             smart_does.lower(self, plan, out)
+        else:
+            smart_does.lower_sources(self, out)
         return out
 
     def save(self, path: str) -> None:

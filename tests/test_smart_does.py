@@ -452,6 +452,24 @@ def test_to_dict_without_a_plan_is_all_logic(tmp_path):
     assert "sources" not in doc
     assert control(doc, "plus")["action"]["payload"]["msg_type"] == "plus"
     assert control(doc, "glasses")["sync"][0]["method"] == "meshsocket"
+    # all logic, except a web source: the app always reads that itself (I1)
+    lay = ns["layout"]
+    lay.ui.gauge("Temp", value=0, source=lay.web("https://api.example.com/t", path="main.temp", every=600))
+    doc = lay.to_dict()
+    assert control(doc, "temp")["sync"] == [{"method": "http", "url": "https://api.example.com/t", "interval": 600,
+                                             "valuePath": "main.temp", "staleAfter": 1800}]
+    assert control(doc, "glasses")["sync"][0]["method"] == "meshsocket" and "sources" not in doc
+
+
+def test_the_hub_layout_of_a_web_source_has_the_http_sync():
+    from carterkit import livefile
+    path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", "start", "web_gauge.py")
+    ns = {"__file__": path, "__name__": "web_gauge"}
+    exec(compile(open(path).read(), path, "exec"), ns)
+    doc = livefile.smart_hub_layout(ns["layout"])
+    node = control(doc, ns["now"].id)
+    assert node["sync"] == [ns["oslo"].lower()] and node["sync"][0]["method"] == "http"
+    assert doc["id"].endswith(".hub")
 
 
 def test_logic_controls_keep_their_wiring(tmp_path):
