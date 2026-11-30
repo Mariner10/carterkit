@@ -262,7 +262,7 @@ def _smart_hosts(path: str, layout) -> list[str]:
     from .project import _literal_hosts
     with open(path, encoding="utf-8") as f:
         literal, _ = _literal_hosts(f.read(), path)
-    return sorted(set(literal) | set(layout.web))
+    return sorted(set(literal) | set(layout.hosts))
 
 
 def _smart_hub(path: str, session_path: str, layout_dict: dict):

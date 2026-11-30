@@ -357,7 +357,7 @@ if want_meta:
         w = {"on_wake": "refresh", "daily": "daily"}.get(kind)
         if w and w not in wake:
             wake.append(w)
-    meta = {"id": ui.id, "name": ui.name, "version": ui.version, "web": list(ui.web), "wake": wake}
+    meta = {"id": ui.id, "name": ui.name, "version": ui.version, "web": list(ui.hosts), "wake": wake}
     sys.stdout.write(json.dumps({"layout": ui.to_dict(), "meta": meta}))
 else:
     sys.stdout.write(json.dumps(ui.to_dict() if _is_smart(ui) else ui.layout) if ui is not None else out.getvalue())

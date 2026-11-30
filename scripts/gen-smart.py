@@ -69,6 +69,24 @@ class Control:
     """True when the value goes back to its starting value at the device's midnight."""
     shared: bool
     """True when the value is kept in `layout.shared`, the same on every copy of the layout."""
+    def set(self, v: Any) -> Any:
+        """An action for `does=`: put `v` in this control when the button is pressed, like `does=glasses.set(0)`.
+
+        This builds an action; it is not an assignment. To set the value from code, write `glasses.value = 0`.
+
+        Args:
+            v: The value, checked now by the control's own rules (a value it cannot show is refused).
+        """
+        ...
+    def set(self, v: Any) -> Any:
+        """An action for `does=`: put `v` in this control when the button is pressed, like `does=glasses.set(0)`.
+
+        This builds an action; it is not an assignment. To set the value from code, write `glasses.value = 0`.
+
+        Args:
+            v: The value, checked now by the control's own rules (a value it cannot show is refused).
+        """
+        ...
 
 '''
 
@@ -322,6 +340,16 @@ def _method(ctype: str, doc: dict, handle: str) -> str:
     if has_value:
         params += [f"value: {' | '.join(vt)} | None = None", "keep: bool = False", "daily: bool = False", "shared: bool = False"]
     args = [f"{n}: {t}" for n, t in common]
+    if (doc.get("io") or {}).get("emits"):
+        params.append("does: Any = None")
+        args.append("does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, "
+                    "`count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs "
+                    "as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when "
+                    "every control it touches has keep=True and no handler uses them.")
+    if has_value:
+        params.append("source: Any = None")
+        args.append("source: Where the app reads the value from: `source=layout.web(url, path=\"main.temp\")`. "
+                    "It is the only source the app reads for you; for anything else write a `@layout.feed` handler.")
     for f in fs:
         t = ALIASES.get(pytype(f), pytype(f))
         params.append(f"{f['name']}: {t} | None = None")
@@ -361,6 +389,18 @@ def _handle(ctype: str, doc: dict, name: str) -> str:
         out += ["    @property", f"    def value(self) -> {primary}:",
                 f'        """Its current value. Set it to change what is shown. {esc(text)}"""', "        ...",
                 "    @value.setter", f"    def value(self, v: {' | '.join(vt)}) -> None: ..."]
+    if "number" in [r["type"] for r in io.get("receives") or []]:
+        out += ["", "    def add(self, n: float = 1) -> Any:",
+                '        """An action for `does=`: add `n` to this control\'s number when the button is pressed, like `does=glasses.add(1)`.',
+                "", "        It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.", "",
+                "        Args:", "            n: The amount to add.", '        """', "        ...",
+                "    def sub(self, n: float = 1) -> Any:",
+                '        """An action for `does=`: subtract `n` from this control\'s number when the button is pressed.', "",
+                "        Args:", "            n: The amount to subtract.", '        """', "        ..."]
+    if "bool" in [r["type"] for r in io.get("receives") or []]:
+        out += ["", "    def toggle(self) -> Any:",
+                '        """An action for `does=`: flip this on/off control when the button is pressed, like `does=lamp.toggle()`."""',
+                "        ..."]
     emits = io.get("emits") or []
     if emits:
         e = emits[0]

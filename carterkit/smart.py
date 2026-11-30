@@ -16,6 +16,7 @@ from . import _resources
 from . import bind
 from .controls import control
 from .smart_kinds import KINDS, THEMES
+from . import smart_does
 from .smart_ui import Control, Group, UI, convert, near
 
 STATE = "state"                # msg_type of the one frame the logic sends
@@ -257,7 +258,18 @@ class Layout:
         self.id = id if id is not None else slug(name, "layout")
         self.version = version
         self.by = by
-        self.web = _hosts(web)
+        self.hosts = _hosts(web)
+        self._file = None              # the file that built this layout (CPython only), for the static check
+        self._globals = None
+        try:
+            import sys
+            getter = getattr(sys, "_getframe", None)
+            if getter is not None:
+                g = getter(1).f_globals
+                self._globals = g
+                self._file = g.get("__file__")
+        except (ImportError, ValueError, AttributeError):
+            pass
         self._groups = []              # every Group made, finished (sized to its contents) at exit or to_dict
         self._tabs = []                # (scope, dict)
         self._open = []
@@ -403,6 +415,8 @@ class Layout:
         keep = kw.pop("keep", False)
         daily = kw.pop("daily", False)
         shared = kw.pop("shared", False)
+        does = kw.pop("does", None)
+        source = kw.pop("source", None)
         known = self._fields(ctype)
         for key in kw:
             if key not in known and key != "value":
@@ -470,6 +484,11 @@ class Layout:
         self._ids[cid] = name
         tab.children.append(data)
         ctl = Control(self, data, label, keep, daily, shared)
+        if does is not None:
+            ctl._does = smart_does.check_does(self, ctl, does)
+            ctl._does_many = isinstance(does, (list, tuple))
+        if source is not None:
+            ctl._source = smart_does.check_source(ctl, source)
         self._controls.append(ctl)
         self._grow(tab)
         return ctl
@@ -730,6 +749,33 @@ class Layout:
         return self._hub("progress").progress(title, **kw)
 
     # ---- output ---------------------------------------------------------
+    def web(self, url: str, *, path: str, every: int | float = 900):
+        """A source for `source=`: the app reads `path` of the JSON at `url` every `every` seconds and shows it.
+
+        `layout.ui.gauge("Temp", value=0, keep=True, source=layout.web("https://api.example.com/t", path="main.temp"))`.
+        This builds the source; add the host to `Layout(web=[...])` too.
+
+        Args:
+            url: The address to read.
+            path: Where the value is in the answer, as dotted names, like "main.temp".
+            every: Seconds between reads, at least 60.
+        """
+        return smart_does.web(url, path, every)
+
+    def plan(self, source: str | None = None, used: dict | None = None) -> dict:
+        """Where each control runs: `{id: {"runs": "app" | "logic", "why": text}}`.
+
+        "app" means the app does it by itself (the fast path); "logic" means the layout's Python runs it,
+        and `why` says what to change to make it "app" when that is possible.
+
+        Args:
+            source: The layout's source file; leave out to use the file that built it.
+            used: Which code uses each control, `{id: text}`, when the caller already checked the source.
+        """
+        if used is None and smart_does.CHECK is not None:
+            used = smart_does.CHECK(self, source or self._file)
+        return smart_does.plan(self, used)
+
     def to_dict(self) -> dict:
         """The layout as the JSON-ready dict the app reads: name, id, theme and tabs with their controls.
 

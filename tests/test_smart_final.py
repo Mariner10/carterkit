@@ -63,8 +63,8 @@ def test_group_with_rows_refuses_contents_that_do_not_fit():
 
 # ---- 10: web ---------------------------------------------------------------------------------
 def test_web_takes_one_host_as_text():
-    assert Layout("T", web="api.example.com").web == ("api.example.com",)
-    assert Layout("T", web=["a.example", "*.b.example"]).web == ("a.example", "*.b.example")
+    assert Layout("T", web="api.example.com").hosts == ("api.example.com",)
+    assert Layout("T", web=["a.example", "*.b.example"]).hosts == ("a.example", "*.b.example")
 
 
 def test_web_refuses_what_is_not_a_host():

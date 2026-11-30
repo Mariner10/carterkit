@@ -108,6 +108,9 @@ class Control:
         self.shared = shared
         self._value = _copy(data.get("defaultValue"))
         self._handlers = []            # (fn, together) pairs; the runtime calls them
+        self._does_many = False
+        self._does = []                # actions from does=
+        self._source = None            # the source= it is filled from
 
     @property
     def value(self):
@@ -159,6 +162,42 @@ class Control:
             self._handlers.append((f, together))
             return f
         return register
+
+    def add(self, n: int | float = 1):
+        """An action for `does=`: add `n` to this control's number when the button is pressed.
+
+        `does=glasses.add(1)`. It builds the action; it does not change the value now (set that with `.value`).
+
+        Args:
+            n: The amount to add.
+        """
+        from . import smart_does
+        return smart_does.make_add(self, n)
+
+    def sub(self, n: int | float = 1):
+        """An action for `does=`: subtract `n` from this control's number when the button is pressed.
+
+        Args:
+            n: The amount to subtract.
+        """
+        from . import smart_does
+        return smart_does.make_add(self, n, True)
+
+    def set(self, v: object):
+        """An action for `does=`: put `v` in this control when the button is pressed, like `does=glasses.set(0)`.
+
+        This builds an action; it is not an assignment. To set the value from code, write `glasses.value = 0`.
+
+        Args:
+            v: The value, checked now by the control's own rules (a value it cannot show is refused).
+        """
+        from . import smart_does
+        return smart_does.make_set(self, v)
+
+    def toggle(self):
+        """An action for `does=`: flip this on/off control when the button is pressed, like `does=lamp.toggle()`."""
+        from . import smart_does
+        return smart_does.make_toggle(self)
 
     @property
     def id(self) -> str:
