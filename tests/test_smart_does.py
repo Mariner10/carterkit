@@ -984,3 +984,37 @@ def test_source_and_does_together_are_refused_before_placement(make):
     assert "a control that reads the web can't also have does=; put does= on a separate button" in str(e.value)
     assert [c.id for c in l._controls] == ["t"] and len(l.to_dict()["tabs"][0]["children"]) == 1
     assert "api.example.com" not in l.hosts
+
+
+# ---- T1: the web address's host is checked by web(), before anything is placed --------------------
+@pytest.mark.parametrize("url,says", [
+    ("https://", "has no host"),
+    ("https:///x", "has no host"),
+    ("https://user@/x", "has no host"),
+    ("http://:8080/x", "has no host"),
+    ("https://[2001:db8::1]:8443/x", "IPv6"),
+    ("https://[::1]/x", "IPv6"),
+    ("https://exa_mple.com/x", "not a host name"),
+    ("https://a..example/x", "not a host name"),
+    ("https://evil.example\\@good.example/x", "backslash"),
+    ("https://api.example.com /x", "space"),
+])
+def test_web_checks_the_host_first(url, says):
+    l = Layout("T")
+    with pytest.raises(LayoutError) as e:
+        l.ui.gauge("G", value=0, source=l.web(url, path="a"))
+    text = str(e.value)
+    assert text.startswith("web: ") and says in text and "hosts" not in text, text
+    assert l._controls == [] and l.to_dict()["tabs"][0]["children"] == [] and l.hosts == ()
+
+
+@pytest.mark.parametrize("url,host", [
+    ("https://Api.Example.com:8443/x?y=1", "api.example.com"),
+    ("https://u:p@api.example.com/x", "api.example.com"),
+    ("http://203.0.113.7:8080/x", "203.0.113.7"),
+    ("https://api.example.com?x=1", "api.example.com"),
+])
+def test_web_host_of_a_good_address(url, host):
+    l = Layout("T")
+    l.ui.gauge("G", value=0, source=l.web(url, path="a"))
+    assert l.hosts == (host,)

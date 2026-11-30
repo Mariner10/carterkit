@@ -70,13 +70,7 @@ def _hosts(web):
     out = []
     for host in web:
         name = host[2:] if isinstance(host, str) and host.startswith("*.") else host
-        ok = isinstance(name, str) and name != "" and name[0] != "." and name[-1] != "." and ".." not in name
-        if ok:
-            for ch in name:
-                if not (("a" <= ch <= "z") or ("A" <= ch <= "Z") or ("0" <= ch <= "9") or ch in "-."):
-                    ok = False
-                    break
-        if not ok:
+        if not smart_does.host_name_ok(name):
             raise LayoutError('hosts takes host names only, like hosts=["host"] (for example "api.example.com"; no https://, path or '
                               'spaces); got %r' % (host,))
         out.append(host)
@@ -483,8 +477,11 @@ class Layout:
         if does is not None:                   # checked before anything is placed: a refusal leaves no trace
             ctl._does = smart_does.check_does(self, ctl, does)
             ctl._does_many = isinstance(does, (list, tuple))
+        hosts = self.hosts
         if source is not None:
             ctl._source = smart_does.check_source(ctl, source)
+            if ctl._source.host() not in hosts:
+                hosts = _hosts(tuple(hosts) + (ctl._source.host(),))      # the web host the app reads from
         r, c = tab.place(name, rows, cols, row, col)
         data["position"] = [r, c]
         data["span"] = [rows, cols]
@@ -495,8 +492,7 @@ class Layout:
         self._ids[cid] = name
         tab.children.append(data)
         self._controls.append(ctl)
-        if ctl._source is not None and ctl._source.host() not in self.hosts:
-            self.hosts = _hosts(tuple(self.hosts) + (ctl._source.host(),))      # the web host the app reads from
+        self.hosts = hosts
         self._grow(tab)
         return ctl
 

@@ -208,3 +208,30 @@ def test_engine_runs_a_package_with_one_fast_and_one_logic_control(tmp_path):
     text = [str(f) for f in frames]
     assert any("slow" in t for t in text)
     assert not any("fast" in t for t in text)          # the app counts it; logic never writes it
+
+
+@needs_new_engine
+def test_engine_checks_and_reads_the_web_host_the_same(tmp_path):
+    src = ("from carterkit import Layout\nlayout = Layout('W')\n"
+           "g = layout.ui.gauge('G', value=0, source=layout.web('https://Api.Example.com:8443/x?y=1', path='a'))\n"
+           "b = layout.ui.button('B')\nc = layout.ui.statTile('C', value=0)\n"
+           "try:\n    layout.web('https://[::1]:8080/x', path='a')\n    bad = 'none'\n"
+           "except Exception as e:\n    bad = str(e)\n"
+           "c2 = layout.ui.label('L', value=bad + '|' + ','.join(layout.hosts))\n\n\n"
+           "@b.on\ndef go():\n    c.value = 1\n")
+    p = tmp_path / "w.py"
+    p.write_text(src)
+
+    async def engine():
+        async with phone.PhoneRun(str(p), engine=ENGINE) as r:
+            await asyncio.sleep(0.1)
+            assert not r.errors, r.errors
+            return r.layout
+
+    lay = asyncio.run(asyncio.wait_for(engine(), 60))
+    by_id = {c["id"]: c for c in lay["tabs"][0]["children"]}
+    assert by_id["g"]["sync"][0]["method"] == "http"
+    ns = {"__file__": str(p)}
+    exec(compile(src, str(p), "exec"), ns)
+    assert by_id["l"]["defaultValue"] == ns["bad"] + "|api.example.com"
+    assert "IPv6" in ns["bad"]

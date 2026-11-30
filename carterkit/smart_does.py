@@ -241,22 +241,53 @@ class WebSource:
 
     def host(self):
         """The host of the address, in lower case (no user, port or path)."""
-        rest = self.url.split("://", 1)[1]
-        for stop in ("/", "?", "#"):
-            rest = rest.split(stop, 1)[0]
-        rest = rest.rsplit("@", 1)[-1]
-        if rest.startswith("["):
-            return rest.lower()
-        return rest.split(":", 1)[0].lower()
+        return _host_of(self.url)
 
     def run(self, control):
         raise _err("a web source is read by the app; as layout logic, use @layout.feed(url, into=control)")
+
+
+def host_name_ok(name):
+    """A host name as the layout's hosts hold it: letters, digits, - and ., no empty part."""
+    if not isinstance(name, str) or name == "" or name[0] == "." or name[-1] == "." or ".." in name:
+        return False
+    for ch in name:
+        if not (("a" <= ch <= "z") or ("A" <= ch <= "Z") or ("0" <= ch <= "9") or ch in "-."):
+            return False
+    return True
+
+
+def _host_of(url):
+    """The host of an http(s) address, in lower case: no user, port, path, query or fragment. An IPv6 address
+    keeps its brackets ("[::1]"), without the port after them."""
+    rest = url.split("://", 1)[1]
+    for stop in ("/", "?", "#"):
+        rest = rest.split(stop, 1)[0]
+    rest = rest.rsplit("@", 1)[-1]
+    if rest.startswith("["):
+        return rest.split("]", 1)[0].lower() + "]"
+    return rest.split(":", 1)[0].lower()
+
+
+_EXAMPLE = "like https://api.example.com/t"
 
 
 def web(url, path, every=900):
     """Check and build a WebSource."""
     if not isinstance(url, str) or not (url.startswith("https://") or url.startswith("http://")):
         raise _err("web: the address starts with https://, got %r" % (url,))
+    for ch in url:
+        if ch == "\\":
+            raise _err("web: the address has a backslash; write it as the browser shows it, %s" % _EXAMPLE)
+        if ch in " \t\r\n":
+            raise _err("web: the address has a space in it; write it as the browser shows it, %s" % _EXAMPLE)
+    host = _host_of(url)
+    if host == "":
+        raise _err("web: the address has no host; write it in full, %s; got %r" % (_EXAMPLE, url))
+    if host.startswith("["):
+        raise _err("web: %s is an IPv6 address; the app reads a web source from a host name, %s" % (host, _EXAMPLE))
+    if not host_name_ok(host):
+        raise _err("web: %r is not a host name (letters, digits, - and . only), %s" % (host, _EXAMPLE))
     if not isinstance(path, str) or path == "" or "" in path.split("."):
         raise _err("web: path= names the part of the answer to show, as names joined by dots, like path=\"main.temp\"; got %r" % (path,))
     if not _num(every) or every < 60 or every > 86400:
