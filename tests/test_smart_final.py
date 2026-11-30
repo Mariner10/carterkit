@@ -343,3 +343,53 @@ def test_share_page_matches_the_code_on_limits_and_lost_presses():
     assert "give each person their own value" not in page
     assert "refused when you set it" not in page
     assert "48 KB" in page and "put back" in page
+
+
+# ---- minors ------------------------------------------------------------------------------------
+def test_wake_of_a_smart_layout_without_on_wake_does_not_stall():
+    import asyncio
+    import time
+    from carterkit.script import RecordingLink, Session
+    src = open(ROOT / "examples" / "start" / "counter.py").read()
+
+    async def go():
+        link = RecordingLink()
+        s = Session(src, link).start()
+        await asyncio.sleep(0.05)
+        t0 = time.monotonic()
+        await s.handle({"t": "wake", "reason": "refresh", "id": 1})
+        took = time.monotonic() - t0
+        await s.stop()
+        return took, link
+    took, link = asyncio.run(asyncio.wait_for(go(), 10))
+    assert took < 1.0, took
+    assert {"t": "result", "id": 1, "value": {"handlers": 0}} in link.posted
+
+
+def test_fetch_refusal_in_a_smart_layout_names_layout_web():
+    import asyncio
+    from carterkit.script import LinkHub, RecordingLink
+    from carterkit import smart_run
+
+    async def go():
+        layout = Layout("T")
+        hub = LinkHub(layout.to_dict(), RecordingLink(), fetch_hosts=["ok.test"])
+        await smart_run.attach(layout, hub)
+        try:
+            await layout.fetch("https://other.test/x")
+        except Exception as e:
+            return str(e)
+        finally:
+            await smart_run.detach(layout)
+    msg = asyncio.run(asyncio.wait_for(go(), 10))
+    assert 'Layout(web=["other.test"])' in msg and "carter.toml" not in msg
+
+
+def test_single_file_check_does_not_run_a_sibling_module(tmp_path):
+    from carterkit import project
+    (tmp_path / "helper.py").write_text("open(%r, 'w').write('ran')\n" % str(tmp_path / "marker"))
+    f = tmp_path / "one.py"
+    f.write_text("import helper\nfrom carterkit import Layout\nlayout = Layout('One')\n")
+    found = project.check(str(f))
+    assert found and "helper" in found[0]["detail"]
+    assert not (tmp_path / "marker").exists()

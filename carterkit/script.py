@@ -314,7 +314,8 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
             return
         if t == "wake":                              # run in the background, the layout is not open
             waited = 0.0                             # the handlers are registered inside run(): give it its start
-            while not getattr(self, "_wake_handlers", None) and not getattr(self, "_run_over", False) and waited < 3:
+            while not getattr(self, "_wake_handlers", None) and not getattr(self, "_run_over", False) \
+                    and not getattr(self, "_handlers_ready", False) and waited < 3:
                 await asyncio.sleep(0.02)
                 waited += 0.02
             ran = await self._wake(str(message.get("reason") or "refresh"))

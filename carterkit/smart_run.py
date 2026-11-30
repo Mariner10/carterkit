@@ -546,6 +546,8 @@ async def attach(layout, hub):
             rt.pending = {}
         if rt.dirty or rt.shared_dirty:
             rt._kick()
+        hub._smart_layout = True                 # fetch refusals then name Layout(web=...)
+        hub._handlers_ready = True               # the host may stop waiting for handlers (wake)
         frame = rt.first_frame()
         if frame:
             await hub.broadcast(STATE, frame)

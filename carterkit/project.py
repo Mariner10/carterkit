@@ -748,8 +748,8 @@ def _load_file(path) -> Project:
     path = os.path.abspath(str(path))
     root, rel = os.path.dirname(path), os.path.basename(path)
     source = _read(root, rel).decode("utf-8", "replace")
-    from .phone import DECORATOR, DECORATOR_TEXT, import_problems, own_modules
-    bad = import_problems(source, rel, own_modules(root))
+    from .phone import DECORATOR, DECORATOR_TEXT, import_problems
+    bad = import_problems(source, rel, ())
     if bad:
         line, mod = bad[0]
         raise ProjectError(f"{rel}: line {line}: " + ("does not parse as Python" if mod is None else
