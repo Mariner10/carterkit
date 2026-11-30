@@ -199,10 +199,13 @@ def import_problems(source: str, name: str, own=()) -> list:
 
 
 def own_modules(root: str) -> list:
-    """The modules a script can import from its own folder (``util.py``, ``parts/``)."""
+    """The modules a script can import from its own folder (``util.py``, ``parts/``). Never ``carterkit``:
+    the engine is handed the kit's own copy, and nothing in the folder stands in for it."""
     out = []
     for name in sorted(os.listdir(root)):
         full = os.path.join(root, name)
+        if name in ("carterkit", "carterkit.py"):
+            continue
         if name.endswith(".py") and os.path.isfile(full):
             out.append(name[:-3])
         elif (os.path.isdir(full) and name.isidentifier()
@@ -534,14 +537,17 @@ class PhoneRun:
         """Use a control: send what its action binding sends (``value`` fills ``{{value}}``)."""
         if self.layout is None:
             raise PhoneError("not started")
+        index = _Index(self.layout)
         try:
-            frame, routed = _Index(self.layout).sent_by(control_id, value)
+            node = index._control(control_id)
+            action = node.get("action")
+            if isinstance(action, dict) and not action.get("event") and action.get("method") == "local":
+                raise PhoneError(f"'{node.get('label') or node.get('id')}' runs in the app by itself: the app does "
+                                 "its does= on the phone, and --phone runs only layout logic, so there is nothing "
+                                 "to press here; press it on a phone (carterkit run)")
+            frame, routed = index.sent_by(control_id, value)
         except HubError as e:
-            text = str(e)
-            if "runs in the app by itself" in text:
-                text = (text.split(" (", 1)[0] + ": the app does its does= on the phone, and --phone runs only "
-                        "layout logic, so there is nothing to press here; press it on a phone (carterkit run)")
-            raise PhoneError(text) from None
+            raise PhoneError(str(e)) from None
         return await self.event(frame, routed=routed, **kw)
 
 

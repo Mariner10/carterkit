@@ -273,3 +273,28 @@ def test_run_phone_use_on_an_app_button_says_phone_runs_only_layout_logic(tmp_pa
     out = capsys.readouterr().out
     assert rc == 2 and "'+1' runs in the app by itself" in out and "--phone runs only layout logic" in out, out
     assert "no action binding" not in out
+
+
+@needs_new_engine
+def test_use_names_the_control_by_its_label(tmp_path):
+    p = tmp_path / "paren.py"
+    p.write_text("from carterkit import Layout\nlayout = Layout('P')\n"
+                 "count = layout.ui.statTile('Count', value=0, keep=True)\n"
+                 "plus = layout.ui.button('Add (one)', id='plus', does=count.add(1))\n"
+                 "go = layout.ui.button('Go')\n\n\n@go.on\ndef went():\n    pass\n")
+
+    async def go():
+        async with phone.PhoneRun(str(p), engine=ENGINE) as r:
+            with pytest.raises(phone.PhoneError) as e:
+                await r.use("plus")
+            return str(e.value)
+
+    text = asyncio.run(asyncio.wait_for(go(), 60))
+    assert text.startswith("'Add (one)' runs in the app by itself: ") and "--phone runs only layout logic" in text
+
+
+def test_the_engine_is_never_handed_a_carterkit_from_the_project_folder(tmp_path):
+    (tmp_path / "carterkit").mkdir()
+    (tmp_path / "carterkit" / "__init__.py").write_text("X = 1\n")
+    (tmp_path / "helper.py").write_text("Y = 1\n")
+    assert phone.own_modules(str(tmp_path)) == ["helper"]
