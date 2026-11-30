@@ -85,7 +85,7 @@ def target(path: str) -> dict:
     # A bare script has declared no hosts, so, as in the app, it can fetch from none
     # (pass fetch_hosts= or --fetch-host to try one).
     hosts: list = []
-    files: dict = {}
+    built = None
     if path.endswith(".py"):
         # a file that builds a Layout names its own hosts, as `build` reads them; any other
         # script is not run here. A problem in a smart file is the build's, so it shows now.
@@ -101,10 +101,10 @@ def target(path: str) -> dict:
             if bad:
                 raise PhoneError(f"{path}: " + "; ".join(bad))
             hosts = list(proj.toml.get("script", {}).get("fetch_hosts") or [])
-            files = project.script_data(proj)             # script/plan.json: the phone runs what the build decided
-    return {"script": os.path.abspath(path), "layout": None, "fetch_hosts": hosts,
+            built = proj.layout                            # what the build decided: the phone runs exactly this
+    return {"script": os.path.abspath(path), "layout": built, "fetch_hosts": hosts,
             "store_kb": outside.DEFAULT_STORE_KB, "root": os.path.dirname(os.path.abspath(path)),
-            "key_hosts": {}, "files": files}
+            "key_hosts": {}}
 
 
 #: Built-ins a package script may not use: each can load code the checks never saw.

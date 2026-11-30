@@ -356,8 +356,8 @@ def test_all_fast_package_has_no_script(tmp_path):
 def test_logic_package_keeps_script_and_the_plan(tmp_path):
     z = zipfile.ZipFile(project.build(write(tmp_path, WATER)))
     assert z.read("script/main.py").decode() == WATER
-    plan = json.loads(z.read("script/plan.json"))
-    assert set(plan.values()) == {"logic"} and "glasses_today" in plan
+    assert "script/plan.json" not in z.namelist()           # the layout.json says what runs where
+    assert "meshsocket" in z.read("layout.json").decode()
     assert "source" not in json.loads(z.read("carter.json"))["sections"]
 
 

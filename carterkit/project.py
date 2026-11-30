@@ -851,8 +851,7 @@ def _load_file(path) -> Project:
     if text:
         _build_data(project)
     # the Python is always kept; what it was built against is recorded beside it
-    folder, extras = ("script", [("script/plan.json", _json_bytes({k: v["runs"] for k, v in plan.items()}))]) \
-        if keep_script else ("source", [("source/main.py", source.encode("utf-8"))])
+    folder, extras = ("script", []) if keep_script else ("source", [("source/main.py", source.encode("utf-8"))])
     extras += [(folder + "/layout.sha256", (_bundle.sha256(project.layout_bytes) + "\n").encode()),
                (folder + "/kept.json", _json_bytes(project.kept))]
     project.files[folder] = [(p, b) for p, b in project.files.get(folder, []) if p not in dict(extras)] + extras

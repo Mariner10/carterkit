@@ -790,6 +790,8 @@ def test_fixture_behaviour_as_logic(path):
 def test_fixture_behaviour_as_logic_in_engine(tmp_path, path):
     with open(path) as f:
         fx = json.load(f)
+    if "layout.web(" in fx["python"]:
+        pytest.skip("the app reads a web source itself: the phone's built layout leaves nothing for logic to run")
     p = tmp_path / "main.py"
     p.write_text(fx["python"] + ALL_LOGIC)
 

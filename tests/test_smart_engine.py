@@ -140,30 +140,41 @@ def _mixed(tmp_path):
     return str(p)
 
 
-def test_built_plan_is_read_before_the_layout_is_announced(tmp_path):
-    from carterkit import project
-    path = _mixed(tmp_path)
-    plan = {"fast": "app", "plus": "app", "slow": "logic", "go": "logic"}
-    assert project.logic_report(path)["controls"]["fast"]["runs"] == "app"
-
+def _session_run(layout):
     async def go_():
         link = RecordingLink()
-        link.files["plan.json"] = __import__("json").dumps(plan)
-        s = Session(MIXED, link).start()
-        await asyncio.sleep(0.1)
-        layout = link.of("layout")[0]["layout"]
+        s = Session(MIXED, link, layout=layout).start()
+        assert link.of("layout")                          # announced at once, no file reads
         await s.handle({"t": "event", "frame": {"msg_type": "go", "value": ""}})
         await s.handle({"t": "event", "frame": {"msg_type": "plus", "value": ""}})
         await asyncio.sleep(0.1)
         await s.stop()
-        return layout, link.frames("state")
+        assert not link.of("call")
+        return link.of("layout")[0]["layout"], link.frames("state")
+    return asyncio.run(asyncio.wait_for(go_(), 20))
 
-    layout, frames = asyncio.run(asyncio.wait_for(go_(), 20))
-    by_id = {c["id"]: c for c in layout["tabs"][0]["children"]}
-    assert not [x for x in by_id["fast"].get("sync", []) if x.get("method") == "meshsocket"]   # the app's own form
-    assert by_id["slow"]["sync"]
-    assert frames and all(f["msg_type"] != "fast" and "fast" not in f.get("value", {}) for f in frames)
-    assert any(f["msg_type"] == "slow" for f in frames) or any("slow" in str(f) for f in frames)
+
+def test_the_plan_is_read_from_the_built_layout(tmp_path):
+    from carterkit import project
+    built = project.layout_of(_mixed(tmp_path))
+    layout, frames = _session_run(built)
+    assert layout["tabs"] == built["tabs"]
+    assert any("slow" in str(f) for f in frames)
+    assert not any("fast" in str(f) for f in frames)
+
+
+def test_stripped_wiring_means_the_app_runs_it(tmp_path):
+    import json
+    from carterkit import project
+    plain = Script(MIXED).namespace["layout"].to_dict()           # everything wired for logic
+    by_id = {c["id"]: c for c in plain["tabs"][0]["children"]}
+    for cid in ("fast", "plus"):
+        by_id[cid].pop("sync", None)
+        by_id[cid].pop("action", None)
+    layout, frames = _session_run(json.loads(json.dumps(plain)))
+    assert not [c for c in layout["tabs"][0]["children"] if c["id"] == "fast" and "meshsocket" in str(c)]
+    assert any("slow" in str(f) for f in frames)
+    assert not any("fast" in str(f) for f in frames)           # treated as app: logic never writes it
 
 
 def test_no_plan_file_means_everything_runs_as_logic(tmp_path):
