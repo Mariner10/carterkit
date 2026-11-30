@@ -26,6 +26,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import zipfile
 from typing import Any
 
 from . import bundle as _bundle
@@ -352,13 +353,23 @@ if want_meta:
     if not _is_smart(ui):
         sys.stderr.write("a single .py file is a project when it builds a Layout: from carterkit import Layout\\n")
         sys.exit(3)
+    from carterkit import smart_does, smart_static
+    plan = smart_static.planned(ui, path)
+    errs = smart_does.plan_errors(plan)
     wake = []
-    for kind in [d[0] for d in ui._decorators] + ["daily" for c in ui._controls if c.daily]:
+    for kind in [d[0] for d in ui._decorators] + ["daily" for c in ui._controls if c.daily and not c._on_app]:
         w = {"on_wake": "refresh", "daily": "daily"}.get(kind)
         if w and w not in wake:
             wake.append(w)
-    meta = {"id": ui.id, "name": ui.name, "version": ui.version, "hosts": list(ui.hosts), "wake": wake}
-    sys.stdout.write(json.dumps({"layout": ui.to_dict(), "meta": meta}))
+    handlers = []
+    for name in [getattr(d[2], "__name__", "?") for d in ui._decorators] + [
+            getattr(h[0], "__name__", "?") for c in ui._controls for h in c._handlers]:
+        if name not in handlers:
+            handlers.append(name)
+    meta = {"id": ui.id, "name": ui.name, "version": ui.version, "hosts": list(ui.hosts), "wake": wake,
+            "plan": plan, "plan_errors": [list(e) for e in errs], "handlers": handlers,
+            "kept": {c.id: c._label or c.id for c in ui._controls if c.keep}}
+    sys.stdout.write(json.dumps({"layout": ui.to_dict(None if errs else plan), "meta": meta}))
 else:
     sys.stdout.write(json.dumps(ui.to_dict() if _is_smart(ui) else ui.layout) if ui is not None else out.getvalue())
 """
@@ -783,6 +794,9 @@ def _load_file(path) -> Project:
     pkg = doc.setdefault("package", {})
     pkg.update(id=meta["id"], name=meta["name"], version=meta["version"])
     pkg.setdefault("kind", "layout")
+    plan = meta["plan"]
+    logic = bool(meta["handlers"]) or any(v["runs"] == "logic" for v in plan.values())
+    keep_script = logic or "script" in extra            # nothing needs logic: the app keeps the Python, does not run it
     sc = doc.setdefault("script", {})
     sc["fetch_hosts"] = sorted(set(sc.get("fetch_hosts") or []) | set(hosts))
     sc["wake"] = [w for w in WAKE if w in set(sc.get("wake") or []) | set(meta["wake"])]
@@ -790,7 +804,9 @@ def _load_file(path) -> Project:
         if not sc[k]:
             del sc[k]
     if not text and hosts:
-        doc["privacy"] = {"reads": [], "sends": hosts}      # the file's own hosts, said once
+        doc["privacy"] = {"reads": [], "sends": hosts}      # the file's own hosts, said once (web sources too)
+    if not keep_script:
+        del doc["script"]
     problems = toml_problems(doc)
     if problems:
         raise _fail(problems)
@@ -798,7 +814,8 @@ def _load_file(path) -> Project:
         if "default" in spec:
             pkg.setdefault(k, spec["default"])
     # the user's [script] keys are kept; the packed file is always script/main.py
-    sc["entry"], sc["files"] = "main.py", ["main.py"]
+    if keep_script:
+        sc["entry"], sc["files"] = "main.py", ["main.py"]
     obj = dict(layout)
     pages = (doc.get("layout") or {}).get("pages") or []
     if pages:
@@ -806,23 +823,44 @@ def _load_file(path) -> Project:
     project = Project(root=root, toml=doc, layout=obj, layout_bytes=_layout_json(obj))
     project.toml_text = text  # type: ignore[attr-defined]
     project.single = os.path.splitext(rel)[0]  # type: ignore[attr-defined]
+    project.logic = {"needs_logic": logic, "handlers": list(meta["handlers"]),       # type: ignore[attr-defined]
+                     "controls": {cid: {"runs": v["runs"], "why": v["why"]} for cid, v in plan.items()}}
+    project.kept = dict(meta["kept"])  # type: ignore[attr-defined]
+    for cid, why in meta["plan_errors"]:
+        project.note("error", "layout:" + cid, why)
     if text:
         # a carter.toml beside the file adds package matters: gather the folder as a project would
-        doc["script"] = dict(sc, entry=rel, files=[rel])
+        if keep_script:
+            doc["script"] = dict(sc, entry=rel, files=[rel])
         _collect(project)
-        doc["script"] = sc
-        project.files["script"] = [("script/main.py", _read(root, rel))] + [
-            (p, b) for p, b in project.files.get("script", []) if p != "script/" + rel]
+        if keep_script:
+            doc["script"] = sc
+            project.files["script"] = [("script/main.py", _read(root, rel))] + [
+                (p, b) for p, b in project.files.get("script", []) if p != "script/" + rel]
     else:
-        project.files["script"] = [("script/main.py", source.encode("utf-8"))]
         project.files["assets"], project.files["history"] = [], []
     for msg in loose:
         if not meta["hosts"]:
             project.note("error", rel, msg)
-    _script_connection(project)
+    if keep_script:
+        if not text:
+            project.files["script"] = [("script/main.py", source.encode("utf-8"))]
+        _script_connection(project)
+    else:
+        project.files.pop("script", None)
     if text:
         _build_data(project)
+    # the Python is always kept; what it was built against is recorded beside it
+    folder, extras = ("script", [("script/plan.json", _json_bytes({k: v["runs"] for k, v in plan.items()}))]) \
+        if keep_script else ("source", [("source/main.py", source.encode("utf-8"))])
+    extras += [(folder + "/layout.sha256", (_bundle.sha256(project.layout_bytes) + "\n").encode()),
+               (folder + "/kept.json", _json_bytes(project.kept))]
+    project.files[folder] = [(p, b) for p, b in project.files.get(folder, []) if p not in dict(extras)] + extras
     return project
+
+
+def _json_bytes(obj) -> bytes:
+    return (json.dumps(obj, indent=2) + "\n").encode()
 
 
 def layout_of(path) -> dict:
@@ -998,7 +1036,7 @@ def _project_block(project: Project) -> dict:
 
 # -- the archive -----------------------------------------------------------------------------------------------------
 
-SECTIONS = ("script", "examples", "locales", "server", "demo", "gallery")
+SECTIONS = ("script", "source", "examples", "locales", "server", "demo", "gallery")
 
 
 def _json_entry(project: Project, name: str) -> Any:
@@ -1163,6 +1201,40 @@ def _check_semantics(project: Project, out: list) -> None:
         _add(out, "warn", "privacy", "the script fetches from the web or a connection uses http: add a [privacy] section")
 
 
+def _check_renames(project: Project, out: list) -> None:
+    """A kept control's id comes from its label, so a new label is a new field and the kept value is
+    left behind. The last build beside the file says which kept fields there were."""
+    kept = getattr(project, "kept", None)
+    if kept is None or not getattr(project, "single", None):
+        return
+    try:
+        with zipfile.ZipFile(default_output(project)) as z:
+            names = z.namelist()
+            old = json.loads(z.read(next(n for n in names if n.endswith("/kept.json") and n.split("/")[0] in ("script", "source"))))
+    except (OSError, StopIteration, KeyError, ValueError, zipfile.BadZipFile):
+        return
+    for cid, label in sorted(old.items()):
+        if cid not in kept and isinstance(label, str):
+            _add(out, "warn", "layout:" + cid, f"the kept value of '{label}' would start again, because its id "
+                 f"'{cid}' is not in the layout now; if you renamed it, give the control id=\"{cid}\" to keep it")
+
+
+def logic_report(path) -> dict:
+    """Where each control runs: ``{"needs_logic": bool, "handlers": [names], "controls": {id: {"runs":
+    "app" | "logic", "why": text}}}``. A file that builds no Layout is a ProjectError."""
+    project = load(path)
+    got = getattr(project, "logic", None)
+    if got is None:
+        raise ProjectError(f"{path}: not a file that builds a Layout, so nothing says where it runs")
+    return {"needs_logic": got["needs_logic"], "handlers": list(got["handlers"]),
+            "controls": {k: dict(v) for k, v in got["controls"].items()}}
+
+
+def needs_logic(path) -> bool:
+    """Does anything in this file need layout logic on the phone? False: every control runs in the app by itself."""
+    return logic_report(path)["needs_logic"]
+
+
 def _check_demo(project: Project, out: list) -> None:
     from . import drive
     for path, blob in project.files.get("demo", []):
@@ -1186,7 +1258,7 @@ def _scan_secrets(project: Project, out: list, toml_text: str, archive: list | N
         texts += [(p, b) for p, b in archive if p != "mimetype"]
     else:
         texts.append(("layout.json", project.layout_bytes))
-        for name in ("root", "history", "data", "script", "examples", "locales", "server", "demo", "gallery"):
+        for name in ("root", "history", "data", "script", "source", "examples", "locales", "server", "demo", "gallery"):
             texts += project.files.get(name, [])
     seen = set()
     for path, blob in texts:
@@ -1256,6 +1328,7 @@ def _check(path, hub: bool = False) -> tuple[list[dict], Project | None]:
     _layout_findings(project.layout, out)
     _check_semantics(project, out)
     _check_demo(project, out)
+    _check_renames(project, out)
     archive = None
     try:
         archive = _bundle.read_zip(_assemble_and_write(project))[0]

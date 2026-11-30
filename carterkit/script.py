@@ -87,6 +87,7 @@ peers      ``identity``: this copy's ``{"id", "name", "package", "build", "versi
 from __future__ import annotations
 
 import asyncio
+import json
 
 from ._compat import format_error, is_awaitable
 from .hubcore import CoreExtras, CoreSurfaces, HubCore, HubError
@@ -447,19 +448,40 @@ class Session:
     def start(self) -> "Session":
         """Announce the layout and start ``run(hub)``. Handlers are registered inside
         ``run`` (``@button.on`` needs the hub, which exists only from here on)."""
-        self.link.post({"t": "layout", "layout": self.layout})
         if self.script.smart:
-            self._task = asyncio.create_task(self._main())
-        elif self.script.run is None:
+            self._task = asyncio.create_task(self._main())       # announces the layout once the built plan is read
+            return self
+        self.link.post({"t": "layout", "layout": self.layout})
+        if self.script.run is None:
             self.hub._run_over = True
             self.finished.set()
         else:
             self._task = asyncio.create_task(self._main())
         return self
 
+    async def _built_plan(self):
+        """What the build decided, `{control id: "app" | "logic"}`, from the package's script/plan.json
+        (read as a script file); None when the package has none: then every control runs as logic."""
+        try:
+            names = (await self.hub._hub_call("file.list", {}, 5.0)).get("files") or []
+            if "plan.json" not in names:
+                return None
+            text = (await self.hub._hub_call("file.read", {"path": "plan.json"}, 5.0)).get("text")
+        except HubError:
+            return None
+        plan = json.loads(text or "null")
+        return plan if isinstance(plan, dict) else None
+
     async def _main(self) -> None:
         try:
             if self.script.smart:
+                built = await self._built_plan()
+                ui = self.script.ui
+                if built is not None:
+                    plan = {c.id: {"runs": "app" if built.get(c.id) == "app" else "logic", "why": ""} for c in ui._controls}
+                    ui.apply_plan(plan)
+                    self.hub._init_core(ui.to_dict(plan))        # the phone runs exactly what was built
+                self.link.post({"t": "layout", "layout": self.layout})
                 from .smart_run import run_forever      # runs until stop() cancels it, then detaches
                 await run_forever(self.script.ui, self.hub)
             else:

@@ -378,6 +378,17 @@ def _cmd_check(args) -> int:
         print(f"ok: {args.dir} checks clean as a hub")
         return 0
     print(f"ok: {args.dir} builds" + (f" ({warns} warnings)" if warns else ""))
+    if os.path.isfile(args.dir) and args.dir.endswith(".py"):
+        try:
+            report = project.logic_report(args.dir)
+        except project.ProjectError:
+            return 0
+        if not report["needs_logic"]:
+            print("runs on every phone")
+        else:
+            whys = [v["why"] for v in report["controls"].values() if v["runs"] == "logic" and v["why"]]
+            first = whys[0] if whys else f"handler {report['handlers'][0]}" if report["handlers"] else "layout logic"
+            print(f"uses layout logic: {first}")
     return 0
 
 

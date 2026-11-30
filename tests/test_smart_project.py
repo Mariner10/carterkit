@@ -324,3 +324,131 @@ def rain(data):
     return {}
 '''
     assert [f for f in project.check(write(tmp_path, still, "still.py")) if f["severity"] == "error"]
+
+
+# ---- packages without logic (phase 1b task 4) ----
+
+import hashlib
+
+FAST = '''\
+from carterkit import Layout
+
+layout = Layout("Water")
+glasses = layout.ui.statTile("Glasses today", value=0, keep=True)
+plus = layout.ui.button("+1", does=glasses.add(1))
+'''
+
+
+def test_all_fast_package_has_no_script(tmp_path):
+    path = write(tmp_path, FAST)
+    z = zipfile.ZipFile(project.build(path))
+    names = set(z.namelist())
+    assert not [n for n in names if n.startswith("script/")]
+    info = json.loads(z.read("carter.json"))
+    assert "script" not in info["sections"] and "script" not in (info.get("project") or {})
+    assert info["sections"]["source"].get("required", False) is False
+    assert z.read("source/main.py").decode() == FAST
+    assert "meshsocket" not in z.read("layout.json").decode()       # the app's own forms, no logic wiring
+    assert "connection" not in json.loads(z.read("layout.json"))
+    assert bundle.read_zip(open(tmp_path / "water.carter", "rb").read())
+
+
+def test_logic_package_keeps_script_and_the_plan(tmp_path):
+    z = zipfile.ZipFile(project.build(write(tmp_path, WATER)))
+    assert z.read("script/main.py").decode() == WATER
+    plan = json.loads(z.read("script/plan.json"))
+    assert set(plan.values()) == {"logic"} and "glasses_today" in plan
+    assert "source" not in json.loads(z.read("carter.json"))["sections"]
+
+
+def test_needs_logic_true_with_handler(tmp_path):
+    assert project.needs_logic(write(tmp_path, WATER)) is True
+    assert project.needs_logic(write(tmp_path, FAST, "fast.py")) is False
+
+
+def test_logic_report_shape(tmp_path):
+    r = project.logic_report(write(tmp_path, WATER))
+    assert r["needs_logic"] is True and r["handlers"] == ["drink"]
+    assert set(r["controls"]["glasses_today"]) == {"runs", "why"}
+    assert r["controls"]["glasses_today"]["runs"] == "logic" and r["controls"]["glasses_today"]["why"]
+    f = project.logic_report(write(tmp_path, FAST, "fast.py"))
+    assert f == {"needs_logic": False, "handlers": [],
+                 "controls": {"glasses_today": {"runs": "app", "why": ""}, "button_1": {"runs": "app", "why": ""}}}
+
+
+def test_check_says_where_it_runs(tmp_path, capsys):
+    assert cli.main(["check", write(tmp_path, FAST)]) == 0
+    assert "runs on every phone" in capsys.readouterr().out
+    assert cli.main(["check", write(tmp_path, WATER, "w.py")]) == 0
+    out = capsys.readouterr().out
+    assert "uses layout logic: " in out and "drink" in out
+    assert "runs on every phone" not in out
+
+
+def test_web_source_hosts(tmp_path):
+    src = '''\
+from carterkit import Layout
+
+HOST = "https://api.example.com/t"
+layout = Layout("Temp")
+t = layout.ui.gauge("Temp", value=0, source=layout.web(HOST, path="main.temp"))
+'''
+    p = project.load(write(tmp_path, src))
+    assert p.toml["privacy"] == {"reads": [], "sends": ["api.example.com"]}
+    assert not [f for f in project.check(str(tmp_path / "water.py")) if f["severity"] == "error"]
+    z = zipfile.ZipFile(project.build(str(tmp_path / "water.py")))
+    assert "script/main.py" not in z.namelist()          # the app reads it by itself
+    # a web source whose address is built at run time still names its host (the layout knows it)
+    dyn = src.replace('HOST = "https://api.example.com/t"', 'HOST = "https://" + "api.example.com" + "/t"')
+    assert project.load(write(tmp_path, dyn, "dyn.py")).toml["privacy"]["sends"] == ["api.example.com"]
+    # with code in the file, the host is also a fetch host
+    both = src + "\nb = layout.ui.button('Go')\n\n\n@b.on\ndef go():\n    pass\n"
+    assert project.load(write(tmp_path, both, "both.py")).toml["script"]["fetch_hosts"] == ["api.example.com"]
+
+
+def test_web_source_used_by_code_is_a_build_error(tmp_path):
+    src = '''\
+from carterkit import Layout
+
+layout = Layout("Temp")
+t = layout.ui.gauge("Temp", value=0, source=layout.web("https://api.example.com/t", path="main.temp"))
+b = layout.ui.button("Go")
+
+
+@b.on
+def go():
+    t.value = 3
+'''
+    path = write(tmp_path, src)
+    errs = [f for f in project.check(path) if f["severity"] == "error"]
+    assert errs and "gets its number from the web" in errs[0]["detail"]
+    with pytest.raises(project.ProjectError, match="gets its number from the web"):
+        project.build(path)
+
+
+@pytest.mark.parametrize("text, folder", [(FAST, "source"), (WATER, "script")])
+def test_layout_hash_kept(tmp_path, text, folder):
+    z = zipfile.ZipFile(project.build(write(tmp_path, text)))
+    assert z.read(folder + "/layout.sha256").decode().strip() == hashlib.sha256(z.read("layout.json")).hexdigest()
+
+
+def test_rename_warns(tmp_path):
+    path = write(tmp_path, FAST)
+    assert not [f for f in project.check(path) if f["severity"] == "warn"]
+    project.build(path)
+    renamed = FAST.replace("Glasses today", "Glasses")
+    write(tmp_path, renamed)
+    warns = [f for f in project.check(path) if f["severity"] == "warn"]
+    assert len(warns) == 1
+    assert "Glasses today" in warns[0]["detail"] and 'id="glasses_today"' in warns[0]["detail"]
+    kept = renamed.replace('"Glasses", value=0, keep=True', '"Glasses", value=0, keep=True, id="glasses_today"')
+    write(tmp_path, kept)
+    assert not [f for f in project.check(path) if f["severity"] == "warn"]
+
+
+def test_rename_warns_for_a_logic_package_too(tmp_path):
+    path = write(tmp_path, WATER)
+    project.build(path)
+    write(tmp_path, WATER.replace("Glasses today", "Glasses"))
+    warns = [f for f in project.check(path) if f["severity"] == "warn"]
+    assert len(warns) == 1 and "Glasses today" in warns[0]["detail"]
