@@ -59,7 +59,8 @@ What this week showed:
   core rules in `_core.py`). The app-side half of the kit must stay inside those rules.
 - One source per fact: control fields, value shapes, sizes and colour slots live in the ControlDocs frontmatter;
   everything else is generated from it (typed controls, schema, capabilities, guide tables, the API reference).
-- Layout logic stays switched off in shipped apps until Carter's phone run; this design does not change that.
+- Layout logic stays switched off in shipped apps until Carter turns it on (after the iPhone 11 Pro measurement below);
+  the fast path (see Behaviours) is what makes simple layouts work on phones until then.
 - carterkit is the umbrella for the language and the published docs: one tree to read, two homes to write. Each
   fact lives next to the code that makes it true and the tests that check it, so a control change stays one commit
   and one check (kit-guide's review). App facts (control frontmatter and pages, the layout schema, house rules, the
@@ -178,6 +179,41 @@ VScode. I don't want like blank things on hover... people should be able to unde
   `layout.sheet`, `layout.progress`, `layout.state` (key-value, this device), `layout.shared` (values every copy keeps),
   `layout.peers` (the other copies). These are today's `hub.*` behaviours renamed once (see Vocabulary).
 
+### Behaviours: one form that people and the app both write
+
+Carter, 2026-11-29, after kit-guide's measurement showed every simple Python answer doing nothing on an App Store
+phone (layout logic off) while the JSON answers worked: "maybe we make these things all defined like the python, but
+when the user is adding those behaviours in the app, it writes the python in the backend side, then makes that what
+is ran? which means we're baking the layout logic in, while keeping is distinct" — then "that sounds good, continue
+on. i want everything unified and documented".
+
+- **Every behaviour is Python**, whoever writes it: a person, a model, or the app's own editor. There is no separate
+  JSON-only or app-only way to say what a control does.
+- **Two forms in one file, kept distinct:**
+  - **`does=` and `source=`**, the shared form: a control says what it does with a closed set of documented actions,
+    and what it shows with a documented source. `plus = layout.ui.button("+1", does=glasses.add(1))`,
+    `layout.ui.toggle("Lamp", does=lamp.toggle())`, `does=[total.add(250), note.set("")]`,
+    `layout.ui.gauge("Outside", source=layout.web(URL, path="current.temperature_2m", every=900))`. The app's editor
+    writes exactly this form when someone adds a behaviour by tapping, and reads it back to edit it.
+  - **Handlers** (`@plus.on`, `@layout.every`, `@layout.on_day`, ...) for everything else. Written by hand; the app
+    shows them as "written by hand" and never rewrites them.
+- **Round trip:** the app changes only control declarations and `does=` / `source=` expressions in the closed form;
+  every other byte of the file is kept as it was.
+- **What runs (fast path, my call):** where an action or source is one the app performs itself (a kept number's set,
+  increment, decrement, toggle; records' insert, update, delete; an http source with a value path and interval; a
+  day bucket), `build` writes it as the app's own action or sync in `layout.json`. A layout whose behaviour is only
+  that carries no logic to start, works on every phone today, and costs no engine. Handlers run as layout logic.
+  The meaning is the same either way; `check` says which ("runs on every phone" or "uses layout logic: handler
+  drink").
+- **One grammar, documented once:** a generated reference page, "What a control can do", lists every action and
+  source: its meaning, arguments, the controls it applies to, and the app action it becomes. Each action has a
+  fixture (source line → expected `layout.json` fragment → expected behaviour) that the kit's tests and the app's
+  parser tests both run, so the kit and the app cannot drift.
+- **Layout logic for everyone, later:** the aim is layout logic on in a release. Python the app's editor writes on
+  the phone from the person's own taps is their own work; downloaded packages from other people still need Carter's
+  signature (`TemplateSignature.scriptSigners`). Turning it on is Carter's call after measuring on the iPhone 11 Pro:
+  engine start, memory per open layout, and battery over an hour with a layout that ticks.
+
 ### Records: where the logic runs (B)
 
 ```python
@@ -271,6 +307,8 @@ Nothing in the format changes. A package without logic (only `layout.ui`) builds
 | `layout.records` | tables with queries | local source, hub.data, `[data]`, local.* |
 | `layout.shared` | values every copy of the layout keeps | hub.shared (the local-store namespace keeps "shared" only inside records options) |
 | package | the built `.carter` | bundle, template package (for the file) |
+| does | what a control does when used, in the closed action form (`does=glasses.add(1)`) | action, local_op, command (for authors) |
+| handler | hand-written Python that runs when something happens (`@plus.on`) | callback, run(hub) |
 
 kit-guide's `words.md` becomes the one list; the lint checks the guide, the docs, the kit's docstrings and the app's
 user-facing strings against it.
@@ -324,7 +362,10 @@ untested").
 ## App work this needs (next build, behind the layout-logic switch)
 
 - Answer `local.*` for a layout's own logic (no consent sheet; that layout's collections only).
-- Nothing else: wiring, records on the phone, keep/daily and the package all use what the app already reads.
+- Start a smart layout's peer link in the Room it is shared in (bead aif-r7532.11).
+- The editor writes and reads the `does=` / `source=` form: a parser and writer for the closed grammar, run against
+  the shared fixtures, and a "written by hand" view for handlers (later phase, its own design).
+- Layout logic on for everyone: Carter's call after the iPhone 11 Pro measurement.
 
 ## Measuring it
 
@@ -360,10 +401,33 @@ example are in phase 1 and measured first.
 - Also measured: the website path (`llms.txt`), and how many pages a model reads (3–8 today; a start page that
   needs more is a regression).
 
+**Phase 1 result** (kit-guide, 2026-11-29, kit cf478d0, 10 runs per model; write-up
+`/cache/aif/work/kit-guide/eval/p1/RESULTS.md`). Clean (Haiku | Sonnet) and works on today's phone alone:
+
+| Task | clean | works today (yes/partial/no) | median lines | pages read |
+|---|---|---|---|---|
+| counter | 10 \| 10 | 0/10/0 \| 10/0/0 (Sonnet wrote JSON) | 13 \| 67 | 8.5 \| 3 |
+| records | 2 \| 8 | 8/1/1 \| 10/0/0 (mostly JSON) | 68.5 \| 86 | 9 \| 5 |
+| gauge from the web | 9 \| 10 | 2/8/0 \| 0/10/0 | 8 \| 8 | 4 \| 2 |
+| hub on a computer | 2 \| 5 | 5/0/5 \| 5/0/5 | 63.5 \| 78 | 12.5 \| 10 |
+| daily total | 10 \| 10 | 10/0/0 \| 10/0/0 | 8 \| 8 | 6.5 \| 4 |
+| shared | 9 \| 9 | 0/9/1 \| 0/9/1 | 32 \| 36.5 | 13 \| 8 |
+
+The page named like the request decides the answer (read on 20/20 runs for gauge, daily total and sharing). Daily
+total is the clear win (8 lines against 49.5, every one resets). Sharing now uses `shared=True` (19/19, baseline 0/4)
+and states its limit. But all 29 Python answers to the first three tasks do nothing on an App Store phone (logic off),
+which led to the Behaviours section. The hub regressed (10/20): no start page said `carterkit run` is the hub.
+Composition with Python required: Haiku 11/20, Sonnet 16/20 built, each failure where the Python differs from the
+JSON the docs teach (hyphen ids, chat with no seed, `appearance` as an object); flow made slightly more lopsided tabs
+and fewer hero tabs.
+
 ## Order of work
 
 1. `Layout`, generated `layout.ui`, values and events, keep/daily, one-at-a-time handlers, `build`/`run`/`check` for one
-   file; start pages for the first three tasks. Measure.
+   file; start pages for the first three tasks. Measure. (Done 2026-11-29; results below.)
+1b. `does=` / `source=` with the fast path, `check` saying what runs where, the "What a control can do" reference
+   and its fixtures; start pages rewritten to the closed form where it fits. Measure with both of kit-guide's
+   columns (clean, and works on today's phone alone).
 2. Records on both sides; the app's `local.*` answer for own logic; the records start page. Measure.
 3. Move the 13 template packages, the tutorials and examples to the new form; delete the old APIs and pages.
 4. The connector's kinds as aliases; the website from the one tree; the lint over every surface.
@@ -382,3 +446,6 @@ example are in phase 1 and measured first.
 - Approach 1 (2026-11-29); records where the logic runs (B); "smart layout" as the user-facing name; past practices
   are no constraint; it must fit the `.carter` format; every public name has full hover docs and real types in
   editors (no blank hover).
+- 2026-11-29: every behaviour is Python; the app's editor writes a closed `does=` / `source=` form it can read back;
+  hand-written handlers stay separate; layout logic on for everyone later (his call, after measuring); "everything
+  unified and documented". The fast path for simple actions is my call within that.
