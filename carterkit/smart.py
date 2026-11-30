@@ -61,12 +61,12 @@ _OLD_BUILDER_SAYS = ("this is the new Layout; the builder you used is now carter
 
 
 def _hosts(web):
-    """`web=` as a tuple of host names: one text is one host; every entry must look like a host name
+    """`hosts=` as a tuple of host names: one text is one host; every entry must look like a host name
     (`api.example.com`, or `*.example.com` for every name under it)."""
     if isinstance(web, str):
         web = [web]
     if not isinstance(web, (list, tuple)):
-        raise LayoutError('web is the web hosts the layout reads, like web=["host"], for example "api.example.com"; got %r' % (web,))
+        raise LayoutError('hosts is the web hosts the layout reads, like hosts=["host"], for example "api.example.com"; got %r' % (web,))
     out = []
     for host in web:
         name = host[2:] if isinstance(host, str) and host.startswith("*.") else host
@@ -77,7 +77,7 @@ def _hosts(web):
                     ok = False
                     break
         if not ok:
-            raise LayoutError('web takes host names only, like web=["host"] (for example "api.example.com"; no https://, path or '
+            raise LayoutError('hosts takes host names only, like hosts=["host"] (for example "api.example.com"; no https://, path or '
                               'spaces); got %r' % (host,))
         out.append(host)
     return tuple(out)
@@ -243,22 +243,24 @@ class Layout:
         version: The layout's version text, for example "1.0.0". Copies of one layout only share
             values with the same build.
         by: Who made it, shown with the layout.
-        web: The web hosts this layout may read from, as one host or a list of hosts, for example
+        hosts: The web hosts this layout may read from, as one host or a list of hosts, for example
             ["api.example.com"]. Addresses written in `@layout.feed(...)` are added for you.
         **old: Not used. Settings of the older builder (cols, rows, accent, connection) are refused with a
             message saying where that builder went.
     """
     def __init__(self, name: str, *, id: str | None = None, version: str = "1.0.0", by: str | None = None,
-                 web: str | list | tuple = (), **old: object) -> None:
+                 hosts: str | list | tuple = (), **old: object) -> None:
         if old:
+            if "web" in old:
+                raise LayoutError("Layout(web=...) is now Layout(hosts=...): web is the name of layout.web(url, path=...), the web source")
             if any(k in _OLD_BUILDER for k in old):
                 raise LayoutError(_OLD_BUILDER_SAYS)
-            raise LayoutError("Layout has no setting '%s'; it takes name, id, version, by and web" % sorted(old)[0])
+            raise LayoutError("Layout has no setting '%s'; it takes name, id, version, by and hosts" % sorted(old)[0])
         self.name = name
         self.id = id if id is not None else slug(name, "layout")
         self.version = version
         self.by = by
-        self.hosts = _hosts(web)
+        self.hosts = _hosts(hosts)
         self._file = None              # the file that built this layout (CPython only), for the static check
         self._globals = None
         try:
@@ -753,7 +755,7 @@ class Layout:
         """A source for `source=`: the app reads `path` of the JSON at `url` every `every` seconds and shows it.
 
         `layout.ui.gauge("Temp", value=0, keep=True, source=layout.web("https://api.example.com/t", path="main.temp"))`.
-        This builds the source; add the host to `Layout(web=[...])` too.
+        This builds the source; add the host to `Layout(hosts=[...])` too.
 
         Args:
             url: The address to read.
@@ -762,18 +764,16 @@ class Layout:
         """
         return smart_does.web(url, path, every)
 
-    def plan(self, source: str | None = None, used: dict | None = None) -> dict:
+    def plan(self, used: dict | None = None) -> dict:
         """Where each control runs: `{id: {"runs": "app" | "logic", "why": text}}`.
 
         "app" means the app does it by itself (the fast path); "logic" means the layout's Python runs it,
         and `why` says what to change to make it "app" when that is possible.
 
         Args:
-            source: The layout's source file; leave out to use the file that built it.
-            used: Which code uses each control, `{id: text}`, when the caller already checked the source.
+            used: Which code uses each control, `{id: text}`, from `carterkit.smart_static.check(layout)`.
+                Leave out when unknown: then every control with a handler anywhere runs as layout logic.
         """
-        if used is None and smart_does.CHECK is not None:
-            used = smart_does.CHECK(self, source or self._file)
         return smart_does.plan(self, used)
 
     def to_dict(self) -> dict:

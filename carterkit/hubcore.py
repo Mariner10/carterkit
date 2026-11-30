@@ -502,7 +502,7 @@ class HubCore:
         host = parts.hostname
         if self.fetch_hosts is not None and not host_allowed(host, self.fetch_hosts):
             if getattr(self, "_smart_layout", False):
-                raise HubError(f'this layout may not fetch from {host}: add it to Layout(web=["{host}"])')
+                raise HubError(f'this layout may not fetch from {host}: add it to Layout(hosts=["{host}"])')
             raise HubError(f"this script may not fetch from {host}: it is not in its "
                            f"declared hosts ([script].fetch_hosts in carter.toml)")
         send = dict(headers or {})

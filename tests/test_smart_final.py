@@ -63,14 +63,14 @@ def test_group_with_rows_refuses_contents_that_do_not_fit():
 
 # ---- 10: web ---------------------------------------------------------------------------------
 def test_web_takes_one_host_as_text():
-    assert Layout("T", web="api.example.com").hosts == ("api.example.com",)
-    assert Layout("T", web=["a.example", "*.b.example"]).hosts == ("a.example", "*.b.example")
+    assert Layout("T", hosts="api.example.com").hosts == ("api.example.com",)
+    assert Layout("T", hosts=["a.example", "*.b.example"]).hosts == ("a.example", "*.b.example")
 
 
 def test_web_refuses_what_is_not_a_host():
     for bad in ("https://api.example.com/x", "api example", "", ["ok.example", "a/b"], 5):
-        with pytest.raises(LayoutError, match=r'web=\["host"\]'):
-            Layout("T", web=bad)
+        with pytest.raises(LayoutError, match=r'hosts=\["host"\]'):
+            Layout("T", hosts=bad)
 
 
 # ---- 13: hyphens in ids --------------------------------------------------------------------
@@ -384,7 +384,7 @@ def test_fetch_refusal_in_a_smart_layout_names_layout_web():
         finally:
             await smart_run.detach(layout)
     msg = asyncio.run(asyncio.wait_for(go(), 10))
-    assert 'Layout(web=["other.test"])' in msg and "carter.toml" not in msg
+    assert 'Layout(hosts=["other.test"])' in msg and "carter.toml" not in msg
 
 
 def test_single_file_hub_check_loads_a_sibling_module_but_a_build_never_does(tmp_path):

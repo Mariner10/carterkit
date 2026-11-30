@@ -357,7 +357,7 @@ if want_meta:
         w = {"on_wake": "refresh", "daily": "daily"}.get(kind)
         if w and w not in wake:
             wake.append(w)
-    meta = {"id": ui.id, "name": ui.name, "version": ui.version, "web": list(ui.hosts), "wake": wake}
+    meta = {"id": ui.id, "name": ui.name, "version": ui.version, "hosts": list(ui.hosts), "wake": wake}
     sys.stdout.write(json.dumps({"layout": ui.to_dict(), "meta": meta}))
 else:
     sys.stdout.write(json.dumps(ui.to_dict() if _is_smart(ui) else ui.layout) if ui is not None else out.getvalue())
@@ -727,7 +727,7 @@ def _literal_hosts(src: str, rel: str) -> tuple[list[str], list[str]]:
                 continue                 # some other object's fetch: not an address
             loose.append(f"line {node.lineno}: {node.func.attr} is called on '{node.func.value.id}', not on the "
                          f"layout, so its host is not allowed; call {(sorted(bound) or ['layout'])[0]}."
-                         f"{node.func.attr}(...) or name the host in Layout(web=...)")
+                         f"{node.func.attr}(...) or name the host in Layout(hosts=...)")
             continue
         arg = node.args[0] if node.args else next((k.value for k in node.keywords if k.arg == "url"), None)
         if arg is None:
@@ -740,7 +740,7 @@ def _literal_hosts(src: str, rel: str) -> tuple[list[str], list[str]]:
                          "https://host/path")
         else:
             loose.append(f"line {node.lineno}: the address is not written out, so the host is unknown; "
-                         "name the host: Layout(..., web=(\"host\",))")
+                         "name the host: Layout(..., hosts=(\"host\",))")
     return hosts, loose
 
 
@@ -778,7 +778,7 @@ def _load_file(path) -> Project:
                 raise _fail([f"carter.toml: line {_line_of(text, k)}: [package] {k} comes from "
                              f"Layout(...) in {rel}; remove it from carter.toml"])
     literal, loose = _literal_hosts(source, rel)
-    hosts = sorted(set(literal) | set(meta["web"]))
+    hosts = sorted(set(literal) | set(meta["hosts"]))
     doc = {k: dict(v) if isinstance(v, dict) else v for k, v in extra.items()}
     pkg = doc.setdefault("package", {})
     pkg.update(id=meta["id"], name=meta["name"], version=meta["version"])
@@ -817,7 +817,7 @@ def _load_file(path) -> Project:
         project.files["script"] = [("script/main.py", source.encode("utf-8"))]
         project.files["assets"], project.files["history"] = [], []
     for msg in loose:
-        if not meta["web"]:
+        if not meta["hosts"]:
             project.note("error", rel, msg)
     _script_connection(project)
     if text:

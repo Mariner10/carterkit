@@ -1,7 +1,7 @@
 """does= / source=: the closed set, and where each control runs."""
 import pytest
 
-from carterkit import smart_static  # noqa: F401  (installs the static check)
+from carterkit import smart_static
 from carterkit.smart import Layout, LayoutError
 
 
@@ -10,6 +10,7 @@ def build(tmp_path, body, name="lay.py"):
     p.write_text("from carterkit import Layout\nlayout = Layout('T')\n" + body)
     ns = {"__file__": str(p)}
     exec(compile(p.read_text(), str(p), "exec"), ns)
+    ns["plan"] = lambda: ns["layout"].plan(used=smart_static.check(ns["layout"]))
     return ns
 
 
@@ -62,39 +63,39 @@ def test_source_closed_set():
 
 def test_plan_fast_path(tmp_path):
     ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nb = layout.ui.button('Plus', does=c.add(1))\n")
-    p = ns["layout"].plan()
+    p = ns["plan"]()
     assert p["c"]["runs"] == "app" and p["plus"]["runs"] == "app"
 
 
 def test_plan_handler_reads_it(tmp_path):
     ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nb = layout.ui.button('Plus', does=c.add(1))\n"
                          "@layout.every(60)\ndef tick():\n    print(c.value)\n")
-    p = ns["layout"].plan()
+    p = ns["plan"]()
     assert p["c"]["runs"] == "logic" and "tick" in p["c"]["why"]
     assert p["plus"]["runs"] == "app"
 
 
 def test_plan_not_kept(tmp_path):
     ns = build(tmp_path, "c = layout.ui.statTile('C', value=0)\nb = layout.ui.button('Plus', does=c.add(1))\n")
-    p = ns["layout"].plan()
+    p = ns["plan"]()
     assert p["c"]["runs"] == "logic" and "add keep=True" in p["c"]["why"]
 
 
 def test_plan_shared_is_logic(tmp_path):
     ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, shared=True)\nb = layout.ui.button('Plus', does=c.add(1))\n")
-    p = ns["layout"].plan()
+    p = ns["plan"]()
     assert p["c"]["runs"] == "logic" and "shared" in p["c"]["why"]
 
 
 def test_plan_set_on_daily_and_list_are_logic(tmp_path):
     ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True, daily=True)\n"
                          "layout.ui.button('r', does=c.set(0))\nlayout.ui.button('a', does=c.add(1))\n")
-    assert ns["layout"].plan()["c"]["runs"] == "logic"
+    assert ns["plan"]()["c"]["runs"] == "logic"
     ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True, daily=True)\nlayout.ui.button('a', does=c.add(1))\n", "b.py")
-    assert ns["layout"].plan()["c"]["runs"] == "app"
+    assert ns["plan"]()["c"]["runs"] == "app"
     ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nd = layout.ui.statTile('D', value=0, keep=True)\n"
                          "layout.ui.button('x', does=[c.add(1), d.add(1)])\n", "c.py")
-    p = ns["layout"].plan()
+    p = ns["plan"]()
     assert p["c"]["runs"] == "logic" and p["d"]["runs"] == "logic"
 
 
@@ -105,10 +106,23 @@ def test_plan_unknown_source_with_handler_is_logic():
     @l.every(60)
     def tick():
         c.value += 1
-    p = l.plan(used=None)
+    p = l.plan()
     assert p["c"]["runs"] == "logic"
 
 
 def test_plan_web_source(tmp_path):
     ns = build(tmp_path, "g = layout.ui.gauge('G', value=0, keep=True, source=layout.web('https://a.example/x', path='a'))\n")
-    assert ns["layout"].plan()["g"]["runs"] == "app"
+    assert ns["plan"]()["g"]["runs"] == "app"
+    ns = build(tmp_path, "g = layout.ui.gauge('G', value=0, source=layout.web('https://a.example/x', path='a'))\n", "n.py")
+    assert ns["plan"]()["g"]["runs"] == "app"        # no keep needed
+
+
+def test_value_control_does_says_why(tmp_path):
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\ns = layout.ui.stepper('S', value=0, does=c.add(1))\n")
+    p = ns["plan"]()
+    assert p["c"]["runs"] == "logic" and "stepper's does= runs as layout logic in this version" in p["c"]["why"]
+
+
+def test_old_web_keyword_refused():
+    with pytest.raises(LayoutError, match="hosts="):
+        Layout("T", web=["a.example"])

@@ -8,7 +8,6 @@ Written to run on the phone engine too: no `ast`, no regex flags, no `{**a}`.
 
 KEEP_HINT = "add keep=True to run it on every phone"
 NAMES = "add, sub, set, toggle"
-CHECK = None            # set by smart_static (computer only): fn(layout, path) -> {control id: why} or None
 
 
 def _err(text):
@@ -62,7 +61,8 @@ class Action:
         """Why this action cannot run on the fast path from `emitter`, or None when it can."""
         kind = _kind(emitter)
         if not kind["emits"] or kind["emits"]["what"] != "press":
-            return "%s runs when a value changes, which needs layout logic" % self.describe()
+            return ("a %s's does= runs as layout logic in this version (only a button's press runs on the app's "
+                    "fast path)" % emitter.type)
         if emitter.shared:
             return "%s is shared=True, which needs layout logic" % _name(emitter)
         why = self._target_why()
@@ -170,9 +170,7 @@ class WebSource:
     def blocker(self, control):
         if control.shared:
             return "%s is shared=True, which needs layout logic" % _name(control)
-        if not control.keep:
-            return KEEP_HINT
-        return None
+        return None        # the app fetches it on every opening: no keep needed
 
     def fast(self, control):
         return self.form() if self.blocker(control) is None else None

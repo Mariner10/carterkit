@@ -76,7 +76,7 @@ def go():
 def rain(data):
     pass
 '''
-    p = project.load(write(tmp_path, src.replace('Layout("Water")', 'Layout("Water", web=("extra.example.net",))')))
+    p = project.load(write(tmp_path, src.replace('Layout("Water")', 'Layout("Water", hosts=("extra.example.net",))')))
     assert p.toml["script"]["fetch_hosts"] == ["api.example.com", "extra.example.net", "feeds.example.org"]
 
 
@@ -84,10 +84,10 @@ def test_non_literal_url_needs_web(tmp_path):
     src = LOOSE
     findings = project.check(write(tmp_path, src))
     errs = [f for f in findings if f["severity"] == "error"]
-    assert errs and 'name the host: Layout(..., web=("host",))' in errs[0]["detail"]
+    assert errs and 'name the host: Layout(..., hosts=("host",))' in errs[0]["detail"]
     with pytest.raises(project.ProjectError, match="name the host"):
         project.build(str(tmp_path / "water.py"))
-    ok = src.replace('Layout("Water")', 'Layout("Water", web=("x.example",))')
+    ok = src.replace('Layout("Water")', 'Layout("Water", hosts=("x.example",))')
     assert not [f for f in project.check(write(tmp_path, ok)) if f["severity"] == "error"]
 
 
@@ -257,8 +257,8 @@ def test_fetch_on_another_name_is_said(tmp_path):
     src = WEB + '\n\ndef other(session):\n    session.fetch("https://other.example/x")\n'
     findings = project.check(write(tmp_path, src))
     msg = [f["detail"] for f in findings if f["severity"] == "error"]
-    assert msg and "fetch is called on 'session', not on the layout, so its host is not allowed; call layout.fetch(...) or name the host in Layout(web=...)" in msg[0]
-    ok = src.replace('Layout("Water")', 'Layout("Water", web=("other.example",))')
+    assert msg and "fetch is called on 'session', not on the layout, so its host is not allowed; call layout.fetch(...) or name the host in Layout(hosts=...)" in msg[0]
+    ok = src.replace('Layout("Water")', 'Layout("Water", hosts=("other.example",))')
     assert not [f for f in project.check(write(tmp_path, ok)) if f["severity"] == "error"]
 
 

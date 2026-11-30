@@ -1,15 +1,13 @@
 """The static check behind `Layout.plan()`: which controls does the layout's own code read or write?
 
-Computer only (it needs `ast`, which the phone engine does not have). Importing this module
-installs the check into `smart_does.CHECK`; `carterkit.project` imports it.
+Computer only (it needs `ast`, which the phone engine does not have). `project` and `check` call
+`check(layout)` and pass the result to `Layout.plan(used=...)`.
 
 A control the code never names, apart from its own declaration and the `does=` / `source=` of
 other controls, can be run by the app alone. A control with no module-level name cannot be
 traced, so when any handler exists it counts as used.
 """
 import ast
-
-from . import smart_does
 
 
 class _Walk(ast.NodeVisitor):
@@ -52,8 +50,9 @@ class _Walk(ast.NodeVisitor):
                 self.found[cid] = "code at line %d uses it" % node.lineno
 
 
-def check(layout, path):
+def check(layout, path=None):
     """`{control id: why}` for every control the code in `path` uses; None when it cannot be read."""
+    path = path or layout._file
     if not path or layout._globals is None:
         return None
     try:
@@ -75,5 +74,3 @@ def check(layout, path):
                 found[c.id] = "it has no name in the file, so a handler might use it"
     return found
 
-
-smart_does.CHECK = check
