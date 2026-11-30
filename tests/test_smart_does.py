@@ -362,3 +362,215 @@ def test_guard_message_fits_the_control():
     assert "does=" not in str(e.value)
     with pytest.raises(LayoutError, match="does="):
         c.value
+
+
+# ---- the fast path written into the layout (Layout.to_dict(plan)) ----
+import glob
+import json
+import os
+import re
+
+import carterkit
+from carterkit import smart_does
+
+FIXTURES = sorted(glob.glob(os.path.join(os.path.dirname(__file__), "fixtures", "does", "*.json")))
+FIELD = re.compile(r"^[a-z][A-Za-z0-9_]{0,63}$")
+COLLECTION = re.compile(r"^[a-z][A-Za-z0-9_]{0,47}$")
+
+
+def built(tmp_path, python, name="fx.py"):
+    p = tmp_path / name
+    p.write_text(python)
+    ns = {"__file__": str(p)}
+    exec(compile(python, str(p), "exec"), ns)
+    layout = ns["layout"]
+    plan = smart_static.planned(layout)
+    return layout, layout.to_dict(plan), plan
+
+
+def control(doc, cid):
+    def walk(nodes):
+        for n in nodes:
+            if n.get("id") == cid and "type" in n:
+                return n
+            got = walk(n.get("children") or [])
+            if got:
+                return got
+    for tab in doc["tabs"]:
+        got = walk(tab["children"])
+        if got:
+            return got
+    raise KeyError(cid)
+
+
+def fixture(name):
+    with open(os.path.join(os.path.dirname(__file__), "fixtures", "does", name + ".json")) as f:
+        return json.load(f)
+
+
+def test_fixtures_exist_for_every_row():
+    names = set(os.path.basename(f)[:-5] for f in FIXTURES)
+    assert {"kept_add", "kept_sub", "kept_set", "kept_toggle", "kept_text_input", "kept_number_input",
+            "daily_add", "web_source", "value_is_a_number"} <= names
+
+
+@pytest.mark.parametrize("path", FIXTURES, ids=[os.path.basename(f)[:-5] for f in FIXTURES])
+def test_fixture_layouts(tmp_path, path):
+    with open(path) as f:
+        fx = json.load(f)
+    layout, doc, plan = built(tmp_path, fx["python"])
+    assert doc.get("sources") == fx["layout"].get("sources")
+    for cid, parts in fx["layout"]["controls"].items():
+        node = control(doc, cid)
+        for key, want in parts.items():
+            assert node[key] == want, (cid, key)
+    for h in fx.get("hosts", []):
+        assert h in layout.hosts
+    assert isinstance(fx["presses"], list) and isinstance(fx["values"], list)
+
+
+@pytest.mark.parametrize("path", FIXTURES, ids=[os.path.basename(f)[:-5] for f in FIXTURES])
+def test_fast_layout_validates(tmp_path, path):
+    with open(path) as f:
+        fx = json.load(f)
+    layout, doc, plan = built(tmp_path, fx["python"])
+    findings = carterkit.validate_layout(json.loads(json.dumps(doc)))
+    assert [f for f in findings if f["severity"] in ("error", "warn")] == []
+    out = tmp_path / "layout.json"
+    out.write_text(json.dumps(doc))
+    from carterkit import cli
+    assert cli._check_layout_file(str(out)) == 0
+
+
+def test_to_dict_without_a_plan_is_all_logic(tmp_path):
+    fx = fixture("kept_add")
+    p = tmp_path / "a.py"
+    p.write_text(fx["python"])
+    ns = {"__file__": str(p)}
+    exec(compile(fx["python"], str(p), "exec"), ns)
+    doc = ns["layout"].to_dict()
+    assert "sources" not in doc
+    assert control(doc, "plus")["action"]["payload"]["msg_type"] == "plus"
+    assert control(doc, "glasses")["sync"][0]["method"] == "meshsocket"
+
+
+def test_logic_controls_keep_their_wiring(tmp_path):
+    body = ("from carterkit import Layout\nlayout = Layout('T', id='t')\n"
+            "c = layout.ui.statTile('C', value=0, keep=True)\nd = layout.ui.statTile('D', value=0, keep=True)\n"
+            "b = layout.ui.button('B', does=c.add(1))\ne = layout.ui.button('E', does=d.add(1))\n"
+            "@layout.every(60)\ndef tick():\n    d.value = 0\n")
+    layout, doc, plan = built(tmp_path, body)
+    assert plan["c"]["runs"] == "app" and plan["d"]["runs"] == "logic"
+    assert control(doc, "c")["sync"][0]["method"] == "local"
+    assert control(doc, "d")["sync"][0]["method"] == "meshsocket"
+    assert control(doc, "e")["action"]["payload"]["msg_type"] == "e"
+    assert list(doc["sources"]["kept"]["collections"]["kept"]["fields"]) == ["c"]
+
+
+def test_no_fast_values_writes_no_source(tmp_path):
+    layout, doc, plan = built(tmp_path, "from carterkit import Layout\nlayout = Layout('T')\nc = layout.ui.statTile('C', value=0)\n")
+    assert "sources" not in doc
+    layout, doc, plan = built(tmp_path, fixture("web_source")["python"], "w.py")
+    assert "sources" not in doc
+
+
+def test_number_value_is_a_number(tmp_path):
+    layout, doc, plan = built(tmp_path, fixture("value_is_a_number")["python"])
+    kept = doc["sources"]["kept"]["collections"]["kept"]
+    assert kept["fields"]["cups"] == "number"                  # never integer: it rejects 1.5
+    assert control(doc, "cups")["action"]["set"]["cups"] == "{{value}}"      # an exact token keeps its type: a number
+    assert kept["defaults"]["cups"] == 1
+
+
+def test_field_names():
+    f = smart_does.field_name
+    assert f("my-water") == "my_water"
+    assert f("2fast") == "f_2fast"
+    assert f("Glasses") == "f_Glasses"
+    for reserved in ("count", "id", "total", "rows", "first", "value", "createdAt", "updatedAt"):
+        assert f(reserved) == reserved + "_kept"
+    assert f("_hlc") == "f__hlc"
+    long_a = "a" * 80
+    long_b = "a" * 79 + "b"
+    assert len(f(long_a)) <= 64 and f(long_a) != f(long_b) and f(long_a) == f(long_a)
+    for cid in ("my-water", "2fast", "count", "id", long_a, long_b, "x", "a-b-c", "Z_9", "_hlc"):
+        assert FIELD.match(f(cid)), cid
+    assert f("a-b") != f("b-a")
+    assert smart_does.log_name("glasses") == "glasses_log"
+    cut = smart_does.log_name("w" * 60)
+    assert len(cut) == 48 and COLLECTION.match(cut) and cut.endswith("_log")
+    assert smart_does.log_name("w" * 60) == cut and smart_does.log_name("w" * 59 + "v") != cut
+
+
+def test_field_collision_is_refused(tmp_path):
+    body = ("from carterkit import Layout\nlayout = Layout('T')\n"
+            "a = layout.ui.statTile('A', id='my-water', value=0, keep=True)\nb = layout.ui.statTile('B', id='my_water', value=0, keep=True)\n")
+    p = tmp_path / "c.py"
+    p.write_text(body)
+    ns = {"__file__": str(p)}
+    exec(compile(body, str(p), "exec"), ns)
+    plan = smart_static.planned(ns["layout"])
+    with pytest.raises(LayoutError, match="my_water"):
+        ns["layout"].to_dict(plan)
+
+
+def test_daily_log_view(tmp_path):
+    layout, doc, plan = built(tmp_path, fixture("daily_add")["python"])
+    log = doc["sources"]["kept"]["collections"]["glasses_today_log"]
+    assert log == {"fields": {"by": "number", "at": "date"}}
+    assert "kept" not in doc["sources"]["kept"]["collections"]            # a daily value is not also kept
+    sync = control(doc, "glasses_today")["sync"][0]
+    assert sync["where"] == {"at": {"gte": "{{today}}"}}
+    assert sync["aggregate"] == {"op": "sum", "field": "by"} and "valuePath" not in sync
+    assert control(doc, "plus")["action"]["set"] == {"by": 1, "at": "{{now}}"}
+    assert control(doc, "minus")["action"]["set"] == {"by": -1, "at": "{{now}}"}
+
+
+def test_daily_not_from_zero_and_set_run_as_logic(tmp_path):
+    layout, doc, plan = built(tmp_path, "from carterkit import Layout\nlayout = Layout('T')\n"
+                              "g = layout.ui.statTile('G', value=5, keep=True, daily=True)\nb = layout.ui.button('B', does=g.add(1))\n")
+    assert plan["g"]["runs"] == "logic" and "0" in plan["g"]["why"]
+    assert "sources" not in doc
+
+
+def test_web_source_sync(tmp_path):
+    layout, doc, plan = built(tmp_path, fixture("web_source")["python"])
+    sync = control(doc, "temp")["sync"]
+    assert sync == [{"method": "http", "url": "https://api.example.com/now", "interval": 600, "valuePath": "main.temp",
+                     "staleAfter": 1800}]
+    assert "api.example.com" in layout.hosts
+    layout, doc, plan = built(tmp_path, "from carterkit import Layout\nlayout = Layout('T')\n"
+                              "g = layout.ui.gauge('G', value=0, source=layout.web('https://Api.Example.com:8443/x?y=1', path='a'))\n", "p.py")
+    assert "api.example.com" in layout.hosts
+    assert control(doc, "g")["sync"][0]["staleAfter"] == 2700
+
+
+def test_hyphen_id_field_name(tmp_path):
+    label = "w" * 60
+    body = ("from carterkit import Layout\nlayout = Layout('T')\n"
+            "a = layout.ui.statTile('Water', id='my-water', value=0, keep=True)\nb = layout.ui.button('Plus', does=a.add(1))\n"
+            "d = layout.ui.statTile('%s', value=0, keep=True, daily=True)\ne = layout.ui.button('Up', does=d.add(1))\n" % label)
+    layout, doc, plan = built(tmp_path, body)
+    cols = doc["sources"]["kept"]["collections"]
+    assert list(cols["kept"]["fields"]) == ["my_water"]
+    log = [n for n in cols if n != "kept"][0]
+    assert len(log) == 48 and COLLECTION.match(log)
+    assert smart_does.field_name(label) == label and len(label) == 60          # the field fits 64
+    assert control(doc, label)["sync"][0]["collection"] == log
+    for name in cols:
+        assert COLLECTION.match(name)
+    assert FIELD.match("my_water")
+    assert [f for f in carterkit.validate_layout(json.loads(json.dumps(doc))) if f["severity"] == "error"] == []
+
+
+def test_add_zero_refused():
+    l = Layout("T")
+    c = l.ui.statTile("S", value=0)
+    with pytest.raises(LayoutError, match="not 0"):
+        c.add(0)
+
+
+def test_set_text_with_a_token_runs_as_logic(tmp_path):
+    layout, doc, plan = built(tmp_path, "from carterkit import Layout\nlayout = Layout('T')\n"
+                              "n = layout.ui.textInput('N', value='', keep=True)\nb = layout.ui.button('B', does=n.set('{{now}}'))\n")
+    assert plan["b"]["runs"] == "logic" and "token" in plan["b"]["why"]

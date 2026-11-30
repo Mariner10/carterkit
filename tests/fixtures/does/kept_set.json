@@ -1,0 +1,53 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\nglasses = layout.ui.statTile(\"Glasses\", value=3, keep=True)\nreset = layout.ui.button(\"Reset\", does=glasses.set(0))\n",
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "kept": {
+            "singleton": true,
+            "fields": {
+              "glasses": "number"
+            },
+            "defaults": {
+              "glasses": 3
+            }
+          }
+        }
+      }
+    },
+    "controls": {
+      "glasses": {
+        "sync": [
+          {
+            "method": "local",
+            "collection": "kept",
+            "valuePath": "first.glasses"
+          }
+        ]
+      },
+      "reset": {
+        "action": {
+          "method": "local",
+          "op": "set",
+          "collection": "kept",
+          "set": {
+            "glasses": 0
+          }
+        }
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "reset"
+    }
+  ],
+  "values": [
+    {
+      "control": "glasses",
+      "value": 0
+    }
+  ]
+}

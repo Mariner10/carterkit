@@ -1,0 +1,52 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\ncups = layout.ui.stepper(\"Cups\", value=1, keep=True)\n",
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "kept": {
+            "singleton": true,
+            "fields": {
+              "cups": "number"
+            },
+            "defaults": {
+              "cups": 1
+            }
+          }
+        }
+      }
+    },
+    "controls": {
+      "cups": {
+        "sync": [
+          {
+            "method": "local",
+            "collection": "kept",
+            "valuePath": "first.cups"
+          }
+        ],
+        "action": {
+          "method": "local",
+          "op": "set",
+          "collection": "kept",
+          "set": {
+            "cups": "{{value}}"
+          }
+        }
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "cups",
+      "value": 2
+    }
+  ],
+  "values": [
+    {
+      "control": "cups",
+      "value": 2
+    }
+  ]
+}

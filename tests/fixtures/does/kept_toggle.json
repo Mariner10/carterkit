@@ -1,0 +1,59 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\nlamp = layout.ui.toggle(\"Lamp\", value=False, keep=True)\nflip = layout.ui.button(\"Flip\", does=lamp.toggle())\n",
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "kept": {
+            "singleton": true,
+            "fields": {
+              "lamp": "bool"
+            },
+            "defaults": {
+              "lamp": false
+            }
+          }
+        }
+      }
+    },
+    "controls": {
+      "lamp": {
+        "sync": [
+          {
+            "method": "local",
+            "collection": "kept",
+            "valuePath": "first.lamp"
+          }
+        ],
+        "action": {
+          "method": "local",
+          "op": "set",
+          "collection": "kept",
+          "set": {
+            "lamp": "{{value}}"
+          }
+        }
+      },
+      "flip": {
+        "action": {
+          "method": "local",
+          "op": "toggle",
+          "collection": "kept",
+          "field": "lamp"
+        }
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "flip"
+    }
+  ],
+  "values": [
+    {
+      "control": "lamp",
+      "value": true
+    }
+  ]
+}

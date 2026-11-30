@@ -762,7 +762,10 @@ class Layout:
             path: Where the value is in the answer, as dotted names, like "main.temp".
             every: Seconds between reads, at least 60.
         """
-        return smart_does.web(url, path, every)
+        source = smart_does.web(url, path, every)
+        if source.host() not in self.hosts:
+            self.hosts = _hosts(tuple(self.hosts) + (source.host(),))
+        return source
 
     def plan(self, used: dict | None = None) -> dict:
         """Where each control runs: `{id: {"runs": "app" | "logic", "why": text}}`.
@@ -787,10 +790,15 @@ class Layout:
         for c in self._controls:
             c._on_app = plan[c.id]["runs"] == "app"
 
-    def to_dict(self) -> dict:
+    def to_dict(self, plan: dict | None = None) -> dict:
         """The layout as the JSON-ready dict the app reads: name, id, theme and tabs with their controls.
 
         Groups are sized to their contents first, so call it after the controls are added.
+
+        Args:
+            plan: What `plan()` returned. Controls it puts in the app get the app's own store and actions
+                (a `local` source, `increment`, `toggle`...) instead of wiring for layout logic. Leave out
+                and every control is wired for layout logic.
         """
         if not self._tabs:
             self._current(None)
@@ -807,6 +815,8 @@ class Layout:
         if self._sensors:
             out["publishers"] = [{"sensor": n} for n in self._sensors]
         out["tabs"] = [_clone(d) for _, d in self._tabs]
+        if plan is not None:
+            smart_does.lower(self, plan, out)
         return out
 
     def save(self, path: str) -> None:

@@ -1,0 +1,52 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\nvolume = layout.ui.slider(\"Volume\", value=5, keep=True)\n",
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "kept": {
+            "singleton": true,
+            "fields": {
+              "volume": "number"
+            },
+            "defaults": {
+              "volume": 5
+            }
+          }
+        }
+      }
+    },
+    "controls": {
+      "volume": {
+        "sync": [
+          {
+            "method": "local",
+            "collection": "kept",
+            "valuePath": "first.volume"
+          }
+        ],
+        "action": {
+          "method": "local",
+          "op": "set",
+          "collection": "kept",
+          "set": {
+            "volume": "{{value}}"
+          }
+        }
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "volume",
+      "value": 7.5
+    }
+  ],
+  "values": [
+    {
+      "control": "volume",
+      "value": 7.5
+    }
+  ]
+}

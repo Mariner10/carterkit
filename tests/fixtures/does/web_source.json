@@ -1,0 +1,23 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\ntemp = layout.ui.gauge(\"Temp\", value=0, source=layout.web(\"https://api.example.com/now\", path=\"main.temp\", every=600))\n",
+  "layout": {
+    "controls": {
+      "temp": {
+        "sync": [
+          {
+            "method": "http",
+            "url": "https://api.example.com/now",
+            "interval": 600,
+            "valuePath": "main.temp",
+            "staleAfter": 1800
+          }
+        ]
+      }
+    }
+  },
+  "presses": [],
+  "values": [],
+  "hosts": [
+    "api.example.com"
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\nglasses = layout.ui.statTile(\"Glasses today\", value=0, keep=True, daily=True)\nplus = layout.ui.button(\"Plus\", does=glasses.add(1))\nminus = layout.ui.button(\"Minus\", does=glasses.sub(1))\n",
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "glasses_today_log": {
+            "fields": {
+              "by": "number",
+              "at": "date"
+            }
+          }
+        }
+      }
+    },
+    "controls": {
+      "glasses_today": {
+        "sync": [
+          {
+            "method": "local",
+            "collection": "glasses_today_log",
+            "where": {
+              "at": {
+                "gte": "{{today}}"
+              }
+            },
+            "aggregate": {
+              "op": "sum",
+              "field": "by"
+            }
+          }
+        ]
+      },
+      "plus": {
+        "action": {
+          "method": "local",
+          "op": "insert",
+          "collection": "glasses_today_log",
+          "set": {
+            "by": 1,
+            "at": "{{now}}"
+          }
+        }
+      },
+      "minus": {
+        "action": {
+          "method": "local",
+          "op": "insert",
+          "collection": "glasses_today_log",
+          "set": {
+            "by": -1,
+            "at": "{{now}}"
+          }
+        }
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "plus"
+    },
+    {
+      "control": "plus"
+    },
+    {
+      "control": "plus"
+    },
+    {
+      "control": "minus"
+    }
+  ],
+  "values": [
+    {
+      "control": "glasses_today",
+      "value": 2
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\nglasses = layout.ui.statTile(\"Glasses\", value=10, keep=True)\nminus = layout.ui.button(\"Minus\", does=glasses.sub(2))\n",
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "kept": {
+            "singleton": true,
+            "fields": {
+              "glasses": "number"
+            },
+            "defaults": {
+              "glasses": 10
+            }
+          }
+        }
+      }
+    },
+    "controls": {
+      "glasses": {
+        "sync": [
+          {
+            "method": "local",
+            "collection": "kept",
+            "valuePath": "first.glasses"
+          }
+        ]
+      },
+      "minus": {
+        "action": {
+          "method": "local",
+          "op": "decrement",
+          "collection": "kept",
+          "field": "glasses",
+          "by": 2
+        }
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "minus"
+    },
+    {
+      "control": "minus"
+    }
+  ],
+  "values": [
+    {
+      "control": "glasses",
+      "value": 6
+    }
+  ]
+}

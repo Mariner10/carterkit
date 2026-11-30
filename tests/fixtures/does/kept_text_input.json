@@ -1,0 +1,52 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\nnote = layout.ui.textInput(\"Note\", value=\"\", keep=True)\n",
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "kept": {
+            "singleton": true,
+            "fields": {
+              "note": "string"
+            },
+            "defaults": {
+              "note": ""
+            }
+          }
+        }
+      }
+    },
+    "controls": {
+      "note": {
+        "sync": [
+          {
+            "method": "local",
+            "collection": "kept",
+            "valuePath": "first.note"
+          }
+        ],
+        "action": {
+          "method": "local",
+          "op": "set",
+          "collection": "kept",
+          "set": {
+            "note": "{{value}}"
+          }
+        }
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "note",
+      "value": "hello"
+    }
+  ],
+  "values": [
+    {
+      "control": "note",
+      "value": "hello"
+    }
+  ]
+}

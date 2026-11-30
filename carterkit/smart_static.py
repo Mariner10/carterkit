@@ -151,3 +151,11 @@ def check(layout, path=None):
             if c.id not in found and c.id not in set(names.values()):
                 found[c.id] = "it has no name in the file, so a handler might use it"
     return found
+
+
+def planned(layout, path=None):
+    """The one call a build makes: check the code, plan where each control runs, tell the layout.
+    Returns the plan, for `layout.to_dict(plan)` and the package."""
+    plan = layout.plan(used=check(layout, path))
+    layout.apply_plan(plan)
+    return plan

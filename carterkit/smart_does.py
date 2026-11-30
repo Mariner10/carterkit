@@ -6,6 +6,7 @@ read, show in its editor and run without the layout's Python. Anything else is a
 Written to run on the phone engine too: no `ast`, no regex flags, no `{**a}`.
 """
 
+KEPT = "kept"       # the one singleton collection (and the one local source) the app keeps values in
 KEEP_HINT = "add keep=True to run it on every phone"
 NAMES = "add, sub, set, toggle"
 
@@ -78,6 +79,8 @@ class Action:
         c = self.control
         if c.shared:
             return "%s is shared=True, which needs layout logic" % _name(c)
+        if c._source is not None:
+            return "%s is filled by a web source, so does= cannot change it in the app" % _name(c)
         return None
 
     def blocker(self, emitter):
@@ -125,6 +128,13 @@ class Add(Action):
     def form(self):
         return {"do": "add", "control": self.control.id, "n": self.n}
 
+    def lower(self, infos):
+        """The app's JSON action for this (see `Layout.to_dict(plan)`); `infos` is `fast_values`."""
+        t = infos[self.control.id]
+        if t["log"]:
+            return _insert(t["log"], self.n)
+        return {"method": "local", "op": "increment", "collection": KEPT, "field": t["field"], "by": self.n}
+
     def run(self, control=None):
         c = self.control
         c.value = c.value + self.n
@@ -138,6 +148,12 @@ class Sub(Add):
 
     def form(self):
         return {"do": "sub", "control": self.control.id, "n": self.n}
+
+    def lower(self, infos):
+        t = infos[self.control.id]
+        if t["log"]:
+            return _insert(t["log"], -self.n)
+        return {"method": "local", "op": "decrement", "collection": KEPT, "field": t["field"], "by": self.n}
 
     def run(self, control=None):
         c = self.control
@@ -160,7 +176,12 @@ class SetTo(Action):
     def _target_why(self):
         if self.control.daily:
             return "set on %s, which resets daily, needs layout logic" % _name(self.control)
+        if isinstance(self.v, str) and "{{" in self.v:
+            return "set on %s writes text with {{ in it, which the app would read as a token; layout logic does it" % _name(self.control)
         return Action._target_why(self)
+
+    def lower(self, infos):
+        return {"method": "local", "op": "set", "collection": KEPT, "set": {infos[self.control.id]["field"]: self.v}}
 
     def run(self, control=None):
         self.control.value = self.v
@@ -179,6 +200,9 @@ class Toggle(Action):
         if self.control.daily:
             return "toggle on %s, which resets daily, needs layout logic" % _name(self.control)
         return Action._target_why(self)
+
+    def lower(self, infos):
+        return {"method": "local", "op": "toggle", "collection": KEPT, "field": infos[self.control.id]["field"]}
 
     def run(self, control=None):
         self.control.value = not self.control.value
@@ -208,6 +232,21 @@ class WebSource:
             return None
         return self.form() if plan[control.id]["runs"] == "app" else None
 
+    def lower(self):
+        """The control's sync entry for the app's own http polling."""
+        return {"method": "http", "url": self.url, "interval": self.every, "valuePath": self.path,
+                "staleAfter": 3 * self.every}
+
+    def host(self):
+        """The host of the address, in lower case (no user, port or path)."""
+        rest = self.url.split("://", 1)[1]
+        for stop in ("/", "?", "#"):
+            rest = rest.split(stop, 1)[0]
+        rest = rest.rsplit("@", 1)[-1]
+        if rest.startswith("["):
+            return rest.lower()
+        return rest.split(":", 1)[0].lower()
+
     def run(self, control):
         raise _err("a web source is read by the app; as layout logic, use @layout.feed(url, into=control)")
 
@@ -231,6 +270,8 @@ def make_add(control, n, sub=False):
                    % (_name(control), word, control.type, _kind(control)["says"] or "no value"))
     if not _num(n):
         raise _err("%s: %s() takes a number, got %r" % (_name(control), word, n))
+    if n == 0:
+        raise _err("%s: %s(0) changes nothing; the app's add and subtract need a step that is not 0" % (_name(control), word))
     return (Sub if sub else Add)(control, n)
 
 
@@ -311,6 +352,8 @@ def plan(layout, used=None):
         w = own_change_blocker(c)
         if w:
             add(c.id, w)
+        if c.keep and c.daily and not c.shared and not (_num(c._d.get("defaultValue")) and c._d.get("defaultValue") == 0):
+            add(c.id, "%s resets daily to its starting value, which the app does only from 0; start it at value=0" % _name(c))
         if c._source is not None:
             w = c._source.blocker(c)
             if w:
@@ -365,3 +408,167 @@ def plan(layout, used=None):
         else:
             out[c.id] = {"runs": "app", "why": ""}
     return out
+
+
+# ---- writing the fast path into the layout (Layout.to_dict(plan)) ----
+RESERVED_FIELDS = ("id", "createdAt", "updatedAt", "_hlc", "count", "total", "rows", "first", "value")
+MAX_FIELD = 64          # a field name: ^[a-z][A-Za-z0-9_]{0,63}$
+MAX_COLLECTION = 48     # a collection name: ^[a-z][A-Za-z0-9_]{0,47}$
+MAX_FIELDS = 64         # fields in one collection
+MAX_COLLECTIONS = 32    # collections in one source
+
+
+def _hash(text):
+    """A short stable hash (FNV-1a, 8 hex digits): the same on every build and on the phone."""
+    h = 2166136261
+    for ch in text:
+        h = ((h ^ ord(ch)) * 16777619) & 0xFFFFFFFF
+    return "%08x" % h
+
+
+def field_name(cid):
+    """The control id as a field name of the app's store: hyphens become _, a first character that is
+    not a lower-case letter gets f_ in front, a reserved name gets _kept, one over 64 characters is cut and
+    ends in a hash of the id. The same id always gives the same name."""
+    s = ""
+    for ch in cid:
+        ok = ("a" <= ch <= "z") or ("A" <= ch <= "Z") or ("0" <= ch <= "9") or ch == "_"
+        s += ch if ok else "_"
+    if not ("a" <= s[:1] <= "z"):
+        s = "f_" + s
+    if s in RESERVED_FIELDS:
+        s += "_kept"
+    if len(s) > MAX_FIELD:
+        s = s[:MAX_FIELD - 9] + "_" + _hash(cid)
+    return s
+
+
+def log_name(field):
+    """The collection name of a daily counter's log: `<field>_log`, cut with a hash of the field when
+    that would pass 48 characters."""
+    n = field + "_log"
+    if len(n) > MAX_COLLECTION:
+        n = field[:MAX_COLLECTION - 13] + "_" + _hash(field) + "_log"
+    return n
+
+
+def _insert(log, n):
+    return {"method": "local", "op": "insert", "collection": log, "set": {"by": n, "at": "{{now}}"}}
+
+
+def _field_type(v):
+    if isinstance(v, bool):
+        return "bool"
+    if _num(v):
+        return "number"
+    if isinstance(v, str):
+        return "string"
+    return "json"
+
+
+def fast_values(layout, plan):
+    """What the app stores for each control the plan puts in the app and keeps: `{control id: info}` with
+    `field`, `type`, `default`, `log` (the daily log's collection, else None) and `web` (a WebSource, else None)."""
+    out = {}
+    seen = {}
+    for c in layout._controls:
+        if plan.get(c.id, {}).get("runs") != "app" or c._d["type"] not in _all_kinds() or not _kind(c)["receives"]:
+            continue
+        if c._source is not None:
+            out[c.id] = {"field": None, "type": None, "default": None, "log": None, "web": c._source}
+            continue
+        if not c.keep:
+            continue
+        field = field_name(c.id)
+        if field in seen:
+            raise _err("%s and %s would both be kept as '%s'; give one of them a different id=" % (seen[field], c.id, field))
+        seen[field] = c.id
+        default = c._d.get("defaultValue")
+        log = log_name(field) if c.daily else None
+        if log is not None and log in seen:
+            raise _err("%s and %s would both be kept as '%s'; give one of them a different id=" % (seen[log], c.id, log))
+        if log is not None:
+            seen[log] = c.id
+        out[c.id] = {"field": field, "type": _field_type(default), "default": default, "log": log, "web": None}
+    return out
+
+
+def _all_kinds():
+    from .smart_kinds import KINDS
+    return KINDS
+
+
+def _find(node, ids, found):
+    if isinstance(node, dict):
+        if node.get("id") in ids and "type" in node:
+            found[node["id"]] = node
+        for v in node.values():
+            _find(v, ids, found)
+    elif isinstance(node, list):
+        for v in node:
+            _find(v, ids, found)
+
+
+def _put(node, path, value):
+    parts = path.split(".")
+    for key in parts[:-1]:
+        if not isinstance(node.get(key), dict):
+            node[key] = {}
+        node = node[key]
+    node[parts[-1]] = value
+
+
+def lower(layout, plan, out):
+    """Write the fast path into `out` (the dict `Layout.to_dict` is building): the `kept` local source and,
+    on the controls the plan puts in the app, the app's own sync and actions. Controls it leaves
+    on layout logic are not touched."""
+    infos = fast_values(layout, plan)
+    emitters = []
+    for c in layout._controls:
+        if plan.get(c.id, {}).get("runs") == "app" and len(c._does) == 1 and not c._does_many:
+            form = c._does[0].fast(c, plan)
+            if form is not None:
+                emitters.append(c)
+    kept = {}
+    defaults = {}
+    collections = {}
+    for info in infos.values():
+        if info["web"] is not None:
+            continue
+        if info["log"]:
+            collections[info["log"]] = {"fields": {"by": "number", "at": "date"}}
+        else:
+            kept[info["field"]] = info["type"]
+            defaults[info["field"]] = info["default"]
+    if kept:
+        if len(kept) > MAX_FIELDS:
+            raise _err("%d values are kept by the app, but it keeps at most %d per layout; keep fewer, or let layout logic keep the rest"
+                       % (len(kept), MAX_FIELDS))
+        collections[KEPT] = {"singleton": True, "fields": kept, "defaults": defaults}
+    if collections:
+        if len(collections) > MAX_COLLECTIONS:
+            raise _err("%d daily counters run in the app, but it has room for at most %d collections per layout"
+                       % (len(collections), MAX_COLLECTIONS))
+        out["sources"] = {KEPT: {"type": "local", "collections": collections}}
+    found = {}
+    _find(out["tabs"], set(infos) | set(c.id for c in emitters), found)
+    for cid, info in infos.items():
+        node = found.get(cid)
+        if node is None:
+            continue
+        c = [x for x in layout._controls if x.id == cid][0]
+        if info["web"] is not None:
+            node["sync"] = [info["web"].lower()]
+        elif info["log"]:
+            node["sync"] = [{"method": "local", "collection": info["log"], "where": {"at": {"gte": "{{today}}"}},
+                             "aggregate": {"op": "sum", "field": "by"}}]
+        else:
+            node["sync"] = [{"method": "local", "collection": KEPT, "valuePath": "first." + info["field"]}]
+            k = _kind(c)
+            if c.type in OWN_CHANGE_FAST and k["emits"] and k["emits"]["what"] == "value":
+                _put(node, k["emits"]["field"], {"method": "local", "op": "set", "collection": KEPT,
+                                                 "set": {info["field"]: "{{value}}"}})
+    for c in emitters:
+        node = found.get(c.id)
+        if node is not None:
+            _put(node, _kind(c)["emits"]["field"], c._does[0].lower(infos))
