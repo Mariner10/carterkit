@@ -89,6 +89,7 @@ the cascade.
 | `accordion` | title | `colors.title` | neutral |
 | `airplay` | active | `activeTint` | primary |
 | `airplay` | icon | `tint` | neutral |
+| `arPosition` | label | `colors.label` | secondaryColor |
 | `boxPlot` | main | `tint` | primary |
 | `boxPlot` | series | `colors.series` | primary, secondary, tertiary, #34C759, #FF9500, #FF6B6B, #4D96FF, #BF5AF2, #FFD93D |
 | `button` | fill | `tint` | primary |

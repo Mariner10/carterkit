@@ -36,6 +36,7 @@ anything to show.
 | Control | Type | What it is | Default span | Colours | Sends / shows |
 |---|---|---|---|---|---|
 | AirPlay (since 2.0.1) | `airplay` | Pick where the sound plays | 1 × 1 | icon, active | sends nothing; shows nothing |
+| AR Position (since next) | `arPosition` | Sends where this phone is in your home to your hub | 4 × 2 | label | sends nothing; shows nothing |
 | Camera | `camera` | Scan a barcode or QR code | 3 × 4 | icon, text, label | sends value (string); shows nothing |
 | Image | `image` | A photo or an icon | 2 × 2 | symbol | sends nothing; shows value (string) |
 | Map | `map` | A place on a map | 4 × 4 | main, route | sends nothing; shows pins (json) |

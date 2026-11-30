@@ -215,6 +215,11 @@ with care.
 | sync | how a control gets its value in the JSON: a hub message, the layout's local store or a web address. carterkit writes it for you | `sync[]` | — |
 | keep, daily | a value the device remembers between openings; one that also starts again from its seed at midnight | carterkit `keep=True`, `daily=True` | — |
 | smart layout, layout logic | a layout with its own Python logic, and that logic: the words people see. It runs in the app or on a computer as a hub; never call it a "script" to someone using the app | `script/` in a `.carter` package | mini app, mini-app, mini apps |
+| `does=` | a simple action a button hands the app to run by itself, with no code of yours: add to, take from, set or flip another control's value, like `does=count.add(1)`. It runs on every phone when the control it changes has `keep=True`, no handler reads or changes either control and neither is `shared=True`; otherwise layout logic does the same action | carterkit `does=count.add(1)`, `.sub(n)`, `.set(v)`, `.toggle()` | — |
+| handler | layout logic that runs when something happens, such as a press, a new slider value or a submitted text: anything `does=` can't say. Name the control first, then decorate the name: `plus = layout.ui.button("+1")`, then `@plus.on`. The phone's Python refuses a decorator on a call, so never `@layout.ui.button("+1").on` (`carterkit check` refuses it too) | carterkit `@plus.on` | — |
+| `@layout.on_start` | a handler that runs once each time the layout starts, before the app shows its first values. Kept and shared values are back by then, so it can read them or set a value, and the layout first shows what it set | carterkit | — |
+| `@layout.feed` | a handler that reads a web address on a schedule while the layout runs: `every=` seconds, at least 60, default 900. With `into=`, it returns one value and that control shows it, with its stale look after three missed reads; don't also set that control's `.value`. One number from the web needs no layout logic: a control's `source=layout.web(...)` | carterkit `@layout.feed(url, every=, into=)` | — |
+| shared | two different things; say which. carterkit's `shared=True` on a control: a value kept the same between phones in a Room (it uses layout logic). The local store's `"shared": true` on a collection: rows several layouts on one phone use | carterkit `shared=True`; local store `collections.*.shared` | — |
 | family | one of the six groups of controls in the app's picker: Buttons, Inputs, Readouts, Charts, Media, Layout | control doc `pickerCategory` | — |
 | purpose | what a whole layout is for, one of the nine above | sample card `for:`, pattern `family` | — |
 | accent | the one highlight colour of a layout | `accentColor`, `theme.accentColor` | brand colour, brand color |
@@ -526,6 +531,7 @@ on a phone on its side, give it `regular` or `landscape` `{position, span}` (or 
 | `sparkline` | Charts | 2 rows × 2 columns | 120 pt |
 | `treemap` | Charts | 3 rows × 4 columns | 184 pt |
 | `airplay` | Media | 1 row × 1 column | 56 pt |
+| `arPosition` | Media | 4 rows × 2 columns | 248 pt |
 | `camera` | Media | 3 rows × 4 columns | 184 pt |
 | `image` | Media | 2 rows × 2 columns | 120 pt |
 | `map` | Media | 4 rows × 4 columns | 248 pt |
@@ -5115,6 +5121,7 @@ anything to show.
 | Control | Type | What it is | Default span | Colours | Sends / shows |
 |---|---|---|---|---|---|
 | AirPlay (since 2.0.1) | `airplay` | Pick where the sound plays | 1 × 1 | icon, active | sends nothing; shows nothing |
+| AR Position (since next) | `arPosition` | Sends where this phone is in your home to your hub | 4 × 2 | label | sends nothing; shows nothing |
 | Camera | `camera` | Scan a barcode or QR code | 3 × 4 | icon, text, label | sends value (string); shows nothing |
 | Image | `image` | A photo or an icon | 2 × 2 | symbol | sends nothing; shows value (string) |
 | Map | `map` | A place on a map | 4 × 4 | main, route | sends nothing; shows pins (json) |
@@ -5584,6 +5591,7 @@ the cascade.
 | `accordion` | title | `colors.title` | neutral |
 | `airplay` | active | `activeTint` | primary |
 | `airplay` | icon | `tint` | neutral |
+| `arPosition` | label | `colors.label` | secondaryColor |
 | `boxPlot` | main | `tint` | primary |
 | `boxPlot` | series | `colors.series` | primary, secondary, tertiary, #34C759, #FF9500, #FF6B6B, #4D96FF, #BF5AF2, #FFD93D |
 | `button` | fill | `tint` | primary |

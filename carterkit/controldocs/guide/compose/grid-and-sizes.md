@@ -119,6 +119,7 @@ on a phone on its side, give it `regular` or `landscape` `{position, span}` (or 
 | `sparkline` | Charts | 2 rows × 2 columns | 120 pt |
 | `treemap` | Charts | 3 rows × 4 columns | 184 pt |
 | `airplay` | Media | 1 row × 1 column | 56 pt |
+| `arPosition` | Media | 4 rows × 2 columns | 248 pt |
 | `camera` | Media | 3 rows × 4 columns | 184 pt |
 | `image` | Media | 2 rows × 2 columns | 120 pt |
 | `map` | Media | 4 rows × 4 columns | 248 pt |
