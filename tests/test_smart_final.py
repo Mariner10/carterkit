@@ -203,7 +203,7 @@ async def settle(turns=80):
 
 def test_failing_keep_save_does_not_stop_shared_values(monkeypatch, caplog):
     from carterkit.hubcore import Store
-    monkeypatch.setattr(smart_run, "RETRY", ())              # no backoff here: the next change retries
+    monkeypatch.setattr(smart_run, "RETRY", ())              # this test is about one-shot behaviour: a failed step is retried by the next change
     real = Store.set
     fail = {"on": True}
 
@@ -232,7 +232,7 @@ def test_failing_keep_save_does_not_stop_shared_values(monkeypatch, caplog):
 
 
 def test_failing_broadcast_puts_the_frame_back_and_the_rest_goes_on(monkeypatch):
-    monkeypatch.setattr(smart_run, "RETRY", ())              # no backoff here: the next change retries
+    monkeypatch.setattr(smart_run, "RETRY", ())              # this test is about one-shot behaviour: a failed step is retried by the next change
     async def go():
         layout, k, s, b = kept_and_shared()
         hub = LinkHub(layout.to_dict(), RecordingLink())

@@ -16,7 +16,7 @@ import asyncio
 import logging
 
 from . import bind
-from ._compat import cancel_task, day_number, format_error, is_awaitable
+from ._compat import cancel_task, day_number, format_error, is_awaitable, monotonic
 from .smart import STATE, LayoutError
 from .smart_kinds import KINDS
 from .smart_ui import _copy
@@ -90,7 +90,8 @@ class Runtime:
         self.pending = {}              # id -> value, sent as one frame
         self.dirty = set()             # kept ids changed since the last save
         self._flusher = None
-        self._backing_off = False      # the flusher is waiting out a retry delay
+        self._wake = asyncio.Event()   # set by a change or by closing: ends the flusher's retry wait
+        self.gave_up = set()           # steps (state, keep, share) that ran out of retries, until the next change
         self._seen = set()             # (scope, handler name, message) already reported
         self._day = None
         self.closed = False
@@ -134,54 +135,79 @@ class Runtime:
         self._kick()
 
     def _kick(self):
+        """Something changed: start the flusher, or wake it from a retry wait. A step that gave up is tried again."""
+        self.gave_up.clear()
         if self._flusher is None and not self.closed and not self.starting:
             self._flusher = asyncio.create_task(self._flush())
+        self._wake.set()
+
+    async def _step(self, step):
+        """Run one of the flusher's steps (send, save, share). False when it failed: it put its work back
+        and reported; the others are not held up by it."""
+        try:
+            if step == "state":
+                frame = self.pending
+                self.pending = {}
+                try:
+                    await self.hub.broadcast(STATE, frame)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as e:
+                    self.report("state", e)
+                    for cid in frame:
+                        self.pending.setdefault(cid, frame[cid])    # a newer value wins
+                    return False
+            elif step == "keep":
+                await self._save()
+            else:
+                await self._share()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            self.report("keep" if step == "keep" else "shared", e)
+            return False
+        return True
 
     async def _flush(self):
-        """Send, save and share what changed. Each step has its own try: a step that fails puts its work
-        back and reports once, the others still run, and the next change tries the failed one again."""
-        tries = 0
+        """Send, save and share what changed. A step that fails reports once and is retried on its own
+        backoff (RETRY), after which it stops until the next change of anything; the other steps never wait for it.
+        Closing wakes it for one last pass over everything left."""
+        fails = {}                              # step -> [failures so far, when to try again]
         try:
-            while self.pending or self.dirty or self.shared_dirty:
-                failed = False
-                if self.pending:
-                    frame = self.pending
-                    self.pending = {}
-                    try:
-                        await self.hub.broadcast(STATE, frame)
-                    except asyncio.CancelledError:
-                        raise
-                    except Exception as e:
-                        self.report("state", e)
-                        for cid in frame:
-                            self.pending.setdefault(cid, frame[cid])    # a newer value wins
-                        failed = True
-                try:
-                    await self._save()
-                except asyncio.CancelledError:
-                    raise
-                except Exception as e:
-                    self.report("keep", e)
-                    failed = True
-                try:
-                    await self._share()
-                except asyncio.CancelledError:
-                    raise
-                except Exception as e:
-                    self.report("shared", e)
-                    failed = True
-                if not failed:
-                    tries = 0
+            while True:
+                closing = self.closed
+                work = {"state": bool(self.pending), "keep": bool(self.dirty), "share": bool(self.shared_dirty)}
+                ran = False
+                soonest = None
+                for step in ("state", "keep", "share"):
+                    if not work[step]:
+                        continue
+                    if not closing and step in self.gave_up:
+                        continue
+                    f = fails.get(step)
+                    if f is not None and f[1] > monotonic() and not closing:
+                        if soonest is None or f[1] < soonest:
+                            soonest = f[1]
+                        continue
+                    ran = True
+                    if await self._step(step):
+                        fails.pop(step, None)
+                        continue
+                    n = (f[0] if f is not None else 0) + 1
+                    if n > len(RETRY):
+                        fails.pop(step, None)
+                        self.gave_up.add(step)
+                    else:
+                        fails[step] = [n, monotonic() + RETRY[n - 1]]
+                if closing or (not ran and soonest is None):
+                    break
+                if ran:
                     continue
-                if self.closed or tries >= len(RETRY):
-                    break                      # gave up (reported above); the next change starts it afresh
-                delay = RETRY[tries]
-                tries += 1
-                self._backing_off = True
+                self._wake.clear()
                 try:
-                    await asyncio.sleep(delay)
-                finally:
-                    self._backing_off = False
+                    await asyncio.wait_for(self._wake.wait(), max(soonest - monotonic(), 0.001))
+                except asyncio.TimeoutError:
+                    pass
         except asyncio.CancelledError:
             raise
         except Exception as e:
@@ -578,10 +604,8 @@ async def detach(layout):
     if rt is not None:
         task = rt._flusher
         rt.closed = True
-        if task is not None and rt._backing_off:
-            task.cancel()                        # waiting to retry a failure: closing ends it
-            await asyncio.sleep(0)
-        elif task is not None:                   # let the last frame and keep save finish
+        rt._wake.set()                           # a flusher waiting to retry does one last pass now
+        if task is not None:                     # let the last frame and keep save finish
             try:
                 await asyncio.wait_for(task, DETACH_WAIT)
             except asyncio.CancelledError:

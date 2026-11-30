@@ -25,22 +25,23 @@ async def settle(n=200):
 
 
 # ---- history fields are not keywords ------------------------------------------------------------
-@pytest.mark.parametrize("ctype", ["chart", "sparkline"])
-def test_history_fields_refused(ctype):
+@pytest.mark.parametrize("ctype,keys", [("chart", ["limit", "series", "ranges"]), ("sparkline", ["series", "default", "hub"])])
+def test_history_fields_refused(ctype, keys):
     layout = Layout("T")
-    for kw in ({"limit": 50}, {"series": ["kWh"]}):
+    for key in keys:
         with pytest.raises(LayoutError) as e:
-            getattr(layout.ui, ctype)("Power", value=[1, 2], **kw)
-        assert "history=" in str(e.value) and list(kw)[0] in str(e.value)
-    getattr(layout.ui, ctype)("Ok", value=[1, 2], history={"series": ["kWh"], "limit": 50})
+            getattr(layout.ui, ctype)("Power", value=[1, 2], **{key: 5})
+        msg = str(e.value)
+        assert "history=" in msg and key in msg and "the %s's history" % ctype in msg
+    getattr(layout.ui, ctype)("Ok", value=[1, 2], history={"series": ["kWh"]})
 
 
-def test_history_hover_does_not_promise_keywords():
+def test_history_hover_says_written_inside_history():
     text = (ROOT / "carterkit" / "smart_ui.pyi").read_text()
-    for line in text.splitlines():
-        if line.strip().startswith("history:") and "Groups these options" in line:
-            assert "can be given directly" not in line.split("Groups these options")[1].split("Does:")[0]
-            assert "history=" in line or "written inside history" in line
+    lines = [ln for ln in text.splitlines() if ln.strip().startswith("history:") and "options" in ln]
+    assert lines
+    for line in lines:
+        assert "written inside history=" in line and "can be given directly" not in line
 
 
 # ---- the flusher retries a failed pass instead of stranding what changed meanwhile --------------
@@ -94,46 +95,111 @@ def test_flush_retries_after_failure(monkeypatch):
     run(go())
 
 
-def test_flush_retry_is_bounded_and_closing_cancels_it(monkeypatch):
+def never_recovers(monkeypatch, slow=0.0):
     calls = []
 
     async def failing(self, key, value):
         if str(key).startswith("keep."):
             calls.append(1)
+            if slow:
+                await asyncio.sleep(slow)
             raise RuntimeError("disk full")
-
     monkeypatch.setattr(Store, "set", failing)
+    return calls
 
-    async def bounded():
-        monkeypatch.setattr(smart_run, "RETRY", (0.01, 0.01))
-        layout, k, shown, b = strand_layout()
+
+def test_flush_retry_is_bounded_and_new_values_still_land(monkeypatch):
+    monkeypatch.setattr(smart_run, "RETRY", (0.01, 0.01, 0.01))
+    calls = never_recovers(monkeypatch, slow=0.03)
+
+    async def go():
+        layout = Layout("T")
+        k = layout.ui.statTile("Kept", value=0, keep=True)
+        shown = layout.ui.statTile("Shown", value=0)
         link = RecordingLink()
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
-        await hub.handle({"t": "event", "frame": {"msg_type": b.id, "value": ""}})
+        k.value = 1
+        while len(calls) < 4:                         # the last allowed try is in flight
+            await asyncio.sleep(0.001)
+        shown.value = 42
         await asyncio.sleep(0.4)
-        assert len(calls) == 3                       # the first try and two retries, then it stops
-        assert layout._runtime._flusher is None
+        assert len(calls) == 4                        # bounded: first try and three retries
+        assert phone_sees(link)[shown.id] == 42
+        rt = layout._runtime
+        assert rt._flusher is None and not rt.pending
         await smart_run.detach(layout)
         await hub.close()
+    run(go())
 
-    async def closing():
-        monkeypatch.setattr(smart_run, "RETRY", (30, 30))
-        layout, k, shown, b = strand_layout()
+
+def test_frames_are_not_delayed_by_a_failing_keep_save(monkeypatch):
+    calls = never_recovers(monkeypatch)               # the default RETRY (0.5, 1, 2)
+
+    async def go():
+        layout = Layout("T")
+        k = layout.ui.statTile("Kept", value=0, keep=True)
+        shown = layout.ui.statTile("Shown", value=0)
         link = RecordingLink()
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
-        await hub.handle({"t": "event", "frame": {"msg_type": b.id, "value": ""}})
-        await asyncio.sleep(0.2)
-        task = layout._runtime._flusher
-        assert task is not None                      # waiting out its backoff
-        t0 = asyncio.get_event_loop().time()
+        k.value = 1
+        await asyncio.sleep(0.05)
+        for i in range(1, 8):
+            shown.value = i
+            await asyncio.sleep(0.03)
+            await settle()
+            assert phone_sees(link)[shown.id] == i     # at once, not after keep's backoff
+        assert len(calls) <= 2
         await smart_run.detach(layout)
-        assert asyncio.get_event_loop().time() - t0 < 1
-        assert task.done()
         await hub.close()
-    run(bounded())
-    run(closing())
+    run(go())
+
+
+def test_shared_writes_are_not_delayed_by_a_failing_keep_save(monkeypatch):
+    never_recovers(monkeypatch)
+
+    async def go():
+        layout = Layout("T")
+        k = layout.ui.statTile("Kept", value=0, keep=True)
+        s = layout.ui.statTile("Shared", value=0, shared=True)
+        hub = LinkHub(layout.to_dict(), RecordingLink())
+        await smart_run.attach(layout, hub)
+        k.value = 1
+        await asyncio.sleep(0.05)
+        s.value = 9
+        await asyncio.sleep(0.05)
+        assert hub.shared.get(s.id) == 9
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_detach_during_backoff_still_sends_the_last_frame(monkeypatch):
+    monkeypatch.setattr(smart_run, "RETRY", (30, 30))
+    never_recovers(monkeypatch)
+
+    async def go():
+        layout = Layout("T")
+        k = layout.ui.statTile("Kept", value=0, keep=True)
+        shown = layout.ui.statTile("Shown", value=0)
+        s = layout.ui.statTile("Shared", value=0, shared=True)
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        k.value = 1
+        await asyncio.sleep(0.05)                     # the save failed; the flusher waits 30 s
+        task = layout._runtime._flusher
+        assert task is not None
+        shown.value = 7
+        s.value = 8
+        loop = asyncio.get_event_loop()
+        t0 = loop.time()
+        await smart_run.detach(layout)
+        assert loop.time() - t0 < 1 and task.done()
+        assert phone_sees(link)[shown.id] == 7 and hub.shared.get(s.id) == 8
+        await hub.close()
+    run(go())
 
 
 # ---- a single-file hub is still checked ---------------------------------------------------------
@@ -168,6 +234,31 @@ def test_hub_check_still_checks(tmp_path):
                "layout.ui.statTile('Count', value=helper.X)\n", helper="X = 1\n")
     found = project.check(path)
     assert [f["severity"] for f in found] == ["info"]
+
+
+def test_hub_import_not_found_names_the_fix(tmp_path):
+    found = project.check(put(tmp_path, GOOD.replace("import os", "import jsonn"), "gone.py"))
+    assert [f["severity"] for f in found] == ["error"]
+    assert "no module named jsonn; is it spelled right?" in found[0]["detail"]
+    assert found[0]["detail"].count("gone.py") == 0 and found[0]["where"] == "gone.py"
+
+
+def test_every_example_hub_checks_clean():
+    paths = sorted(list((ROOT / "examples").glob("*.py")) + list((ROOT / "examples").glob("*/*.py")))
+    hubs = 0
+    for p in paths:
+        found = project.check(str(p))
+        if any(f["severity"] == "info" and "runs as a hub" in f["detail"] for f in found):
+            hubs += 1
+            assert [f for f in found if f["severity"] == "error"] == [], p
+    assert hubs >= 10
+
+
+def test_old_builder_hub_checks_and_a_bad_one_fails(tmp_path):
+    old = "import os\nfrom carterkit.layout import Layout\nwith Layout('Old', cols=4, rows=3) as ui:\n    ui.gauge('level')\n"
+    assert [f["severity"] for f in project.check(put(tmp_path, old))] == ["info"]
+    bad = project.check(put(tmp_path, old.replace("ui.gauge('level')", "ui.nonexistent('level')"), "b.py"))
+    assert any(f["severity"] == "error" for f in bad)
 
 
 def test_hub_build_still_refuses_without_running(tmp_path):
@@ -227,11 +318,30 @@ def test_unlabelled_group_has_no_title_row():
     assert kids(layout)[0]["span"][0] == 3
 
 
-def test_group_with_rows_counts_the_title():
+def test_group_with_rows_accepts_content_equal_to_rows_and_refuses_more():
     layout = Layout("T")
-    with pytest.raises(LayoutError, match="rows=4"):
-        with layout.ui.group("W", rows=3) as g:
+    with layout.ui.group("Bedroom", rows=4, cols=4) as g:        # groups.md's card: span == grid rows
+        g.ui.toggle("Lamp", value=True, rows=2, cols=2)
+        g.ui.statTile("Temp", value=1, rows=2, cols=2)
+        g.ui.slider("Blinds", value=40, rows=2, cols=4)
+    d = kids(layout)[0]
+    assert d["span"][0] == 4 and d["grid"]["rows"] == 4
+    with pytest.raises(LayoutError, match="rows=3"):
+        with layout.ui.group("W", rows=2) as g:
             g.ui.statTile("a", value=1)
+
+
+@pytest.mark.parametrize("rows", [None, 5])
+def test_group_in_group_grows_the_outer(rows):
+    layout = Layout("T")
+    outer = layout.ui.group("Outer", columns=4)
+    inner = outer.ui.group("Inner", rows=rows, columns=4) if rows else outer.ui.group("Inner", columns=4)
+    layout.ui.divider("After")
+    c = kids(layout)
+    o, d = c[0], c[1]
+    assert o["span"][0] == o["grid"]["rows"] + 1 and o["grid"]["rows"] >= (rows or 3)
+    assert d["position"][0] >= o["position"][0] + o["span"][0]
+    assert all(f.get("kind") != "overlap" for f in validate_layout(layout.to_dict()))
 
 
 # ---- a live reload keeps the phone's wake ------------------------------------------------------

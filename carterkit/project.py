@@ -1201,21 +1201,42 @@ def _scan_secrets(project: Project, out: list, toml_text: str, archive: list | N
                      "(declare a [keys.<name>] and the app asks for it at install)")
 
 
-def _check_hub(path, out: list) -> None:
+def _layout_findings(layout: dict, out: list) -> None:
+    """The validator's findings for a layout dict, as check findings (one place maps the severities)."""
+    import carterkit
+    for f in carterkit.validate_layout(layout):
+        sev = "error" if f.get("kind") == "embedded_secret" else f.get("severity", "warn")
+        _add(out, sev, "layout:" + str(f.get("where", "")), f.get("detail", ""), kind=f.get("kind"))
+
+
+def _check_hub(path, out: list) -> bool:
     """A single-file hub is the author's own program, so `check` loads it the way `carterkit run` does
     (here, on this computer; a build or a phone run never does) and validates the layout it builds: a typo'd
-    field, a file that builds no Layout and an import found nowhere are errors, not a silent pass."""
+    field, a file that builds no Layout and an import found nowhere are errors, not a silent pass.
+    The old builder (`carterkit.layout.Layout`) is a hub layout too. True when it found an error."""
     path = os.path.abspath(str(path))
     root, rel = os.path.dirname(path), os.path.basename(path)
     try:
-        got = _parse_obj(_run_layout_py(root, rel, as_main=False, meta=True), rel)
+        try:
+            got = _parse_obj(_run_layout_py(root, rel, as_main=False, meta=True), rel)["layout"]
+        except ProjectError as e:
+            if "a single .py file is a project when it builds" not in str(e):
+                raise
+            # not a new Layout: the old builder's (it prints its layout), or none at all
+            try:
+                got = _parse_obj(_run_layout_py(root, rel, as_main=False), rel)
+            except ProjectError:
+                raise ProjectError(f"{rel}: builds no Layout (from carterkit import Layout)")
     except ProjectError as e:
-        _add(out, "error", rel, str(e))
-        return
-    import carterkit
-    for f in carterkit.validate_layout(got["layout"]):
-        sev = "error" if f.get("kind") == "embedded_secret" else f.get("severity", "warn")
-        _add(out, sev, "layout:" + str(f.get("where", "")), f.get("detail", ""), kind=f.get("kind"))
+        text = str(e)
+        if "ModuleNotFoundError" in text:
+            name = text.rsplit("No module named", 1)[-1].strip().strip("'\"")
+            text = f"{rel}: no module named {name}; is it spelled right?"
+        where, detail = _split_problem(text)
+        _add(out, "error", where, detail)
+        return True
+    _layout_findings(got, out)
+    return any(f["severity"] == "error" for f in out)
 
 
 def _check(path, hub: bool = False) -> tuple[list[dict], Project | None]:
@@ -1223,9 +1244,8 @@ def _check(path, hub: bool = False) -> tuple[list[dict], Project | None]:
     try:
         project = load(path)
     except HubOnly as e:
-        if hub:
-            _check_hub(path, out)
-        _add(out, "info", os.path.basename(str(path)), str(e))
+        if not (hub and _check_hub(path, out)):
+            _add(out, "info", os.path.basename(str(path)), str(e))
         return out, None
     except ProjectError as e:
         for p in getattr(e, "problems", None) or [str(e)]:
@@ -1233,10 +1253,7 @@ def _check(path, hub: bool = False) -> tuple[list[dict], Project | None]:
             _add(out, "error", where, detail)
         return out, None
     out.extend(project.notes)
-    import carterkit
-    for f in carterkit.validate_layout(project.layout):
-        sev = "error" if f.get("kind") == "embedded_secret" else f.get("severity", "warn")
-        _add(out, sev, "layout:" + str(f.get("where", "")), f.get("detail", ""), kind=f.get("kind"))
+    _layout_findings(project.layout, out)
     _check_semantics(project, out)
     _check_demo(project, out)
     archive = None

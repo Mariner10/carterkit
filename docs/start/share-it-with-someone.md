@@ -46,8 +46,8 @@ update the older copy and they meet again.
   never lose a press does not fit `shared=True`.
 - A shared value is small: numbers, short words, short lists, not pictures. When your code assigns one that is too
   big to share, the assignment is refused: nothing changes, the handler stops there, and the error names the limit.
-  A too-big value that comes from a person moving the control is put back to what it was and reported. All the
-  shared values together may not pass 48 KB.
+  A too-big value that comes from a person moving the control is put back to what it was and reported. So is a
+  change that would take all the shared values together past 48 KB, and the tool names the limit.
   `shared=True` already remembers the value, so it is not used with `keep=True`.
 
 ## Pick something else when

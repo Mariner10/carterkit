@@ -384,13 +384,10 @@ class Layout:
         names.update(fold.values())
         return names
 
-    def _history_field(self, ctype, key):
-        for f in _resources.catalog()[ctype].get("fields", []):
-            if f["name"] == key and f.get("group") == "history":
-                return True
-            if f["name"] == "history" and key in ("hub", "series", "ranges", "default", "limit"):
-                return True
-        return False
+    def _history_keys(self, ctype):
+        """The names that belong inside this control's history=, from the catalog (empty: it has none)."""
+        fields = _resources.catalog()[ctype].get("fields", [])
+        return [f["name"] for f in fields if f.get("group") == "history"]
 
     def _add(self, ctype, label, kw, scope=None):
         kind = KINDS[ctype]
@@ -409,9 +406,9 @@ class Layout:
         known = self._fields(ctype)
         for key in kw:
             if key not in known and key != "value":
-                if self._history_field(ctype, key):
-                    raise LayoutError("%s: '%s' is a setting of the chart's history; write it inside history=, "
-                                      "for example history={'%s': ...}" % (ctype, key, key))
+                if key in self._history_keys(ctype):
+                    raise LayoutError("%s: '%s' is a setting of the %s's history; write it inside history=, "
+                                      "for example history={'%s': ...}" % (ctype, key, ctype, key))
                 names = near(key, sorted(known - set(["type", "id", "position", "span"])))
                 raise LayoutError("%s has no field '%s'; documented: %s" % (ctype, key, ", ".join(names)))
         props = {}
@@ -521,6 +518,7 @@ class Layout:
         group._name = name
         group._sized = given_rows is None         # no rows=: it takes the height of what is in it
         self._groups.append(group)
+        self._grow(parent)                        # a group that lands in a group grows that one
         return group
 
     def _finish_group(self, group):
@@ -529,9 +527,9 @@ class Layout:
         have = group._d["span"][0]
         if not need:
             return
-        if group._d.get("label"):
-            need += 1                  # the title above the controls takes a row (groups.md: rows for what it holds, plus its title)
         if group._sized:
+            if group._d.get("label"):
+                need += 1              # the title above the controls takes a row (groups.md: rows for what it holds, plus its title)
             if need != have:
                 group._parent.resize(group._rect, need)
                 group._d["span"][0] = need
