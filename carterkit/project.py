@@ -345,11 +345,18 @@ def _layout_json(obj: dict) -> bytes:
 #: defines a ``Layout`` (a script, or a layout.py) gives that layout; a layout.py that prints
 #: JSON itself still works.
 _LAYOUT_OF = """
-import io, json, sys
-path, as_main, want_meta = sys.argv[1], sys.argv[2] == "1", sys.argv[3:4] == ["meta"]
+import os, sys
+# run with -I: nothing beside the file is on the path yet, so carterkit and the standard library are the
+# real ones; the file's folder goes last, for its own modules only
+sys.path[:0] = [p for p in sys.argv[4].split(os.pathsep) if p]
+if sys.argv[5]:
+    import site
+    site.addsitedir(sys.argv[5])        # the person's own site-packages (pip install --user), as without -I
+import io, json
+path, as_main, want_meta = sys.argv[1], sys.argv[2] == "1", sys.argv[3] == "meta"
 sys.argv = [path]
-sys.path.insert(0, ".")
 from carterkit.script import _is_smart, find_layout
+sys.path.append(os.getcwd())
 out, real = io.StringIO(), sys.stdout
 ns = {"__name__": "__main__" if as_main else "carter_script", "__file__": path}
 sys.stdout = out
@@ -388,14 +395,20 @@ else:
 
 
 def _run_layout_py(root: str, rel: str, as_main: bool = True, meta: bool = False) -> bytes:
+    """Run one Python file of a project in a child and return what it printed. The file runs here, on this
+    computer, with what the person can do: only files they trust. The child is isolated (-I): nothing beside
+    the file can stand in for carterkit or a standard module, and the file's folder comes after them."""
     kit = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    # The project's Python runs here, on this computer. It does not get the secrets kept
-    # in the environment for scripts (CARTER_SECRET_*).
+    # the kit, then the person's own PYTHONPATH (absolute entries only: a relative one would be the file's folder)
+    path = [kit] + [p for p in (os.environ.get("PYTHONPATH") or "").split(os.pathsep) if os.path.isabs(p)]
+    import site
+    user = site.getusersitepackages() if site.ENABLE_USER_SITE else ""
+    user = user if user and os.path.isdir(user) else ""
+    # The project's Python does not get the secrets kept in the environment for scripts (CARTER_SECRET_*).
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CARTER_SECRET_")}
-    env.update(PYTHONDONTWRITEBYTECODE="1",
-               PYTHONPATH=os.pathsep.join(x for x in (kit, os.environ.get("PYTHONPATH")) if x))
     try:
-        r = subprocess.run([sys.executable, "-c", _LAYOUT_OF, rel, "1" if as_main else "0"] + (["meta"] if meta else []), cwd=root, env=env,
+        r = subprocess.run([sys.executable, "-I", "-B", "-c", _LAYOUT_OF, rel, "1" if as_main else "0",
+                            "meta" if meta else "", os.pathsep.join(path), user], cwd=root, env=env,
                            capture_output=True, timeout=PYTHON_TIMEOUT)
     except subprocess.TimeoutExpired:
         raise ProjectError(f"{rel}: took longer than {PYTHON_TIMEOUT} s")
@@ -1658,13 +1671,24 @@ def _without_script_connection(layout_bytes: bytes) -> bytes:
     return layout_bytes
 
 
-def _unpack_files(b: dict, warnings: list | None = None) -> tuple[dict, list, str | None]:
+#: Files Python would run or import. Unpack writes them as <name>.txt unless the person trusts the package.
+PYTHON_SUFFIXES = (".py", ".pyc", ".pyo", ".pyw", ".pyd", ".so", ".pyz")
+UNTRUSTED_TEXT = ("the Python in this package was set aside as .py.txt; read it, then rename it to .py to build or "
+                  "check it — or unpack with --trust if you made this package")
+
+
+def _unpack_files(b: dict, warnings: list | None = None, trust: bool = False) -> tuple[dict, list, str | None]:
     """Every file of the project folder (target -> bytes), the skipped section names and how the package
     came back: "file" (one .py, as it was built), "edited" (its layout was changed since: a folder project)
-    or None (a folder project). Refuses clashes."""
+    or None (a folder project). Refuses clashes. Without `trust`, every Python file (and, in a one-file
+    package, anything else in script/ that is not a record of the build) is written as <name>.txt."""
     files: dict[str, bytes] = {}
+    aside: list[str] = []
 
-    def put(target: str, blob: bytes, script: bool = False) -> None:
+    def put(target: str, blob: bytes, script: bool = False, untrusted: bool = False) -> None:
+        if not trust and (untrusted or target.lower().endswith(PYTHON_SUFFIXES)):
+            target += ".txt"                 # someone else's Python: nothing writes it where it would run
+            aside.append(target)
         _target_ok(target, script)
         if target in files:
             raise ProjectError(f"two entries unpack to '{target}'")
@@ -1740,7 +1764,7 @@ def _unpack_files(b: dict, warnings: list | None = None) -> tuple[dict, list, st
                     if warnings is not None:
                         warnings.append(_set_aside_text(rel, why))
                     continue
-                put(rel, blob, True)
+                put(rel, blob, True, untrusted=mode == "file")     # a one-file build packs nothing else here
                 continue
             elif name == "gallery":
                 target = "README.md" if rel == "README.md" else "keyart/" + rel
@@ -1752,15 +1776,20 @@ def _unpack_files(b: dict, warnings: list | None = None) -> tuple[dict, list, st
         for i in range(1, len(parts)):
             if "/".join(parts[:i]) in files:
                 raise ProjectError(f"'{'/'.join(parts[:i])}' is both a file and a folder")
+    if aside and warnings is not None:
+        warnings.append(UNTRUSTED_TEXT)
     return files, skipped, mode
 
 
-def unpack(archive_path, dest, warnings: list | None = None) -> tuple[list[str], list[str]]:
+def unpack(archive_path, dest, warnings: list | None = None, trust: bool = False) -> tuple[list[str], list[str]]:
     """An archive -> a project folder. `dest` must not exist or be empty. Returns (files written (relative),
     section names skipped because carterkit does not build them). The folder is built beside `dest` and renamed
     into place, so a refusal leaves nothing behind. A package one .py file built comes back as that file
     (its own name) and the carter.toml that stood beside it, exactly as it was. `warnings`, when given,
-    receives what the person should know."""
+    receives what the person should know.
+
+    Checking or building a .py file runs it, so without `trust` (the person made this package) every Python
+    file comes back as <name>.py.txt: nothing from someone else's package runs until they rename it."""
     with open(archive_path, "rb") as fh:
         raw = fh.read()
     dest = os.path.abspath(str(dest))
@@ -1768,7 +1797,7 @@ def unpack(archive_path, dest, warnings: list | None = None) -> tuple[list[str],
         raise ProjectError(f"{dest} exists and is not empty")
     try:
         b = _bundle.read_bundle(raw, known=SECTIONS)   # carterkit understands its own sections, required or not
-        files, skipped, mode = _unpack_files(b, warnings)
+        files, skipped, mode = _unpack_files(b, warnings, trust)
         doc = _toml_from_manifest(b["manifest"])
         if mode == "file":
             beside = _parse_toml(files["carter.toml"].decode("utf-8")) if "carter.toml" in files else {}

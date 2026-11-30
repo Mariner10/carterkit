@@ -220,10 +220,13 @@ layout_edits = "keep"
   It is built beside the target and renamed into place, so a refusal leaves nothing behind. Unpack never writes
   a hidden path, two files to one place, or a file and a folder of the same name. A section carterkit does not
   build is skipped, and the command prints `skipped section <name>/ (carterkit does not build it)`.
-  A one-file package comes back as its `.py` file, unless that file breaks the script rules (a build never
-  packs such a file, so it is someone else's): then it is kept as `<name>.py.txt`, the layout as
-  `layout.json`, and a warning says why. A recorded `carter.toml` a build could not have written is kept as
-  `carter.toml.txt` the same way.
+  Checking or building a `.py` file runs it on your computer, so unpack writes every Python file of the
+  package as `<name>.py.txt` (and anything else in a one-file package's `script/` that a build does not
+  pack as `<name>.txt`): read it, then rename it to `.py` to build or check it. `carterkit unpack --trust`
+  writes the Python as `.py`, for a package you made; a one-file package then comes back as its `.py` file
+  and the `carter.toml` beside it, exactly as built. Even with `--trust`, a file that breaks the script rules
+  (a build never packs one) is kept as `<name>.py.txt`, with the layout as `layout.json`, and a recorded
+  `carter.toml` a build could not have written is kept as `carter.toml.txt`.
 - `carterkit inspect <file>`: print what an archive holds.
 
 Build refuses to run when `check` finds any error. The archive is written atomically and is
@@ -238,8 +241,9 @@ The build takes the first of these that exists (or the file `[layout].file` name
 3. The script (`main.py`), when it defines a `Layout`. A project can be that one file plus
    `carter.toml`; `examples/projects/counter` is one.
 
-`check` and `build` run that Python on your computer, so only check a folder you trust
-when it has a `layout.py`. A script is first held to the script rules (no `os`, no sockets;
+`check` and `build` run that Python on your computer, so only check or build a folder you
+trust. The Python runs isolated from the folder: nothing in it can stand in for carterkit or a
+standard module, and the folder's own modules come after them. A script is first held to the script rules (no `os`, no sockets;
 see `docs/scripts.md`) and is not run if it breaks them.
 
 A Python file has 60 seconds and must exit 0. The script is loaded the way the app loads it,

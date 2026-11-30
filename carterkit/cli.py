@@ -414,7 +414,7 @@ def _cmd_unpack(args) -> int:
         dest = base[:-len(".carter")] if base.endswith(".carter") else base + ".d"
     try:
         warns: list = []
-        written, skipped = project.unpack(args.file, dest, warnings=warns)
+        written, skipped = project.unpack(args.file, dest, warnings=warns, trust=args.trust)
     except (project.ProjectError, OSError) as e:
         print(f"carterkit unpack: {e}", file=sys.stderr)
         return 1
@@ -733,6 +733,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = sub.add_parser("check", help="check a project folder, a .py file, or one layout JSON file; exit 1 on errors",
                        description="Check a project folder, a .py file, or one layout JSON file; exit 1 on errors. "
+                       "Checking a .py file runs it on this computer; only do that with files you trust. "
                        "A .py file that uses what a phone can't (os, sockets...) runs as a hub on a computer: "
                        "plain check does not run it and says so; --hub runs it here to check it.")
     c.add_argument("dir", nargs="?", default=".", help="the project folder (default .), a .py file or a layout .json")
@@ -745,15 +746,22 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("dir", metavar="file", help="a layout .json")
     c.set_defaults(fn=_cmd_check)
 
-    c = sub.add_parser("build", help="build a project folder, or one .py file, into a .carter file")
+    c = sub.add_parser("build", help="build a project folder, or one .py file, into a .carter file",
+                       description="Build a project folder, or one .py file, into a .carter file. Building a .py "
+                       "file runs it on this computer; only do that with files you trust.")
     c.add_argument("dir", nargs="?", default=".", help="the project folder (default .) or a .py file")
     c.add_argument("-o", "--output", help="write the file here (default dist/<id>-<version>.carter; "
                    "NAME.carter beside a .py file)")
     c.set_defaults(fn=_cmd_build)
 
-    c = sub.add_parser("unpack", help="unpack a .carter file into a project folder")
+    c = sub.add_parser("unpack", help="unpack a .carter file into a project folder",
+                       description="Unpack a .carter file into a project folder. Its Python comes back as .py.txt, "
+                       "because checking or building a .py file runs it on this computer: read it, then rename it "
+                       "to .py. --trust writes it as .py, for a package you made.")
     c.add_argument("file", help="the .carter file")
     c.add_argument("dir", nargs="?", help="the folder (default: the file name without .carter)")
+    c.add_argument("--trust", action="store_true",
+                   help="you made this package: write its Python as .py files, ready to build")
     c.set_defaults(fn=_cmd_unpack)
 
     c = sub.add_parser("inspect", help="show what is in a .carter file, checking every checksum")

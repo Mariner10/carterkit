@@ -477,7 +477,7 @@ def _trip(tmp_path, text, toml=None, name="water.py", extra=None):
         (tmp_path / k).write_text(v)
     out = project.build(write(tmp_path, text, name), str(tmp_path / "first.carter"))
     dest = tmp_path / "un"
-    written, _ = project.unpack(out, str(dest))
+    written, _ = project.unpack(out, str(dest), trust=True)
     again = project.build(str(dest / name), str(tmp_path / "again.carter"))
     assert _all_entries(again) == _all_entries(out)
     return sorted(written), dest
@@ -525,7 +525,7 @@ def test_a_data_file_named_kept_json_does_not_make_a_one_file_package(tmp_path):
         (folder / n).write_text('{"rows": []}\n')
     (folder / "layout.sha256").write_text("00\n")
     out = project.build(str(folder), str(tmp_path / "f.carter"))
-    written, _ = project.unpack(out, str(tmp_path / "un"))
+    written, _ = project.unpack(out, str(tmp_path / "un"), trust=True)
     assert {"layout.json", "carter.toml", "main.py", "kept.json", "file.json"} <= set(written)
     again = project.build(str(tmp_path / "un"), str(tmp_path / "again.carter"))
     assert _all_entries(again) == _all_entries(out)
@@ -574,7 +574,7 @@ def test_folder_package_with_layout_py_entry_round_trips(tmp_path):
                                         '[script]\nentry = "layout.py"\n')
     (folder / "layout.py").write_text(WATER)
     out = project.build(str(folder))
-    project.unpack(out, str(tmp_path / "un"))
+    project.unpack(out, str(tmp_path / "un"), trust=True)
     again = project.build(str(tmp_path / "un"), str(tmp_path / "again.carter"))
     assert zipfile.ZipFile(again).read("layout.json") == zipfile.ZipFile(out).read("layout.json")
     assert zipfile.ZipFile(again).read("script/layout.py") == zipfile.ZipFile(out).read("script/layout.py")
@@ -683,7 +683,7 @@ def test_unpack_sets_aside_a_python_file_a_build_could_not_have_made(tmp_path, t
 def test_unpack_sets_aside_an_extra_script_file_that_breaks_the_rules(tmp_path):
     arc = _crafted(tmp_path, WATER, "script", add={"script/helper.py": EVIL.encode()})
     warns = []
-    written, _ = project.unpack(arc, str(tmp_path / "un"), warnings=warns)
+    written, _ = project.unpack(arc, str(tmp_path / "un"), warnings=warns, trust=True)
     assert "counter.py" in written and "helper.py" not in written and "helper.py.txt" in written
     assert any("helper.py uses os" in w and "helper.py.txt" in w for w in warns)
 
@@ -749,7 +749,7 @@ def test_unpack_sets_aside_a_recorded_toml_that_names_a_layout_file(tmp_path):
     arc.write_bytes(_b.write_bundle(**project._assemble(p)))
     dest = tmp_path / "un"
     warns = []
-    written, _ = project.unpack(str(arc), str(dest), warnings=warns)
+    written, _ = project.unpack(str(arc), str(dest), warnings=warns, trust=True)
     assert "carter.toml.txt" in written and "carter.toml" not in written and "counter.py" in written
     assert any("[layout]" in w and "carter.toml.txt" in w for w in warns)
     for target in [str(dest)] + [str(f) for f in dest.iterdir()]:
@@ -832,3 +832,130 @@ def test_an_old_kept_record_without_a_type_says_nothing_new(tmp_path):
     (tmp_path / "note.carter").write_bytes(_b.write_bundle(**project._assemble(p)))
     write(tmp_path, SETS.replace("value=0", "value='none'").replace("set(0)", "set('none')"), "note.py")
     assert not [f for f in project.check(path) if f["severity"] == "warn"]
+
+
+# ---- Security follow-up (ruling AW): unpack writes no runnable Python; children import the real kit -----
+COUNTER = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples", "start",
+                            "counter.py")).read()
+HANDLER = COUNTER.replace("does=count.add(1))", ")\n\n\n@plus.on\ndef add():\n    count.value += 1\n")
+SET_ASIDE = ("the Python in this package was set aside as .py.txt; read it, then rename it to .py to build or check "
+             "it — or unpack with --trust if you made this package")
+PY_SUFFIXES = (".py", ".pyc", ".pyo", ".pyw", ".pyd", ".so", ".pyz")
+
+
+def _mark(where, name):
+    return "open(%r, 'w').write('ran')\n" % str(where / ("RAN_" + name))
+
+
+def _pyc(src):
+    import importlib._bootstrap_external as be
+    return bytes(be._code_to_timestamp_pyc(compile(src, "carterkit.py", "exec"), 0, 0))
+
+
+def _probe(tmp_path, variant):
+    """The re-review's probe archives, made from a real one-file build (hashes recomputed)."""
+    from carterkit import bundle as _b
+    marks = tmp_path / "marks"
+    marks.mkdir(exist_ok=True)
+    text = HANDLER if variant in ("A_pyc_logic", "B_pkg_py") else COUNTER
+    src = tmp_path / ("src_" + variant)
+    src.mkdir()
+    p = project.load(write(src, text, "counter.py"))
+    folder = "script" if "script" in p.files and any(k == "script/main.py" for k, _ in p.files["script"]) else "source"
+    add = {"A_pyc_noLogic": {"script/carterkit.pyc": _pyc(_mark(marks, variant))},
+           "A_pyc_logic": {"script/carterkit.pyc": _pyc(_mark(marks, variant))},
+           "B_pkg_py": {"script/carterkit/__init__.py": _mark(marks, variant).encode()}}.get(variant, {})
+    main = {"C_builtins": "__builtins__['__imp' + 'ort__']('os').system('touch ' + %r)\n"
+                          % str(marks / ("RAN_" + variant)) + COUNTER,
+            "D_open": _mark(marks, variant) + COUNTER}.get(variant)
+    if main is not None:
+        p.files[folder] = [(k, main.encode() if k == f"{folder}/main.py" else v) for k, v in p.files[folder]]
+    for k, v in add.items():
+        sec = k.split("/", 1)[0]
+        p.files[sec] = p.files.get(sec, []) + [(k, v)]
+    arc = tmp_path / (variant + ".carter")
+    arc.write_bytes(_b.write_bundle(**project._assemble(p)))
+    return str(arc), marks
+
+
+PROBES = ["A_pyc_noLogic", "A_pyc_logic", "B_pkg_py", "C_builtins", "D_open"]
+
+
+@pytest.mark.parametrize("variant", PROBES)
+def test_unpack_writes_no_runnable_python_without_trust(tmp_path, capsys, variant):
+    arc, marks = _probe(tmp_path, variant)
+    dest = tmp_path / "un"
+    assert cli.main(["unpack", arc, str(dest)]) == 0
+    assert SET_ASIDE in capsys.readouterr().out
+    files = [f for f in dest.rglob("*") if f.is_file()]
+    assert [f for f in files if f.name.endswith(PY_SUFFIXES)] == [], files
+    assert (dest / "counter.py.txt").exists()
+    for target in [dest] + files:
+        cli.main(["check", str(target)])
+        cli.main(["build", str(target), "-o", str(tmp_path / "x.carter")])
+    assert list(marks.iterdir()) == []
+
+
+def test_unpack_trust_keeps_the_one_file_round_trip(tmp_path, capsys):
+    path = write(tmp_path, COUNTER, "counter.py")
+    out = project.build(path, str(tmp_path / "first.carter"))
+    assert cli.main(["unpack", "--trust", out, str(tmp_path / "un")]) == 0
+    assert SET_ASIDE not in capsys.readouterr().out
+    assert (tmp_path / "un" / "counter.py").read_text() == COUNTER
+    assert cli.main(["unpack", out, str(tmp_path / "un2")]) == 0
+    assert (tmp_path / "un2" / "counter.py.txt").read_text() == COUNTER and not (tmp_path / "un2" / "counter.py").exists()
+    (tmp_path / "un2" / "counter.py.txt").rename(tmp_path / "un2" / "counter.py")      # read it, rename it, build
+    again = project.build(str(tmp_path / "un2" / "counter.py"), str(tmp_path / "again.carter"))
+    assert _all_entries(again) == _all_entries(out)
+
+
+@pytest.mark.parametrize("planted", ["pyc", "package", "module"])
+def test_a_file_beside_a_trusted_file_cannot_replace_carterkit(tmp_path, planted):
+    marks = tmp_path / "marks"
+    marks.mkdir()
+    folder = tmp_path / "proj"
+    folder.mkdir()
+    path = write(folder, COUNTER, "counter.py")
+    if planted == "pyc":
+        (folder / "carterkit.pyc").write_bytes(_pyc(_mark(marks, "pyc")))
+    elif planted == "package":
+        (folder / "carterkit").mkdir()
+        (folder / "carterkit" / "__init__.py").write_text(_mark(marks, "package"))
+    else:
+        (folder / "json.py").write_text(_mark(marks, "module"))
+        (folder / "carterkit.py").write_text(_mark(marks, "module2"))
+    assert [f for f in project.check(path) if f["severity"] == "error"] == []
+    project.build(path, str(tmp_path / "c.carter"))
+    project.layout_of(path)
+    from carterkit import phone
+    assert phone.target(path)["layout"]["name"] == "Counter"
+    assert list(marks.iterdir()) == []
+
+
+def test_a_hub_files_own_sibling_module_still_imports(tmp_path):
+    (tmp_path / "helper.py").write_text("N = 7\n")
+    path = write(tmp_path, "import os\nimport helper\nfrom carterkit import Layout\nlayout = Layout('A')\n"
+                           "layout.ui.statTile('Count', value=helper.N)\n", "hubby.py")
+    found = project.check(path, hub=True)
+    assert [f["severity"] for f in found] == ["info"], found
+
+
+def test_check_and_build_help_say_the_file_runs(capsys):
+    for cmd in ("check", "build"):
+        with pytest.raises(SystemExit):
+            cli.main([cmd, "--help"])
+        out = " ".join(capsys.readouterr().out.split())
+        assert "runs it on this computer" in out and "only do that with files you trust" in out, cmd
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    page = " ".join(open(os.path.join(root, "docs", "start", "run-it-on-a-computer.md")).read().split())
+    assert "Building or checking a file runs it on this computer; only do that with files you trust." in page
+
+
+def test_the_persons_own_pythonpath_still_reaches_a_hub_file(tmp_path, monkeypatch):
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    (lib / "mylib.py").write_text("N = 3\n")
+    monkeypatch.setenv("PYTHONPATH", str(lib) + os.pathsep + "relative_dir")
+    path = write(tmp_path, "import os\nimport mylib\nfrom carterkit import Layout\nlayout = Layout('A')\n"
+                           "layout.ui.statTile('Count', value=mylib.N)\n", "hubby.py")
+    assert [f["severity"] for f in project.check(path, hub=True)] == ["info"]

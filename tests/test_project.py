@@ -192,7 +192,7 @@ def test_round_trip(tmp_path):
     arc = tmp_path / "a.carter"
     arc.write_bytes(first)
     dest = str(tmp_path / "unpacked")
-    written, skipped = project.unpack(str(arc), dest)
+    written, skipped = project.unpack(str(arc), dest, trust=True)
     assert skipped == []
     assert "carter.toml" in written and "layout.json" in written and "main.py" in written
     assert "README.md" in written and "keyart/cover.png" in written
@@ -223,7 +223,7 @@ def test_example_weather_desk(tmp_path):
     bundle.read_bundle(data)
     (tmp_path / "w.carter").write_bytes(data)
     dest = str(tmp_path / "back")
-    project.unpack(str(tmp_path / "w.carter"), dest)
+    project.unpack(str(tmp_path / "w.carter"), dest, trust=True)
     assert project.build_bytes(dest) == data
 
 
@@ -416,7 +416,7 @@ def test_script_required_flag(tmp_path):
     out = tmp_path / "back"
     arc = tmp_path / "req.carter"
     arc.write_bytes(data)
-    project.unpack(str(arc), str(out))
+    project.unpack(str(arc), str(out), trust=True)
     assert project.build_bytes(str(out)) == data
 
 

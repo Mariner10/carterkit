@@ -21,7 +21,7 @@ def test_project_roundtrip(tmp_path, monkeypatch, capsys):
     assert cli.main(["inspect", built]) == 0
     assert "integrity: ok" in capsys.readouterr().out
     monkeypatch.chdir(tmp_path)
-    assert cli.main(["unpack", "demo/" + built, "again"]) == 0
+    assert cli.main(["unpack", "--trust", "demo/" + built, "again"]) == 0
     assert cli.main(["build", "again", "-o", "again.carter"]) == 0
     assert open("again.carter", "rb").read() == open("demo/" + built, "rb").read()
 
