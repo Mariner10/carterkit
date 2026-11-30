@@ -235,3 +235,41 @@ def test_engine_checks_and_reads_the_web_host_the_same(tmp_path):
     exec(compile(src, str(p), "exec"), ns)
     assert by_id["l"]["defaultValue"] == ns["bad"] + "|api.example.com"
     assert "IPv6" in ns["bad"]
+
+
+# ---- M3: --use on a button the app runs by itself ------------------------------------------------
+def test_sent_by_says_an_app_button_runs_in_the_app():
+    from carterkit import smart_static
+    from carterkit.hubcore import HubError
+    layout = Layout_counter()
+    doc = layout.to_dict(smart_static.planned(layout))
+    with pytest.raises(HubError) as e:
+        phone._Index(doc).sent_by("button_1")
+    assert "runs in the app by itself" in str(e.value) and "no action binding" not in str(e.value)
+
+
+def Layout_counter():
+    import os
+    path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", "start", "counter.py")
+    ns = {"__file__": path, "__name__": "counter"}
+    exec(compile(open(path).read(), path, "exec"), ns)
+    return ns["layout"]
+
+
+@needs_new_engine
+@pytest.mark.parametrize("name", ["counter", "mixed"])
+def test_run_phone_use_on_an_app_button_says_phone_runs_only_layout_logic(tmp_path, capsys, name):
+    import os
+    from carterkit import cli
+    path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "examples", "start", "counter.py")
+    if name == "mixed":
+        path = str(tmp_path / "mixed.py")
+        with open(path, "w") as f:
+            f.write("from carterkit import Layout\nlayout = Layout('Mixed')\n"
+                    "count = layout.ui.statTile('Count', value=0, keep=True)\n"
+                    "plus = layout.ui.button('+1', does=count.add(1))\nslow = layout.ui.statTile('Slow', value=0)\n"
+                    "go = layout.ui.button('Go')\n\n\n@go.on\ndef went():\n    slow.value += 1\n")
+    rc = cli.main(["run", "--phone", path, "--use", "button_1", "--seconds", "0.3"])
+    out = capsys.readouterr().out
+    assert rc == 2 and "'+1' runs in the app by itself" in out and "--phone runs only layout logic" in out, out
+    assert "no action binding" not in out

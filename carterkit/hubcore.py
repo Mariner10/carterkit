@@ -810,6 +810,10 @@ class HubCore:
         action, else None. For tests, dry runs and ``carterkit run --phone --tap``."""
         ctrl = self._control(target)
         a = ctrl.get("longPressAction" if long_press else "action")
+        if isinstance(a, dict) and not a.get("event") and a.get("method") == "local":
+            name = ctrl.get("label") or ctrl.get("id")
+            raise HubError(f"'{name}' runs in the app by itself (the app does its does=), so it sends "
+                           f"nothing to layout logic")
         if not isinstance(a, dict) or not a.get("event"):
             raise HubError(f"control '{ctrl.get('id')}' has no action binding — "
                            f"it never emits anything")

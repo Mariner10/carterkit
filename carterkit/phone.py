@@ -537,7 +537,11 @@ class PhoneRun:
         try:
             frame, routed = _Index(self.layout).sent_by(control_id, value)
         except HubError as e:
-            raise PhoneError(str(e)) from None
+            text = str(e)
+            if "runs in the app by itself" in text:
+                text = (text.split(" (", 1)[0] + ": the app does its does= on the phone, and --phone runs only "
+                        "layout logic, so there is nothing to press here; press it on a phone (carterkit run)")
+            raise PhoneError(text) from None
         return await self.event(frame, routed=routed, **kw)
 
 
