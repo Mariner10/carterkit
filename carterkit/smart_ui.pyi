@@ -2,7 +2,9 @@
 
 Editor stubs for `layout.ui`: one method per control type, one handle class per type.
 """
-from typing import Any, Callable, Literal, overload
+from typing import Any, Callable, Literal, Sequence, overload
+
+from .smart_does import Action, Add, SetTo, Sub, Toggle, WebSource
 
 # Aliases (a control type named `list` would otherwise shadow the builtin inside `UI`).
 _AnyList = list[Any]
@@ -27,7 +29,7 @@ class Control:
     """True when the value goes back to its starting value at the device's midnight."""
     shared: bool
     """True when the value is kept in `layout.shared`, the same on every copy of the layout."""
-    def set(self, v: Any) -> Any:
+    def set(self, v: Any) -> SetTo:
         """An action for `does=`: put `v` in this control when the button is pressed, like `does=glasses.set(0)`.
 
         This builds an action; it is not an assignment. To set the value from code, write `glasses.value = 0`.
@@ -55,7 +57,7 @@ class Accordion(Control):
     @value.setter
     def value(self, v: float) -> None: ...
 
-    def add(self, n: float = 1) -> Any:
+    def add(self, n: float = 1) -> Add:
         """An action for `does=`: add `n` to this control's number when the button is pressed, like `does=glasses.add(1)`.
 
         It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.
@@ -64,7 +66,7 @@ class Accordion(Control):
             n: The amount to add.
         """
         ...
-    def sub(self, n: float = 1) -> Any:
+    def sub(self, n: float = 1) -> Sub:
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -256,7 +258,7 @@ class Carousel(Control):
     @value.setter
     def value(self, v: float) -> None: ...
 
-    def add(self, n: float = 1) -> Any:
+    def add(self, n: float = 1) -> Add:
         """An action for `does=`: add `n` to this control's number when the button is pressed, like `does=glasses.add(1)`.
 
         It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.
@@ -265,7 +267,7 @@ class Carousel(Control):
             n: The amount to add.
         """
         ...
-    def sub(self, n: float = 1) -> Any:
+    def sub(self, n: float = 1) -> Sub:
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -424,7 +426,7 @@ class Compass(Control):
     @value.setter
     def value(self, v: float) -> None: ...
 
-    def add(self, n: float = 1) -> Any:
+    def add(self, n: float = 1) -> Add:
         """An action for `does=`: add `n` to this control's number when the button is pressed, like `does=glasses.add(1)`.
 
         It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.
@@ -433,7 +435,7 @@ class Compass(Control):
             n: The amount to add.
         """
         ...
-    def sub(self, n: float = 1) -> Any:
+    def sub(self, n: float = 1) -> Sub:
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -505,7 +507,7 @@ class FlipCard(Control):
     @value.setter
     def value(self, v: float) -> None: ...
 
-    def add(self, n: float = 1) -> Any:
+    def add(self, n: float = 1) -> Add:
         """An action for `does=`: add `n` to this control's number when the button is pressed, like `does=glasses.add(1)`.
 
         It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.
@@ -514,7 +516,7 @@ class FlipCard(Control):
             n: The amount to add.
         """
         ...
-    def sub(self, n: float = 1) -> Any:
+    def sub(self, n: float = 1) -> Sub:
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -584,7 +586,7 @@ class Gauge(Control):
     @value.setter
     def value(self, v: float) -> None: ...
 
-    def add(self, n: float = 1) -> Any:
+    def add(self, n: float = 1) -> Add:
         """An action for `does=`: add `n` to this control's number when the button is pressed, like `does=glasses.add(1)`.
 
         It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.
@@ -593,7 +595,7 @@ class Gauge(Control):
             n: The amount to add.
         """
         ...
-    def sub(self, n: float = 1) -> Any:
+    def sub(self, n: float = 1) -> Sub:
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -901,7 +903,7 @@ class ProgressRing(Control):
     @value.setter
     def value(self, v: float) -> None: ...
 
-    def add(self, n: float = 1) -> Any:
+    def add(self, n: float = 1) -> Add:
         """An action for `does=`: add `n` to this control's number when the button is pressed, like `does=glasses.add(1)`.
 
         It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.
@@ -910,7 +912,7 @@ class ProgressRing(Control):
             n: The amount to add.
         """
         ...
-    def sub(self, n: float = 1) -> Any:
+    def sub(self, n: float = 1) -> Sub:
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -1031,7 +1033,7 @@ class Slider(Control):
     @value.setter
     def value(self, v: float) -> None: ...
 
-    def add(self, n: float = 1) -> Any:
+    def add(self, n: float = 1) -> Add:
         """An action for `does=`: add `n` to this control's number when the button is pressed, like `does=glasses.add(1)`.
 
         It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.
@@ -1040,7 +1042,7 @@ class Slider(Control):
             n: The amount to add.
         """
         ...
-    def sub(self, n: float = 1) -> Any:
+    def sub(self, n: float = 1) -> Sub:
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -1114,7 +1116,7 @@ class Sparkline(Control):
     @value.setter
     def value(self, v: _Floats | float) -> None: ...
 
-    def add(self, n: float = 1) -> Any:
+    def add(self, n: float = 1) -> Add:
         """An action for `does=`: add `n` to this control's number when the button is pressed, like `does=glasses.add(1)`.
 
         It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.
@@ -1123,7 +1125,7 @@ class Sparkline(Control):
             n: The amount to add.
         """
         ...
-    def sub(self, n: float = 1) -> Any:
+    def sub(self, n: float = 1) -> Sub:
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -1141,7 +1143,7 @@ class StatTile(Control):
     @value.setter
     def value(self, v: _Floats | float) -> None: ...
 
-    def add(self, n: float = 1) -> Any:
+    def add(self, n: float = 1) -> Add:
         """An action for `does=`: add `n` to this control's number when the button is pressed, like `does=glasses.add(1)`.
 
         It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.
@@ -1150,7 +1152,7 @@ class StatTile(Control):
             n: The amount to add.
         """
         ...
-    def sub(self, n: float = 1) -> Any:
+    def sub(self, n: float = 1) -> Sub:
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -1178,7 +1180,7 @@ class Stepper(Control):
     @value.setter
     def value(self, v: float) -> None: ...
 
-    def add(self, n: float = 1) -> Any:
+    def add(self, n: float = 1) -> Add:
         """An action for `does=`: add `n` to this control's number when the button is pressed, like `does=glasses.add(1)`.
 
         It builds the action; it does not change the value now. To set the value from code, write `glasses.value += 1`.
@@ -1187,7 +1189,7 @@ class Stepper(Control):
             n: The amount to add.
         """
         ...
-    def sub(self, n: float = 1) -> Any:
+    def sub(self, n: float = 1) -> Sub:
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -1286,7 +1288,7 @@ class Toggle(Control):
     @value.setter
     def value(self, v: bool) -> None: ...
 
-    def toggle(self) -> Any:
+    def toggle(self) -> Toggle:
         """An action for `does=`: flip this on/off control when the button is pressed, like `does=lamp.toggle()`."""
         ...
 
@@ -1440,8 +1442,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         accordionMode: Literal['single', 'multi'] | None = None,
         expandedIndex: float | None = None,
         showChevron: bool | None = None,
@@ -1460,7 +1462,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             accordionMode: Whether one or many sections can be open. Does: Single keeps one section open at a time; multi lets any number stay open together. Values: single = opening a section closes the one that was open, multi = every section opens and closes on its own. (enum, default single)
             expandedIndex: Section open on load (-1 = all collapsed). Does: Opens the section at this position on load, counting from 0; -1 starts with every section closed. (number, default 0)
@@ -1521,8 +1523,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         boxStyle: Literal['box', 'violin'] | None = None,
         boxPlotConfig: _Dict | None = None,
@@ -1557,7 +1559,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you tap or scrub the plot, on supported hardware. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a cushioned, muffled tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
             boxStyle: 'box' (box-and-whisker) or 'violin' (kernel density body). Does: Draws each category as a box-and-whisker or as a smooth violin-shaped density body. Values: box = a box with whiskers marking the quartiles and median, violin = a smooth shape showing where the samples cluster (needs raw samples). (enum, default box)
@@ -1601,8 +1603,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         icon: str | None = None,
         style: Literal['filled', 'outlined', 'outline', 'ghost', 'tinted', 'icon-only'] | None = None,
         size: Literal['compact', 'default', 'large'] | None = None,
@@ -1628,7 +1630,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What the app does when this is pressed, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             icon: SF Symbol shown before label. Does: Draws the chosen SF Symbol before the label, or alone with Symbol only. (string)
             style: Visual style variant ("outline" and "outlined" are both accepted). Does: Switches the button between a solid fill, an outline, a faint tint, or just the symbol. Values: filled = solid colored block with light text, outlined = clear inside with a colored border, outline = same as outlined, ghost = no fill or border, just the colored text, tinted = soft wash of the color with colored text, icon-only = only the symbol, no text or block. (enum, default filled)
@@ -1659,7 +1661,7 @@ class UI:
         col: int | None = None,
         rows: int | None = None,
         cols: int | None = None,
-        does: Any = None,
+        does: Action | Sequence[Action] | None = None,
         scan: _AnyList | None = None,
         symbologies: _AnyList | None = None,
         sendMode: Literal['auto', 'tap'] | None = None,
@@ -1682,7 +1684,7 @@ class UI:
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 4 for this control.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             scan: What the live scanner detects: any of barcode, text. Does: Chooses whether the live viewfinder reads barcodes, printed text, or both. Values: barcode = QR codes and barcodes, of the barcode types picked below, text = printed text, read live (OCR). (array, default [barcode])
             symbologies: Barcode filter (qr, ean13, code128, …). Omit for all supported. Does: Limits scanning to the listed barcode types; leave empty to read every supported type. Values: qr = the square codes on posters, menus and Wi-Fi cards, microQR = a small QR for tight labels, ean13 = the retail barcode on most products, ean8 = the short retail barcode on small packs, upce = the compact US retail barcode, gs1DataBar = the retail barcode on fresh food and coupons, gs1DataBarExpanded = DataBar with extra data such as weight or expiry, gs1DataBarLimited = the narrow DataBar on small items, aztec = the square code on boarding passes and tickets, dataMatrix = the tiny square code on parts and medicine, pdf417 = the stacked code on ID cards and shipping labels, microPDF417 = a narrower PDF417, code128 = the shipping and warehouse barcode, code39 = the industrial and ID-badge barcode, code93 = a denser Code 39, itf14 = the barcode on shipping cartons, i2of5 = numbers-only warehouse labels, codabar = libraries, blood banks and parcels. (array)
             sendMode: auto sends every stabilized detection; tap sends only items the user taps. Does: Decides whether detections send themselves or wait for you to tap one. Values: auto = every steady detection is sent on its own and is the default, tap = only the item you tap in the viewfinder is sent. (enum, default auto)
@@ -1717,8 +1719,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         controlHeight: float | None = None,
         aspect: float | None = None,
@@ -1743,7 +1745,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you long-press and lift a card. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a muted cushioned bump, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
             controlHeight: Rendered height in points (required in flow-mode grids). Does: Sets the rendered height of the surface in points. (number, default 560)
@@ -1776,8 +1778,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         itemTemplate: _Dict | None = None,
         cardColumns: float | None = None,
         cardStyle: Literal['tile', 'glass', 'hero'] | None = None,
@@ -1798,7 +1800,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             itemTemplate: A group definition ({grid, children}) drawn once per card; {{item.<field>}} in its children is replaced from that row. With grid.scale auto a card whose group is 1x5 holding a 3x15 inner grid draws its children at 1/3. Absent: the docs-browser card. Does: Lays out each card as its own small grid of controls filled in from that row; the inner grid shrinks to fit the card. (object)
             cardColumns: Cards side by side, 1-3 (default: 1 for the docs browser, else as many as the width fits). Does: Sets one to three columns of cards. (number)
@@ -1828,8 +1830,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         carouselMode: Literal['paged', 'coverflow', 'deck'] | None = None,
         indicator: Literal['dots', 'bars', 'numeric', 'none'] | None = None,
         carouselPeek: float | None = None,
@@ -1853,7 +1855,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             carouselMode: Presentation style for the panels. Does: Switches between one full page at a time, a tilted row of neighbors, or a stack of cards. Values: paged = one full-width page at a time that snaps into place, coverflow = the active page centered with smaller tilted neighbors at the sides, deck = pages stacked like cards; the front card swipes away to show the next. (enum, default paged)
             indicator: Page indicator style. Does: Draws a row of dots or bars (or a page count) below the pages with the current one in the accent color, or hides it. Values: dots = a row of small round dots, bars = a row of short flat bars, numeric = the page number as text, such as 2 / 5, none = no page marks shown. (enum, default dots)
@@ -1887,8 +1889,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         chartConfig: _Dict | None = None,
         tint: str | None = None,
@@ -1934,7 +1936,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays a vibration of the chosen strength when someone touches the chart on supported phones. Values: none = no vibration, light = a faint tap, medium = a clear tap, heavy = a strong thump, soft = a muffled cushioned tap, rigid = a sharp crisp tap, selection = the tiny tick used for scrolling pickers, success = a short double pulse for good news, warning = a firm pulse for caution, error = a harsh triple pulse for failure. (enum)
             chartConfig: Full configuration object. Groups these options: barCornerRadius (How round the bar tops are); defaultType (Bars, line or area for the whole chart); bins (How many buckets a histogram has); colors (The colors the series take in turn); datumAction (What happens when a bar or point is tapped); horizontal (Bars lying sideways); lineWidth (How thick the lines are); maxPoints (How many recent points are kept); negativeColor (The color of falling steps in a waterfall); pointSize (How big the dots are); positiveColor (The color of rising steps in a waterfall); scrub (Drag your finger along the chart to read values); showGrid (The faint guide lines behind the plot); showLegend (A key naming each series); showValues (Numbers printed on the marks); showXAxis (The labels along the bottom); showYAxis (The number scale on the left); smooth (Curved instead of angular lines); stacked (Piling series on top of each other); totalColor (The color of the running-total bars in a waterfall); yMax (The top of the value scale); yMin (The bottom of the value scale). Those that are also keywords can be given directly instead. Does: Groups the axis, series, streaming and tap options below; any entry left out uses its default. (object)
@@ -1989,8 +1991,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         config: _Dict | None = None,
         allowClear: bool | None = None,
         allowImages: bool | None = None,
@@ -2020,7 +2022,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             config: ChatConfig: target, style, showTypingIndicators, showReadReceipts, allowReactions, allowReplies, allowImages, historyCount, markdown, slashCommands, quickReplies, tint. Groups these options: allowClear (Lets you wipe the chat from here); allowImages (Not wired up yet); allowReactions (Lets people react to messages); allowReplies (Lets people reply to a message); historyCount (How many messages are kept); markdown (Shows formatting in replies); quickReplies (Ready-made replies to tap); showReadReceipts (Shows when messages are delivered); showTypingIndicators (Shows when someone is typing); slashCommands (Commands offered when you type /); style (Chat bubbles or an assistant transcript); systemMessageEvents (Events that show as notices); target (Who to chat with); tint (The color of your messages). Those that are also keywords can be given directly instead. Does: Holds the chat's options (target, look, typing dots, receipts, reactions, replies, images, history, formatting, commands, quick replies, color) in one object. (object)
             allowClear: Show the local "Clear Chat" affordance in the header (default true). Server-driven clears are always honored regardless. Does: Shows a Clear Chat menu in the header that empties this device's messages only; other people's windows are untouched. (bool)
@@ -2059,8 +2061,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         chordConfig: _Dict | None = None,
         tint: str | None = None,
@@ -2087,7 +2089,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this vibration when you tap an arc, on supported phones. Values: none = no vibration, light = a gentle tap, medium = a firm tap, heavy = a strong thump, soft = a muted, cushioned tap, rigid = a sharp, hard tap, selection = a tiny tick like scrolling a picker, success = a double tap for done, warning = a sharp double tap for caution, error = a buzzy triple tap for failure. (enum)
             chordConfig: Full configuration object. Groups these options: arcAction (What happens when you tap a group); colors (The colors for each group); pad (Gap between arcs); ribbonOpacity (How solid the ribbons look); scrub (Drag around the ring to focus); showLabels (Show group names). Those that are also keywords can be given directly instead. Does: Groups the arc, ribbon, color and action settings for the diagram; every part is optional. (object)
@@ -2123,8 +2125,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         icon: str | None = None,
         tint: str | None = None,
         hideLabel: bool | None = None,
@@ -2144,7 +2146,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             icon: SF Symbol shown beside the label, tinted with tint. Does: Draws this SF Symbol beside the label; leave it empty for no icon. (string)
             tint: Color of the symbol. Does: Colors the symbol beside the label, as any hex color. (color)
@@ -2173,8 +2175,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         controlHeight: float | None = None,
         tolerance: float | None = None,
@@ -2201,7 +2203,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic when a puck is picked up, dropped or fires; the action firing uses medium when not set. Values: none = no haptic, light = a small light tap, medium = a medium tap and the default for firing, heavy = a strong tap, soft = a rounded cushioned tap, rigid = a sharp firm tap, selection = a tiny tick like scrolling a picker, success = a success pattern, warning = a warning pattern, error = an error pattern. (enum)
             controlHeight: Rendered height in points (required in flow-mode grids). Does: Sets the ring's height in points, which also sets its size since it is square. (number, default 420)
@@ -2237,8 +2239,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         datePickerStyle: Literal['compact', 'wheel', 'graphical'] | None = None,
         datePickerMode: Literal['date', 'time', 'dateAndTime'] | None = None,
         dateMin: str | None = None,
@@ -2262,7 +2264,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             datePickerStyle: Display style. Does: Switches between a small tappable field, a spinning wheel, or a full calendar grid. Values: compact = a small field that opens a pop-up when tapped, wheel = spinning columns you scroll to pick, graphical = a full month calendar shown inline. (enum, default compact)
             datePickerMode: Date/time components. Does: Chooses which parts can be picked: the day only, the clock time only, or both together. Values: date = day month and year only, time = hour and minute only, dateAndTime = both a day and a clock time. (enum, default dateAndTime)
@@ -2328,8 +2330,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         flipTrigger: Literal['tap', 'longPress'] | None = None,
         flipAxis: Literal['horizontal', 'vertical'] | None = None,
         panels: _Dicts | None = None,
@@ -2347,7 +2349,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             flipTrigger: Gesture that advances to the next face. Does: Chooses whether a tap or a long press turns the card to its next face. Values: tap = a quick tap flips the card, longPress = press and hold to flip, so taps reach controls on the face. (enum, default tap)
             flipAxis: Axis the card rotates around. Does: Turns the card left-to-right around a vertical axis or top-to-bottom around a horizontal one. Values: horizontal = spins left to right like a page of a book, vertical = tips top to bottom like a notepad. (enum, default horizontal)
@@ -2375,8 +2377,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         ganttConfig: _Dict | None = None,
         tint: str | None = None,
@@ -2407,7 +2409,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you tap or drag on the timeline. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a muted cushioned tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
             ganttConfig: Full configuration object. Groups these options: barCornerRadius (How round the bar ends are); colors (A color for each task); editable (Let people drag progress); rowHeight (How tall each row is); scrub (Slide to browse rows); showAxis (Show the time labels); showGrid (Show the grid lines); showProgress (Show how far along); showToday (Show a line for now); step (How coarse dragging is); taskAction (What a tap or drag sends). Those that are also keywords can be given directly instead. Does: Groups the options that change how the bars, axis and dragging behave; every setting inside is optional. (object)
@@ -2447,7 +2449,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         min: float | None = None,
         max: float | None = None,
@@ -2531,8 +2533,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         graphConfig: _Dict | None = None,
         tint: str | None = None,
         attractionForce: float | None = None,
@@ -2581,7 +2583,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             graphConfig: Full configuration object. Groups these options: attractionForce (How tightly linked dots hug each other); backgroundColor (The backdrop behind the network); centerForce (How strongly the network gathers in the middle); contentEvent (Does nothing yet); damping (How quickly the dots stop moving); draggable (Whether a dot can be pulled around); edgeColor (The color of the connecting lines); edgeCurved (Straight or bowed connections); edgeOpacity (How faint the lines are); edgeWidth (How thick the lines are); glowColor (The color of the halo around dots); glowEnabled (A soft halo behind each dot); glowRadius (How wide the halo spreads); groupColors (A color for each kind of dot); interactive (Whether you can pan and zoom); labelColor (The color of the dot names); labelOffset (How far the name sits from its dot); labelSize (How big the dot names are); nodeAction (What happens when you tap a dot); nodeBorderColor (The color of the ring around each dot); nodeBorderWidth (A ring around each dot); nodeColor (The default fill of the dots); nodeHighlightColor (Does nothing yet); nodeSize (How big the dots are); particleColor (The color of the moving particles); particleSpeed (How fast the particles move); repulsionForce (How hard the dots push each other away); showLabels (Names under the dots); showParticles (Little lights traveling along the lines); velocityDecay (How fast the network settles); zoomRange (How far you can zoom out and in). Those that are also keywords can be given directly instead. Does: Holds every graph setting below; any setting left out uses its default. (object)
             tint: Fallback node color. Does: Colors the nodes with this hex color when graphConfig sets no node color. (color, default #667eea)
@@ -2639,8 +2641,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         heatmapConfig: _Dict | None = None,
         tint: str | None = None,
@@ -2680,7 +2682,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: A tap on the phone gives a short vibration of the chosen strength; none is silent. Values: none = no vibration, light = a faint tap, medium = a medium tap, heavy = a strong thud, soft = a muffled cushioned tap, rigid = a sharp crisp tap, selection = a tiny tick like a picker moving, success = a happy double pulse, warning = a cautionary pulse, error = a harsh triple buzz. (enum)
             heatmapConfig: Full configuration object. Groups these options: calendar (A day-by-day activity calendar); weekStartsOn (Which day starts each week); weeks (How many weeks the calendar shows); cellAction (What happens when you edit a cell); cellCornerRadius (How rounded each square is); cellCorner (Older name for cell roundness); cellGap (The space between cells); cellShape (Squares or dots); colors (The colors the cells use); discrete (Fixed steps instead of a blend); drag (Painting by dragging); editable (Lets you change the cells); sendMode (How often edits are sent); showColLabels (Labels along the top); showRowLabels (Labels down the side); showScale (A key under the grid); showValues (Numbers inside the cells); vMax (The value at the hottest color); vMin (The value at the coolest color). Those that are also keywords can be given directly instead. Does: Holds the cell look, labels, editing and calendar options below; leave it out for a plain read-only grid. (object)
@@ -2728,7 +2730,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         systemName: str | None = None,
         url: str | None = None,
         style: Literal['rounded', 'circle'] | None = None,
@@ -2781,7 +2783,7 @@ class UI:
         col: int | None = None,
         rows: int | None = None,
         cols: int | None = None,
-        does: Any = None,
+        does: Action | Sequence[Action] | None = None,
         tint: str | None = None,
         style: Literal['analog', 'dpad'] | None = None,
         deadzone: float | None = None,
@@ -2799,7 +2801,7 @@ class UI:
             col: Grid column to place it at (0-based). Default: the next free place in reading order.
             rows: Height in grid rows. Default 3 for this control.
             cols: Width in grid columns. Default 3 for this control.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             tint: Stick and track color. Does: Colors the stick, its track ring and the faint center dead-zone disc. (color, default #667eea)
             style: analog (free) or dpad (4/8-direction snapping). Does: Chooses whether the stick moves freely or snaps to one of 8 directions, with a diagonal counting as full strength. Values: analog = the stick moves freely and sends smooth x and y values, dpad = snaps to one of 8 directions, sending x and y of -1, 0 or 1 (diagonals scaled to unit length). (enum, default analog)
             deadzone: Center deadzone radius (0-1). Does: Draws a faint center disc and sends nothing until the stick is pushed past this fraction of its full travel (0-1, default 0.1). (number, default 0.1)
@@ -2829,8 +2831,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         keyValueStyle: Literal['rows', 'chips', 'grid'] | None = None,
         columns: float | None = None,
         sortKeys: bool | None = None,
@@ -2858,7 +2860,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             keyValueStyle: rows = label left / value right; chips = wrapping pills; grid = cards. Does: Redraws the same readings as a list of lines, wrapping pills or small cards. Values: rows = one line per reading with the name on the left and the value on the right, chips = short wrapping pills that are good for scanning many values, grid = small cards that suit a handful of headline numbers. (enum, default rows)
             columns: How many columns of rows or cards to lay out (grid defaults to 2). Does: Sets 1 to 4 columns of rows or cards across the control; the grid layout starts at 2. (number, default 1)
@@ -2895,7 +2897,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         text: str | None = None,
         subtitle: str | None = None,
         lines: float | None = None,
@@ -2977,8 +2979,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         formatValue: str | None = None,
         listColumns: _AnyList | None = None,
         emptyText: str | None = None,
@@ -3030,7 +3032,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             formatValue: Default date format for columns with no `format` of their own: relative:day (4 days ago), relative, date, date:time. Applies to date text and epoch numbers; other text shows as is. Does: Dates in columns without their own format show as e.g. 4 days ago (relative:day) or a calendar date; other text is unchanged. Values: relative:day, relative, date, date:time. (string)
             listColumns: Column definitions: [{key, label, format, align}] (align: leading, trailing or numeric). Absent or empty: a store-bound list shows its collection's first fields, any other list its rows' own keys. Does: Sets the columns across each row: their order, header text and number or date format; with none, up to 3 columns are picked from the data. (array)
@@ -3091,7 +3093,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         style: Literal['default', 'transparent'] | None = None,
         maxLines: float | None = None,
         showTimestamps: bool | None = None,
@@ -3147,7 +3149,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         mapStyle: Literal['standard', 'satellite', 'hybrid', 'globe'] | None = None,
         mapInteractive: bool | None = None,
         mapZoom: float | None = None,
@@ -3243,7 +3245,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         hideLabel: bool | None = None,
         model: str | None = None,
         tint: str | None = None,
@@ -3307,8 +3309,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         optionIcons: _AnyList | None = None,
         optionLabels: _AnyList | None = None,
@@ -3334,7 +3336,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             animation: Motion profile for value changes. Does: Sets how the shown choice transitions when the value changes, from instant swap to a soft glide. Values: smooth = an even natural transition, snappy = a quick firm change, bouncy = overshoots slightly then settles, gentle = a slow soft change, instant = swaps with no transition. (enum)
             optionIcons: Optional SF Symbols parallel to options, supported in every picker style. Does: Shows the SF Symbol at the same position next to each choice, in every look; a blank or missing entry shows no icon. (array)
@@ -3369,8 +3371,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         pieStyle: Literal['pie', 'donut', 'wheel', 'menu'] | None = None,
         glowRadius: float | None = None,
@@ -3409,7 +3411,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays the chosen buzz on the phone when a slice is tapped or a wheel lands; none stays silent. Values: none = no buzz, light = a faint tick, medium = a normal tap, heavy = a firm thump, soft = a muffled cushioned bump, rigid = a crisp hard click, selection = a tiny click like scrolling a picker, success = a short double-tap for done, warning = a sharper alert buzz, error = a harsh triple buzz for failure. (enum)
             pieStyle: Classic pie, donut, spin-to-select wheel, or radial menu. Does: Switches the control between a solid pie, a ring with a hole, a spinning wheel and a radial button pad. Values: pie = a solid chart with no hole, donut = a ring with a hole and a center readout, wheel = a wheel you flick to spin and pick a winner, menu = equal slices that each act as a button. (enum, default pie)
@@ -3457,8 +3459,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         controlHeight: float | None = None,
         background: str | None = None,
@@ -3483,7 +3485,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you interact with the board. Values: none = no buzz, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a gentle muffled tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
             controlHeight: Rendered height in points (required in flow-mode grids). Does: Sets the board height in points in a flow grid; in a 2-D grid the span sets it instead. (number, default 560)
@@ -3517,7 +3519,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         min: float | None = None,
         max: float | None = None,
@@ -3595,7 +3597,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         text: str | None = None,
         tint: str | None = None,
         qrBackground: str | None = None,
@@ -3645,8 +3647,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         radarConfig: _Dict | None = None,
         tint: str | None = None,
@@ -3680,7 +3682,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you let go of a dragged vertex; light if unset. Values: none = no vibration, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a gentle cushioned bump, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
             radarConfig: Full configuration object. Groups these options: colors (The colors for each series); curved (Smooth or pointed shape); editable (Drag the shape to change values); fillOpacity (How solid the filled shape is); maxValue (The value at the outer edge); rings (How many grid circles); showAxisLabels (Show the axis names); showLegend (Show a key for the series); showPoints (Show dots at the corners); showValues (Show the numbers); step (Jump size when dragging). Those that are also keywords can be given directly instead. Does: Groups the chart options (rings, fill, labels, editing) that shape how the radar draws and behaves. (object)
@@ -3723,8 +3725,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         sankeyConfig: _Dict | None = None,
         tint: str | None = None,
@@ -3754,7 +3756,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Gives a small physical tap when you interact, on phones that support it. Values: none = no vibration, light = a faint tap, medium = a normal tap, heavy = a strong thump, soft = a gentle cushioned tap, rigid = a crisp hard tap, selection = a tiny tick like scrolling a picker, success = a pattern that feels like done, warning = a pattern that feels like careful, error = a sharp pattern that feels like failed. (enum)
             sankeyConfig: Full configuration object. Groups these options: colors (The colours nodes cycle through); linkOpacity (How solid the flow bands are); nodeAction (What happens when you tap a node); nodeSpacing (Gap between boxes); cellCornerRadius (How round the boxes are); nodeWidth (How thick the boxes are); scrub (Slide your finger across nodes); showLabels (Show node names); showValues (Show the numbers). Those that are also keywords can be given directly instead. Does: Holds the optional look and tap settings for the diagram. (object)
@@ -3793,8 +3795,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         optionLabels: _AnyList | None = None,
         placeholder: str | None = None,
@@ -3819,7 +3821,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             animation: Motion profile for value changes. Does: The selected highlight eases to a new choice; instant makes it jump with no travel. Values: smooth = an even ease, snappy = a quick move that settles fast, bouncy = overshoots slightly then springs back, gentle = a slow and soft glide, instant = jumps straight to the new choice with no travel. (enum)
             optionLabels: Display labels parallel to options; actions and sync use the original option values. Does: Each segment shows this text in place of its stored value; a blank entry falls back to the value. (array)
@@ -3853,8 +3855,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         min: float | None = None,
         max: float | None = None,
@@ -3902,7 +3904,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             animation: Motion profile for value changes. Does: Sets how the handle and fill travel when the value changes, from instant jump to a soft glide. Values: smooth = an even, natural glide, snappy = a quick, firm move, bouncy = overshoots slightly, then settles, gentle = a slow, soft drift, instant = jumps with no travel. (enum)
             min: Minimum value. Does: Sets the value at the left end (or arc start) of the slider, in the slider's own units. (number, default 0)
@@ -3959,8 +3961,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         controlHeight: float | None = None,
         searchable: bool | None = None,
@@ -3985,7 +3987,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this haptic on the phone when you interact with the board. Values: none = no buzz, light = a small soft tap, medium = a medium tap, heavy = a strong thud, soft = a gentle muffled tap, rigid = a firm sharp click, selection = the faint tick of picking an item, success = the double tap of a success, warning = a two-pulse warning, error = a sharp triple buzz of an error. (enum)
             controlHeight: Rendered height in points (required in flow-mode grids — see Sizing). Does: Sets the board height in points in a flow grid; in a 2-D grid the span sets it instead. (number, default 560)
@@ -4045,7 +4047,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         sparklinePoints: float | None = None,
         lineWidth: float | None = None,
         sparklineFill: bool | None = None,
@@ -4105,7 +4107,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         hideLabel: bool | None = None,
         unit: str | None = None,
         unitOne: str | None = None,
@@ -4187,7 +4189,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         tint: str | None = None,
         statusColors: _Dict | None = None,
         size: Literal['small', 'default', 'large'] | None = None,
@@ -4239,8 +4241,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         min: float | None = None,
         max: float | None = None,
@@ -4267,7 +4269,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             animation: Motion profile for value changes. Does: Sets how the readout animates between values, from an instant swap to a soft glide. Values: smooth = an even natural transition, snappy = a quick firm change, bouncy = overshoots slightly then settles, gentle = a slow soft transition, instant = changes with no animation. (enum)
             min: Minimum value. Does: Sets the lowest number reachable; the minus button dims there. (number, default 0)
@@ -4303,8 +4305,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         systemName: str | None = None,
         hideLabel: bool | None = None,
         tint: str | None = None,
@@ -4348,7 +4350,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             systemName: SF Symbol name (the glyph at rest). Does: Draws this SF Symbol as the main glyph; a synced text value can swap it live. (string)
             hideLabel: Hide the caption. Does: Turned on, the caption under the glyph is not shown. (bool, default false)
@@ -4401,8 +4403,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         placeholder: str | None = None,
         icon: str | None = None,
         style: Literal['default', 'search', 'multiline'] | None = None,
@@ -4433,7 +4435,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             placeholder: Placeholder text when empty. Does: Shows this text in grey inside the field until something is typed. (string)
             icon: SF Symbol shown in the field. Does: Shows this SF Symbol at the left inside the field. (string)
@@ -4473,8 +4475,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         animation: Literal['smooth', 'snappy', 'bouncy', 'gentle', 'instant'] | None = None,
         icon: str | None = None,
         style: Literal['switch', 'button', 'icon-toggle'] | None = None,
@@ -4503,7 +4505,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             animation: Motion profile for value changes. Does: Sets the speed and feel of the knob's travel between off and on, from instant to a slow ease. Values: smooth = an even natural glide, snappy = quick with a crisp stop, bouncy = overshoots slightly and settles, gentle = slow and soft, instant = no travel, it jumps straight to the new state. (enum)
             icon: SF Symbol. Does: Draws this SF Symbol beside the label; leave it empty for no icon. (string)
@@ -4541,8 +4543,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         mode: Literal['remote', 'pointer', 'scrub'] | None = None,
         gestures: _AnyList | None = None,
         sensitivity: float | None = None,
@@ -4580,7 +4582,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             mode: What one finger's drag means: remote (swipe steps), pointer (a move stream) or scrub (left-right steps). Does: Chooses whether a drag sends swipe steps like a TV remote, a stream of movement for a cursor, or left-right steps for scrubbing. Values: remote = a drag sends one swipe per step distance, a hold after a swipe repeats it faster and faster, a quick short drag is a flick, pointer = a drag sends move events with the travel and speed, then moveEnd with the velocity; a long press that then moves sends drag events, for carrying something, scrub = left-right travel sends signed scrub steps; sliding the finger up or down away from the line makes it finer. (enum, default remote)
             gestures: Which gestures the pad recognises; one that is off costs no delay. Does: Turns each gesture on or off; with double tap off a tap sends at once, and with every two-finger gesture off a second finger is ignored. Values: tap = a touch and lift, doubleTap = two quick taps; a single tap then waits a moment to see if a second comes, longPress = a still finger held down, with an end event on lift, swipe = remote mode's drag steps and their hold-to-repeat, flick = a quick short drag in remote mode, edgeTap = a tap in the band along an edge, like a hidden direction pad, twoFingerTap = a tap with two fingers, scroll = two fingers moving together, ring = circling the rim, like a click wheel, pinch = two fingers moving apart or together, twist = two fingers turning, threeFingerTap = a tap with three fingers, pressRepeat = holding an edge repeats its edge tap instead of a long press. (array, default [tap, doubleTap, longPress, swipe, flick, edgeTap, twoFingerTap, scroll])
@@ -4627,8 +4629,8 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        does: Any = None,
-        source: Any = None,
+        does: Action | Sequence[Action] | None = None,
+        source: WebSource | None = None,
         haptic: Literal['none', 'light', 'medium', 'heavy', 'soft', 'rigid', 'selection', 'success', 'warning', 'error'] | None = None,
         treemapConfig: _Dict | None = None,
         tint: str | None = None,
@@ -4657,7 +4659,7 @@ class UI:
             keep: Remember the value on this device and show it again next time (needs value=).
             daily: Go back to the starting value at the device's midnight (needs value=).
             shared: Keep the value in layout.shared under this control's id: a change on any copy of the layout (by assignment or by the person) reaches every copy's .value and screen. The newest change wins. A copy that was away goes on alone and catches up when the copies find each other again; a drop too short to notice may only catch up at the next change. One value can be at most 11 KB (a longer one is refused, nothing changes), all shared values together 48 KB, and the id at most 64 characters. Already remembered, so not with keep=True or daily=True (both refused). Sharing between phones needs the app's part, which is not in the app yet; until then every phone keeps its own copy.
-            does: What the app does when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when every control it touches has keep=True and no handler uses them; otherwise layout logic does the same actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported).
+            does: What happens when this is used, as actions from other controls: `does=count.add(1)`, `count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). On this control it runs as layout logic in this version (only a button's press runs in the app by itself): layout logic does the actions, in the order given, before your own `@control.on` handlers on the same control. Each action runs even if an earlier one fails (the failure is reported). Anything else is a handler: `@control.on`.
             source: Where the app reads the value from: `source=layout.web(url, path="main.temp")`. It is the only source the app reads for you; for anything else write a `@layout.feed` handler.
             haptic: Touch feedback on interaction (supported hardware). Does: Plays this touch feedback when a cell is tapped; leave it empty for a light tap. Values: none = no feedback, light = a gentle tap, medium = a medium tap, heavy = a strong tap, soft = a cushioned tap, rigid = a sharp tap, selection = a tiny tick like scrolling a picker, success = a confirming pattern, warning = a cautioning pattern, error = a sharp error pattern. (enum)
             treemapConfig: Full configuration object. Groups these options: cellCornerRadius (How round the blocks are); cellGap (The space between blocks); colors (Colors for the blocks); drillDown (Tap a group to open it); itemAction (What happens when you pick a block); scrub (Slide a finger across the blocks); showLabels (Names on the blocks); showValues (Numbers on the blocks). Those that are also keywords can be given directly instead. Does: Holds the optional look and behavior settings for the blocks. (object)
@@ -4731,7 +4733,7 @@ class UI:
         keep: bool = False,
         daily: bool = False,
         shared: bool = False,
-        source: Any = None,
+        source: WebSource | None = None,
         url: str | None = None,
         webInteractive: bool | None = None,
         webScrollEnabled: bool | None = None,

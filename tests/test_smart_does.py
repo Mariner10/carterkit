@@ -217,8 +217,8 @@ def test_stub_and_runtime_agree_on_source_and_does():
     for name, k in KINDS.items():
         i = stub.index("    def %s(\n" % name)
         sig = stub[i:stub.index('"""', i)]
-        assert ("source: Any" in sig) == bool(k["receives"]), name
-        assert ("does: Any" in sig) == bool(k["emits"]), name
+        assert ("source: WebSource" in sig) == bool(k["receives"]), name
+        assert ("does: Action" in sig) == bool(k["emits"]), name
 
 
 def test_why_does_not_repeat(tmp_path):

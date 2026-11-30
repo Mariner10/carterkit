@@ -752,7 +752,7 @@ class Layout:
         return self._hub("progress").progress(title, **kw)
 
     # ---- output ---------------------------------------------------------
-    def web(self, url: str, *, path: str, every: int | float = 900):
+    def web(self, url: str, *, path: str, every: int | float = 900) -> "smart_does.WebSource":
         """A source for `source=`: the app reads `path` of the JSON at `url` every `every` seconds and shows it.
 
         `layout.ui.gauge("Temp", value=0, source=layout.web("https://api.example.com/t", path="main.temp"))`.

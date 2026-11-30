@@ -121,6 +121,7 @@ class Action:
 
 
 class Add(Action):
+    """`count.add(n)` in `does=`: the button adds `n` to the control's number."""
     verb = "add"
 
     def __init__(self, control, n):
@@ -146,6 +147,7 @@ class Add(Action):
 
 
 class Sub(Add):
+    """`count.sub(n)` in `does=`: the button subtracts `n` from the control's number."""
     verb = "sub"
 
     def describe(self):
@@ -166,6 +168,7 @@ class Sub(Add):
 
 
 class SetTo(Action):
+    """`count.set(v)` in `does=`: the button puts `v` in the control."""
     verb = "set"
 
     def __init__(self, control, v):
@@ -197,6 +200,7 @@ class SetTo(Action):
 
 
 class Toggle(Action):
+    """`lamp.toggle()` in `does=`: the button flips the on/off control."""
     verb = "toggle"
 
     def describe(self):

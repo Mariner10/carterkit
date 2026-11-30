@@ -218,3 +218,87 @@ def test_every_seed_type_has_a_sample():
     for t, k in KINDS.items():
         if k["needs_seed"]:
             assert k["sample"] is not None, t
+
+
+# ---- M1: does= hover per control, real action and source types ---------------------------------
+def _method_doc(stub, name):
+    i = stub.index("    def %s(\n" % name)
+    return stub[i:stub.index('        """\n        ...', i)]
+
+
+def test_does_hover_says_where_it_runs_per_control():
+    from carterkit.smart_kinds import KINDS
+    stub = STUB.read_text()
+    for name, k in KINDS.items():
+        if not k["emits"]:
+            continue
+        doc = " ".join(_method_doc(stub, name).split())
+        if k["emits"]["what"] == "press":
+            assert "The app runs it by itself when every control it touches has keep=True" in doc, name
+            assert "runs as layout logic in this version" not in doc, name
+        else:
+            assert "runs as layout logic in this version" in doc, name
+            assert "The app runs it by itself" not in doc, name
+
+
+def test_does_and_source_have_real_types():
+    from carterkit.smart_kinds import KINDS
+    stub = STUB.read_text()
+    assert "from .smart_does import Action, Add, SetTo, Sub, Toggle, WebSource" in stub
+    assert ": Any = None" not in "".join(l for l in stub.splitlines(True) if "does:" in l or "source:" in l)
+    for name, k in KINDS.items():
+        sig = _method_doc(stub, name)
+        assert ("does: Action | Sequence[Action] | None = None" in sig) == bool(k["emits"]), name
+        assert ("source: WebSource | None = None" in sig) == bool(k["receives"]), name
+    for builder, ret in (("add", "Add"), ("sub", "Sub"), ("set", "SetTo"), ("toggle", "Toggle")):
+        assert re.search(r"def %s\(self[^)]*\) -> %s:" % (builder, ret), stub), builder
+    from carterkit import smart, smart_ui
+    assert smart.Layout.web.__annotations__["return"] == "smart_does.WebSource"
+    for builder, ret in (("add", "Add"), ("sub", "Sub"), ("set", "SetTo"), ("toggle", "Toggle")):
+        assert getattr(smart_ui.Control, builder).__annotations__["return"] == "smart_does." + ret
+
+
+DOES_GOOD = '''
+from carterkit import Layout
+
+layout = Layout("T")
+c = layout.ui.statTile("C", value=0, keep=True)
+lamp = layout.ui.toggle("Lamp", value=False, keep=True)
+acts = [c.add(1), lamp.toggle()]
+layout.ui.button("+1", does=c.add(1))
+layout.ui.button("Both", does=acts)
+layout.ui.button("Zero", does=(c.set(0), c.sub(2)))
+layout.ui.gauge("G", value=0, source=layout.web("https://api.example.com/t", path="a"))
+'''
+DOES_BAD = '''
+from carterkit import Layout
+
+layout = Layout("T")
+layout.ui.button("+1", does=3)
+'''
+SOURCE_BAD = '''
+from carterkit import Layout
+
+layout = Layout("T")
+layout.ui.gauge("G", value=0, source="https://api.example.com/t")
+'''
+
+
+def test_pyright_checks_does_and_source(tmp_path):
+    exe = shutil.which("pyright") or str(Path(sys.executable).parent / "pyright")
+    if not Path(exe).exists():
+        pytest.skip("pyright is not installed")
+    (tmp_path / "pyrightconfig.json").write_text(json.dumps(
+        {"extraPaths": [str(ROOT)], "reportMissingModuleSource": "none", "pythonVersion": "3.10"}))
+    for name, src in (("good", DOES_GOOD), ("bad_does", DOES_BAD), ("bad_source", SOURCE_BAD)):
+        (tmp_path / f"{name}.py").write_text(src)
+    r = subprocess.run([exe, "--outputjson", "good.py", "bad_does.py", "bad_source.py"],
+                       cwd=tmp_path, capture_output=True, text=True)
+    errs: dict[str, int] = {}
+    for d in json.loads(r.stdout)["generalDiagnostics"]:
+        if d["severity"] == "error":
+            n = Path(d["file"]).stem
+            errs[n] = errs.get(n, 0) + 1
+    assert errs.get("good", 0) == 0, r.stdout
+    assert errs.get("bad_does", 0) >= 1, r.stdout
+    assert errs.get("bad_source", 0) >= 1, r.stdout

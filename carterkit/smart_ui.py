@@ -186,7 +186,7 @@ class Control:
             raise LayoutError("%s.%s builds an action for does=; to change it now write %s"
                               % (self.id, call, instead))
 
-    def add(self, n: int | float = 1):
+    def add(self, n: int | float = 1) -> "smart_does.Add":
         """An action for `does=`: add `n` to this control's number when the button is pressed.
 
         `does=glasses.add(1)`. It builds the action; it does not change the value now (set that with `.value`).
@@ -198,7 +198,7 @@ class Control:
         from . import smart_does
         return smart_does.make_add(self, n)
 
-    def sub(self, n: int | float = 1):
+    def sub(self, n: int | float = 1) -> "smart_does.Sub":
         """An action for `does=`: subtract `n` from this control's number when the button is pressed.
 
         Args:
@@ -208,7 +208,7 @@ class Control:
         from . import smart_does
         return smart_does.make_add(self, n, True)
 
-    def set(self, v: object):
+    def set(self, v: object) -> "smart_does.SetTo":
         """An action for `does=`: put `v` in this control when the button is pressed, like `does=glasses.set(0)`.
 
         This builds an action; it is not an assignment. To set the value from code, write `glasses.value = 0`.
@@ -220,7 +220,7 @@ class Control:
         from . import smart_does
         return smart_does.make_set(self, v)
 
-    def toggle(self):
+    def toggle(self) -> "smart_does.Toggle":
         """An action for `does=`: flip this on/off control when the button is pressed, like `does=lamp.toggle()`."""
         self._no_runtime("toggle()", "%s.value = not %s.value" % (self.id, self.id))
         from . import smart_does
