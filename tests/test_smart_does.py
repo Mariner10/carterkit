@@ -574,3 +574,44 @@ def test_set_text_with_a_token_runs_as_logic(tmp_path):
     layout, doc, plan = built(tmp_path, "from carterkit import Layout\nlayout = Layout('T')\n"
                               "n = layout.ui.textInput('N', value='', keep=True)\nb = layout.ui.button('B', does=n.set('{{now}}'))\n")
     assert plan["b"]["runs"] == "logic" and "token" in plan["b"]["why"]
+
+
+WEB = "g = layout.ui.gauge('Outside', id='g', value=0, source=layout.web('https://a.example/x', path='a'))\n"
+HEAD = "from carterkit import Layout\nlayout = Layout('T')\n"
+
+
+def test_web_source_used_by_a_handler_is_an_error(tmp_path):
+    p = tmp_path / "h.py"
+    body = HEAD + WEB + "@layout.every(60)\ndef tick():\n    print(g.value)\n"
+    p.write_text(body)
+    ns = {"__file__": str(p)}
+    exec(compile(body, str(p), "exec"), ns)
+    plan = smart_static.planned(ns["layout"])
+    assert plan["g"]["runs"] == "app"
+    errs = smart_does.plan_errors(plan)
+    assert errs and errs[0][0] == "g" and "gets its number from the web by itself" in errs[0][1]
+    assert "@layout.feed(url, every=..., into=...)" in errs[0][1] and "tick" in errs[0][1]
+    with pytest.raises(LayoutError, match="Outside"):
+        ns["layout"].to_dict(plan)
+
+
+def test_web_source_targeted_by_does_is_an_error(tmp_path):
+    p = tmp_path / "d.py"
+    body = HEAD + WEB + "b = layout.ui.button('Reset', does=g.set(0))\n"
+    p.write_text(body)
+    ns = {"__file__": str(p)}
+    exec(compile(body, str(p), "exec"), ns)
+    plan = smart_static.planned(ns["layout"])
+    assert plan["g"]["runs"] == "app" and plan["reset"]["runs"] == "app"
+    assert "Reset" in smart_does.plan_errors(plan)[0][1]
+    with pytest.raises(LayoutError, match="by itself"):
+        ns["layout"].to_dict(plan)
+
+
+def test_web_source_alone_has_no_error_and_run_is_unreachable(tmp_path):
+    layout, doc, plan = built(tmp_path, HEAD + WEB)
+    assert smart_does.plan_errors(plan) == []
+    with pytest.raises(LayoutError, match="feed"):
+        layout._controls[0]._source.run(layout._controls[0])
+    with pytest.raises(LayoutError, match="shared"):
+        Layout("T").ui.gauge("G", value=0, shared=True, source=Layout("U").web("https://a.example/x", path="a"))

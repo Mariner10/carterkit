@@ -79,8 +79,6 @@ class Action:
         c = self.control
         if c.shared:
             return "%s is shared=True, which needs layout logic" % _name(c)
-        if c._source is not None:
-            return "%s is filled by a web source, so does= cannot change it in the app" % _name(c)
         return None
 
     def blocker(self, emitter):
@@ -310,6 +308,8 @@ def check_does(layout, owner, does):
 def check_source(owner, source):
     if not _kind(owner)["receives"]:
         raise _err("%s has no value to fill; give source= to a control that shows one" % owner.type)
+    if owner.shared:
+        raise _err("%s: shared=True and source= do not combine: the app reads the web value on every copy by itself" % _name(owner))
     if not isinstance(source, WebSource):
         raise _err("%s: source= takes layout.web(url, path=...), the one source the app reads for you; for "
                    "anything else write a @layout.feed handler; got %r" % (_name(owner), source))
@@ -339,8 +339,26 @@ def plan(layout, used=None):
         if text not in why[cid]:
             why[cid].append(text)
 
+    errors = {}
+    for c in controls:
+        if c._source is not None:
+            uses = []
+            if used is not None and c.id in used:
+                uses.append(used[c.id])
+            if c._handlers:
+                uses.append("handler %s uses it" % getattr(c._handlers[0][0], "__name__", "?"))
+            for em in controls:
+                for a in em._does:
+                    if a.control is c:
+                        uses.append("%s's does= (%s) changes it" % (_name(em), a.describe()))
+            if uses:
+                errors[c.id] = ("'%s' gets its number from the web by itself, so layout logic can't use it in this version "
+                                "(%s); to use the number in Python, read it with @layout.feed(url, every=..., into=...) instead"
+                                % (_name(c), "; ".join(uses)))
     for c in controls:
         k = _kind(c)
+        if c._source is not None:
+            continue                  # the app always fetches it itself: used by code is an error, never logic
         if c.shared:
             add(c.id, "shared=True needs layout logic (peers)")
         if used is not None and c.id in used:
@@ -360,6 +378,8 @@ def plan(layout, used=None):
                 add(c.id, w)
     for em in controls:
         for a in em._does:
+            if a.control._source is not None:
+                continue
             w = a.blocker(em)
             if w == KEEP_HINT:
                 keep_needed[a.control.id] = True
@@ -380,6 +400,8 @@ def plan(layout, used=None):
         for em in controls:
             for a in em._does:
                 t = a.control
+                if t._source is not None:
+                    continue
                 key = (em.id, id(a))
                 t_bad = own[t.id] or pushed[t.id] or pulled[t.id] or keep_needed[t.id]
                 if t_bad and ("t", key) not in done:
@@ -407,7 +429,14 @@ def plan(layout, used=None):
             out[c.id] = {"runs": "logic", "why": KEEP_HINT}
         else:
             out[c.id] = {"runs": "app", "why": ""}
+        if c.id in errors:
+            out[c.id]["error"] = errors[c.id]
     return out
+
+
+def plan_errors(plan):
+    """The build errors of a plan, as `[(control id, text)]`: what the author must change (not a fallback to logic)."""
+    return [(cid, v["error"]) for cid, v in plan.items() if v.get("error")]
 
 
 # ---- writing the fast path into the layout (Layout.to_dict(plan)) ----
@@ -522,6 +551,9 @@ def lower(layout, plan, out):
     """Write the fast path into `out` (the dict `Layout.to_dict` is building): the `kept` local source and,
     on the controls the plan puts in the app, the app's own sync and actions. Controls it leaves
     on layout logic are not touched."""
+    errs = plan_errors(plan)
+    if errs:
+        raise _err(errs[0][1])
     infos = fast_values(layout, plan)
     emitters = []
     for c in layout._controls:
