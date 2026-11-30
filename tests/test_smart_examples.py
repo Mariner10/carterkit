@@ -61,8 +61,13 @@ SAYS = ("computer.py uses os, which a phone package can't, so it runs as a hub o
         "(carterkit run) and can't be built into a package")
 
 
+CHECK_SAYS = ("computer.py uses os, so it runs as a hub on a computer; `carterkit check --hub computer.py` runs it "
+              "to check it (only for files you trust)")
+
+
 def test_computer_checks_clean_as_a_hub_with_a_note(tmp_path):
-    found = project.check(path("computer"))
+    assert project.check(path("computer")) == [{"severity": "info", "where": "computer.py", "detail": CHECK_SAYS}]
+    found = project.check(path("computer"), hub=True)
     assert found == [{"severity": "info", "where": "computer.py", "detail": SAYS}]
     assert validate.validate_layout(load_layout("computer").to_dict(), _resources.catalog()) == []
 
@@ -352,6 +357,9 @@ def test_the_pages_use_no_word_from_the_guides_not_column():
 def test_check_command_says_hub_not_builds(capsys):
     from carterkit import cli
     rc = cli.main(["check", path("computer")])
+    out = capsys.readouterr().out
+    assert rc == 0 and "check --hub computer.py" in out and "ok:" not in out
+    rc = cli.main(["check", "--hub", path("computer")])
     out = capsys.readouterr().out
     assert rc == 0 and "checks clean as a hub" in out and "builds" not in out.split("ok:")[1]
 

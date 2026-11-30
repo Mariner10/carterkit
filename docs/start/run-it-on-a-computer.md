@@ -38,7 +38,8 @@ def look():
   if you have psutil installed.
 - Reading the system is fine here because the code runs on the computer. For the same reason this is a hub, not a
   package: `carterkit check computer.py` passes with a note saying so, and `carterkit build computer.py` refuses it,
-  since the phone's Python cannot ask a computer about itself.
+  since the phone's Python cannot ask a computer about itself. Plain `check` does not run the file;
+  `carterkit check --hub computer.py` runs it to check the layout it builds, so use that only on files you trust.
 
 ## Pick something else when
 

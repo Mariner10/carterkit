@@ -395,7 +395,10 @@ def test_single_file_hub_check_loads_a_sibling_module_but_a_build_never_does(tmp
     with pytest.raises(project.ProjectError):
         project.build(str(f), str(tmp_path / "x.carter"))
     assert not (tmp_path / "marker").exists()
-    found = project.check(str(f))            # the hub is the author's own program: loaded as `carterkit run` does
+    found = project.check(str(f))            # a plain check runs no hub file: it says how to
+    assert [x["severity"] for x in found] == ["info"] and "check --hub one.py" in found[0]["detail"]
+    assert not (tmp_path / "marker").exists()
+    found = project.check(str(f), hub=True)  # asked for: the author's own program, loaded as `carterkit run` does
     assert [x["severity"] for x in found] == ["info"] and "helper" in found[0]["detail"]
     assert (tmp_path / "marker").exists()
 

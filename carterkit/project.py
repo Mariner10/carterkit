@@ -47,10 +47,20 @@ class ProjectError(ValueError):
 class HubOnly(ProjectError):
     """A single-file layout that imports what a phone package cannot: it runs as a hub on a computer."""
 
+    def __init__(self, rel: str, mod: str):
+        super().__init__(hub_only_text(rel, mod))
+        self.rel, self.mod = rel, mod
+
 
 def hub_only_text(rel: str, mod: str) -> str:
     return (f"{rel} uses {mod}, which a phone package can't, so it runs as a hub on a computer "
             "(carterkit run) and can't be built into a package")
+
+
+def hub_check_text(rel: str, mod: str) -> str:
+    """What a plain `check` says of a hub file: it was not run, and how to run it."""
+    return (f"{rel} uses {mod}, so it runs as a hub on a computer; `carterkit check --hub {rel}` runs it "
+            "to check it (only for files you trust)")
 
 
 ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
@@ -773,7 +783,7 @@ def _load_file(path) -> Project:
     if bad:
         line, mod = bad[0]
         if mod is not None and mod != DECORATOR and not mod.startswith("carterkit."):
-            raise HubOnly(hub_only_text(rel, mod))
+            raise HubOnly(rel, mod)
         raise ProjectError(f"{rel}: line {line}: " + ("does not parse as Python" if mod is None else
                            DECORATOR_TEXT if mod == DECORATOR else
                            f"uses '{mod}', which a package script cannot; nothing was run"))
@@ -788,6 +798,9 @@ def _load_file(path) -> Project:
             if k in (extra.get("package") or {}):
                 raise _fail([f"carter.toml: line {_line_of(text, k)}: [package] {k} comes from "
                              f"Layout(...) in {rel}; remove it from carter.toml"])
+        if "file" in (extra.get("layout") or {}):
+            raise _fail([f"carter.toml: line {_line_of(text, 'file')}: [layout] file: a one-file project's layout "
+                         f"is {rel} itself; remove it from carter.toml"])
     literal, loose = _literal_hosts(source, rel)
     hosts = sorted(set(literal) | set(meta["hosts"]))
     doc = {k: dict(v) if isinstance(v, dict) else v for k, v in extra.items()}
@@ -1343,13 +1356,17 @@ def _check_hub(path, out: list) -> bool:
     return any(f["severity"] == "error" for f in out)
 
 
-def _check(path, hub: bool = False) -> tuple[list[dict], Project | None]:
+def _check(path, hub: bool = False, building: bool = False) -> tuple[list[dict], Project | None]:
+    """`hub`: a file that uses what a phone can't is run here, on this computer, to check it (`check --hub`).
+    Without it, such a file is never run: the note says how to run it (or, `building`, why it can't be built)."""
     out: list[dict] = []
     try:
         project = load(path)
     except HubOnly as e:
-        if not (hub and _check_hub(path, out)):
-            _add(out, "info", os.path.basename(str(path)), str(e))
+        if not hub:
+            _add(out, "info", e.rel, str(e) if building else hub_check_text(e.rel, e.mod))
+        elif not _check_hub(path, out):
+            _add(out, "info", e.rel, str(e))
         return out, None
     except ProjectError as e:
         for p in getattr(e, "problems", None) or [str(e)]:
@@ -1377,18 +1394,19 @@ def _assemble_and_write(project: Project) -> bytes:
     return _bundle.write_bundle(**_assemble(project))
 
 
-def check(path) -> list[dict]:
-    """Findings {severity: error|warn|info, where, detail}. Never raises for content problems."""
+def check(path, hub: bool = False) -> list[dict]:
+    """Findings {severity: error|warn|info, where, detail}. Never raises for content problems. A .py file
+    that uses what a phone can't (a hub) is run to check it only with ``hub=True``: only for files you trust."""
     try:
-        return _check(path, True)[0]
+        return _check(path, hub)[0]
     except ProjectError as e:
         return [{"severity": "error", "where": "project", "detail": str(e)}]
 
 
-def check_with_report(path) -> tuple[list[dict], dict | None]:
+def check_with_report(path, hub: bool = False) -> tuple[list[dict], dict | None]:
     """`check`'s findings and, for a file that builds a Layout, where each control runs: one load of the file."""
     try:
-        findings, project = _check(path, True)
+        findings, project = _check(path, hub)
     except ProjectError as e:
         return [{"severity": "error", "where": "project", "detail": str(e)}], None
     got = getattr(project, "logic", None)
@@ -1398,7 +1416,7 @@ def check_with_report(path) -> tuple[list[dict], dict | None]:
 
 
 def build_bytes(path) -> bytes:
-    findings, project = _check(path)
+    findings, project = _check(path, building=True)
     errors = [f for f in findings if f["severity"] == "error"]
     if project is None and not errors and findings:
         raise ProjectError(findings[0]["detail"])
@@ -1410,7 +1428,7 @@ def build_bytes(path) -> bytes:
 def build(path, out: str | None = None, warnings: list | None = None) -> str:
     """Check, refuse on any error finding, write the archive atomically, return its path.
     `warnings`, when given, receives the warning findings."""
-    findings, project = _check(path)
+    findings, project = _check(path, building=True)
     if warnings is not None:
         warnings.extend(f for f in findings if f["severity"] == "warn")
     errors = [f for f in findings if f["severity"] == "error"]
@@ -1557,6 +1575,39 @@ def _one_file(b: dict) -> tuple[str, dict] | None:
     return None
 
 
+def _not_built(blob: bytes, rel: str, own=()) -> str | None:
+    """Why no build packs this Python file (it breaks the script rules), or None: a file that says so is a
+    stranger's, so unpack sets it aside instead of writing it where `check` or `run` would load it."""
+    from .phone import DECORATOR, import_problems
+    bad = import_problems(blob.decode("utf-8", "replace"), rel, own)
+    if not bad:
+        return None
+    mod = bad[0][1]
+    return ("does not parse as Python" if mod is None else
+            "uses a decorator the phone's Python can't read" if mod == DECORATOR else f"uses {mod}")
+
+
+def _set_aside_text(rel: str, why: str) -> str:
+    return (f"{rel} {why}, which a built package never has, so it is kept as {rel}.txt and was not run; "
+            "look at it before you use it")
+
+
+def _toml_not_built(text: str | None) -> str | None:
+    """Why no one-file build records this carter.toml (it names the layout or the package's identity, which
+    come from the file), or None."""
+    if text is None:
+        return None
+    try:
+        doc = _parse_toml(text)
+    except ProjectError:
+        return None                         # said by the toml check below, as for any archive
+    if doc.get("layout"):
+        return "has a [layout] table"
+    if set(doc.get("package") or {}) & {"id", "name", "version"}:
+        return "sets [package] id, name or version"
+    return None
+
+
 def _without_script_connection(layout_bytes: bytes) -> bytes:
     """The layout without the in-app script connection: the folder it unpacks to has no script to dial."""
     from .script import APP_URL
@@ -1590,20 +1641,31 @@ def _unpack_files(b: dict, warnings: list | None = None) -> tuple[dict, list, st
         folder, rec = one
         entries = b["sections"][folder]["entries"]
         name = rec["name"]
+        if "/" in name or "\\" in name:
+            raise ProjectError(f"the package records its file as '{name}', which is not a plain file name")
         skip = (folder, ("main.py", "file.json", "layout.sha256", "kept.json"))
         recorded = entries[f"{folder}/layout.sha256"].decode("utf-8", "replace").strip()
-        if recorded != _bundle.sha256(b["layout"]):
-            # the layout was edited after the Python was built: the Python is no longer a layout source
+        why = _not_built(entries[f"{folder}/main.py"], name)
+        if why is not None or recorded != _bundle.sha256(b["layout"]):
+            # a file no build packs (a stranger's code), or the layout was edited after the Python was built:
+            # the Python is no longer a layout source, and it is not written where anything would run it
             put(name + ".txt", entries[f"{folder}/main.py"], True)
             if warnings is not None:
-                warnings.append("the layout was changed after its Python was built; the Python is kept as "
+                warnings.append(_set_aside_text(name, why) if why is not None else
+                                "the layout was changed after its Python was built; the Python is kept as "
                                 f"{name}.txt for reference")
             put("layout.json", _without_script_connection(b["layout"]))
             b = dict(b, sections={k: v for k, v in b["sections"].items() if k not in ("script", "source")})
             mode = "edited"
         else:
             put(name, entries[f"{folder}/main.py"], True)
-            if rec["toml"] is not None:
+            toml_why = _toml_not_built(rec["toml"])
+            if toml_why is not None:
+                put("carter.toml.txt", rec["toml"].encode("utf-8"), True)
+                if warnings is not None:
+                    warnings.append(f"the carter.toml recorded with {name} {toml_why}, which a build of one file "
+                                    "never records, so it is kept as carter.toml.txt and not used")
+            elif rec["toml"] is not None:
                 put("carter.toml", rec["toml"].encode("utf-8"))
             mode = "file"
     else:
@@ -1619,6 +1681,7 @@ def _unpack_files(b: dict, warnings: list | None = None) -> tuple[dict, list, st
         put("keyart/keyart.json", (json.dumps([r for r, _ in b["keyart"]], indent=2, ensure_ascii=False)
                                    + "\n").encode())
     skipped = []
+    own = {p.split("/")[1].removesuffix(".py") for p in ((b["sections"].get("script") or {}).get("entries") or {})}
     for name, sec in sorted(b["sections"].items()):
         if name not in SECTIONS:
             skipped.append(name)
@@ -1635,6 +1698,12 @@ def _unpack_files(b: dict, warnings: list | None = None) -> tuple[dict, list, st
             if name == "script":
                 if rel.startswith(".") or rel in _ROOT_FILES or rel.split("/", 1)[0] in _ROOT_DIRS:
                     raise ProjectError(f"script file '{rel}' would unpack over a project file")
+                why = _not_built(blob, rel, own) if mode == "file" and rel.endswith(".py") else None
+                if why is not None:
+                    put(rel + ".txt", blob, True)
+                    if warnings is not None:
+                        warnings.append(_set_aside_text(rel, why))
+                    continue
                 put(rel, blob, True)
                 continue
             elif name == "gallery":

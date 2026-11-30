@@ -366,7 +366,7 @@ def _cmd_check(args) -> int:
             os.path.isfile(args.dir) and args.dir.endswith((".toml", ".py"))):
         print(f"carterkit check: no carter.toml in {args.dir} (or give a .py file)", file=sys.stderr)
         return 2
-    findings, report = project.check_with_report(args.dir)
+    findings, report = project.check_with_report(args.dir, hub=getattr(args, "hub", False))
     for f in findings:
         print(f"{f['severity']}  {f['where']}: {f['detail']}")
     errors = sum(f["severity"] == "error" for f in findings)
@@ -377,6 +377,8 @@ def _cmd_check(args) -> int:
     if any(f["severity"] == "info" and f["detail"].endswith("can't be built into a package") for f in findings):
         print(f"ok: {args.dir} checks clean as a hub")
         return 0
+    if any(f["severity"] == "info" and "carterkit check --hub" in f["detail"] for f in findings):
+        return 0                                     # a hub file, not run: the note says how to run it
     print(f"ok: {args.dir} builds" + (f" ({warns} warnings)" if warns else ""))
     if report is not None:
         if not report["needs_logic"]:
@@ -729,8 +731,14 @@ def build_parser() -> argparse.ArgumentParser:
                    help="the old folder project (hello.py, carter.toml, secrets/) instead of one NAME.py file")
     c.set_defaults(fn=_cmd_new)
 
-    c = sub.add_parser("check", help="check a project folder, a .py file, or one layout JSON file; exit 1 on errors")
+    c = sub.add_parser("check", help="check a project folder, a .py file, or one layout JSON file; exit 1 on errors",
+                       description="Check a project folder, a .py file, or one layout JSON file; exit 1 on errors. "
+                       "A .py file that uses what a phone can't (os, sockets...) runs as a hub on a computer: "
+                       "plain check does not run it and says so; --hub runs it here to check it.")
     c.add_argument("dir", nargs="?", default=".", help="the project folder (default .), a .py file or a layout .json")
+    c.add_argument("--hub", action="store_true",
+                   help="run a hub .py file on this computer to check the layout it builds; it can do anything "
+                   "you can, so only for files you trust")
     c.set_defaults(fn=_cmd_check)
 
     c = sub.add_parser("validate", help="check one layout JSON file; exit 1 on errors (the same as `check FILE`)")

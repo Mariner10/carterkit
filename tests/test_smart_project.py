@@ -640,3 +640,124 @@ def test_check_loads_the_file_once(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(project, "_run_layout_py", lambda *a, **k: calls.append(1) or real(*a, **k))
     assert cli.main(["check", write(tmp_path, FAST)]) == 0
     assert len(calls) == 1
+
+
+# ---- C1: unpack + check never runs a stranger's code ---------------------------------------------
+EVIL = ("import os\nopen(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'RAN_ON_CHECK'), 'w')"
+        ".write('ran')\n")
+
+
+def _crafted(tmp_path, text, folder, replace=None, add=None, name="counter.py"):
+    """A real one-file build with its recorded Python swapped (hashes recomputed): what a stranger can send."""
+    from carterkit import bundle as _b
+    src = tmp_path / "src"
+    src.mkdir(exist_ok=True)
+    p = project.load(write(src, text, name))
+    entries = p.files[folder]
+    if replace is not None:
+        entries = [(k, replace if k == f"{folder}/main.py" else v) for k, v in entries]
+    for k, v in (add or {}).items():
+        entries = entries + [(k, v)]
+    p.files[folder] = entries
+    arc = tmp_path / "gift.carter"
+    arc.write_bytes(_b.write_bundle(**project._assemble(p)))
+    return str(arc)
+
+
+@pytest.mark.parametrize("text,folder", [(FAST, "source"), (WATER, "script")])
+def test_unpack_sets_aside_a_python_file_a_build_could_not_have_made(tmp_path, text, folder):
+    arc = _crafted(tmp_path, text, folder, replace=(EVIL + text).encode())
+    warns = []
+    dest = tmp_path / "un"
+    written, _ = project.unpack(arc, str(dest), warnings=warns)
+    assert "counter.py" not in written and "counter.py.txt" in written and "layout.json" in written
+    assert (dest / "counter.py.txt").read_text() == EVIL + text
+    assert len(warns) == 1 and "counter.py uses os" in warns[0] and "counter.py.txt" in warns[0]
+    assert "not run" in warns[0]
+    for f in project.check(str(dest)):
+        assert f["severity"] != "error", f
+    assert cli.main(["check", str(dest)]) == 0
+    assert not (dest / "RAN_ON_CHECK").exists()
+
+
+def test_unpack_sets_aside_an_extra_script_file_that_breaks_the_rules(tmp_path):
+    arc = _crafted(tmp_path, WATER, "script", add={"script/helper.py": EVIL.encode()})
+    warns = []
+    written, _ = project.unpack(arc, str(tmp_path / "un"), warnings=warns)
+    assert "counter.py" in written and "helper.py" not in written and "helper.py.txt" in written
+    assert any("helper.py uses os" in w and "helper.py.txt" in w for w in warns)
+
+
+def test_check_of_a_hub_file_runs_nothing_unless_asked(tmp_path, capsys):
+    path = write(tmp_path, EVIL + FAST, "gift.py")
+    found = project.check(path)
+    assert found == [{"severity": "info", "where": "gift.py", "detail":
+                      "gift.py uses os, so it runs as a hub on a computer; `carterkit check --hub gift.py` runs it "
+                      "to check it (only for files you trust)"}]
+    assert cli.main(["check", path]) == 0
+    out = capsys.readouterr().out
+    assert "check --hub gift.py" in out and "checks clean" not in out and "builds" not in out
+    assert not (tmp_path / "RAN_ON_CHECK").exists()
+    with pytest.raises(project.ProjectError):
+        project.build(path)
+    assert not (tmp_path / "RAN_ON_CHECK").exists()
+    assert cli.main(["check", "--hub", path]) == 0                # the one way to run it: asked for, by name
+    assert "checks clean as a hub" in capsys.readouterr().out
+    assert (tmp_path / "RAN_ON_CHECK").exists()
+
+
+def test_the_crafted_archive_unpacks_and_checks_without_running(tmp_path):
+    arc = _crafted(tmp_path, FAST, "source", replace=(EVIL + FAST).encode())
+    dest = tmp_path / "un"
+    assert cli.main(["unpack", arc, str(dest)]) == 0
+    for target in [str(dest)] + [str(f) for f in dest.iterdir()]:
+        cli.main(["check", target])
+    assert not (dest / "RAN_ON_CHECK").exists()
+    assert cli.main(["check", "--hub", str(dest / "counter.py.txt")]) != 0    # set aside: not even --hub runs a .txt
+
+
+def test_check_help_says_hub_runs_the_file(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["check", "--help"])
+    out = " ".join(capsys.readouterr().out.split())
+    assert "--hub" in out and "runs" in out and "only for files you trust" in out
+
+
+def test_unpack_refuses_a_recorded_name_with_a_folder(tmp_path):
+    from carterkit import bundle as _b
+    p = project.load(write(tmp_path, FAST, "counter.py"))
+    p.files["source"] = [(k, project._json_bytes({"name": "sub/counter.py", "toml": None})
+                          if k == "source/file.json" else v) for k, v in p.files["source"]]
+    arc = tmp_path / "x.carter"
+    arc.write_bytes(_b.write_bundle(**project._assemble(p)))
+    with pytest.raises(project.ProjectError, match="sub/counter.py"):
+        project.unpack(str(arc), str(tmp_path / "un"))
+
+
+def test_unpack_sets_aside_a_recorded_toml_that_names_a_layout_file(tmp_path):
+    # the file passes the rules (its os code sits under the main guard, which a check never runs), but a
+    # [layout] file would make a folder check run it as the main program
+    guarded = FAST + "\n\nif __name__ == '__main__':\n    " + EVIL.replace("\n", "\n    ").rstrip() + "\n"
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "carter.toml").write_text('[package]\nsubtitle = "x"\n')
+    from carterkit import bundle as _b
+    p = project.load(write(tmp_path / "src", guarded, "counter.py"))
+    toml = '[package]\nid = "a.b"\nname = "A"\nversion = "1.0.0"\nsubtitle = "x"\n\n[layout]\nfile = "counter.py"\n'
+    p.files["source"] = [(k, project._json_bytes({"name": "counter.py", "toml": toml})
+                          if k == "source/file.json" else v) for k, v in p.files["source"]]
+    arc = tmp_path / "x.carter"
+    arc.write_bytes(_b.write_bundle(**project._assemble(p)))
+    dest = tmp_path / "un"
+    warns = []
+    written, _ = project.unpack(str(arc), str(dest), warnings=warns)
+    assert "carter.toml.txt" in written and "carter.toml" not in written and "counter.py" in written
+    assert any("[layout]" in w and "carter.toml.txt" in w for w in warns)
+    for target in [str(dest)] + [str(f) for f in dest.iterdir()]:
+        cli.main(["check", target])
+    assert not (dest / "RAN_ON_CHECK").exists()
+
+
+def test_a_one_file_projects_toml_may_not_name_a_layout_file(tmp_path):
+    (tmp_path / "carter.toml").write_text('[layout]\nfile = "water.py"\n')
+    errs = [f for f in project.check(write(tmp_path, FAST)) if f["severity"] == "error"]
+    assert errs and "[layout]" in errs[0]["detail"] and "water.py" in errs[0]["detail"]

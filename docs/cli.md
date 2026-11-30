@@ -10,6 +10,7 @@ carterkit run                     # outside a project: the Playground layout and
 carterkit run --demo gauge        # put one control's documented example on the phone
 carterkit run --phone [PATH]      # no phone: the app's engine on this computer (--use ID[=VALUE], --seconds N)
 carterkit check [DIR|layout.json] # check a project folder, or lint one layout file (exit 1 on errors)
+carterkit check --hub FILE.py     # run a hub file on this computer to check it (only files you trust)
 carterkit build [DIR]             # build the project into a .carter file
 carterkit inspect|unpack FILE     # show what a .carter holds; turn it back into a folder
 carterkit validate layout.json    # the same as `check layout.json` (the name the app's tutorials and docs use)

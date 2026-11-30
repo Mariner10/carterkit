@@ -303,28 +303,28 @@ def put(tmp_path, text, name="a.py", **more):
 
 
 def test_hub_check_still_checks(tmp_path):
-    ok = project.check(put(tmp_path, GOOD))
+    ok = project.check(put(tmp_path, GOOD), hub=True)
     assert [f["severity"] for f in ok] == ["info"] and "runs as a hub on a computer" in ok[0]["detail"]
 
-    typo = project.check(put(tmp_path, GOOD.replace("value=0", "vale=0"), "typo.py"))
+    typo = project.check(put(tmp_path, GOOD.replace("value=0", "vale=0"), "typo.py"), hub=True)
     assert any(f["severity"] == "error" and "vale" in f["detail"] for f in typo)
 
-    nolay = project.check(put(tmp_path, "import os\nprint(os.getcwd())\n", "nolay.py"))
+    nolay = project.check(put(tmp_path, "import os\nprint(os.getcwd())\n", "nolay.py"), hub=True)
     assert any(f["severity"] == "error" and "Layout" in f["detail"] for f in nolay)
 
-    gone = project.check(put(tmp_path, GOOD.replace("import os", "import jsonn"), "gone.py"))
+    gone = project.check(put(tmp_path, GOOD.replace("import os", "import jsonn"), "gone.py"), hub=True)
     assert any(f["severity"] == "error" and "jsonn" in f["detail"] for f in gone)
 
     sub = tmp_path / "sib"
     sub.mkdir()
     path = put(sub, "import os\nimport helper\nfrom carterkit import Layout\nlayout = Layout('A')\n"
                "layout.ui.statTile('Count', value=helper.X)\n", helper="X = 1\n")
-    found = project.check(path)
+    found = project.check(path, hub=True)
     assert [f["severity"] for f in found] == ["info"]
 
 
 def test_hub_import_not_found_names_the_fix(tmp_path):
-    found = project.check(put(tmp_path, GOOD.replace("import os", "import jsonn"), "gone.py"))
+    found = project.check(put(tmp_path, GOOD.replace("import os", "import jsonn"), "gone.py"), hub=True)
     assert [f["severity"] for f in found] == ["error"]
     assert "no module named jsonn; is it spelled right?" in found[0]["detail"]
     assert found[0]["detail"].count("gone.py") == 0 and found[0]["where"] == "gone.py"
@@ -334,7 +334,7 @@ def test_every_example_hub_checks_clean():
     paths = sorted(list((ROOT / "examples").glob("*.py")) + list((ROOT / "examples").glob("*/*.py")))
     hubs = 0
     for p in paths:
-        found = project.check(str(p))
+        found = project.check(str(p), hub=True)
         if any(f["severity"] == "info" and "runs as a hub" in f["detail"] for f in found):
             hubs += 1
             assert [f for f in found if f["severity"] == "error"] == [], p
@@ -343,8 +343,8 @@ def test_every_example_hub_checks_clean():
 
 def test_old_builder_hub_checks_and_a_bad_one_fails(tmp_path):
     old = "import os\nfrom carterkit.layout import Layout\nwith Layout('Old', cols=4, rows=3) as ui:\n    ui.gauge('level')\n"
-    assert [f["severity"] for f in project.check(put(tmp_path, old))] == ["info"]
-    bad = project.check(put(tmp_path, old.replace("ui.gauge('level')", "ui.nonexistent('level')"), "b.py"))
+    assert [f["severity"] for f in project.check(put(tmp_path, old), hub=True)] == ["info"]
+    bad = project.check(put(tmp_path, old.replace("ui.gauge('level')", "ui.nonexistent('level')"), "b.py"), hub=True)
     assert any(f["severity"] == "error" for f in bad)
 
 

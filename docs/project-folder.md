@@ -212,11 +212,18 @@ layout_edits = "keep"
 - `carterkit new <name>`: a starter in one file (`<name>.py`); `carterkit new <name> --folder` writes this folder layout.
 - `carterkit run [dir]`: run it live on your phone; `--phone` runs it in the app's engine with no phone.
 - `carterkit check [dir]`: list errors, warnings and info for the folder. Default the current folder.
+  A single `.py` file that uses what a phone can't (`os`, sockets...) is a hub: plain `check` does not run it
+  and says so. `carterkit check --hub <file>.py` runs it on your computer to check the layout it builds; it
+  can do anything you can, so only use it on files you trust.
 - `carterkit build [dir] [-o file]`: check, then write the archive. Default output is `dist/<id>-<version>.carter`.
 - `carterkit unpack <file> [dir]`: write an archive back out as a folder. The folder must not exist or must be empty.
   It is built beside the target and renamed into place, so a refusal leaves nothing behind. Unpack never writes
   a hidden path, two files to one place, or a file and a folder of the same name. A section carterkit does not
   build is skipped, and the command prints `skipped section <name>/ (carterkit does not build it)`.
+  A one-file package comes back as its `.py` file, unless that file breaks the script rules (a build never
+  packs such a file, so it is someone else's): then it is kept as `<name>.py.txt`, the layout as
+  `layout.json`, and a warning says why. A recorded `carter.toml` a build could not have written is kept as
+  `carter.toml.txt` the same way.
 - `carterkit inspect <file>`: print what an archive holds.
 
 Build refuses to run when `check` finds any error. The archive is written atomically and is
