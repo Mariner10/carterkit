@@ -3,6 +3,18 @@
   "layout": {
     "controls": {
       "temp": {
+        "type": "gauge",
+        "id": "temp",
+        "defaultValue": 0,
+        "label": "Temp",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          2,
+          2
+        ],
         "sync": [
           {
             "method": "http",
@@ -16,7 +28,12 @@
     }
   },
   "presses": [],
-  "values": [],
+  "values": [
+    {
+      "control": "temp",
+      "value": 0
+    }
+  ],
   "hosts": [
     "api.example.com"
   ]

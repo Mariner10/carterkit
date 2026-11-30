@@ -16,6 +16,18 @@
     },
     "controls": {
       "glasses_today": {
+        "type": "statTile",
+        "id": "glasses_today",
+        "defaultValue": 0,
+        "label": "Glasses today",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          3,
+          2
+        ],
         "sync": [
           {
             "method": "local",
@@ -33,6 +45,17 @@
         ]
       },
       "plus": {
+        "type": "button",
+        "id": "plus",
+        "label": "Plus",
+        "position": [
+          0,
+          2
+        ],
+        "span": [
+          1,
+          1
+        ],
         "action": {
           "method": "local",
           "op": "insert",
@@ -44,6 +67,17 @@
         }
       },
       "minus": {
+        "type": "button",
+        "id": "minus",
+        "label": "Minus",
+        "position": [
+          0,
+          3
+        ],
+        "span": [
+          1,
+          1
+        ],
         "action": {
           "method": "local",
           "op": "insert",

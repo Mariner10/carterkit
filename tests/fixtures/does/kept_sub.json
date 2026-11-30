@@ -19,6 +19,18 @@
     },
     "controls": {
       "glasses": {
+        "type": "statTile",
+        "id": "glasses",
+        "defaultValue": 10,
+        "label": "Glasses",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          3,
+          2
+        ],
         "sync": [
           {
             "method": "local",
@@ -28,6 +40,17 @@
         ]
       },
       "minus": {
+        "type": "button",
+        "id": "minus",
+        "label": "Minus",
+        "position": [
+          0,
+          2
+        ],
+        "span": [
+          1,
+          1
+        ],
         "action": {
           "method": "local",
           "op": "decrement",

@@ -19,6 +19,18 @@
     },
     "controls": {
       "volume": {
+        "type": "slider",
+        "id": "volume",
+        "defaultValue": 5,
+        "label": "Volume",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          2,
+          2
+        ],
         "sync": [
           {
             "method": "local",

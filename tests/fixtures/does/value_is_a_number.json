@@ -19,6 +19,18 @@
     },
     "controls": {
       "cups": {
+        "type": "stepper",
+        "id": "cups",
+        "defaultValue": 1,
+        "label": "Cups",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          2,
+          2
+        ],
         "sync": [
           {
             "method": "local",

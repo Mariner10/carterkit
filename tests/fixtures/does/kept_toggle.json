@@ -19,6 +19,18 @@
     },
     "controls": {
       "lamp": {
+        "type": "toggle",
+        "id": "lamp",
+        "defaultValue": false,
+        "label": "Lamp",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          2,
+          1
+        ],
         "sync": [
           {
             "method": "local",
@@ -36,6 +48,17 @@
         }
       },
       "flip": {
+        "type": "button",
+        "id": "flip",
+        "label": "Flip",
+        "position": [
+          0,
+          1
+        ],
+        "span": [
+          1,
+          1
+        ],
         "action": {
           "method": "local",
           "op": "toggle",

@@ -11,6 +11,13 @@ KEEP_HINT = "add keep=True to run it on every phone"
 NAMES = "add, sub, set, toggle"
 
 
+class Used(dict):
+    """What the static check found: `{control id: text}` for each control code seems to use.
+    `suspected` holds the ids it could not prove (a code-wide trip-wire, a control with no name in the
+    file); every other id is a definite use."""
+    suspected = frozenset()
+
+
 def _err(text):
     from .smart import LayoutError
     return LayoutError(text)
@@ -174,6 +181,10 @@ class SetTo(Action):
     def _target_why(self):
         if self.control.daily:
             return "set on %s, which resets daily, needs layout logic" % _name(self.control)
+        seed = self.control._d.get("defaultValue")
+        if self.control.keep and seed is not None and _field_type(seed) != _field_type(self.v):
+            return ("set on %s puts %s in a control that starts as %s, which the app's store cannot keep; layout logic does it"
+                    % (_name(self.control), _kind_name(self.v), _kind_name(seed)))
         if isinstance(self.v, str) and "{{" in self.v:
             return "set on %s writes text with {{ in it, which the app would read as a token; layout logic does it" % _name(self.control)
         return Action._target_why(self)
@@ -220,14 +231,7 @@ class WebSource:
     def form(self):
         return {"source": "web", "url": self.url, "path": self.path, "every": self.every}
 
-    def blocker(self, control):
-        if control.shared:
-            return "%s is shared=True, which needs layout logic" % _name(control)
-        return None        # the app fetches it on every opening: no keep needed
-
     def fast(self, control, plan):
-        if self.blocker(control) is not None:
-            return None
         return self.form() if plan[control.id]["runs"] == "app" else None
 
     def lower(self):
@@ -255,8 +259,8 @@ def web(url, path, every=900):
         raise _err("web: the address starts with https://, got %r" % (url,))
     if not isinstance(path, str) or path == "" or "" in path.split("."):
         raise _err("web: path= names the part of the answer to show, as names joined by dots, like path=\"main.temp\"; got %r" % (path,))
-    if not _num(every) or every < 60:
-        raise _err("web: at least 60 seconds between reads, not %r" % (every,))
+    if not _num(every) or every < 60 or every > 86400:
+        raise _err("web: every= is 60 to 86400 seconds between reads, not %r" % (every,))
     return WebSource(url, path, every)
 
 
@@ -268,6 +272,9 @@ def make_add(control, n, sub=False):
                    % (_name(control), word, control.type, _kind(control)["says"] or "no value"))
     if not _num(n):
         raise _err("%s: %s() takes a number, got %r" % (_name(control), word, n))
+    seed = control._d.get("defaultValue")
+    if seed is not None and not _num(seed):
+        raise _err("%s: %s() needs a number to start from, but it starts as %s; give it value=0" % (_name(control), word, _kind_name(seed)))
     if n == 0:
         raise _err("%s: %s(0) changes nothing; the app's add and subtract need a step that is not 0" % (_name(control), word))
     return (Sub if sub else Add)(control, n)
@@ -308,8 +315,8 @@ def check_does(layout, owner, does):
 def check_source(owner, source):
     if not _kind(owner)["receives"]:
         raise _err("%s has no value to fill; give source= to a control that shows one" % owner.type)
-    if owner.shared:
-        raise _err("%s: shared=True and source= do not combine: the app reads the web value on every copy by itself" % _name(owner))
+    if owner.shared or owner.keep or owner.daily:
+        raise _err("%s: source= fills it from the web by itself on every copy, so drop shared=, keep= and daily=" % _name(owner))
     if not isinstance(source, WebSource):
         raise _err("%s: source= takes layout.web(url, path=...), the one source the app reads for you; for "
                    "anything else write a @layout.feed handler; got %r" % (_name(owner), source))
@@ -340,21 +347,22 @@ def plan(layout, used=None):
             why[cid].append(text)
 
     errors = {}
+    suspected = getattr(used, "suspected", frozenset()) if used is not None else frozenset()
     for c in controls:
         if c._source is not None:
             uses = []
-            if used is not None and c.id in used:
+            if used is not None and c.id in used and c.id not in suspected:
                 uses.append(used[c.id])
-            if c._handlers:
+            if c._handlers and not uses:
                 uses.append("handler %s uses it" % getattr(c._handlers[0][0], "__name__", "?"))
             for em in controls:
                 for a in em._does:
-                    if a.control is c:
-                        uses.append("%s's does= (%s) changes it" % (_name(em), a.describe()))
+                    if a.control is c and ("%s changes it" % _name(em)) not in uses:
+                        uses.append("%s changes it" % _name(em))
             if uses:
-                errors[c.id] = ("'%s' gets its number from the web by itself, so layout logic can't use it in this version "
-                                "(%s); to use the number in Python, read it with @layout.feed(url, every=..., into=...) instead"
-                                % (_name(c), "; ".join(uses)))
+                errors[c.id] = ("'%s' gets its number from the web by itself, so layout logic can't use it in this version; "
+                                "to use the number in Python, read it with @layout.feed(url, every=..., into=...) instead. "
+                                "Used by: %s" % (_name(c), "; ".join(uses)))
     for c in controls:
         k = _kind(c)
         if c._source is not None:
@@ -370,12 +378,11 @@ def plan(layout, used=None):
         w = own_change_blocker(c)
         if w:
             add(c.id, w)
-        if c.keep and c.daily and not c.shared and not (_num(c._d.get("defaultValue")) and c._d.get("defaultValue") == 0):
-            add(c.id, "%s resets daily to its starting value, which the app does only from 0; start it at value=0" % _name(c))
-        if c._source is not None:
-            w = c._source.blocker(c)
-            if w:
-                add(c.id, w)
+        if c.keep and c.daily and not c.shared:
+            if not is_number_valued(c) or not _num(c._d.get("defaultValue")):
+                add(c.id, "a daily value in the app is a number that counts from 0; %s holds %s" % (_name(c), _kind(c)["says"] or "no number"))
+            elif c._d.get("defaultValue") != 0:
+                add(c.id, "%s resets daily to its starting value, which the app does only from 0; start it at value=0" % _name(c))
     for em in controls:
         for a in em._does:
             if a.control._source is not None:
@@ -485,6 +492,11 @@ def _insert(log, n):
     return {"method": "local", "op": "insert", "collection": log, "set": {"by": n, "at": "{{now}}"}}
 
 
+def _kind_name(v):
+    t = _field_type(v)
+    return {"bool": "on or off", "string": "text", "json": "a list or table", "number": "a number"}[t]
+
+
 def _field_type(v):
     if isinstance(v, bool):
         return "bool"
@@ -499,7 +511,8 @@ def fast_values(layout, plan):
     """What the app stores for each control the plan puts in the app and keeps: `{control id: info}` with
     `field`, `type`, `default`, `log` (the daily log's collection, else None) and `web` (a WebSource, else None)."""
     out = {}
-    seen = {}
+    seen = {}               # field names, in the one `kept` collection
+    seen_logs = {}          # collection names: a different namespace from fields
     for c in layout._controls:
         if plan.get(c.id, {}).get("runs") != "app" or c._d["type"] not in _all_kinds() or not _kind(c)["receives"]:
             continue
@@ -514,10 +527,10 @@ def fast_values(layout, plan):
         seen[field] = c.id
         default = c._d.get("defaultValue")
         log = log_name(field) if c.daily else None
-        if log is not None and log in seen:
-            raise _err("%s and %s would both be kept as '%s'; give one of them a different id=" % (seen[log], c.id, log))
+        if log is not None and log in seen_logs:
+            raise _err("%s and %s would both be logged as '%s'; give one of them a different id=" % (seen_logs[log], c.id, log))
         if log is not None:
-            seen[log] = c.id
+            seen_logs[log] = c.id
         out[c.id] = {"field": field, "type": _field_type(default), "default": default, "log": log, "web": None}
     return out
 
@@ -545,6 +558,24 @@ def _put(node, path, value):
             node[key] = {}
         node = node[key]
     node[parts[-1]] = value
+
+
+def _drop(node, path, value):
+    """Remove the wiring `value` at `path` (dotted) when it is exactly that, and any parent it leaves empty."""
+    parts = path.split(".")
+    chain = [node]
+    for key in parts[:-1]:
+        node = node.get(key)
+        if not isinstance(node, dict):
+            return
+        chain.append(node)
+    if chain[-1].get(parts[-1]) != value:
+        return
+    del chain[-1][parts[-1]]
+    for i in range(len(parts) - 1, 0, -1):
+        if chain[i]:
+            break
+        del chain[i - 1][parts[i - 1]]
 
 
 def lower(layout, plan, out):
@@ -579,11 +610,23 @@ def lower(layout, plan, out):
         collections[KEPT] = {"singleton": True, "fields": kept, "defaults": defaults}
     if collections:
         if len(collections) > MAX_COLLECTIONS:
-            raise _err("%d daily counters run in the app, but it has room for at most %d collections per layout"
-                       % (len(collections), MAX_COLLECTIONS))
+            raise _err("the app keeps at most %d collections per layout (one for kept values plus one per daily counter), "
+                       "but this layout needs %d; make fewer counters daily" % (MAX_COLLECTIONS, len(collections)))
         out["sources"] = {KEPT: {"type": "local", "collections": collections}}
     found = {}
-    _find(out["tabs"], set(infos) | set(c.id for c in emitters), found)
+    app = set(c.id for c in layout._controls if plan.get(c.id, {}).get("runs") == "app")
+    _find(out["tabs"], app, found)
+    from .bind import command, listen
+    from .smart import STATE
+    for cid in app:
+        node = found.get(cid)
+        if node is None:
+            continue
+        if node.get("sync") == [listen(cid, filter={"msg_type": STATE})]:
+            del node["sync"]                    # the app runs it: nothing arrives from layout logic
+        k = _kind([c for c in layout._controls if c.id == cid][0])
+        if k["emits"]:
+            _drop(node, k["emits"]["field"], command(cid))
     for cid, info in infos.items():
         node = found.get(cid)
         if node is None:

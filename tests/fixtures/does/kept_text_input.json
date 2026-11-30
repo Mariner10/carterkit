@@ -19,6 +19,18 @@
     },
     "controls": {
       "note": {
+        "type": "textInput",
+        "id": "note",
+        "defaultValue": "",
+        "label": "Note",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          1,
+          2
+        ],
         "sync": [
           {
             "method": "local",

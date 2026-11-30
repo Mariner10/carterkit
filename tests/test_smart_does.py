@@ -58,7 +58,7 @@ def test_source_closed_set():
     with pytest.raises(LayoutError):
         l.web("https://a.example/x", path="a", every=5)
     s = l.web("https://a.example/x", path="a.b")
-    assert l.ui.gauge("G", value=0, keep=True, source=s)
+    assert l.ui.gauge("G", value=0, source=s)
 
 
 def test_plan_fast_path(tmp_path):
@@ -112,7 +112,7 @@ def test_plan_unknown_source_with_handler_is_logic():
 
 
 def test_plan_web_source(tmp_path):
-    ns = build(tmp_path, "g = layout.ui.gauge('G', value=0, keep=True, source=layout.web('https://a.example/x', path='a'))\n")
+    ns = build(tmp_path, "g = layout.ui.gauge('G', value=0, source=layout.web('https://a.example/x', path='a'))\n")
     assert ns["plan"]()["g"]["runs"] == "app"
     ns = build(tmp_path, "g = layout.ui.gauge('G', value=0, source=layout.web('https://a.example/x', path='a'))\n", "n.py")
     assert ns["plan"]()["g"]["runs"] == "app"        # no keep needed
@@ -420,10 +420,10 @@ def test_fixture_layouts(tmp_path, path):
         fx = json.load(f)
     layout, doc, plan = built(tmp_path, fx["python"])
     assert doc.get("sources") == fx["layout"].get("sources")
-    for cid, parts in fx["layout"]["controls"].items():
-        node = control(doc, cid)
-        for key, want in parts.items():
-            assert node[key] == want, (cid, key)
+    assert sorted(fx["layout"]["controls"]) == sorted(c.id for c in layout._controls)     # every control is in the fixture
+    for cid, want in fx["layout"]["controls"].items():
+        assert control(doc, cid) == want, cid                                              # the whole control, not some keys
+    assert "meshsocket" not in json.dumps(doc)
     for h in fx.get("hosts", []):
         assert h in layout.hosts
     assert isinstance(fx["presses"], list) and isinstance(fx["values"], list)
@@ -591,6 +591,8 @@ def test_web_source_used_by_a_handler_is_an_error(tmp_path):
     errs = smart_does.plan_errors(plan)
     assert errs and errs[0][0] == "g" and "gets its number from the web by itself" in errs[0][1]
     assert "@layout.feed(url, every=..., into=...)" in errs[0][1] and "tick" in errs[0][1]
+    assert "(" not in errs[0][1].replace("(url, every=..., into=...)", "").replace("(line", "")
+    assert errs[0][1].count("tick") == 1
     with pytest.raises(LayoutError, match="Outside"):
         ns["layout"].to_dict(plan)
 
@@ -615,3 +617,114 @@ def test_web_source_alone_has_no_error_and_run_is_unreachable(tmp_path):
         layout._controls[0]._source.run(layout._controls[0])
     with pytest.raises(LayoutError, match="shared"):
         Layout("T").ui.gauge("G", value=0, shared=True, source=Layout("U").web("https://a.example/x", path="a"))
+
+
+def test_app_controls_carry_no_logic_wiring(tmp_path):
+    body = (HEAD + "s = layout.ui.statTile('Static', value=1)\nl = layout.ui.label('Words', value='hi')\n"
+            "b = layout.ui.button('Idle')\nk = layout.ui.button('Kept press', value='x', keep=True)\n"
+            "c = layout.ui.statTile('C', value=0, keep=True)\nm = layout.ui.button('Plus', does=c.add(1))\n"
+            "u = layout.ui.slider('Free', value=2)\n")
+    layout, doc, plan = built(tmp_path, body)
+    assert all(v["runs"] == "app" for v in plan.values())
+    assert "meshsocket" not in json.dumps(doc) and "broadcast_request" not in json.dumps(doc)
+    for cid in ("static", "words", "idle", "kept_press", "plus", "free"):
+        node = control(doc, cid)
+        assert "meshsocket" not in json.dumps(node), cid
+    assert "sync" not in control(doc, "plus")
+
+
+def test_mixed_layout_strips_only_app_controls(tmp_path):
+    body = (HEAD + "a = layout.ui.statTile('A', value=0)\nb = layout.ui.statTile('B', value=0)\nbtn = layout.ui.button('Go')\n"
+            "idle = layout.ui.button('Idle')\n"
+            "@btn.on\ndef go():\n    b.value += 1\n")
+    layout, doc, plan = built(tmp_path, body)
+    assert plan["a"]["runs"] == "app" and plan["b"]["runs"] == "logic" and plan["go"]["runs"] == "logic"
+    assert "sync" not in control(doc, "a") and "action" not in control(doc, "idle") and "sync" not in control(doc, "idle")
+    assert control(doc, "b")["sync"][0]["method"] == "meshsocket"
+    assert control(doc, "go")["action"]["method"] == "meshsocket"
+
+
+def test_web_source_not_used_by_code_is_no_error(tmp_path):
+    body = (HEAD + "layout.ui.gauge('Outside', id='g', value=0, source=layout.web('https://a.example/x', path='a'))\n"
+            "n = layout.ui.statTile('N', value=0)\n@layout.every(60)\ndef tick():\n    n.value += 1\n")
+    layout, doc, plan = built(tmp_path, body)
+    assert plan["g"]["runs"] == "app" and "error" not in plan["g"]
+    assert control(doc, "g")["sync"][0]["method"] == "http"
+    body = (HEAD + WEB + "x = globals()\n")
+    layout, doc, plan = built(tmp_path, body, "w2.py")
+    assert "error" not in plan["g"] and plan["g"]["runs"] == "app"
+
+
+def test_web_source_suspected_use_caught_at_run_time(tmp_path):
+    body = HEAD + WEB + "x = globals()\n"
+    layout, doc, plan = built(tmp_path, body)
+    layout._runtime = object()
+    with pytest.raises(LayoutError, match="app's own store"):
+        layout._controls[0].value
+
+
+def test_set_of_another_type_runs_as_logic(tmp_path):
+    layout, doc, plan = built(tmp_path, HEAD + "l = layout.ui.label('L', value=0, keep=True)\nb = layout.ui.button('B', does=l.set('hi'))\n")
+    assert plan["b"]["runs"] == "logic" and plan["l"]["runs"] == "logic"
+    assert "starts as a number" in plan["b"]["why"] and "sources" not in doc
+    layout, doc, plan = built(tmp_path, HEAD + "l = layout.ui.label('L', value=0, keep=True)\nb = layout.ui.button('B', does=l.set(4.5))\n", "o.py")
+    assert plan["b"]["runs"] == "app"
+
+
+def test_add_to_a_non_number_is_refused():
+    l = Layout("T")
+    c = l.ui.statTile("S", value=[1, 2], keep=True)
+    with pytest.raises(LayoutError, match="value=0"):
+        c.add(1)
+    with pytest.raises(LayoutError, match="value=0"):
+        c.sub(1)
+
+
+def test_daily_hint_only_for_numbers(tmp_path):
+    layout, doc, plan = built(tmp_path, HEAD + "g = layout.ui.statTile('G', value=5, keep=True, daily=True)\n")
+    assert "value=0" in plan["g"]["why"]
+    layout, doc, plan = built(tmp_path, HEAD + "g = layout.ui.label('G', value='x', keep=True, daily=True)\n", "s.py")
+    assert plan["g"]["runs"] == "logic" and "value=0" not in plan["g"]["why"] and "number" in plan["g"]["why"]
+
+
+def test_web_every_capped():
+    with pytest.raises(LayoutError, match="86400"):
+        Layout("T").web("https://a.example/x", path="a", every=90000)
+    assert Layout("T").web("https://a.example/x", path="a", every=86400)
+
+
+def test_web_source_refuses_keep_and_daily():
+    l = Layout("T")
+    s = l.web("https://a.example/x", path="a")
+    for kw in ({"keep": True}, {"daily": True}):
+        with pytest.raises(LayoutError, match="by itself"):
+            l.ui.gauge("G", value=0, source=s, **kw)
+
+
+def test_host_added_only_when_a_control_uses_the_source():
+    l = Layout("T")
+    l.web("https://a.example/x", path="a")
+    assert "a.example" not in l.hosts
+    l.ui.gauge("G", value=0, source=l.web("https://a.example/x", path="a"))
+    assert "a.example" in l.hosts
+    assert "keep=True" not in Layout.web.__doc__ and "Layout(hosts=" not in Layout.web.__doc__
+
+
+def test_field_and_log_names_are_separate_namespaces(tmp_path):
+    body = (HEAD + "k = layout.ui.statTile('Glasses log', value=0, keep=True)\n"
+            "d = layout.ui.statTile('Glasses', value=0, keep=True, daily=True)\nb = layout.ui.button('Up', does=d.add(1))\n")
+    layout, doc, plan = built(tmp_path, body)
+    cols = doc["sources"]["kept"]["collections"]
+    assert "glasses_log" in cols["kept"]["fields"] and "glasses_log" in cols
+    assert [f for f in carterkit.validate_layout(json.loads(json.dumps(doc))) if f["severity"] == "error"] == []
+
+
+def test_collection_limit_message(tmp_path):
+    lines = "".join("d%d = layout.ui.statTile('D%d', value=0, keep=True, daily=True, rows=1, cols=1)\n" % (i, i) for i in range(32))
+    with pytest.raises(LayoutError, match="one for kept values"):
+        built(tmp_path, HEAD + "k = layout.ui.statTile('K', value=0, keep=True, rows=1, cols=1)\n" + lines)
+
+
+def test_web_fixture_proves_the_seed():
+    fx = fixture("web_source")
+    assert fx["presses"] == [] and fx["values"] == [{"control": "temp", "value": 0}]

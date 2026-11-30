@@ -492,6 +492,8 @@ class Layout:
         self._ids[cid] = name
         tab.children.append(data)
         self._controls.append(ctl)
+        if ctl._source is not None and ctl._source.host() not in self.hosts:
+            self.hosts = _hosts(tuple(self.hosts) + (ctl._source.host(),))      # the web host the app reads from
         self._grow(tab)
         return ctl
 
@@ -754,18 +756,17 @@ class Layout:
     def web(self, url: str, *, path: str, every: int | float = 900):
         """A source for `source=`: the app reads `path` of the JSON at `url` every `every` seconds and shows it.
 
-        `layout.ui.gauge("Temp", value=0, keep=True, source=layout.web("https://api.example.com/t", path="main.temp"))`.
-        This builds the source; add the host to `Layout(hosts=[...])` too.
+        `layout.ui.gauge("Temp", value=0, source=layout.web("https://api.example.com/t", path="main.temp"))`.
+        The app reads it by itself, on every copy, whether or not layout logic runs; the address's host is
+        added to the layout's hosts for you. Code cannot read or change a control filled this way (use
+        `@layout.feed(url, every=..., into=...)` for that).
 
         Args:
             url: The address to read.
             path: Where the value is in the answer, as dotted names, like "main.temp".
-            every: Seconds between reads, at least 60.
+            every: Seconds between reads, 60 to 86400.
         """
-        source = smart_does.web(url, path, every)
-        if source.host() not in self.hosts:
-            self.hosts = _hosts(tuple(self.hosts) + (source.host(),))
-        return source
+        return smart_does.web(url, path, every)
 
     def plan(self, used: dict | None = None) -> dict:
         """Where each control runs: `{id: {"runs": "app" | "logic", "why": text}}`.

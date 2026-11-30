@@ -17,6 +17,7 @@ put in a container, a default argument): only `layout.<name>` is a safe use of i
 import ast
 import os
 
+from .smart_does import Used
 from .smart_ui import Control
 
 _WIRE_NAMES = ("globals", "vars", "locals", "getattr", "setattr", "delattr", "eval", "exec", "__import__")
@@ -143,13 +144,19 @@ def check(layout, path=None):
     control_names = [k for k, v in list(layout._globals.items()) if isinstance(v, Control)]
     walk = _Walk(names, layout_names, private, os.path.dirname(os.path.abspath(path)), control_names)
     walk.visit(tree)
+    found = Used(walk.found)
+    guess = set()
     if walk.wire is not None:
-        return dict((c.id, walk.wire) for c in layout._controls)
-    found = walk.found
-    if layout._decorators or any(c._handlers for c in layout._controls):
+        for c in layout._controls:
+            if c.id not in found:
+                found[c.id] = walk.wire
+                guess.add(c.id)
+    elif layout._decorators or any(c._handlers for c in layout._controls):
         for c in layout._controls:
             if c.id not in found and c.id not in set(names.values()):
                 found[c.id] = "it has no name in the file, so a handler might use it"
+                guess.add(c.id)
+    found.suspected = frozenset(guess)
     return found
 
 
