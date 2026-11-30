@@ -8,7 +8,8 @@ see: [readouts, buttons, stat-tile, button]
 # Share it with someone
 
 A shared tally is for a number two people add to, such as a score, a shopping count or chores done, where each sees
-the same figure on their own phone. Say `shared=True` on the control and every copy of the layout keeps it.
+the same figure on their own phone. Say `shared=True` on the control and every copy of the layout keeps it. A shared control uses layout logic, and
+`carterkit check` says so; the app's own `does=` forms are in [[what-a-control-can-do]].
 
 ```python
 """A tally two people share: either one presses, both see it. Build: carterkit build share.py; try it: carterkit run share.py."""

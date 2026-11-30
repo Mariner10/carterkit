@@ -8,10 +8,37 @@ see: [readouts, data, gauge, stat-tile]
 # Show a number from the web
 
 A web number is for a figure that lives somewhere else, such as the weather, a price or a water level, and that you
-want on a dial without typing it in. The layout reads an address every few minutes and shows what it finds.
+want on a dial without typing it in. The app reads an address every few minutes and shows what it finds, on every
+phone, with nothing running.
 
 ```python
 """The temperature in Oslo now, from the web. Build: carterkit build web_gauge.py; try it: carterkit run web_gauge.py."""
+from carterkit import Layout
+
+layout = Layout("Oslo")
+oslo = layout.web("https://api.open-meteo.com/v1/forecast?latitude=59.91&longitude=10.75&current=temperature_2m",
+                  path="current.temperature_2m", every=900)
+now = layout.ui.gauge("Oslo now", value=-99, min=-20, max=40, unit="celsius", source=oslo)
+```
+
+## How it works
+
+- `layout.web(address, path=..., every=900)` reads that address every 900 seconds (15 minutes; 60 to 86400). The address
+  is written out in full, so the layout can tell the app which site it talks to.
+- `path` says where the number is in the answer, as dotted names: `current.temperature_2m` is the `temperature_2m`
+  inside `current`.
+- `source=oslo` puts that number on the gauge. `min`, `max` and `unit` give the dial its range; a unit like `celsius`
+  shows in the viewer's own scale.
+- A fresh open with no network shows the starting `value`, not the last reading. So the starting value here is `-99`,
+  which can't be mistaken for a temperature. If the site stops answering, the app marks the value stale after three missed reads. Nothing is made up.
+
+## Need more? Write a handler
+
+To change the number before it is shown, such as a unit or a sum of two values, write a handler. It runs as layout
+logic ("uses layout logic" in `carterkit check`).
+
+```python
+"""The temperature in Oslo now, read by a handler (layout logic). Build: carterkit build web_gauge_feed.py; try it: carterkit run web_gauge_feed.py."""
 from carterkit import Layout
 
 layout = Layout("Oslo")
@@ -24,19 +51,10 @@ def read(raw):
     return raw["current"]["temperature_2m"]
 ```
 
-## How it works
-
-- `@layout.feed(address, every=900)` reads that address every 900 seconds (15 minutes; at least 60). The address is
-  written out in full, so the layout can tell the app which site it talks to.
-- The function gets the answer, already read as data, and returns the number.
-- `into=now` puts that number on the gauge. `min`, `max` and `unit` give the dial its range; a unit like `celsius` shows
-  in the viewer's own scale.
-- The last number is shown at once when the layout opens, also offline. If the site stops answering, the dial keeps the
-  last number and the app marks it stale after three missed reads. Nothing is made up.
-
 ## Pick something else when
 
 - The numbers arrive from your own hub and change while you watch, with warning levels: [[show-a-feed]].
+- More about what a control can do without code: [[what-a-control-can-do]].
 - The number comes from your presses: [[make-it-remember]].
 - Two people should see the same number: [[share-it-with-someone]].
 

@@ -16,6 +16,30 @@ from carterkit import Layout
 
 layout = Layout("Water today")
 total = layout.ui.statTile("Millilitres today", value=0, keep=True, daily=True)
+plus = layout.ui.button("+250", does=total.add(250))
+```
+
+## How it works
+
+- `value=0` is the number the day starts with; `daily=True` puts it back there at the start of each day, by the phone's
+  clock, without anything running. If the phone was off at midnight, the total shows 0 when the layout opens.
+- `keep=True` makes the total survive closing the layout, so it is still right at supper after a morning of glasses.
+- `does=total.add(250)` makes the button add 250 each time it is pressed. Change the number for another amount. The
+  app does this by itself, so it runs on every phone.
+- Each press is a row in a log that keeps its day, so yesterday's presses are still there; the control shows today's.
+  The log holds up to 50,000 rows.
+
+## Need more? Write a handler
+
+When pressing should do more than add, write a handler. It runs as layout logic, so layout logic keeps the total
+instead of the app.
+
+```python
+"""Water drunk today, with a handler (layout logic). Build: carterkit build daily_total_handler.py; try it: carterkit run daily_total_handler.py."""
+from carterkit import Layout
+
+layout = Layout("Water today")
+total = layout.ui.statTile("Millilitres today", value=0, keep=True, daily=True)
 plus = layout.ui.button("+250")
 
 
@@ -25,14 +49,6 @@ def add():
 ```
 
 Name the control first, then decorate the name: the phone's Python can't take `@layout.ui.button(...).on`.
-
-## How it works
-
-- `value=0` is the number the day starts with; `daily=True` puts it back there at the start of each day, by the phone's
-  clock.
-- `keep=True` makes the total survive closing the layout, so it is still right at supper after a morning of glasses.
-- `@plus.on` runs `add` each time the `+250` button is pressed, and it adds 250. Change the number in `add` for another amount.
-- If the phone was off at midnight, the total is reset the next time the layout opens.
 
 ## Pick something else when
 

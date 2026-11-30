@@ -9,10 +9,33 @@ see: [readouts, buttons, stat-tile, button]
 
 A layout that remembers is for a number you add to over days, such as a count of coffees or laps, where it must still be
 there when you open the layout again. Say `keep=True` on the control and its value comes back after you close the
-layout, restart the phone or turn it off.
+layout, restart the phone or turn it off. A button adds to it with `does=`.
 
 ```python
 """A counter that remembers its number. Build: carterkit build counter.py; try it: carterkit run counter.py."""
+from carterkit import Layout
+
+layout = Layout("Counter")
+count = layout.ui.statTile("Count", value=0, keep=True)
+plus = layout.ui.button("+1", does=count.add(1))
+```
+
+## How it works
+
+- `layout.ui.statTile("Count", value=0, keep=True)` puts a stat tile on the layout. `value=0` is what it shows the
+  first time.
+- `keep=True` saves the value each time it changes and puts it back when the layout starts again.
+- `does=count.add(1)` makes the button add one to the count each time it is pressed. The app does this by itself,
+  so it runs on every phone, and `carterkit check` says "runs on every phone".
+- The other forms are in [[what-a-control-can-do]].
+
+## Need more? Write a handler
+
+When pressing should do more than add, such as add and then compare, write a handler. It runs as layout logic, which
+`carterkit check` says ("uses layout logic") and says why.
+
+```python
+"""A counter that remembers its number, with a handler (layout logic). Build: carterkit build counter_handler.py; try it: carterkit run counter_handler.py."""
 from carterkit import Layout
 
 layout = Layout("Counter")
@@ -26,14 +49,6 @@ def add():
 ```
 
 Name the control first, then decorate the name: the phone's Python can't take `@layout.ui.button(...).on`.
-
-## How it works
-
-- `layout.ui.statTile("Count", value=0, keep=True)` puts a stat tile on the layout. `value=0` is what it shows the
-  first time.
-- `keep=True` saves the value each time it changes and puts it back when the layout starts again.
-- `@plus.on` runs the function under it each time the `plus` button is pressed.
-- `count.value += 1` changes the number on screen. Nothing else is needed to show it.
 
 ## Pick something else when
 

@@ -23,6 +23,8 @@ sys.path.insert(0, str(ROOT))
 from carterkit import peers as _peers  # noqa: E402  (the shared limits, read from the one place they live)
 KINDS_OUT = ROOT / "carterkit" / "smart_kinds.py"
 STUB_OUT = ROOT / "carterkit" / "smart_ui.pyi"
+REF_OUT = ROOT / "docs" / "start" / "what-a-control-can-do.md"
+FIXTURES = ROOT / "tests" / "fixtures" / "does"
 
 _spec = importlib.util.spec_from_file_location("gen_typed_controls", ROOT / "scripts" / "gen-typed-controls.py")
 _gtc = importlib.util.module_from_spec(_spec)
@@ -507,18 +509,120 @@ def generate() -> tuple[str, str]:
     return "".join(kinds), "".join(stub)
 
 
+REF_HEAD = """---
+id: what-a-control-can-do
+title: What a control can do
+answers: ["how do I make a button add one", "how do I show a number from a website", "what can a button do without code", "when does my layout need layout logic", "how do I change a number with a button", "what runs on every phone", "why does my layout need layout logic", "how do I rename a control and keep its value"]
+words: [layout, control, value]
+see: [make-it-remember, count-today-start-fresh-tomorrow, show-a-number-from-the-web, share-it-with-someone, buttons, button, stat-tile]
+---
+# What a control can do
+
+A control can do a small set of things without any code of yours running: a button adds to a number, takes from it,
+sets it or flips it, a control keeps what a person does to it, and a control shows a number read from a website. Those
+run in the app, so they run on every phone, with nothing to switch on. This page lists each one, and says when a
+layout needs layout logic instead.
+
+Say it with `does=` on a button (or `source=` on a control that shows a value). `carterkit check` says, control by
+control, whether each one "runs on every phone" or "uses layout logic", and why.
+"""
+
+REF_TAIL = """## Two meanings of "shared"
+
+`shared=True` on a control means every copy of the layout, between phones, has the same value, and that uses layout
+logic. The local store's `"shared": true` means a collection several layouts on the same phone can use. They are
+different things.
+
+## Give it id= before you rename it
+
+A control's id comes from its label, so a new label is a new field, and the value kept under the old one stays behind.
+Give the control `id="glasses_today"` before you rename its label and the kept value carries on. A control that starts
+being used by a handler, or stops, moves between the app and layout logic and its kept value starts again from its
+starting value too; `carterkit check` warns about both when an earlier build sits beside the file.
+
+## Need more? Write a handler
+
+Anything outside this list is a handler: code that runs when something happens. A layout with a handler uses layout
+logic, and the handler form of the first examples is on [[make-it-remember]], [[count-today-start-fresh-tomorrow]] and
+[[show-a-number-from-the-web]]. A control the handler never touches stays on the app's own path. [[share-it-with-someone]]
+needs layout logic.
+"""
+
+
+def _words(t: str) -> str:
+    return re.sub(r"([A-Z])", lambda m: " " + m.group(1).lower(), t)
+
+
+def _fixture_python(name: str) -> str:
+    return json.loads((FIXTURES / (name + ".json")).read_text())["python"]
+
+
+def reference() -> str:
+    """docs/start/what-a-control-can-do.md: one section per action and source, from the fixtures and KINDS."""
+    from carterkit.smart_kinds import KINDS
+    numbers = sorted(t for t, k in KINDS.items() if "number" in k["receives"])
+    bools = sorted(t for t, k in KINDS.items() if "bool" in k["receives"])
+    presses = sorted(t for t, k in KINDS.items() if k["emits"] and k["emits"]["what"] == "press")
+    holds = sorted(t for t, k in KINDS.items() if set(k["receives"]) & {"number", "string", "bool", "color", "date", "scalar"})
+    own = ("toggle", "textInput", "slider", "stepper")
+    code = lambda ts: ", ".join("`%s`" % t for t in ts)  # noqa: E731
+    on_press = ("Runs on every phone when a button (%s) does it, the control it changes has `keep=True`, no handler "
+                "reads or changes either control and neither is `shared=True`. Otherwise it uses layout logic; "
+                "`carterkit check` says which of these it was, and without `keep=True` it says to add it." % code(presses))
+    rows = [
+        ("Add to a number", "kept_add", "`does=glasses.add(n)`", "n: how much to add, a number. Default 1.",
+         "a control that holds a number: %s." % code(numbers), on_press),
+        ("Take from a number", "kept_sub", "`does=glasses.sub(n)`", "n: how much to take, a number. Default 1.",
+         "a control that holds a number: %s." % code(numbers), on_press),
+        ("Set a value", "kept_set", "`does=glasses.set(value)`", "value: what to put in the control, the same kind of value it starts with.",
+         "a control that holds a value: %s." % code(holds),
+         on_press + " A control with `daily=True` uses layout logic for this one."),
+        ("Flip a switch", "kept_toggle", "`does=lamp.toggle()`", "No arguments.",
+         "an on-off control: %s." % code(bools),
+         on_press + " A control with `daily=True` uses layout logic for this one."),
+        ("Count each day", "daily_add", "`daily=True` with `add` or `sub`", "No extra arguments.",
+         "The number starts at 0 each morning, by the phone's clock, with nothing running. Every press is a row in a log "
+         "that keeps the day it happened, so yesterday's presses stay, and the control shows only today's. The log holds "
+         "up to 50,000 rows.",
+         "Runs on every phone for a control that starts at 0 and is changed with `add` or `sub`. A daily control that "
+         "starts elsewhere, or is changed with `set`, uses layout logic."),
+        ("Keep what a person does", "kept_number_input", "`keep=True` on the control",
+         "No extra arguments: a text input keeps its text, a toggle its state, a slider or stepper its number.",
+         "controls a person changes by hand that the app can keep by itself: %s." % code(own),
+         "Runs on every phone with `keep=True`. A daily one, or any other control that a person changes (a picker, a date "
+         "picker and the like), uses layout logic."),
+        ("Show a number from a website", "web_source", "`source=layout.web(url, path=..., every=...)`",
+         "url: the address, written in full. path: where the number is in the answer, as dotted names such as `main.temp`. "
+         "every: seconds between reads, 60 to 86400, default 900.",
+         "a control that shows a number: %s." % code(numbers),
+         "Runs on every phone: the app reads the address by itself, on every copy, and the address's host is added to the "
+         "layout's hosts for you. A control a handler writes, or an address that is not written out in full, uses layout "
+         "logic or needs `hosts` named. A fresh open with no network shows the starting `value`, not the last reading, so "
+         "give it a starting value that can't be mistaken for a reading."),
+    ]
+    out = [REF_HEAD]
+    for title, fx, form, args, applies, runs in rows:
+        out.append("\n## %s\n\n%s\n\n- Arguments: %s\n- Applies to: %s\n- %s\n\n```python\n%s```\n" % (
+            title, form, args, applies, runs, _fixture_python(fx)))
+    out.append("\n" + REF_TAIL)
+    return "".join(out)
+
+
 def main() -> int:
     kinds, stub = generate()
+    ref = reference()
     if "--check" in sys.argv:
         if (not KINDS_OUT.exists() or KINDS_OUT.read_text() != kinds
-                or not STUB_OUT.exists() or STUB_OUT.read_text() != stub):
-            print("smart_kinds.py / smart_ui.pyi are stale: run python3 scripts/gen-smart.py", file=sys.stderr)
+                or not STUB_OUT.exists() or STUB_OUT.read_text() != stub
+                or not REF_OUT.exists() or REF_OUT.read_text() != ref):
+            print("smart_kinds.py / smart_ui.pyi / what-a-control-can-do.md are stale: run python3 scripts/gen-smart.py", file=sys.stderr)
             return 1
-        print("smart_kinds.py and smart_ui.pyi are fresh")
+        print("smart_kinds.py, smart_ui.pyi and what-a-control-can-do.md are fresh")
         return 0
     KINDS_OUT.write_text(kinds)
     STUB_OUT.write_text(stub)
-    print(f"wrote {KINDS_OUT.relative_to(ROOT)} and {STUB_OUT.relative_to(ROOT)}")
+    REF_OUT.write_text(ref)
+    print(f"wrote {KINDS_OUT.relative_to(ROOT)}, {STUB_OUT.relative_to(ROOT)} and {REF_OUT.relative_to(ROOT)}")
     return 0
 
 

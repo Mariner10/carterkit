@@ -15,7 +15,7 @@ from carterkit.testing import PeerRoom
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START = os.path.join(ROOT, "examples", "start")
 PAGES = os.path.join(ROOT, "docs", "start")
-PHONE = ["counter", "web_gauge", "daily_total", "share"]
+PHONE = ["counter", "web_gauge", "daily_total", "share", "counter_handler", "web_gauge_feed", "daily_total_handler"]
 NAMES = PHONE + ["computer"]
 CONTROLDOCS = os.path.join(ROOT, "carterkit", "controldocs")
 
@@ -92,9 +92,10 @@ async def press(hub, ctl):
     await settle()
 
 
-def test_counter_remembers():
+@pytest.mark.parametrize("name", ["counter", "counter_handler"])
+def test_counter_remembers(name):
     async def go():
-        layout = load_layout("counter")
+        layout = load_layout(name)
         link = RecordingLink()
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
@@ -103,7 +104,7 @@ def test_counter_remembers():
             await press(hub, layout._controls[1])
         assert link.frames("state")[-1] == {"msg_type": "state", "count": 3}
         await smart_run.detach(layout)
-        again = load_layout("counter")
+        again = load_layout(name)
         hub2 = LinkHub(again.to_dict(), RecordingLink())
         hub2.link.stored.update(link.stored)
         await smart_run.attach(again, hub2)
@@ -113,9 +114,10 @@ def test_counter_remembers():
     run(go())
 
 
-def test_daily_total_adds_250_and_resets():
+@pytest.mark.parametrize("name", ["daily_total", "daily_total_handler"])
+def test_daily_total_adds_250_and_resets(name):
     async def go():
-        layout = load_layout("daily_total")
+        layout = load_layout(name)
         link = RecordingLink()
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
@@ -130,9 +132,9 @@ def test_daily_total_adds_250_and_resets():
     run(go())
 
 
-def test_web_gauge_shows_a_recorded_answer():
+def test_web_gauge_feed_shows_a_recorded_answer():
     async def go():
-        layout = load_layout("web_gauge")
+        layout = load_layout("web_gauge_feed")
         answer = {"status": 200, "headers": {}, "text": '{"current": {"temperature_2m": 7.5}}'}
         link = RecordingLink({"fetch": answer})
         hub = LinkHub(layout.to_dict(), link, fetch_hosts=["api.open-meteo.com"])
@@ -151,9 +153,9 @@ def test_web_gauge_shows_a_recorded_answer():
     run(go())
 
 
-def test_web_gauge_says_so_when_the_source_is_down():
+def test_web_gauge_feed_says_so_when_the_source_is_down():
     async def go():
-        layout = load_layout("web_gauge")
+        layout = load_layout("web_gauge_feed")
         link = RecordingLink({"fetch": {"status": 503, "headers": {}, "text": ""}})
         hub = LinkHub(layout.to_dict(), link, fetch_hosts=["api.open-meteo.com"])
         await smart_run.attach(layout, hub)
@@ -223,10 +225,12 @@ def fences(text):
 
 def test_every_page_includes_an_example_verbatim():
     pages = sorted(glob.glob(os.path.join(PAGES, "*.md")))
-    assert len(pages) == 5
+    assert len(pages) == 6
     sources = {open(path(n)).read() for n in NAMES}
     used = set()
     for page in pages:
+        if page.endswith("what-a-control-can-do.md"):
+            continue                                       # its examples are the fixtures, tested below
         blocks = fences(open(page).read())
         assert blocks, page
         for block in blocks:
@@ -266,7 +270,7 @@ ENGINE = phone.find_engine()
 
 
 @pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set CARTERKIT_MICROPYTHON)")
-@pytest.mark.parametrize("name", ["counter", "daily_total"])
+@pytest.mark.parametrize("name", ["counter_handler", "daily_total_handler"])
 def test_press_checks_run_in_the_engine_like_on_cpython(name, tmp_path):
     from carterkit.script import Session
 
@@ -304,7 +308,8 @@ def test_every_example_starts_in_the_engine(name, tmp_path):
                                   fetch_hosts=["api.open-meteo.com"]) as r:
             await asyncio.sleep(0.3)
             assert not r.errors, r.errors
-            assert r.frames("state")
+            if project.needs_logic(path(name)):
+                assert r.frames("state")         # a layout of fast-path controls has no logic to start
     asyncio.run(asyncio.wait_for(go(), 60))
 
 
@@ -349,3 +354,82 @@ def test_check_command_says_hub_not_builds(capsys):
     rc = cli.main(["check", path("computer")])
     out = capsys.readouterr().out
     assert rc == 0 and "checks clean as a hub" in out and "builds" not in out.split("ok:")[1]
+
+
+# ---- the reference page and the fast path ----------------------------------------------------
+
+FIXTURES = os.path.join(ROOT, "tests", "fixtures", "does")
+REFERENCE = os.path.join(PAGES, "what-a-control-can-do.md")
+
+
+def fixture_python(name):
+    import json
+    with open(os.path.join(FIXTURES, name + ".json")) as f:
+        return json.load(f)["python"]
+
+
+def test_reference_is_fresh():
+    import subprocess
+    import sys
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "gen-smart.py"), "--check"],
+                       capture_output=True, text=True, cwd=ROOT)
+    assert r.returncode == 0, r.stderr
+
+
+def test_reference_lists_every_action():
+    text = open(REFERENCE).read()
+    for form, fx in (("add(", "kept_add"), ("sub(", "kept_sub"), ("set(", "kept_set"), ("toggle(", "kept_toggle"),
+                     ("daily=True", "daily_add"), ("keep=True", "kept_number_input"), ("layout.web(", "web_source")):
+        sections = [sec for sec in text.split("\n## ") if "`" in sec.split("\n", 3)[2] and form in sec.split("\n", 3)[2]]
+        assert sections, form
+        sec = sections[0]
+        assert "- Arguments:" in sec and "- Applies to:" in sec, form
+        assert "runs on every phone" in sec.lower() or "Runs on every phone" in sec, form
+        assert "layout logic" in sec, form
+        assert fixture_python(fx) in sec, form                   # the fixture's Python, verbatim
+    daily = [sec for sec in text.split("\n## ") if sec.startswith("Count each day")][0]
+    assert "50,000 rows" in daily
+    assert "`shared=True` on a control means every copy of the layout" in text
+    assert "\"shared\": true" in text and "between phones" in text and "on the same phone" in text
+    assert "Give it id= before you rename it" in text
+    assert "## Need more? Write a handler" in text
+
+
+def test_reference_frontmatter():
+    text = open(REFERENCE).read()
+    head = text.split("---")[1]
+    assert "id: what-a-control-can-do" in head and "title: What a control can do" in head
+    answers = re.search(r"^answers: (\[.*\])$", head, re.M).group(1)
+    import json
+    got = json.loads(answers)
+    for q in ("how do I make a button add one", "how do I show a number from a website",
+              "what can a button do without code", "when does my layout need layout logic"):
+        assert q in got
+    assert "see:" in head and "words:" in head
+    assert "mini app" not in text.lower() and "script" not in prose(text).lower()
+
+
+@pytest.mark.parametrize("name", ["counter", "daily_total", "web_gauge"])
+def test_first_example_fast(name):
+    page = {"counter": "make-it-remember", "daily_total": "count-today-start-fresh-tomorrow",
+            "web_gauge": "show-a-number-from-the-web"}[name]
+    first = fences(open(os.path.join(PAGES, page + ".md")).read())[0]
+    assert first == open(path(name)).read()
+    report = project.logic_report(path(name))
+    assert report["needs_logic"] is False
+    assert all(c["runs"] == "app" for c in report["controls"].values())
+
+
+@pytest.mark.parametrize("name", ["counter_handler", "daily_total_handler", "web_gauge_feed", "share"])
+def test_handler_forms_use_layout_logic(name):
+    assert project.logic_report(path(name))["needs_logic"] is True
+
+
+def test_share_page_says_it_uses_layout_logic():
+    assert "uses layout logic" in open(os.path.join(PAGES, "share-it-with-someone.md")).read()
+
+
+def test_web_page_says_what_happens_offline():
+    text = open(os.path.join(PAGES, "show-a-number-from-the-web.md")).read()
+    assert "no network shows the starting `value`" in text and "-99" in text
+    assert "also offline" not in text
