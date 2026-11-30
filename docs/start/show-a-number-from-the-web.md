@@ -18,7 +18,7 @@ from carterkit import Layout
 layout = Layout("Oslo")
 oslo = layout.web("https://api.open-meteo.com/v1/forecast?latitude=59.91&longitude=10.75&current=temperature_2m",
                   path="current.temperature_2m", every=900)
-now = layout.ui.gauge("Oslo now", value=-99, min=-100, max=40, unit="celsius", source=oslo)
+now = layout.ui.gauge("Oslo now", value=-99, min=-20, max=40, unit="celsius", source=oslo)
 ```
 
 ## How it works
@@ -30,7 +30,7 @@ now = layout.ui.gauge("Oslo now", value=-99, min=-100, max=40, unit="celsius", s
 - `source=oslo` puts that number on the gauge. `min`, `max` and `unit` give the dial its range; a unit like `celsius`
   shows in the viewer's own scale.
 - A fresh open with no network shows the starting `value`, not the last reading. So the starting value here is `-99`,
-  which can't be mistaken for a temperature. The dial's range starts at -100, so the needle sits near its bottom until the first reading. If the site stops answering, the app marks the value stale after three missed reads. Nothing is made up.
+  which can't be mistaken for a temperature. -99 is past the bottom of the dial, so the needle sits at the bottom until the first reading. If the site stops answering, the app marks the value stale after three missed reads. Nothing is made up.
 
 ## Need more? Write a handler
 

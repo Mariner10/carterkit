@@ -494,4 +494,7 @@ def test_reference_wording_after_review():
     daily = [s for s in text.split("\n## ") if s.startswith("Count each day")][0]
     assert "has `keep=True`" in daily and "- How it works:" in daily and "50,000 rows" in daily
     assert "text on a number" in text and "daily control that a person changes by hand uses layout logic" in text
-    assert "sits near its bottom until the first reading" in open(os.path.join(PAGES, "show-a-number-from-the-web.md")).read()
+    web = open(os.path.join(PAGES, "show-a-number-from-the-web.md")).read()
+    assert "-99 is past the bottom of the dial, so the needle sits at the bottom until the first reading" in web
+    assert "min=-20, max=40" in open(os.path.join(ROOT, "examples", "start", "web_gauge.py")).read()
+    assert "a value past either end sits at that end" in open(os.path.join(ROOT, "carterkit", "controldocs", "gauge.md")).read()
