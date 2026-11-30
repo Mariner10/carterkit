@@ -463,64 +463,108 @@ t = layout.ui.gauge("Temp", value=0, source=layout.web("https://api.example.com/
 '''
 
 
-KEPT_ENTRIES = ("layout.json", "kept.json", "layout.sha256")
-
-
-def _entries(path):
+def _all_entries(path):
     z = zipfile.ZipFile(path)
-    out = {n: z.read(n) for n in z.namelist() if n.split("/")[-1] in KEPT_ENTRIES or n.endswith("main.py")}
-    return out
+    return {n: z.read(n) for n in z.namelist()}
+
+
+def _trip(tmp_path, text, toml=None, name="water.py", extra=None):
+    """build -> unpack -> build: the two archives must be identical, entry by entry (carter.json too)."""
+    if toml is not None:
+        (tmp_path / "carter.toml").write_text(toml)
+    for k, v in (extra or {}).items():
+        (tmp_path / k).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / k).write_text(v)
+    out = project.build(write(tmp_path, text, name), str(tmp_path / "first.carter"))
+    dest = tmp_path / "un"
+    written, _ = project.unpack(out, str(dest))
+    again = project.build(str(dest / name), str(tmp_path / "again.carter"))
+    assert _all_entries(again) == _all_entries(out)
+    return sorted(written), dest
 
 
 @pytest.mark.parametrize("text", [FAST, WATER])
 def test_one_file_package_unpacks_as_one_file(tmp_path, text):
-    path = write(tmp_path, text)
-    out = project.build(path)
-    dest = tmp_path / "un"
-    written, _ = project.unpack(out, str(dest))
-    assert sorted(written) == ["water.py"]                    # no layout.json, no carter.toml: the file says it all
+    written, dest = _trip(tmp_path, text)
+    assert written == ["water.py"]                            # no layout.json, no carter.toml: the file says it all
     assert (dest / "water.py").read_text() == text
-    again = project.build(str(dest / "water.py"))
-    assert _entries(again) == _entries(out)
 
 
-def test_extra_toml_matters_survive_the_trip(tmp_path):
-    (tmp_path / "carter.toml").write_text('[package]\nsubtitle = "Daily"\n[privacy]\nreads = []\n'
-                                          'sends = ["api.example.com", "extra.example.org"]\n')
-    path = write(tmp_path, WEBONLY, "temp.py")
-    out = project.build(path)
-    dest = tmp_path / "un"
-    written, _ = project.unpack(out, str(dest))
-    assert sorted(written) == ["carter.toml", "temp.py"]
-    toml = (dest / "carter.toml").read_text()
-    assert "extra.example.org" in toml and "Daily" in toml
-    assert "[script]" not in toml and "id =" not in toml and "name =" not in toml and "revision" not in toml
-    again = project.build(str(dest / "temp.py"))
-    assert _entries(again) == _entries(out)
-    assert json.loads(zipfile.ZipFile(again).read("carter.json"))["project"]["privacy"] == \
-        json.loads(zipfile.ZipFile(out).read("carter.json"))["project"]["privacy"]
+def test_toml_beside_the_file_comes_back_verbatim(tmp_path):
+    toml = '[package]\nsubtitle = "Daily"\n\n[privacy]\nreads = []\nsends = ["api.example.com", "extra.example.org"]\n'
+    written, dest = _trip(tmp_path, WEBONLY, toml, "temp.py")
+    assert written == ["carter.toml", "temp.py"]
+    assert (dest / "carter.toml").read_text() == toml
 
 
-def test_derived_privacy_is_left_out_of_the_toml(tmp_path):
-    out = project.build(write(tmp_path, WEBONLY, "temp.py"))
+def test_toml_privacy_equal_to_the_derived_one_stays(tmp_path):                  # 1a, 1f
+    toml = '[privacy]\nreads = []\nsends = ["api.example.com"]\n'
+    written, dest = _trip(tmp_path, WEBONLY, toml, "temp.py")
+    assert written == ["carter.toml", "temp.py"] and (dest / "carter.toml").read_text() == toml
+
+
+def test_layout_hosts_are_not_repeated(tmp_path):                                # 1b
+    written, _ = _trip(tmp_path, WATER.replace('Layout("Water")', 'Layout("Water", hosts=("api.example.com",))'))
+    assert written == ["water.py"]
+
+
+def test_a_commented_wake_word_changes_nothing(tmp_path):                        # 1c
+    src = WATER + "\n# daily, on_wake\n"
+    written, dest = _trip(tmp_path, src, '[script]\nwake = ["daily"]\n')
+    assert (dest / "carter.toml").read_text() == '[script]\nwake = ["daily"]\n'
+
+
+def test_a_data_file_named_kept_json_does_not_make_a_one_file_package(tmp_path):   # 1d
+    folder = tmp_path / "f"
+    folder.mkdir()
+    (folder / "carter.toml").write_text('[package]\nid = "net.x.f"\nname = "F"\nversion = "1.0.0"\n'
+                                        '[script]\nentry = "main.py"\nfiles = ["main.py", "kept.json", "file.json", '
+                                        '"layout.sha256"]\n')
+    (folder / "main.py").write_text(WATER)
+    for n in ("kept.json", "file.json"):
+        (folder / n).write_text('{"rows": []}\n')
+    (folder / "layout.sha256").write_text("00\n")
+    out = project.build(str(folder), str(tmp_path / "f.carter"))
     written, _ = project.unpack(out, str(tmp_path / "un"))
-    assert written == ["temp.py"]
+    assert {"layout.json", "carter.toml", "main.py", "kept.json", "file.json"} <= set(written)
+    again = project.build(str(tmp_path / "un"), str(tmp_path / "again.carter"))
+    assert _all_entries(again) == _all_entries(out)
+
+
+def test_layout_pages_in_a_one_file_projects_toml_are_refused(tmp_path):         # 1e
+    (tmp_path / "page.json").write_text('{"title": "P", "children": []}')
+    (tmp_path / "carter.toml").write_text('[layout]\npages = ["page.json"]\n')
+    path = write(tmp_path, FAST)
+    errs = [f for f in project.check(path) if f["severity"] == "error"]
+    assert errs and "one-file project has its tabs in the file" in errs[0]["detail"]
+    with pytest.raises(project.ProjectError, match="tabs in the file"):
+        project.build(path)
+
+
+def test_files_beside_the_file_come_back(tmp_path):
+    (tmp_path / "README.md").write_text("hello")
+    written, _ = _trip(tmp_path, FAST, '[package]\nsubtitle = "x"\n')
+    assert "README.md" in written and "water.py" in written
 
 
 def test_layout_changed_after_the_python_was_built(tmp_path):
     from carterkit import bundle as _b
-    path = write(tmp_path, FAST)
-    p = project.load(path)
-    p.layout = dict(p.layout, name="Edited")
-    p.layout_bytes = project._layout_json(p.layout)
-    (tmp_path / "edited.carter").write_bytes(_b.write_bundle(**project._assemble(p)))
-    warns = []
-    written, _ = project.unpack(str(tmp_path / "edited.carter"), str(tmp_path / "un"), warnings=warns)
-    assert "layout.json" in written and "carter.toml" in written and "edited.py.txt" in written
-    assert "edited.py" not in written
-    assert (tmp_path / "un" / "edited.py.txt").read_text() == FAST
-    assert warns == ["the layout was changed after its Python was built; the Python is kept as edited.py.txt for reference"]
-    assert project.build(str(tmp_path / "un"))                 # still a folder project that builds
+    for text, name in ((FAST, "edited"), (WATER, "edited2")):
+        path = write(tmp_path, text, name + ".py")
+        p = project.load(path)
+        p.layout = dict(p.layout, name="Edited")
+        p.layout_bytes = project._layout_json(p.layout)
+        arc = tmp_path / (name + ".carter")
+        arc.write_bytes(_b.write_bundle(**project._assemble(p)))
+        warns = []
+        written, _ = project.unpack(str(arc), str(tmp_path / ("un" + name)), warnings=warns)
+        assert "layout.json" in written and "carter.toml" in written and name + ".py.txt" in written
+        assert name + ".py" not in written
+        assert (tmp_path / ("un" + name) / (name + ".py.txt")).read_text() == text
+        assert warns == [f"the layout was changed after its Python was built; the Python is kept as {name}.py.txt for reference"]
+        assert "connection" not in json.loads((tmp_path / ("un" + name) / "layout.json").read_text())   # no script to dial
+        again = project.build(str(tmp_path / ("un" + name)), str(tmp_path / "x.carter"))
+        assert "script" not in json.loads(zipfile.ZipFile(again).read("carter.json"))["sections"]
 
 
 def test_folder_package_with_layout_py_entry_round_trips(tmp_path):

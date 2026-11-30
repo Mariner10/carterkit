@@ -817,9 +817,9 @@ def _load_file(path) -> Project:
     if keep_script:
         sc["entry"], sc["files"] = "main.py", ["main.py"]
     obj = dict(layout)
-    pages = (doc.get("layout") or {}).get("pages") or []
-    if pages:
-        obj["tabs"] = list(obj.get("tabs") or []) + [_parse_obj(_read(root, p), p) for p in pages]
+    if (doc.get("layout") or {}).get("pages"):
+        raise _fail([f"carter.toml: a one-file project has its tabs in the file; move the page into {rel} or use "
+                     "a folder project"])
     project = Project(root=root, toml=doc, layout=obj, layout_bytes=_layout_json(obj))
     project.toml_text = text  # type: ignore[attr-defined]
     project.single = os.path.splitext(rel)[0]  # type: ignore[attr-defined]
@@ -855,7 +855,8 @@ def _load_file(path) -> Project:
         _build_data(project)
     # the Python is always kept; what it was built against is recorded beside it
     folder, extras = ("script", []) if keep_script else ("source", [("source/main.py", source.encode("utf-8"))])
-    extras += [(folder + "/layout.sha256", (_bundle.sha256(project.layout_bytes) + "\n").encode()),
+    extras += [(folder + "/file.json", _json_bytes({"name": rel, "toml": text or None})),
+               (folder + "/layout.sha256", (_bundle.sha256(project.layout_bytes) + "\n").encode()),
                (folder + "/kept.json", _json_bytes(project.kept))]
     project.files[folder] = [(p, b) for p, b in project.files.get(folder, []) if p not in dict(extras)] + extras
     return project
@@ -1538,77 +1539,42 @@ def _target_ok(rel: str, script: bool = False) -> None:
         raise ProjectError(f"entry '{rel}' is not a place a project keeps files")
 
 
-_RECORDS = ("kept.json", "layout.sha256")
-
-
-def _one_file(b: dict) -> str | None:
-    """The folder ("script" or "source") holding the Python of a package that one .py file built, else None.
-    Only a one-file build writes the records beside the Python."""
+def _one_file(b: dict) -> tuple[str, dict] | None:
+    """`(folder, record)` of a package one .py file built: the record `file.json` (name of the file, the
+    carter.toml text beside it) with main.py and layout.sha256 next to it, in script/ or source/."""
     for folder in ("source", "script"):
         entries = (b["sections"].get(folder) or {}).get("entries") or {}
-        if any(f"{folder}/{r}" in entries for r in _RECORDS) and f"{folder}/main.py" in entries:
-            return folder
+        raw = entries.get(f"{folder}/file.json")
+        if raw is None or f"{folder}/main.py" not in entries or f"{folder}/layout.sha256" not in entries:
+            continue
+        try:
+            rec = json.loads(raw)
+        except ValueError:
+            continue
+        if (isinstance(rec, dict) and set(rec) == {"name", "toml"} and isinstance(rec["name"], str)
+                and rec["name"].endswith(".py") and (rec["toml"] is None or isinstance(rec["toml"], str))):
+            return folder, rec
     return None
 
 
-def _web_hosts(layout_bytes: bytes) -> list[str]:
-    """The hosts of the web sources a built layout reads by itself."""
-    from urllib.parse import urlsplit
-    hosts: set[str] = set()
-
-    def walk(o: Any) -> None:
-        if isinstance(o, dict):
-            if o.get("method") == "http" and isinstance(o.get("url"), str):
-                h = urlsplit(o["url"]).hostname
-                if h:
-                    hosts.add(h.lower())
-            for v in o.values():
-                walk(v)
-        elif isinstance(o, list):
-            for v in o:
-                walk(v)
+def _without_script_connection(layout_bytes: bytes) -> bytes:
+    """The layout without the in-app script connection: the folder it unpacks to has no script to dial."""
+    from .script import APP_URL
     try:
-        walk(json.loads(layout_bytes))
+        doc = json.loads(layout_bytes)
     except ValueError:
-        pass
-    return sorted(hosts)
+        return layout_bytes
+    conn = doc.get("connection") if isinstance(doc, dict) else None
+    if isinstance(conn, dict) and conn.get("url") == APP_URL:
+        del doc["connection"]
+        return _layout_json(doc)
+    return layout_bytes
 
 
-def _file_toml(b: dict, folder: str, source: str) -> dict:
-    """The package matters a one-file package's .py cannot say: the manifest's project fields minus
-    what Layout(...), the file's hosts and decorators, and the build's defaults give back."""
-    doc = _toml_from_manifest(b["manifest"])
-    pkg = doc.get("package", {})
-    for k in ("id", "name", "version"):
-        pkg.pop(k, None)
-    if pkg.get("kind") == "layout":
-        del pkg["kind"]
-    if pkg.get("revision") == 1:
-        del pkg["revision"]
-    if not pkg:
-        doc.pop("package", None)
-    literal, _ = _literal_hosts(source, "")
-    derived = sorted(set(literal) | set(_web_hosts(b["layout"])))
-    sc = doc.get("script")
-    if sc is not None:
-        sc.pop("entry", None)
-        sc.pop("files", None)
-        sc["fetch_hosts"] = [h for h in sc.get("fetch_hosts") or [] if h not in derived]
-        implied = [w for w, hint in (("refresh", "on_wake"), ("daily", "daily")) if hint in source]
-        sc["wake"] = [w for w in sc.get("wake") or [] if w not in implied]
-        for k in ("fetch_hosts", "wake"):
-            if not sc[k]:
-                del sc[k]
-        if not sc:
-            del doc["script"]
-    hosts = sorted(set(derived) | set(((b["manifest"].get("project") or {}).get("script") or {}).get("fetchHosts") or []))
-    if doc.get("privacy") == {"reads": [], "sends": hosts}:
-        del doc["privacy"]
-    return doc
-
-
-def _unpack_files(b: dict, stem: str = "main", warnings: list | None = None) -> tuple[dict, list]:
-    """Every file of the project folder (target -> bytes) and the skipped section names. Refuses clashes."""
+def _unpack_files(b: dict, warnings: list | None = None) -> tuple[dict, list, str | None]:
+    """Every file of the project folder (target -> bytes), the skipped section names and how the package
+    came back: "file" (one .py, as it was built), "edited" (its layout was changed since: a folder project)
+    or None (a folder project). Refuses clashes."""
     files: dict[str, bytes] = {}
 
     def put(target: str, blob: bytes, script: bool = False) -> None:
@@ -1617,21 +1583,29 @@ def _unpack_files(b: dict, stem: str = "main", warnings: list | None = None) -> 
             raise ProjectError(f"two entries unpack to '{target}'")
         files[target] = blob
 
-    mode = _one_file(b)                       # "script" | "source" | None
-    if mode is not None:
-        entries = b["sections"][mode]["entries"]
-        recorded = (entries.get(f"{mode}/layout.sha256") or b"").decode("utf-8", "replace").strip()
-        if recorded and recorded != _bundle.sha256(b["layout"]):
+    mode = None
+    one = _one_file(b)
+    skip: tuple = ()
+    if one is not None:
+        folder, rec = one
+        entries = b["sections"][folder]["entries"]
+        name = rec["name"]
+        skip = (folder, ("main.py", "file.json", "layout.sha256", "kept.json"))
+        recorded = entries[f"{folder}/layout.sha256"].decode("utf-8", "replace").strip()
+        if recorded != _bundle.sha256(b["layout"]):
             # the layout was edited after the Python was built: the Python is no longer a layout source
-            put(stem + ".py.txt", entries[f"{mode}/main.py"], True)
+            put(name + ".txt", entries[f"{folder}/main.py"], True)
             if warnings is not None:
                 warnings.append("the layout was changed after its Python was built; the Python is kept as "
-                                f"{stem}.py.txt for reference")
-            put("layout.json", b["layout"])
+                                f"{name}.txt for reference")
+            put("layout.json", _without_script_connection(b["layout"]))
             b = dict(b, sections={k: v for k, v in b["sections"].items() if k not in ("script", "source")})
             mode = "edited"
         else:
-            put(stem + ".py", entries[f"{mode}/main.py"], True)
+            put(name, entries[f"{folder}/main.py"], True)
+            if rec["toml"] is not None:
+                put("carter.toml", rec["toml"].encode("utf-8"))
+            mode = "file"
     else:
         put("layout.json", b["layout"])
     for path, blob in b["entries"].items():
@@ -1651,10 +1625,12 @@ def _unpack_files(b: dict, stem: str = "main", warnings: list | None = None) -> 
             continue
         for path, blob in sorted(sec["entries"].items()):
             rel = path[len(name) + 1:]
-            if mode in ("script", "source") and name == mode and (rel in _RECORDS or rel == "main.py"):
-                continue                      # the .py is written above; the records belong to the build
+            if skip and name == skip[0] and rel in skip[1]:
+                continue                      # written above, or a record of the build
             if name == "source":
-                skipped.append(name)          # not a one-file package: the app's copy of the Python stays in the archive
+                if warnings is not None:
+                    warnings.append("the source/ section is not from a one-file build (it has no file record), so it "
+                                    "stays in the archive and is not unpacked")
                 break
             if name == "script":
                 if rel.startswith(".") or rel in _ROOT_FILES or rel.split("/", 1)[0] in _ROOT_DIRS:
@@ -1678,31 +1654,29 @@ def unpack(archive_path, dest, warnings: list | None = None) -> tuple[list[str],
     """An archive -> a project folder. `dest` must not exist or be empty. Returns (files written (relative),
     section names skipped because carterkit does not build them). The folder is built beside `dest` and renamed
     into place, so a refusal leaves nothing behind. A package one .py file built comes back as that file
-    (`<archive name>.py`) and a carter.toml only for what the file cannot say. `warnings`, when given,
+    (its own name) and the carter.toml that stood beside it, exactly as it was. `warnings`, when given,
     receives what the person should know."""
     with open(archive_path, "rb") as fh:
         raw = fh.read()
     dest = os.path.abspath(str(dest))
     if os.path.exists(dest) and (not os.path.isdir(dest) or os.listdir(dest)):
         raise ProjectError(f"{dest} exists and is not empty")
-    stem = os.path.splitext(os.path.basename(str(archive_path)))[0]
-    if not stem or not _bundle.is_safe_name(stem) or stem.startswith("."):
-        stem = "main"
     try:
         b = _bundle.read_bundle(raw, known=SECTIONS)   # carterkit understands its own sections, required or not
-        files, skipped, mode = _unpack_files(b, stem, warnings)
-        if mode in ("script", "source"):
-            doc = _file_toml(b, mode, files[stem + ".py"].decode("utf-8", "replace"))
-            if doc:
-                files["carter.toml"] = to_toml(doc).encode()
+        files, skipped, mode = _unpack_files(b, warnings)
+        doc = _toml_from_manifest(b["manifest"])
+        if mode == "file":
+            beside = _parse_toml(files["carter.toml"].decode("utf-8")) if "carter.toml" in files else {}
+            check_doc = {k: dict(v) if isinstance(v, dict) else v for k, v in beside.items()}
+            check_doc["package"] = dict(doc["package"], **check_doc.get("package", {}))    # id, name, version: from the file
         else:
-            doc = _toml_from_manifest(b["manifest"])
             if mode == "edited":
                 doc.pop("script", None)
-            problems = toml_problems(_parse_toml(to_toml(doc)))
-            if problems:
-                raise ProjectError("the archive's project fields make no valid carter.toml: " + "; ".join(problems))
+            check_doc = doc
             files["carter.toml"] = to_toml(doc).encode()
+        problems = toml_problems(check_doc)
+        if problems:
+            raise ProjectError("the archive's project fields make no valid carter.toml: " + "; ".join(problems))
     except _CAUGHT as e:
         raise ProjectError(f"{archive_path}: {e}")
     parent = os.path.dirname(dest)
