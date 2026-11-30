@@ -45,13 +45,16 @@ OWN_CHANGE_FAST = ("toggle", "textInput", "slider", "stepper")
 
 
 def own_change_blocker(control):
-    """Why a kept control that emits its own changes cannot run on the app's fast path, or None."""
+    """Why a control whose own change is its value (a toggle, slider, text input...) cannot run on the
+    app's fast path, or None. A daily one resets at midnight, which only layout logic does, kept or not;
+    a kept one must be of a kind the app can keep by itself. Events that are not the control's own
+    value (a tap on a chart, list or compass) are not a change of it."""
     k = _kind(control)
-    if not control.keep or not k["emits"] or k["emits"]["what"] == "press" or not k["receives"]:
+    if not k["emits"] or k["emits"]["what"] != "value" or not k["receives"]:
         return None
     if control.daily:
         return "%s resets daily, so changing it by hand needs layout logic in this version" % _name(control)
-    if control.type not in OWN_CHANGE_FAST:
+    if control.keep and control.type not in OWN_CHANGE_FAST:
         return "a %s's own change is not on the app's fast path in this version" % control.type
     return None
 
@@ -95,12 +98,11 @@ class Action:
             return KEEP_HINT
         return None
 
-    def fast(self, emitter, plan=None):
+    def fast(self, emitter, plan):
         """The app's form of this action when `emitter` runs it, else None. It has one only when the
         action itself has a form and the plan says both the emitter and the target run in the app."""
         if self.blocker(emitter) is not None:
             return None
-        plan = plan if plan is not None else self.control._layout.plan()
         if plan[emitter.id]["runs"] != "app" or plan[self.control.id]["runs"] != "app":
             return None
         return self.form()
@@ -201,10 +203,9 @@ class WebSource:
             return "%s is shared=True, which needs layout logic" % _name(control)
         return None        # the app fetches it on every opening: no keep needed
 
-    def fast(self, control, plan=None):
+    def fast(self, control, plan):
         if self.blocker(control) is not None:
             return None
-        plan = plan if plan is not None else control._layout.plan()
         return self.form() if plan[control.id]["runs"] == "app" else None
 
     def run(self, control):
@@ -303,11 +304,10 @@ def plan(layout, used=None):
             add(c.id, "shared=True needs layout logic (peers)")
         if used is not None and c.id in used:
             add(c.id, used[c.id])
-        else:
-            for fn, together in c._handlers:
-                add(c.id, "handler %s uses it" % getattr(fn, "__name__", "?"))
-            if unknown and (k["receives"] or k["emits"]):
-                add(c.id, "the layout's source is not checked, so a handler might use it")
+        if c._handlers and not (used is not None and c.id in used and "handler" in used[c.id]):
+            add(c.id, "handler %s uses it" % getattr(c._handlers[0][0], "__name__", "?"))
+        if unknown and (k["receives"] or k["emits"]):
+            add(c.id, "the layout's source is not checked, so a handler might use it")
         w = own_change_blocker(c)
         if w:
             add(c.id, w)
@@ -323,19 +323,35 @@ def plan(layout, used=None):
             elif w:
                 add(a.control.id, w)
                 add(em.id, w)
-    # an emitter follows its targets, and a target follows its emitters: repeat until nothing changes
+    # What is settled so far is each control's own reasons. Now a button follows its targets ("pulled")
+    # and a target follows its buttons ("pushed"), until nothing changes. A link adds one fixed
+    # sentence, once. Only own and pushed reasons are pushed on: a button that is logic merely
+    # because its target is does not make that target any more logic.
+    own = dict((cid, list(parts)) for cid, parts in why.items())
+    pushed = dict((cid, []) for cid in why)
+    pulled = dict((cid, []) for cid in why)
+    done = set()
     changed = True
     while changed:
         changed = False
         for em in controls:
             for a in em._does:
-                w = a.blocker(em)
-                bad = why[a.control.id] or keep_needed[a.control.id]
-                if bad and (w == KEEP_HINT or not w):
-                    text = "%s needs layout logic: %s" % (a.describe(), "; ".join(why[a.control.id]) or KEEP_HINT)
-                    if text not in why[em.id]:
-                        why[em.id].append(text)
-                        changed = True
+                t = a.control
+                key = (em.id, id(a))
+                t_bad = own[t.id] or pushed[t.id] or pulled[t.id] or keep_needed[t.id]
+                if t_bad and ("t", key) not in done:
+                    done.add(("t", key))
+                    detail = "; ".join(own[t.id] + pushed[t.id]) or (KEEP_HINT if keep_needed[t.id] else
+                                                                      "what it sets needs layout logic")
+                    pulled[em.id].append("%s needs layout logic: %s" % (a.describe(), detail))
+                    changed = True
+                if (own[em.id] or pushed[em.id]) and ("e", key) not in done:
+                    done.add(("e", key))
+                    pushed[t.id].append("%s runs as layout logic, so what it does to %s does too" % (_name(em), _name(t)))
+                    changed = True
+    for cid in why:
+        for part in pushed[cid] + pulled[cid]:
+            add(cid, part)
     out = {}
     for c in controls:
         parts = why[c.id]

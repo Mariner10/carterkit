@@ -9,10 +9,13 @@ traced, so when any handler exists it counts as used.
 
 Code that can reach a control without naming it defeats a name search, so it trips a wire and
 every control then counts as used: `globals`, `vars`, `locals`, `getattr`, `setattr`, `delattr`,
-`eval`, `exec`, `__import__`, `sys.modules`, `import __main__`, a `_`-attribute of the layout
-(`layout._controls`), the layout handed to a function from another module, or an alias of the layout.
+`eval`, `exec`, `__import__`, `sys.modules` (however `sys` is imported), `import __main__`, a private
+attribute of the layout, its ui or a control (`_controls`, whatever the base), any import of the
+project's own modules (a sibling file), and the layout used as a bare value (passed, returned, stored,
+put in a container, a default argument): only `layout.<name>` is a safe use of it.
 """
 import ast
+import os
 
 _WIRE_NAMES = ("globals", "vars", "locals", "getattr", "setattr", "delattr", "eval", "exec", "__import__")
 
@@ -24,29 +27,43 @@ def _is_ui_call(node):
 
 
 class _Walk(ast.NodeVisitor):
-    def __init__(self, names, layout_names):
+    def __init__(self, names, layout_names, private, folder):
         self.names = names              # name -> control id
         self.layout_names = layout_names
+        self.private = private          # private attribute names of Layout, UI and Control
+        self.folder = folder            # the file's folder: siblings are the project's own modules
         self.found = {}                 # control id -> text
         self.stack = []                 # enclosing function names
         self.wire = None                # first trip-wire: text
-        self.imported = set()           # names bound by import
+        self.sys_names = set(["sys"])
 
     def trip(self, node, what):
         if self.wire is None:
-            self.wire = "line %d: %s could reach any control" % (node.lineno, what)
+            self.wire = "line %d: %s" % (node.lineno, what)
+
+    def _own_module(self, top):
+        return os.path.isfile(os.path.join(self.folder, top + ".py")) or os.path.isdir(os.path.join(self.folder, top))
 
     def visit_Import(self, node):
         for a in node.names:
-            if a.name.split(".")[0] == "__main__":
-                self.trip(node, "import __main__")
-            self.imported.add((a.asname or a.name).split(".")[0])
+            top = a.name.split(".")[0]
+            if top == "__main__":
+                self.trip(node, "import __main__ reaches any control")
+            elif top == "sys":
+                self.sys_names.add(a.asname or "sys")
+            elif self._own_module(top):
+                self.trip(node, "import %s (the project's own module) could reach any control" % top)
 
     def visit_ImportFrom(self, node):
-        if (node.module or "").split(".")[0] == "__main__":
-            self.trip(node, "import from __main__")
-        for a in node.names:
-            self.imported.add(a.asname or a.name)
+        top = (node.module or "").split(".")[0]
+        if node.level:
+            self.trip(node, "a relative import (the project's own module) could reach any control")
+        elif top == "__main__":
+            self.trip(node, "import from __main__ reaches any control")
+        elif top == "sys" and any(a.name in ("modules", "*") for a in node.names):
+            self.trip(node, "from sys import modules reaches any control")
+        elif top and self._own_module(top):
+            self.trip(node, "import from %s (the project's own module) could reach any control" % top)
 
     def visit_Call(self, node):
         ui = _is_ui_call(node)
@@ -57,19 +74,8 @@ class _Walk(ast.NodeVisitor):
             if ui and kw.arg in ("does", "source"):
                 continue                # the closed form, in a declaration: not code
             self.visit(kw.value)
-        f = node.func
-        root = f
-        while isinstance(root, ast.Attribute):
-            root = root.value
-        if isinstance(root, ast.Name) and root.id in self.imported and not ui:
-            for a in list(node.args) + [k.value for k in node.keywords]:
-                base = a.value if isinstance(a, ast.Attribute) and a.attr == "ui" else a
-                if isinstance(base, ast.Name) and base.id in self.layout_names:
-                    self.trip(node, "the layout handed to %s from another module" % root.id)
 
     def visit_Assign(self, node):
-        if isinstance(node.value, ast.Name) and node.value.id in self.layout_names:
-            self.trip(node, "an alias of the layout")
         own = isinstance(node.value, ast.Call) and _is_ui_call(node.value)
         if own and all(isinstance(t, ast.Name) for t in node.targets):
             self.visit(node.value)
@@ -85,16 +91,19 @@ class _Walk(ast.NodeVisitor):
     visit_AsyncFunctionDef = _fn
 
     def visit_Attribute(self, node):
-        if node.attr == "modules" and isinstance(node.value, ast.Name) and node.value.id == "sys":
-            self.trip(node, "sys.modules")
-        if (node.attr.startswith("_") and isinstance(node.value, ast.Name)
-                and node.value.id in self.layout_names):
-            self.trip(node, "%s.%s" % (node.value.id, node.attr))
+        if node.attr == "modules" and isinstance(node.value, ast.Name) and node.value.id in self.sys_names:
+            self.trip(node, "sys.modules could reach any control")
+        if node.attr in self.private:
+            self.trip(node, "the private attribute .%s could reach any control" % node.attr)
+        if isinstance(node.value, ast.Name) and node.value.id in self.layout_names:
+            return                      # layout.<name>: the one safe use of the layout
         self.generic_visit(node)
 
     def visit_Name(self, node):
         if node.id in _WIRE_NAMES:
-            self.trip(node, node.id)
+            self.trip(node, "%s could reach any control" % node.id)
+        if node.id in self.layout_names and not isinstance(node.ctx, ast.Store):
+            self.trip(node, "the layout is used as a value (%s), so code could reach any control" % node.id)
         cid = self.names.get(node.id)
         if cid is not None and cid not in self.found:
             if self.stack:
@@ -121,7 +130,12 @@ def check(layout, path=None):
         for c in layout._controls:
             if val is c:
                 names[key] = c.id
-    walk = _Walk(names, layout_names)
+    private = set()
+    for obj in [layout, layout.ui] + list(layout._controls[:1]):
+        for attr in dir(obj):
+            if attr.startswith("_") and not attr.endswith("__"):
+                private.add(attr)
+    walk = _Walk(names, layout_names, private, os.path.dirname(os.path.abspath(path)))
     walk.visit(tree)
     if walk.wire is not None:
         return dict((c.id, walk.wire) for c in layout._controls)

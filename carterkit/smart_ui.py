@@ -108,6 +108,7 @@ class Control:
         self.shared = shared
         self._value = _copy(data.get("defaultValue"))
         self._handlers = []            # (fn, together) pairs; the runtime calls them
+        self._on_app = False           # set by Layout.apply_plan: the app runs it alone
         self._does_many = False
         self._does = []                # actions from does=
         self._source = None            # the source= it is filled from
@@ -119,10 +120,20 @@ class Control:
         Before the layout first runs, setting it changes the starting value. Read it as the control's
         current value; a value that is not valid for this control type is refused with a message.
         """
+        self._guard()
         return self._value
+
+    def _guard(self):
+        """A control the app runs on its own store cannot be read or changed by layout logic."""
+        if self._on_app and self._layout._runtime is not None:
+            from .smart import LayoutError
+            raise LayoutError("'%s' runs on the app's own store, so layout logic can't read or change it in this "
+                              "version; use it in code (a handler) to run it as layout logic, or leave it to its "
+                              "does=" % (self._label or self.id))
 
     @value.setter
     def value(self, v):
+        self._guard()
         v = convert(self._d["type"], self._label, v)
         if self.shared:
             from .peers import MAX_VALUE, fits

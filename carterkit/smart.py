@@ -776,6 +776,17 @@ class Layout:
         """
         return smart_does.plan(self, used)
 
+    def apply_plan(self, plan: dict) -> None:
+        """Remember which controls the app runs by itself, from `plan()`. While the layout then runs as
+        logic, reading or setting the `.value` of such a control raises an error saying so, so a use the
+        static check missed fails loudly instead of being lost.
+
+        Args:
+            plan: What `plan()` returned.
+        """
+        for c in self._controls:
+            c._on_app = plan[c.id]["runs"] == "app"
+
     def to_dict(self) -> dict:
         """The layout as the JSON-ready dict the app reads: name, id, theme and tabs with their controls.
 

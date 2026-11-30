@@ -251,7 +251,7 @@ class Runtime:
                 cid = left[0]
                 c = by_id.get(cid)
                 if c is not None:
-                    await self.hub.store.set(KEEP + cid, {"v": _copy(c.value), "day": day})
+                    await self.hub.store.set(KEEP + cid, {"v": _copy(c._value), "day": day})
                 left.pop(0)
         finally:
             for cid in left:                       # not saved: the next flush tries again
@@ -264,7 +264,7 @@ class Runtime:
         for c in self.layout._controls:
             if c.id in ids:
                 try:
-                    await self.hub.shared.set(c.id, _copy(c.value))
+                    await self.hub.shared.set(c.id, _copy(c._value))
                 except asyncio.CancelledError:
                     raise
                 except Exception as e:
@@ -395,8 +395,8 @@ class Runtime:
         frame = {}
         for c in self.layout._controls:
             kind = KINDS.get(c.type)
-            if kind and kind["receives"] and c.value is not None:
-                frame[c.id] = _copy(c.value)
+            if kind and kind["receives"] and c._value is not None:
+                frame[c.id] = _copy(c._value)
         return frame
 
     async def reset_daily(self, clock=None):

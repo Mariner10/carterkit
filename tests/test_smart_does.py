@@ -239,3 +239,80 @@ def test_set_nan_and_bad_path_refused():
         c.set(float("nan"))
     with pytest.raises(LayoutError):
         l.web("https://a.example/x", path="a..b")
+
+
+def test_button_logic_pushes_to_its_target(tmp_path):
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nb = layout.ui.button('Plus', does=c.add(1))\n"
+                         "@b.on\ndef pressed():\n    pass\n")
+    p = ns["plan"]()
+    assert p["plus"]["runs"] == "logic" and p["c"]["runs"] == "logic"
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nb = layout.ui.button('Plus', does=c.add(1))\n"
+                         "@layout.every(60)\ndef tick():\n    b.value = 'x'\n", "t.py")
+    p = ns["plan"]()
+    assert p["plus"]["runs"] == "logic" and p["c"]["runs"] == "logic"
+
+
+def test_chains_settle_both_ways(tmp_path):
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nm = layout.ui.button('M', value='a', keep=True, does=c.add(1))\n"
+                         "a = layout.ui.button('A', does=m.set('b'))\n@m.on\ndef h():\n    pass\n")
+    p = ns["plan"]()
+    assert p["m"]["runs"] == "logic" and p["c"]["runs"] == "logic" and p["a"]["runs"] == "logic"
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0)\nm = layout.ui.button('M', value='a', keep=True, does=c.add(1))\n"
+                         "a = layout.ui.button('A', does=m.set('b'))\n", "u.py")
+    p = ns["plan"]()
+    assert p["m"]["runs"] == "logic" and p["a"]["runs"] == "logic" and p["c"]["why"] == "add keep=True to run it on every phone"
+
+
+def test_unkept_daily_inputs_are_logic(tmp_path):
+    p = build(tmp_path, "s = layout.ui.slider('S', value=0, daily=True)\nt = layout.ui.toggle('T', value=False, daily=True)\n")["plan"]()
+    assert p["s"]["runs"] == "logic" and p["t"]["runs"] == "logic" and "resets daily" in p["s"]["why"]
+
+
+def test_taps_are_not_value_changes(tmp_path):
+    p = build(tmp_path, "c = layout.ui.chart('C', value=[[1, 2]], keep=True)\n")["plan"]()
+    assert p["c"]["runs"] == "app"
+
+
+@pytest.mark.parametrize("code", [
+    "def wrap(l):\n    return l\nwrap(layout)",
+    "def f(x=layout):\n    pass",
+    "box = [layout]",
+    "def g(ls):\n    return ls._controls\n",
+    "import sys as s\ns.modules.get('m')",
+    "from sys import modules",
+    "import sibling",
+    "from sibling import thing",
+])
+def test_wider_trip_wires(tmp_path, code, monkeypatch):
+    monkeypatch.syspath_prepend(str(tmp_path))
+    (tmp_path / "sibling.py").write_text("thing = 1\n")
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nb = layout.ui.button('Plus', does=c.add(1))\n"
+                         + code + "\n", "w.py")
+    p = ns["plan"]()
+    assert p["c"]["runs"] == "logic" and p["plus"]["runs"] == "logic", code
+    assert p["c"]["why"].count("line ") == 1
+
+
+def test_fast_controls_are_guarded_at_run_time():
+    l = Layout("T")
+    c = l.ui.statTile("Glasses today", value=0, keep=True)
+    l.ui.button("Plus", does=c.add(1))
+    c.value = 3                                   # before the run: the seed, always allowed
+    l.apply_plan(l.plan(used={}))                 # a check that found nothing
+    assert l._controls[0]._on_app
+    l._runtime = type("R", (), {"changed": lambda *a: None})()
+    with pytest.raises(LayoutError, match="Glasses today.*own store"):
+        c.value
+    with pytest.raises(LayoutError, match="own store"):
+        c.value = 1
+
+
+def test_registered_handlers_always_count():
+    l = Layout("T")
+    c = l.ui.button("B")
+
+    @c.on
+    def go():
+        pass
+    p = l.plan(used={})
+    assert p["b"]["runs"] == "logic" and "go" in p["b"]["why"]
