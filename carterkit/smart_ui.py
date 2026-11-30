@@ -163,6 +163,13 @@ class Control:
             return f
         return register
 
+    def _no_runtime(self, call, instead):
+        """Refuse an action builder once the layout runs: it would build an action nobody uses."""
+        if self._layout._runtime is not None:
+            from .smart import LayoutError
+            raise LayoutError("%s.%s builds an action for does=; to change it now write %s"
+                              % (self.id, call, instead))
+
     def add(self, n: int | float = 1):
         """An action for `does=`: add `n` to this control's number when the button is pressed.
 
@@ -171,6 +178,7 @@ class Control:
         Args:
             n: The amount to add.
         """
+        self._no_runtime("add(%r)" % (n,), "%s.value += %r" % (self.id, n))
         from . import smart_does
         return smart_does.make_add(self, n)
 
@@ -180,6 +188,7 @@ class Control:
         Args:
             n: The amount to subtract.
         """
+        self._no_runtime("sub(%r)" % (n,), "%s.value -= %r" % (self.id, n))
         from . import smart_does
         return smart_does.make_add(self, n, True)
 
@@ -191,11 +200,13 @@ class Control:
         Args:
             v: The value, checked now by the control's own rules (a value it cannot show is refused).
         """
+        self._no_runtime("set(%r)" % (v,), "%s.value = %r" % (self.id, v))
         from . import smart_does
         return smart_does.make_set(self, v)
 
     def toggle(self):
         """An action for `does=`: flip this on/off control when the button is pressed, like `does=lamp.toggle()`."""
+        self._no_runtime("toggle()", "%s.value = not %s.value" % (self.id, self.id))
         from . import smart_does
         return smart_does.make_toggle(self)
 

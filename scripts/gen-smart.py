@@ -78,15 +78,6 @@ class Control:
             v: The value, checked now by the control's own rules (a value it cannot show is refused).
         """
         ...
-    def set(self, v: Any) -> Any:
-        """An action for `does=`: put `v` in this control when the button is pressed, like `does=glasses.set(0)`.
-
-        This builds an action; it is not an assignment. To set the value from code, write `glasses.value = 0`.
-
-        Args:
-            v: The value, checked now by the control's own rules (a value it cannot show is refused).
-        """
-        ...
 
 '''
 

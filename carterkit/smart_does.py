@@ -36,6 +36,26 @@ def _name(control):
     return control._label or control.id
 
 
+#: Controls whose own change (the person using them) the app can keep by itself: the new value goes
+#: straight into the control's own field, with no action in between. A toggle (bool), a text input
+#: (string) and the two number inputs whose action is a plain `set` of {{value}} into a number.
+#: Every other control that emits a value (a picker, a segmented control, a date or colour picker,
+#: an accordion, a carousel...) runs on layout logic in this version.
+OWN_CHANGE_FAST = ("toggle", "textInput", "slider", "stepper")
+
+
+def own_change_blocker(control):
+    """Why a kept control that emits its own changes cannot run on the app's fast path, or None."""
+    k = _kind(control)
+    if not control.keep or not k["emits"] or k["emits"]["what"] == "press" or not k["receives"]:
+        return None
+    if control.daily:
+        return "%s resets daily, so changing it by hand needs layout logic in this version" % _name(control)
+    if control.type not in OWN_CHANGE_FAST:
+        return "a %s's own change is not on the app's fast path in this version" % control.type
+    return None
+
+
 class Action:
     """What the app can do to one control. Made by the control's `add`, `sub`, `set` or `toggle`."""
     verb = ""
@@ -51,18 +71,21 @@ class Action:
         raise NotImplementedError
 
     def _target_why(self):
-        """Why the target control itself blocks the fast path (not counting keep), or None."""
+        """Why the target itself blocks this action's fast form (not counting keep), or None."""
         c = self.control
         if c.shared:
             return "%s is shared=True, which needs layout logic" % _name(c)
         return None
 
     def blocker(self, emitter):
-        """Why this action cannot run on the fast path from `emitter`, or None when it can."""
+        """Why this action has no fast form when `emitter` runs it (not looking at what else touches the
+        controls), or None. KEEP_HINT when the only thing missing is keep=True on the target."""
         kind = _kind(emitter)
+        if emitter._does_many:
+            return "a list of actions in does= runs as layout logic in this version"
         if not kind["emits"] or kind["emits"]["what"] != "press":
-            return ("a %s's does= runs as layout logic in this version (only a button's press runs on the app's "
-                    "fast path)" % emitter.type)
+            return ("a %s's does= runs as layout logic in this version (only a button's press runs on the "
+                    "app's fast path)" % emitter.type)
         if emitter.shared:
             return "%s is shared=True, which needs layout logic" % _name(emitter)
         why = self._target_why()
@@ -72,9 +95,15 @@ class Action:
             return KEEP_HINT
         return None
 
-    def fast(self, emitter):
-        """The app's form of this action when it runs on the fast path from `emitter`, else None."""
-        return self.form() if self.blocker(emitter) is None else None
+    def fast(self, emitter, plan=None):
+        """The app's form of this action when `emitter` runs it, else None. It has one only when the
+        action itself has a form and the plan says both the emitter and the target run in the app."""
+        if self.blocker(emitter) is not None:
+            return None
+        plan = plan if plan is not None else self.control._layout.plan()
+        if plan[emitter.id]["runs"] != "app" or plan[self.control.id]["runs"] != "app":
+            return None
+        return self.form()
 
     def run(self, control=None):
         """Do it as layout logic: set the target control's value."""
@@ -172,8 +201,11 @@ class WebSource:
             return "%s is shared=True, which needs layout logic" % _name(control)
         return None        # the app fetches it on every opening: no keep needed
 
-    def fast(self, control):
-        return self.form() if self.blocker(control) is None else None
+    def fast(self, control, plan=None):
+        if self.blocker(control) is not None:
+            return None
+        plan = plan if plan is not None else control._layout.plan()
+        return self.form() if plan[control.id]["runs"] == "app" else None
 
     def run(self, control):
         raise _err("a web source is read by the app; as layout logic, use @layout.feed(url, into=control)")
@@ -183,8 +215,8 @@ def web(url, path, every=900):
     """Check and build a WebSource."""
     if not isinstance(url, str) or not (url.startswith("https://") or url.startswith("http://")):
         raise _err("web: the address starts with https://, got %r" % (url,))
-    if not isinstance(path, str) or path == "":
-        raise _err("web: path= names the part of the answer to show, like path=\"main.temp\"; got %r" % (path,))
+    if not isinstance(path, str) or path == "" or "" in path.split("."):
+        raise _err("web: path= names the part of the answer to show, as names joined by dots, like path=\"main.temp\"; got %r" % (path,))
     if not _num(every) or every < 60:
         raise _err("web: at least 60 seconds between reads, not %r" % (every,))
     return WebSource(url, path, every)
@@ -204,6 +236,8 @@ def make_add(control, n, sub=False):
 def make_set(control, v):
     if not _kind(control)["receives"]:
         raise _err("%s: a %s has no value to set" % (_name(control), control.type))
+    if isinstance(v, float) and not _num(v):
+        raise _err("%s: set() cannot use %r; give a finite number" % (_name(control), v))
     return SetTo(control, control._convert(v))
 
 
@@ -242,52 +276,73 @@ def check_source(owner, source):
 
 def plan(layout, used=None):
     """For each control id: {"runs": "app" | "logic", "why": text}. `used` maps control id to a text
-    saying which code reads or writes it (from the static check); None when the source is unknown."""
+    saying which code reads or writes it (from the static check); None when it is not known.
+
+    One decision feeds everything: a control runs in the app only when nothing needs layout logic
+    for it; a button runs in the app only when every action it does has a form and its targets run
+    in the app; an action has a fast form only then (`Action.fast`)."""
     controls = layout._controls
     any_handler = bool(layout._decorators)
     for c in controls:
         if c._handlers:
             any_handler = True
     unknown = used is None and any_handler
-    # who touches whom
-    touch = {}
+    why = {}
+    keep_needed = {}
     for c in controls:
-        touch[c.id] = []
-    for c in controls:
-        for a in c._does:
-            for who, role in ((c, "emit"), (a.control, "target")):
-                touch[who.id].append((a, c, role))
-        if c._source is not None:
-            touch[c.id].append((c._source, c, "source"))
-    out = {}
+        why[c.id] = []
+        keep_needed[c.id] = False
+
+    def add(cid, text):
+        if text not in why[cid]:
+            why[cid].append(text)
+
     for c in controls:
         k = _kind(c)
-        reasons = []
         if c.shared:
-            reasons.append("shared=True needs layout logic (peers)")
-        for fn, together in c._handlers:
-            reasons.append("handler %s uses it" % getattr(fn, "__name__", "?"))
+            add(c.id, "shared=True needs layout logic (peers)")
         if used is not None and c.id in used:
-            reasons.append(used[c.id])
-        elif unknown and (k["receives"] or k["emits"]):
-            reasons.append("the layout's source file is not known, so a handler might use it")
-        hints = []
-        for a, em, role in touch[c.id]:
-            why = a.blocker(em) if role != "source" else a.blocker(c)
-            if role != "source" and em._does_many:
-                why = "a list of actions has no fast path, so layout logic runs it"
-            if why:
-                if why == KEEP_HINT and role == "emit":
-                    continue            # the button needs no value to remember
-                if why not in hints:
-                    hints.append(why)
-        reasons += [h for h in hints if h != KEEP_HINT]
-        if not reasons and KEEP_HINT in hints:
-            reasons.append(KEEP_HINT)
-        elif KEEP_HINT in hints:
-            reasons.append(KEEP_HINT)
-        if reasons:
-            out[c.id] = {"runs": "logic", "why": "; ".join(reasons)}
+            add(c.id, used[c.id])
+        else:
+            for fn, together in c._handlers:
+                add(c.id, "handler %s uses it" % getattr(fn, "__name__", "?"))
+            if unknown and (k["receives"] or k["emits"]):
+                add(c.id, "the layout's source is not checked, so a handler might use it")
+        w = own_change_blocker(c)
+        if w:
+            add(c.id, w)
+        if c._source is not None:
+            w = c._source.blocker(c)
+            if w:
+                add(c.id, w)
+    for em in controls:
+        for a in em._does:
+            w = a.blocker(em)
+            if w == KEEP_HINT:
+                keep_needed[a.control.id] = True
+            elif w:
+                add(a.control.id, w)
+                add(em.id, w)
+    # an emitter follows its targets, and a target follows its emitters: repeat until nothing changes
+    changed = True
+    while changed:
+        changed = False
+        for em in controls:
+            for a in em._does:
+                w = a.blocker(em)
+                bad = why[a.control.id] or keep_needed[a.control.id]
+                if bad and (w == KEEP_HINT or not w):
+                    text = "%s needs layout logic: %s" % (a.describe(), "; ".join(why[a.control.id]) or KEEP_HINT)
+                    if text not in why[em.id]:
+                        why[em.id].append(text)
+                        changed = True
+    out = {}
+    for c in controls:
+        parts = why[c.id]
+        if parts:
+            out[c.id] = {"runs": "logic", "why": "; ".join(parts)}
+        elif keep_needed[c.id]:
+            out[c.id] = {"runs": "logic", "why": KEEP_HINT}
         else:
             out[c.id] = {"runs": "app", "why": ""}
     return out

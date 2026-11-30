@@ -476,6 +476,12 @@ class Layout:
             data = control(ctype, id=cid, **props)
         except ValueError as e:
             raise LayoutError(str(e))
+        ctl = Control(self, data, label, keep, daily, shared)
+        if does is not None:                   # checked before anything is placed: a refusal leaves no trace
+            ctl._does = smart_does.check_does(self, ctl, does)
+            ctl._does_many = isinstance(does, (list, tuple))
+        if source is not None:
+            ctl._source = smart_does.check_source(ctl, source)
         r, c = tab.place(name, rows, cols, row, col)
         data["position"] = [r, c]
         data["span"] = [rows, cols]
@@ -485,12 +491,6 @@ class Layout:
             _wire_emit(data, kind["emits"]["field"], bind.command(cid))
         self._ids[cid] = name
         tab.children.append(data)
-        ctl = Control(self, data, label, keep, daily, shared)
-        if does is not None:
-            ctl._does = smart_does.check_does(self, ctl, does)
-            ctl._does_many = isinstance(does, (list, tuple))
-        if source is not None:
-            ctl._source = smart_does.check_source(ctl, source)
         self._controls.append(ctl)
         self._grow(tab)
         return ctl
