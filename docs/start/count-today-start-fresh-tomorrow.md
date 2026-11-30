@@ -33,7 +33,8 @@ plus = layout.ui.button("+250", does=total.add(250))
 ## Need more? Write a handler
 
 When pressing should do more than add, write a handler. It runs as layout logic, so layout logic keeps the total
-instead of the app.
+instead of the app. Switching a layout you already use to the handler form starts the kept total again from its
+starting value, and `carterkit check` warns when an earlier build sits beside the file.
 
 ```python
 """Water drunk today, with a handler (layout logic). Build: carterkit build daily_total_handler.py; try it: carterkit run daily_total_handler.py."""

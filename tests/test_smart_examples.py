@@ -501,3 +501,11 @@ def test_reference_wording_after_review():
     assert "-99 is past the bottom of the dial, so the needle sits at the bottom until the first reading" in web
     assert "min=-20, max=40" in open(os.path.join(ROOT, "examples", "start", "web_gauge.py")).read()
     assert "a value past either end sits at that end" in open(os.path.join(ROOT, "carterkit", "controldocs", "gauge.md")).read()
+
+
+def test_the_handler_sections_say_switching_restarts_the_kept_count():
+    for page, what in (("make-it-remember.md", "count"), ("count-today-start-fresh-tomorrow.md", "total")):
+        text = open(os.path.join(PAGES, page)).read()
+        section = " ".join(text.split("## Need more? Write a handler", 1)[1].split("## Pick", 1)[0].split())
+        assert ("Switching a layout you already use to the handler form starts the kept %s again from its starting "
+                "value" % what) in section, page

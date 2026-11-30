@@ -32,7 +32,9 @@ plus = layout.ui.button("+1", does=count.add(1))
 ## Need more? Write a handler
 
 When pressing should do more than add, such as add and then compare, write a handler. It runs as layout logic, which
-`carterkit check` says ("uses layout logic") and says why.
+`carterkit check` says ("uses layout logic") and says why. Switching a layout you already use to the handler form starts
+the kept count again from its starting value: layout logic keeps it in a different place from the app, and
+`carterkit check` warns when an earlier build sits beside the file.
 
 ```python
 """A counter that remembers its number, with a handler (layout logic). Build: carterkit build counter_handler.py; try it: carterkit run counter_handler.py."""
