@@ -94,7 +94,10 @@ def convert(ctype, label, v):
 
 
 class Control:
-    """One control placed on the layout: what `layout.ui.<type>(...)` returns."""
+    """One control placed on the layout: what `layout.ui.<type>(...)` returns.
+
+    Read or set `.value` to change what it shows; use `.on` to run a function when it is pressed or changed.
+    """
 
     def __init__(self, layout, data, label, keep=False, daily=False, shared=False):
         self._layout = layout
@@ -108,6 +111,11 @@ class Control:
 
     @property
     def value(self):
+        """What the control shows or holds. Setting it updates the screen; `+=` works on numbers.
+
+        Before the layout first runs, setting it changes the starting value. Read it as the control's
+        current value; a value that is not valid for this control type is refused with a message.
+        """
         return self._value
 
     @value.setter
@@ -130,8 +138,15 @@ class Control:
     def _convert(self, v):
         return convert(self._d["type"], self._label, v)
 
-    def on(self, fn=None, *, together=False):
-        """`@ctl.on` or `@ctl.on(together=True)`: run the function when the control is used."""
+    def on(self, fn: object = None, *, together: bool = False):
+        """`@ctl.on` or `@ctl.on(together=True)`: run the function when the control is used.
+
+        Name the control first, then decorate the name; the phone's Python can't take `@layout.ui.button(...).on`.
+
+        Args:
+            fn: The function, when used without brackets. It gets the new value, or nothing for a button.
+            together: Let it run while another handler is running, instead of waiting its turn.
+        """
         kind = KINDS.get(self._d["type"])
         if not kind or not kind["emits"]:
             from .smart import LayoutError
@@ -146,15 +161,18 @@ class Control:
         return register
 
     @property
-    def id(self):
+    def id(self) -> str:
+        """The control's id in the layout, made from its label unless you gave `id=`."""
         return self._d["id"]
 
     @property
-    def label(self):
+    def label(self) -> str | None:
+        """The text the control shows as its label, as given when it was made."""
         return self._label
 
     @property
-    def type(self):
+    def type(self) -> str:
+        """The control's type name, for example "statTile" or "button"."""
         return self._d["type"]
 
     def __repr__(self):
@@ -162,7 +180,10 @@ class Control:
 
 
 class Group(Control):
-    """A card that holds other controls, with its own grid: `with ui.group("Lights") as g:`."""
+    """A card that holds other controls, with its own grid: `with ui.group("Lights") as g:`.
+
+    Controls made inside the `with` land in the group. Without `rows=` the group is sized to its contents.
+    """
 
     def __init__(self, layout, data, label, scope):
         Control.__init__(self, layout, data, label)
@@ -181,14 +202,35 @@ class Group(Control):
 
 
 class UI:
-    """`layout.ui`: add controls to the layout, one method per control type."""
+    """`layout.ui`: add controls to the layout, one method per control type.
+
+    `layout.ui.gauge("Temp", min=0, max=40)` returns the control; `layout.ui.group("Lights")` makes a card.
+    """
 
     def __init__(self, layout, scope=None):
         self._layout = layout
         self._scope = scope        # None: whatever tab is open on the layout
 
-    def group(self, label=None, *, id=None, row=None, col=None, rows=None, cols=None, columns=4,
-              spacing=None, rowHeight=None, scale=None, hideBackground=False):
+    def group(self, label: str | None = None, *, id: str | None = None, row: int | None = None,
+              col: int | None = None, rows: int | None = None, cols: int | None = None, columns: int = 4,
+              spacing: int | float | None = None, rowHeight: int | float | None = None,
+              scale: int | float | None = None, hideBackground: bool = False) -> "Group":
+        """A card that holds controls on its own grid: `with layout.ui.group("Lights") as g:`.
+
+        Args:
+            label: The card's title.
+            id: The group's id: letters, digits, _ and -. Leave out to derive it from the label.
+            row: Row to pin the card to. Leave out to place it after the last control.
+            col: Column to pin the card to.
+            rows: How many grid rows tall the card is. Leave out to size it to its contents; if you give it
+                and the contents are taller, adding them is refused.
+            cols: How many columns wide the card is.
+            columns: How many columns the card's own grid has.
+            spacing: Gap between the controls inside.
+            rowHeight: Height of one grid row inside.
+            scale: Scale of the controls inside.
+            hideBackground: Draw no card background.
+        """
         return self._layout._group(label, self._scope, id=id, row=row, col=col, rows=rows, cols=cols,
                                    columns=columns, spacing=spacing, rowHeight=rowHeight, scale=scale,
                                    hideBackground=hideBackground)

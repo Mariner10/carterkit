@@ -209,7 +209,11 @@ class _Scope:
 
 
 class Tab:
-    """`with layout.tab("Log") as t:`: controls added meanwhile land on this tab (or via `t.ui`)."""
+    """`with layout.tab("Log") as t:`: controls added meanwhile land on this tab (or via `t.ui`).
+
+    Attributes:
+        ui: The same `layout.ui`, but its controls always land on this tab, in or out of the `with`.
+    """
 
     def __init__(self, layout, scope):
         self._layout = layout
@@ -226,7 +230,24 @@ class Tab:
 
 
 class Layout:
-    def __init__(self, name, *, id=None, version="1.0.0", by=None, web=(), **old):
+    """One CAR-TER smart layout: its controls, its look and the logic that runs while it is open.
+
+    `layout = Layout("Water")`, then add controls with `layout.ui.<control>(...)`, group them in `layout.tab(...)`,
+    and write what happens as decorated functions (`@layout.every(60)`, `@layout.feed(...)`, `@button.on`).
+
+    Args:
+        name: The layout's name, shown in the app. It also makes the default id.
+        id: The layout's id: letters, digits, _ and -. Leave out to derive it from the name.
+        version: The layout's version text, for example "1.0.0". Copies of one layout only share
+            values with the same build.
+        by: Who made it, shown with the layout.
+        web: The web hosts this layout may read from, as one host or a list of hosts, for example
+            ["api.example.com"]. Addresses written in `@layout.feed(...)` are added for you.
+        **old: Not used. Settings of the older builder (cols, rows, accent, connection) are refused with a
+            message saying where that builder went.
+    """
+    def __init__(self, name: str, *, id: str | None = None, version: str = "1.0.0", by: str | None = None,
+                 web: str | list | tuple = (), **old: object) -> None:
         if old:
             if any(k in _OLD_BUILDER for k in old):
                 raise LayoutError(_OLD_BUILDER_SAYS)
@@ -256,11 +277,25 @@ class Layout:
         return None
 
     @property
-    def ui(self):
+    def ui(self) -> UI:
+        """Add controls: `layout.ui.statTile("Count", value=0)`, one method per control type (`group` makes a card).
+
+        Controls land on the open tab, or on a first tab named like the layout when none is open.
+        """
         return self._ui
 
     # ---- tabs and theme -------------------------------------------------
-    def tab(self, title, *, icon=None, columns=4):
+    def tab(self, title: str, *, icon: str | None = None, columns: int = 4) -> Tab:
+        """A page of the layout: `with layout.tab("Log"):` puts the controls made inside it on that page.
+
+        Args:
+            title: The tab's name in the app.
+            icon: An SF Symbols name for the tab, for example "list.bullet". Leave out for a plain grid icon.
+            columns: How many columns the tab's grid has; controls wrap at the edge.
+
+        Returns:
+            The tab, for `with`; its `ui` adds controls to it directly.
+        """
         return Tab(self, self._new_tab(title, icon, columns))
 
     def _new_tab(self, title, icon, columns=4):
@@ -281,7 +316,15 @@ class Layout:
             self._tabs.insert(0, self._tabs.pop())
         return self._implicit
 
-    def theme(self, *, pack=None, accent=None, appearance=None):
+    def theme(self, *, pack: str | None = None, accent: str | None = None,
+              appearance: str | dict | None = None) -> None:
+        """Set the layout's look once: a ready theme pack, an accent colour and light or dark.
+
+        Args:
+            pack: The name of a theme pack, for example "midnight". An unknown name lists the real ones.
+            accent: The one highlight colour, as "#RRGGBB" or a palette name, on top of the pack.
+            appearance: "system", "dark" or "light"; or the appearance object, like {"colorScheme": "dark"}.
+        """
         if self._theme is not None:
             raise LayoutError("theme is set once per layout; it was already set to %s" % json.dumps(self._theme))
         theme = {}
@@ -478,7 +521,7 @@ class Layout:
             return fn
         return register
 
-    def every(self, seconds, *, now=False, together=False):
+    def every(self, seconds: int | float, *, now: bool = False, together: bool = False):
         """`@layout.every(60)`: run the function every that many seconds while the layout runs.
 
         Args:
@@ -490,7 +533,7 @@ class Layout:
             raise LayoutError("every: at least 1 second between runs, not %r" % (seconds,))
         return self._record("every", (seconds, bool(now)), together)
 
-    def daily(self, at, *, together=False):
+    def daily(self, at: str, *, together: bool = False):
         """`@layout.daily("07:30")`: run the function at that time of day on the phone's clock.
 
         Args:
@@ -511,7 +554,7 @@ class Layout:
             return self._record(kind, args, together)(fn)
         return self._record(kind, args, together)
 
-    def on_start(self, fn=None, *, together=False):
+    def on_start(self, fn: object = None, *, together: bool = False):
         """`@layout.on_start`: run the function once each time the layout starts, before the first screen is sent.
 
         Kept and shared values are back by then, so the function can read them, set a value or `bind` a shared one.
@@ -523,7 +566,7 @@ class Layout:
         """
         return self._bare_or_called("on_start", fn, together)
 
-    def on_day(self, fn=None, *, together=False):
+    def on_day(self, fn: object = None, *, together: bool = False):
         """`@layout.on_day`: run the function with the clock when the date changes while the layout runs.
 
         Args:
@@ -532,7 +575,7 @@ class Layout:
         """
         return self._bare_or_called("on_day", fn, together)
 
-    def on_wake(self, fn=None, *, together=False):
+    def on_wake(self, fn: object = None, *, together: bool = False):
         """`@layout.on_wake`: run the function with the reason when the app wakes the layout in the background.
 
         Args:
@@ -541,7 +584,7 @@ class Layout:
         """
         return self._bare_or_called("on_wake", fn, together)
 
-    def feed(self, url, fn=None, *, together=False, into=None, **kw):
+    def feed(self, url: str, fn: object = None, *, together: bool = False, into: Control | None = None, **kw: object):
         """`@layout.feed(url, every=900)`: read an address on a schedule while the layout runs; the function turns the answer into values to show.
 
         Registered when the layout starts, like `every`; use it at the top level, not inside a handler.
@@ -573,7 +616,7 @@ class Layout:
             return self._bare_or_called("feed", fn, together, (url, kw, into))
         return self._bare_or_called("feed", fn, together, (url, kw))
 
-    def sensor(self, name, fn=None, *, together=False):
+    def sensor(self, name: str, fn: object = None, *, together: bool = False):
         """`@layout.sensor("heading")`: run the function with each reading of a phone sensor while the layout runs.
 
         Registered when the layout starts, like `every`; use it at the top level, not inside a handler.
@@ -621,7 +664,7 @@ class Layout:
         """The phone's clock: `clock = await layout.now()` gives epoch, year, month, day, hour, minute, second, weekday."""
         return self._hub("now").now()
 
-    def fetch(self, url, **kw):
+    def fetch(self, url: str, **kw: object):
         """One web request: `r = await layout.fetch(url)`; `r.json()` reads the answer.
 
         Args:
@@ -630,7 +673,7 @@ class Layout:
         """
         return self._hub("fetch").fetch(url, **kw)
 
-    def toast(self, title, message=None, **kw):
+    def toast(self, title: str, message: str | None = None, **kw: object):
         """A short message in the app: `await layout.toast("Saved")`.
 
         Args:
@@ -640,7 +683,7 @@ class Layout:
         """
         return self._hub("toast").toast(title, message, **kw)
 
-    def confirm(self, title, message=None, **kw):
+    def confirm(self, title: str, message: str | None = None, **kw: object):
         """Ask the person to confirm: `await layout.confirm("Reset?")` gives "confirm", "cancel", "timeout" or "busy".
 
         Args:
@@ -650,7 +693,7 @@ class Layout:
         """
         return self._hub("confirm").confirm(title, message, **kw)
 
-    def progress(self, title, **kw):
+    def progress(self, title: str, **kw: object):
         """A task the app shows: `async with layout.progress("Syncing") as p:`.
 
         Args:
@@ -660,7 +703,11 @@ class Layout:
         return self._hub("progress").progress(title, **kw)
 
     # ---- output ---------------------------------------------------------
-    def to_dict(self):
+    def to_dict(self) -> dict:
+        """The layout as the JSON-ready dict the app reads: name, id, theme and tabs with their controls.
+
+        Groups are sized to their contents first, so call it after the controls are added.
+        """
         if not self._tabs:
             self._current(None)
         for group in self._groups:
@@ -678,6 +725,11 @@ class Layout:
         out["tabs"] = [_clone(d) for _, d in self._tabs]
         return out
 
-    def save(self, path):
+    def save(self, path: str) -> None:
+        """Write the layout as JSON to a file, ready to open in the editor or push to a hub.
+
+        Args:
+            path: The file to write, for example "water.json".
+        """
         with open(path, "w", encoding="utf-8") as f:
             f.write(json.dumps(self.to_dict(), indent=2) + "\n")

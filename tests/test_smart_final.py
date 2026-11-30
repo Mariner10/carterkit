@@ -393,3 +393,38 @@ def test_single_file_check_does_not_run_a_sibling_module(tmp_path):
     found = project.check(str(f))
     assert found and "helper" in found[0]["detail"]
     assert not (tmp_path / "marker").exists()
+
+
+# ---- 6: hover text on the hand-written names -----------------------------------------------------
+def _public_members():
+    import ast
+    out = []
+    for fname, classes in (("smart.py", ("Layout", "Tab")), ("smart_ui.py", ("Group", "Control", "UI"))):
+        tree = ast.parse((ROOT / "carterkit" / fname).read_text())
+        for cls in [n for n in tree.body if isinstance(n, ast.ClassDef) and n.name in classes]:
+            out.append((cls.name, "(class)", cls, cls))
+            for node in cls.body:
+                setter = any(isinstance(d, ast.Attribute) and d.attr == "setter" for d in getattr(node, "decorator_list", []))
+                if isinstance(node, ast.FunctionDef) and not setter and (not node.name.startswith("_") or (node.name == "__init__" and cls.name == "Layout")):
+                    out.append((cls.name, node.name, node, cls))
+    return out
+
+
+def test_every_public_member_has_a_docstring_and_annotated_parameters():
+    import ast
+    bad = []
+    for cname, name, node, cls in _public_members():
+        doc = ast.get_docstring(node) or ""
+        if not doc.strip() and name != "__init__":
+            bad.append("%s.%s has no docstring" % (cname, name))
+        if isinstance(node, ast.FunctionDef):
+            a = node.args
+            for arg in a.posonlyargs + a.args + a.kwonlyargs + [x for x in (a.vararg, a.kwarg) if x]:
+                if arg.arg not in ("self", "cls") and arg.annotation is None:
+                    bad.append("%s.%s: parameter %s has no annotation" % (cname, name, arg.arg))
+            if name == "__init__":                    # the class docstring carries the Args
+                cdoc = ast.get_docstring(cls) or ""
+                for arg in a.args + a.kwonlyargs:
+                    if arg.arg != "self" and (arg.arg + ":") not in cdoc:
+                        bad.append("%s class docstring does not say what %s is" % (cname, arg.arg))
+    assert not bad, bad
