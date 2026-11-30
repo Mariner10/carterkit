@@ -341,11 +341,14 @@ def plan(layout, used=None):
                 t_bad = own[t.id] or pushed[t.id] or pulled[t.id] or keep_needed[t.id]
                 if t_bad and ("t", key) not in done:
                     done.add(("t", key))
-                    detail = "; ".join(own[t.id] + pushed[t.id]) or (KEEP_HINT if keep_needed[t.id] else
-                                                                      "what it sets needs layout logic")
-                    pulled[em.id].append("%s needs layout logic: %s" % (a.describe(), detail))
+                    if own[t.id] or pushed[t.id]:
+                        text = "%s needs layout logic, because %s does" % (a.describe(), _name(t))
+                    else:
+                        text = "%s needs layout logic: %s" % (a.describe(), KEEP_HINT if keep_needed[t.id] else
+                                                              "what it sets needs layout logic")
+                    pulled[em.id].append(text)
                     changed = True
-                if (own[em.id] or pushed[em.id]) and ("e", key) not in done:
+                if (own[em.id] or pushed[em.id] or keep_needed[em.id]) and ("e", key) not in done:
                     done.add(("e", key))
                     pushed[t.id].append("%s runs as layout logic, so what it does to %s does too" % (_name(em), _name(t)))
                     changed = True

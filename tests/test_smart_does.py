@@ -72,7 +72,7 @@ def test_plan_handler_reads_it(tmp_path):
                          "@layout.every(60)\ndef tick():\n    print(c.value)\n")
     p = ns["plan"]()
     assert p["c"]["runs"] == "logic" and "tick" in p["c"]["why"]
-    assert p["plus"]["runs"] == "logic" and "tick" in p["plus"]["why"]
+    assert p["plus"]["runs"] == "logic" and "needs layout logic" in p["plus"]["why"]
     assert ns["b"]._does[0].fast(ns["b"], p) is None
 
 
@@ -316,3 +316,49 @@ def test_registered_handlers_always_count():
         pass
     p = l.plan(used={})
     assert p["b"]["runs"] == "logic" and "go" in p["b"]["why"]
+
+
+def test_unkept_button_passes_logic_on(tmp_path):
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nm = layout.ui.button('M', value='a', does=c.add(1))\n"
+                         "a = layout.ui.button('A', does=m.set('b'))\n")
+    p = ns["plan"]()
+    assert p["m"]["runs"] == "logic" and p["a"]["runs"] == "logic" and p["c"]["runs"] == "logic"
+    assert ns["m"]._does[0].fast(ns["m"], p) is None
+
+
+def test_private_trip_is_narrow(tmp_path):
+    helper = ("class Box:\n    def __init__(self):\n        self._value = 1\n        self._file = 2\n"
+              "    def get(self):\n        return self._value + self._file\n")
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nb = layout.ui.button('Plus', does=c.add(1))\n" + helper, "n.py")
+    assert ns["plan"]()["c"]["runs"] == "app"
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nb = layout.ui.button('Plus', does=c.add(1))\nc._d\n", "o.py")
+    assert ns["plan"]()["c"]["runs"] == "logic"
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nb = layout.ui.button('Plus', does=c.add(1))\nlayout.ui._layout\n", "q.py")
+    assert ns["plan"]()["c"]["runs"] == "logic"
+
+
+def test_sibling_folder_without_init_is_not_a_module(tmp_path):
+    (tmp_path / "json").mkdir()
+    ns = build(tmp_path, "import json\nc = layout.ui.statTile('C', value=0, keep=True)\nb = layout.ui.button('Plus', does=c.add(1))\n")
+    assert ns["plan"]()["c"]["runs"] == "app"
+
+
+def test_button_why_does_not_copy_the_trip_line(tmp_path):
+    ns = build(tmp_path, "c = layout.ui.statTile('C', value=0, keep=True)\nb = layout.ui.button('Plus', does=c.add(1))\nglobals()\n")
+    p = ns["plan"]()
+    assert p["plus"]["why"].count("line ") <= 1 and "globals" in p["plus"]["why"] + p["c"]["why"]
+    assert p["plus"]["why"].count("globals") <= 1
+
+
+def test_guard_message_fits_the_control():
+    l = Layout("T")
+    lone = l.ui.label("Note", value="x")
+    c = l.ui.statTile("Glasses", value=0, keep=True)
+    l.ui.button("Plus", does=c.add(1))
+    l.apply_plan(l.plan(used={}))
+    l._runtime = type("R", (), {"changed": lambda *a: None})()
+    with pytest.raises(LayoutError) as e:
+        lone.value
+    assert "does=" not in str(e.value)
+    with pytest.raises(LayoutError, match="does="):
+        c.value

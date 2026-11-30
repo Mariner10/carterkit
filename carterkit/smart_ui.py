@@ -127,9 +127,14 @@ class Control:
         """A control the app runs on its own store cannot be read or changed by layout logic."""
         if self._on_app and self._layout._runtime is not None:
             from .smart import LayoutError
+            used = bool(self._does) or self._source is not None
+            for other in self._layout._controls:
+                for a in other._does:
+                    if a.control is self:
+                        used = True
             raise LayoutError("'%s' runs on the app's own store, so layout logic can't read or change it in this "
-                              "version; use it in code (a handler) to run it as layout logic, or leave it to its "
-                              "does=" % (self._label or self.id))
+                              "version; use it in code (a handler) to run it as layout logic%s"
+                              % (self._label or self.id, ", or leave it to its does=/source=" if used else ""))
 
     @value.setter
     def value(self, v):

@@ -17,6 +17,8 @@ put in a container, a default argument): only `layout.<name>` is a safe use of i
 import ast
 import os
 
+from .smart_ui import Control
+
 _WIRE_NAMES = ("globals", "vars", "locals", "getattr", "setattr", "delattr", "eval", "exec", "__import__")
 
 
@@ -27,10 +29,11 @@ def _is_ui_call(node):
 
 
 class _Walk(ast.NodeVisitor):
-    def __init__(self, names, layout_names, private, folder):
+    def __init__(self, names, layout_names, private, folder, control_names=()):
         self.names = names              # name -> control id
         self.layout_names = layout_names
-        self.private = private          # private attribute names of Layout, UI and Control
+        self.private = private          # Layout internals that reach controls, on any base
+        self.control_names = set(control_names) | set(names)   # names bound to a control or group
         self.folder = folder            # the file's folder: siblings are the project's own modules
         self.found = {}                 # control id -> text
         self.stack = []                 # enclosing function names
@@ -42,7 +45,8 @@ class _Walk(ast.NodeVisitor):
             self.wire = "line %d: %s" % (node.lineno, what)
 
     def _own_module(self, top):
-        return os.path.isfile(os.path.join(self.folder, top + ".py")) or os.path.isdir(os.path.join(self.folder, top))
+        return (os.path.isfile(os.path.join(self.folder, top + ".py"))
+                or os.path.isfile(os.path.join(self.folder, top, "__init__.py")))
 
     def visit_Import(self, node):
         for a in node.names:
@@ -93,8 +97,12 @@ class _Walk(ast.NodeVisitor):
     def visit_Attribute(self, node):
         if node.attr == "modules" and isinstance(node.value, ast.Name) and node.value.id in self.sys_names:
             self.trip(node, "sys.modules could reach any control")
-        if node.attr in self.private:
-            self.trip(node, "the private attribute .%s could reach any control" % node.attr)
+        if node.attr.startswith("_") and not node.attr.endswith("__"):
+            base = node.value
+            ours = ((isinstance(base, ast.Name) and (base.id in self.layout_names or base.id in self.control_names))
+                    or (isinstance(base, ast.Attribute) and base.attr == "ui"))
+            if node.attr in self.private or ours:
+                self.trip(node, "the private attribute .%s could reach any control" % node.attr)
         if isinstance(node.value, ast.Name) and node.value.id in self.layout_names:
             return                      # layout.<name>: the one safe use of the layout
         self.generic_visit(node)
@@ -130,12 +138,10 @@ def check(layout, path=None):
         for c in layout._controls:
             if val is c:
                 names[key] = c.id
-    private = set()
-    for obj in [layout, layout.ui] + list(layout._controls[:1]):
-        for attr in dir(obj):
-            if attr.startswith("_") and not attr.endswith("__"):
-                private.add(attr)
-    walk = _Walk(names, layout_names, private, os.path.dirname(os.path.abspath(path)))
+    internals = ("_controls", "_ids", "_tabs", "_runtime", "_decorators", "_groups", "_globals", "_open", "_implicit")
+    private = set(a for a in internals if hasattr(layout, a))
+    control_names = [k for k, v in list(layout._globals.items()) if isinstance(v, Control)]
+    walk = _Walk(names, layout_names, private, os.path.dirname(os.path.abspath(path)), control_names)
     walk.visit(tree)
     if walk.wire is not None:
         return dict((c.id, walk.wire) for c in layout._controls)
