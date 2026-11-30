@@ -397,7 +397,8 @@ else:
 def _run_layout_py(root: str, rel: str, as_main: bool = True, meta: bool = False) -> bytes:
     """Run one Python file of a project in a child and return what it printed. The file runs here, on this
     computer, with what the person can do: only files they trust. The child is isolated (-I): nothing beside
-    the file can stand in for carterkit or a standard module, and the file's folder comes after them."""
+    the file can stand in for carterkit or a standard module, and the file's folder comes after them. -I drops
+    PYTHONUTF8, so -X utf8 keeps its text UTF-8 whatever the locale."""
     kit = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     # the kit, then the person's own PYTHONPATH (absolute entries only: a relative one would be the file's folder)
     path = [kit] + [p for p in (os.environ.get("PYTHONPATH") or "").split(os.pathsep) if os.path.isabs(p)]
@@ -407,7 +408,7 @@ def _run_layout_py(root: str, rel: str, as_main: bool = True, meta: bool = False
     # The project's Python does not get the secrets kept in the environment for scripts (CARTER_SECRET_*).
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith("CARTER_SECRET_")}
     try:
-        r = subprocess.run([sys.executable, "-I", "-B", "-c", _LAYOUT_OF, rel, "1" if as_main else "0",
+        r = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "-c", _LAYOUT_OF, rel, "1" if as_main else "0",
                             "meta" if meta else "", os.pathsep.join(path), user], cwd=root, env=env,
                            capture_output=True, timeout=PYTHON_TIMEOUT)
     except subprocess.TimeoutExpired:
@@ -915,6 +916,10 @@ def load(path) -> Project:
     problems = toml_problems(doc)
     if problems:
         raise _fail(problems)
+    from .phone import standard_names
+    clash = standard_names(root)
+    if clash:                       # said before anything runs: the real module would be the one imported
+        raise _fail([f"{n}: {n} has the same name as a standard module; rename it" for n in clash])
     toml = {k: dict(v) if isinstance(v, dict) else v for k, v in doc.items()}
     pkg = toml["package"]
     for k, spec in SPEC["package"]["keys"].items():
@@ -1673,8 +1678,8 @@ def _without_script_connection(layout_bytes: bytes) -> bytes:
 
 #: Files Python would run or import. Unpack writes them as <name>.txt unless the person trusts the package.
 PYTHON_SUFFIXES = (".py", ".pyc", ".pyo", ".pyw", ".pyd", ".so", ".pyz")
-UNTRUSTED_TEXT = ("the Python in this package was set aside as .py.txt; read it, then rename it to .py to build or "
-                  "check it — or unpack with --trust if you made this package")
+UNTRUSTED_TEXT = ("the Python in this package was set aside as .txt (counter.py → counter.py.txt); read it, then "
+                  "drop the .txt to build or check it — or unpack with --trust if you made this package")
 
 
 def _unpack_files(b: dict, warnings: list | None = None, trust: bool = False) -> tuple[dict, list, str | None]:

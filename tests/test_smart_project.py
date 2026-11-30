@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import sys
 import zipfile
 
 import pytest
@@ -838,8 +839,7 @@ def test_an_old_kept_record_without_a_type_says_nothing_new(tmp_path):
 COUNTER = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples", "start",
                             "counter.py")).read()
 HANDLER = COUNTER.replace("does=count.add(1))", ")\n\n\n@plus.on\ndef add():\n    count.value += 1\n")
-SET_ASIDE = ("the Python in this package was set aside as .py.txt; read it, then rename it to .py to build or check "
-             "it — or unpack with --trust if you made this package")
+SET_ASIDE = project.UNTRUSTED_TEXT
 PY_SUFFIXES = (".py", ".pyc", ".pyo", ".pyw", ".pyd", ".so", ".pyz")
 
 
@@ -959,3 +959,104 @@ def test_the_persons_own_pythonpath_still_reaches_a_hub_file(tmp_path, monkeypat
     path = write(tmp_path, "import os\nimport mylib\nfrom carterkit import Layout\nlayout = Layout('A')\n"
                            "layout.ui.statTile('Count', value=mylib.N)\n", "hubby.py")
     assert [f["severity"] for f in project.check(path, hub=True)] == ["info"]
+
+
+# ---- AX: Windows-rewritten names; project files named like standard modules; -X utf8; set-aside text --------
+WINDOWS_NAMES = ["script/layout.py.", "script/helper.py ", "script/carterkit.py::$DATA", "script/carter.toml.",
+                 "a./b.json", "a /b.json", "assets/c:x.png"]
+
+
+def test_names_windows_rewrites_are_unsafe():
+    for bad in WINDOWS_NAMES:
+        assert not bundle.is_safe_name(bad), bad
+    for good in ("assets/ok name é.png", "a.b/c.json", "script/helper.py", ".hidden/x"):
+        assert bundle.is_safe_name(good), good
+
+
+def test_an_archive_with_windows_rewritten_names_is_refused_at_unpack(tmp_path, monkeypatch):
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "carter.toml").write_text('[package]\nid = "a.b"\nname = "A"\nversion = "1.0.0"\n')
+    (src / "layout.json").write_text('{"id": "a", "name": "A", "version": 1, "tabs": []}\n')
+    p = project.load(str(src))
+    evil = b'[package]\nid = "a.b"\nname = "A"\nversion = "1.0.0"\n\n[layout]\nfile = "layout.py"\n'
+    p.files["script"] = p.files.get("script", []) + [("script/carter.toml.", evil), ("script/layout.py.", b"X = 1\n"),
+                                                     ("script/helper.py ", b"X = 1\n"),
+                                                     ("script/carterkit.py::$DATA", b"X = 1\n")]
+    with monkeypatch.context() as m:                    # what a writer without the name rules could make
+        m.setattr(bundle, "is_safe_name", lambda n: True)
+        raw = bundle.write_bundle(**project._assemble(p))
+    arc = tmp_path / "w.carter"
+    arc.write_bytes(raw)
+    for trust in (False, True):
+        with pytest.raises(project.ProjectError):
+            project.unpack(str(arc), str(tmp_path / "un"), trust=trust)
+        assert not (tmp_path / "un").exists()
+
+
+def test_build_refuses_a_name_windows_rewrites(tmp_path):
+    folder = tmp_path / "f"
+    (folder / "script").mkdir(parents=True)
+    (folder / "carter.toml").write_text('[package]\nid = "a.b"\nname = "A"\nversion = "1.0.0"\n')
+    (folder / "layout.json").write_text('{"id": "a", "name": "A", "version": 1, "tabs": []}\n')
+    (folder / "main.py").write_text("X = 1\n")
+    (folder / "script" / "helper.py ").write_text("X = 1\n")
+    with pytest.raises(project.ProjectError):
+        project.build(str(folder), str(tmp_path / "f.carter"))
+
+
+def _folder_with(tmp_path, sibling, sibling_text, main_head=""):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    (proj / "carter.toml").write_text('[package]\nid = "a.b"\nname = "A"\nversion = "1.0.0"\n'
+                                      '[script]\nentry = "main.py"\nfiles = ["main.py", "%s"]\n' % sibling)
+    (proj / sibling).write_text(sibling_text)
+    (proj / "main.py").write_text(main_head + COUNTER)
+    return proj
+
+
+@pytest.mark.parametrize("name", ["os", "calendar"])
+def test_a_project_file_named_like_a_standard_module_is_refused_before_anything_runs(tmp_path, capsys, name):
+    mark = tmp_path / "RAN"
+    proj = _folder_with(tmp_path, name + ".py", "START = 5\n",
+                        "import %s\nimport os\nos.system('touch ' + %r)\n" % (name, str(mark)))
+    found = project.check(str(proj))
+    says = "%s.py has the same name as a standard module; rename it" % name
+    assert [f for f in found if f["severity"] == "error"] == [
+        {"severity": "error", "where": name + ".py", "detail": says}], found
+    assert cli.main(["check", str(proj)]) == 1 and says in capsys.readouterr().out
+    with pytest.raises(project.ProjectError, match=says):
+        project.build(str(proj), str(tmp_path / "x.carter"))
+    assert not mark.exists()
+
+
+def test_a_standard_or_engine_name_is_never_an_own_module(tmp_path):
+    from carterkit import phone
+    for n in ("json.py", "os.py", "calendar.py", "helper.py", "carterkit.py"):
+        (tmp_path / n).write_text("X = 1\n")
+    (tmp_path / "re").mkdir()
+    (tmp_path / "re" / "__init__.py").write_text("X = 1\n")
+    assert phone.own_modules(str(tmp_path)) == ["helper"]
+
+
+def test_the_child_reads_and_writes_utf8(tmp_path, monkeypatch):
+    monkeypatch.setenv("LC_ALL", "C")
+    monkeypatch.setenv("LANG", "C")
+    monkeypatch.delenv("PYTHONUTF8", raising=False)
+    seen = []
+    real = project.subprocess.run
+    monkeypatch.setattr(project.subprocess, "run", lambda args, **k: seen.append(list(args)) or real(args, **k))
+    path = write(tmp_path, COUNTER.replace('Layout("Counter")', 'Layout("Zähler ☕")'), "z.py")
+    assert project.layout_of(path)["name"] == "Zähler ☕"
+    bad = write(tmp_path, COUNTER.replace("value=0", "vale='☕'"), "bad.py")
+    errs = [f for f in project.check(bad) if f["severity"] == "error"]
+    assert errs and "vale" in errs[0]["detail"]
+    assert seen and all(a[a.index("-X") + 1] == "utf8" for a in seen if a[0] == sys.executable), seen
+
+
+def test_the_set_aside_text_covers_every_suffix():
+    assert project.UNTRUSTED_TEXT.startswith("the Python in this package was set aside as .txt "
+                                             "(counter.py → counter.py.txt)")
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    page = " ".join(open(os.path.join(root, "docs", "project-folder.md")).read().split())
+    assert "set aside as `.txt` (`counter.py` → `counter.py.txt`)" in page

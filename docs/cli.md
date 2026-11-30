@@ -12,7 +12,7 @@ carterkit run --phone [PATH]      # no phone: the app's engine on this computer 
 carterkit check [DIR|layout.json] # check a project folder, or lint one layout file (exit 1 on errors)
 carterkit check --hub FILE.py     # run a hub file on this computer to check it (only files you trust)
 carterkit build [DIR]             # build the project into a .carter file
-carterkit inspect|unpack FILE     # show what a .carter holds; turn it back into a folder (its Python as .py.txt)
+carterkit inspect|unpack FILE     # show what a .carter holds; turn it back into a folder (its Python as .txt)
 carterkit unpack --trust FILE     # a package you made: its Python back as .py, ready to build
 carterkit validate layout.json    # the same as `check layout.json` (the name the app's tutorials and docs use)
 carterkit share layout.json       # serve a layout for 10 minutes and show a QR that imports it in the app

@@ -755,9 +755,9 @@ def build_parser() -> argparse.ArgumentParser:
     c.set_defaults(fn=_cmd_build)
 
     c = sub.add_parser("unpack", help="unpack a .carter file into a project folder",
-                       description="Unpack a .carter file into a project folder. Its Python comes back as .py.txt, "
-                       "because checking or building a .py file runs it on this computer: read it, then rename it "
-                       "to .py. --trust writes it as .py, for a package you made.")
+                       description="Unpack a .carter file into a project folder. Its Python comes back set aside "
+                       "as .txt (counter.py -> counter.py.txt), because checking or building a .py file runs it on "
+                       "this computer: read it, then drop the .txt. --trust writes it as .py, for a package you made.")
     c.add_argument("file", help="the .carter file")
     c.add_argument("dir", nargs="?", help="the folder (default: the file name without .carter)")
     c.add_argument("--trust", action="store_true",

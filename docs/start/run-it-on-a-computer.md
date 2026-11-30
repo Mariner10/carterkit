@@ -41,8 +41,8 @@ def look():
   since the phone's Python cannot ask a computer about itself. Plain `check` does not run the file;
   `carterkit check --hub computer.py` runs it to check the layout it builds, so use that only on files you trust.
 - Building or checking a file runs it on this computer; only do that with files you trust. That goes for every
-  layout file, not only a hub: `carterkit unpack` hands back the Python of a package as `.py.txt`, so you read it
-  before you rename it and build it.
+  layout file, not only a hub: `carterkit unpack` hands back the Python of a package as `.txt`
+  (`counter.py.txt`), so you read it before you rename it and build it.
 
 ## Pick something else when
 

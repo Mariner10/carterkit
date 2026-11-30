@@ -221,8 +221,9 @@ layout_edits = "keep"
   a hidden path, two files to one place, or a file and a folder of the same name. A section carterkit does not
   build is skipped, and the command prints `skipped section <name>/ (carterkit does not build it)`.
   Checking or building a `.py` file runs it on your computer, so unpack writes every Python file of the
-  package as `<name>.py.txt` (and anything else in a one-file package's `script/` that a build does not
-  pack as `<name>.txt`): read it, then rename it to `.py` to build or check it. `carterkit unpack --trust`
+  package set aside as `.txt` (`counter.py` → `counter.py.txt`), `.pyc` and the rest alike, and anything
+  else in a one-file package's `script/` that a build does not pack as `<name>.txt`: read it, then drop the
+  `.txt` to build or check it. `carterkit unpack --trust`
   writes the Python as `.py`, for a package you made; a one-file package then comes back as its `.py` file
   and the `carter.toml` beside it, exactly as built. Even with `--trust`, a file that breaks the script rules
   (a build never packs one) is kept as `<name>.py.txt`, with the layout as `layout.json`, and a recorded

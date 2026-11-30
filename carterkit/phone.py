@@ -17,6 +17,7 @@ import asyncio
 import json
 import os
 import shutil
+import sys
 import tempfile
 
 from . import outside
@@ -198,20 +199,35 @@ def import_problems(source: str, name: str, own=()) -> list:
     return sorted(set(out))
 
 
-def own_modules(root: str) -> list:
-    """The modules a script can import from its own folder (``util.py``, ``parts/``). Never ``carterkit``:
-    the engine is handed the kit's own copy, and nothing in the folder stands in for it."""
+def _folder_modules(root: str) -> list:
+    """``(module name, file name)`` of every module in a folder: ``util.py``, a package ``parts/``."""
     out = []
     for name in sorted(os.listdir(root)):
         full = os.path.join(root, name)
-        if name in ("carterkit", "carterkit.py"):
-            continue
         if name.endswith(".py") and os.path.isfile(full):
-            out.append(name[:-3])
+            out.append((name[:-3], name))
         elif (os.path.isdir(full) and name.isidentifier()
               and any(n.endswith(".py") for n in os.listdir(full))):
-            out.append(name)
+            out.append((name, name + "/"))
     return out
+
+
+def is_standard(module: str) -> bool:
+    """A module of Python's standard library or of the app's engine (carterkit included)."""
+    from ._core import ENGINE_MODULES
+    return module in sys.stdlib_module_names or module in ENGINE_MODULES
+
+
+def own_modules(root: str) -> list:
+    """The modules a script can import from its own folder (``util.py``, ``parts/``). Never one named like a
+    standard or engine module (``json.py``, ``carterkit/``): the real one is always the one imported."""
+    return [m for m, _ in _folder_modules(root) if not is_standard(m)]
+
+
+def standard_names(root: str) -> list:
+    """The folder's files named like a standard or engine module (``os.py``, ``json/``): a project may not
+    have one, because the script would import the real module, not the file."""
+    return [f for m, f in _folder_modules(root) if is_standard(m)]
 
 
 class _Index(HubCore):

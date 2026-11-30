@@ -78,11 +78,15 @@ def sha256(data):
 
 
 def is_safe_name(name):
+    """A name that is the same file on every system: no absolute path, backslash, control character, empty,
+    `.` or `..` part, and no part that Windows rewrites (one that ends in `.` or a space, or has a `:`, which
+    would make `x.py.` or `x.py::$DATA` a .py file there)."""
     if not name or name.startswith('/') or '\\' in name or len(name.encode()) > 1024:
         return False
     if any(ord(c) < 0x20 or ord(c) == 0x7F for c in name):
         return False
-    return not any(part in ('', '.', '..') for part in name.split('/'))
+    return not any(part in ('', '.', '..') or part.endswith(('.', ' ')) or ':' in part
+                   for part in name.split('/'))
 
 
 # -- the zip container (StoredZip) ----------------------------------------------------------------------------------
