@@ -336,3 +336,10 @@ def test_sensor_layout_builds_clean_and_the_hub_finds_the_publisher(caplog):
         await hub.close()
     run(go())
     assert "does not publish it" not in caplog.text
+
+
+def test_share_page_matches_the_code_on_limits_and_lost_presses():
+    page = (ROOT / "docs" / "start" / "share-it-with-someone.md").read_text()
+    assert "give each person their own value" not in page
+    assert "refused when you set it" not in page
+    assert "48 KB" in page and "put back" in page

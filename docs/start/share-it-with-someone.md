@@ -42,11 +42,11 @@ update the older copy and they meet again.
 - `@plus.on` runs `add` when the button is pressed. `tally.value += 1` is all it takes.
 - If a copy is away, it goes on alone with what it had and catches up when the copies find each other again. A drop
   too short to notice may only catch up at the next change.
-- If both press at once, the newest write wins, so two near-simultaneous presses can count as one. For a score that
-  must never lose a press, give each person their own value and add them up.
-- A shared value is small: numbers, short words, short lists, not pictures. A value that would not fit is refused
-  when you set it, and the tool names the limit. `shared=True` already remembers the value, so it is not used with
-  `keep=True`.
+- If both press at once, the newest write wins, so two near-simultaneous presses can count as one. A score that must
+  never lose a press does not fit `shared=True`.
+- A shared value is small: numbers, short words, short lists, not pictures. One value too big to share, or all the
+  shared values together passing 48 KB, is put back to what it was and reported, and the tool names the limit.
+  `shared=True` already remembers the value, so it is not used with `keep=True`.
 
 ## Pick something else when
 
