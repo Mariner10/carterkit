@@ -67,6 +67,22 @@ Check every op name and field against carterkit/controldocs/local-store.md, sync
 
 ---
 
+### Task 0: Phase 1 residuals (from the final review's re-review)
+
+**Files:** modify `carterkit/smart.py`, `carterkit/smart_ui.py`, `carterkit/smart_run.py`, `carterkit/project.py`, `carterkit/livefile.py`, `scripts/gen-smart.py`, `docs/start/share-it-with-someone.md`; tests in the matching `tests/test_smart_*.py`. Re-review probes: `/tmp/claude-1000/-nas-home-Atlas/aa393ec7-7191-450f-8820-68134d302040/scratchpad/rv2/` (`strand.py`, `groups.py`, `reload_more.py`).
+
+- [ ] **Step 1: Failing tests, one per item:**
+  - `test_history_fields_refused`: `chart("Power", value=..., series=["kWh"], limit=50)` raises `LayoutError` naming `history=` (the runtime `_fields` must not accept the history group's fields as keywords; same for sparkline). The `history` hover no longer says they can be given directly.
+  - `test_flush_retries_after_failure`: `strand.py`'s case (a slow then failing keep save, a handler awaiting between two sets) ends with the phone showing the code's value: a failing pass retries with backoff (bounded) instead of `break`; closing cancels it.
+  - `test_hub_check_still_checks`: a single-file hub (imports `os`) with a typo'd control field, with no Layout, or with an import that exists nowhere (`import jsonn`) fails `check`; a correct one gets the hub note; a sibling `import helper` next to the file is allowed for a hub. The hub is run and validated the way `carterkit run` would load it.
+  - `test_group_without_with`: `g = layout.ui.group("W"); g.ui.statTile(...)` ×3; `layout.ui.divider("After")` builds, with the divider below the grown group; nested groups without `with` give the right spans on the first `to_dict()`. A labelled group gets room for its title if groups.md says it needs it (check the doc).
+  - `test_reload_keeps_phone_wake`: after a live reload, a wake from the phone's background entry is still handled (`_woken_by_phone`).
+  - Hover/doc agreement: the stub's group `rows` text matches the runtime default; the `keep` hover says it needs `value=`; the share page says what the setter really does with a value too big (refused, the handler stops), matching the hover.
+- [ ] **Step 2: Run; expect FAIL.**
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: PASS; full suite once (engine rebuilt).**
+- [ ] **Step 5: Commit** `[aif-r7532.9] phase 1 residuals: history keywords, flush retry, hub check, groups without with, reload wake`.
+
 ### Task 1: The closed set and the per-control decision
 
 **Files:** create `carterkit/smart_does.py`; modify `carterkit/smart_ui.py`, `carterkit/smart.py`, `scripts/gen-smart.py`; test `tests/test_smart_does.py`.
