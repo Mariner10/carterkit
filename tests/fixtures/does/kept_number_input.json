@@ -1,5 +1,5 @@
 {
-  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\nvolume = layout.ui.slider(\"Volume\", value=5, keep=True)\n",
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\nvolume = layout.ui.slider(\"Volume\", value=5, step=1, keep=True)\n",
   "layout": {
     "sources": {
       "kept": {
@@ -45,20 +45,21 @@
           "set": {
             "volume": "{{value}}"
           }
-        }
+        },
+        "step": 1
       }
     }
   },
   "presses": [
     {
       "control": "volume",
-      "value": 7.5
+      "value": 8
     }
   ],
   "values": [
     {
       "control": "volume",
-      "value": 7.5
+      "value": 8
     }
   ]
 }

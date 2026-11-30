@@ -728,3 +728,151 @@ def test_collection_limit_message(tmp_path):
 def test_web_fixture_proves_the_seed():
     fx = fixture("web_source")
     assert fx["presses"] == [] and fx["values"] == [{"control": "temp", "value": 0}]
+
+
+# ---- the same actions as layout logic ----
+import asyncio
+
+from carterkit import phone
+from carterkit.script import RecordingLink, Session
+
+ENGINE = phone.find_engine()
+
+
+def _merged(frames):
+    out = {}
+    for f in frames:
+        for k, v in f.items():
+            if k != "msg_type":
+                out[k] = v
+    return out
+
+
+def _presses(fx):
+    return [{"msg_type": p["control"], "value": p.get("value", "")} for p in fx["presses"]]
+
+
+def _check_values(fx, state, kept):
+    """A value control sends no frame back (the app already shows it), so its value is what was kept."""
+    for want in fx["values"]:
+        rec = kept("keep." + want["control"])
+        got = rec["v"] if isinstance(rec, dict) else state[want["control"]]
+        assert got == want["value"], (want, state, rec)
+
+
+@pytest.mark.parametrize("path", FIXTURES, ids=[os.path.basename(f)[:-5] for f in FIXTURES])
+def test_fixture_behaviour_as_logic(path):
+    with open(path) as f:
+        fx = json.load(f)
+
+    async def go():
+        link = RecordingLink()
+        s = Session(fx["python"], link).start()
+        await asyncio.sleep(0.05)
+        for p in _presses(fx):
+            await s.handle({"t": "event", "frame": p})
+            await asyncio.sleep(0.05)
+        assert not link.of("error")
+        await s.stop()
+        return _merged(link.frames("state")), link.stored.get
+    _check_values(fx, *asyncio.run(asyncio.wait_for(go(), 10)))
+
+
+@pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set CARTERKIT_MICROPYTHON)")
+@pytest.mark.parametrize("path", FIXTURES, ids=[os.path.basename(f)[:-5] for f in FIXTURES])
+def test_fixture_behaviour_as_logic_in_engine(tmp_path, path):
+    with open(path) as f:
+        fx = json.load(f)
+    p = tmp_path / "main.py"
+    p.write_text(fx["python"])
+
+    async def go():
+        async with phone.PhoneRun(str(p), engine=ENGINE) as r:
+            await asyncio.sleep(0.5)                  # the first frame
+            for fr in _presses(fx):
+                await r.event(fr)
+                await asyncio.sleep(0.05)
+            assert not r.errors, r.errors
+            return _merged(r.frames("state")), lambda k: r.store.call("store.get", {"key": k}).get("value")
+    _check_values(fx, *asyncio.run(asyncio.wait_for(go(), 60)))
+
+
+def test_does_list_runs_all_in_order_then_author_handlers(tmp_path):
+    body = (HEAD + "a = layout.ui.statTile('A', value=1)\nlog = []\n"
+            "b = layout.ui.button('Go', does=[a.add(2), a.set(10)])\n"
+            "@b.on\ndef after():\n    a.value = a.value * 2\n")
+
+    async def go():
+        link = RecordingLink()
+        s = Session(body, link).start()
+        await asyncio.sleep(0.05)
+        n = len(link.frames("state"))
+        await s.handle({"t": "event", "frame": {"msg_type": "go", "value": ""}})
+        await asyncio.sleep(0.05)
+        assert not link.of("error")
+        got = link.frames("state")[n:]
+        await s.stop()
+        return got
+    got = asyncio.run(asyncio.wait_for(go(), 10))
+    assert _merged(got)["a"] == 20 and len(got) == 1      # does= first (set 10), then the author's (x2); one frame
+
+
+def _attach(layout):
+    from carterkit import smart_run
+    from carterkit.script import LinkHub
+    link = RecordingLink()
+    hub = LinkHub(layout.to_dict(), link)
+    return smart_run, hub, link
+
+
+def test_kept_fast_counter_is_never_written_or_sent(tmp_path):
+    body = (HEAD + "c = layout.ui.statTile('C', value=4, keep=True)\nm = layout.ui.button('Plus', does=c.add(1))\n"
+            "o = layout.ui.statTile('O', value=0, keep=True)\nb = layout.ui.button('Go')\n"
+            "@b.on\ndef go():\n    o.value += 1\n")
+    layout, doc, plan = built(tmp_path, body)
+    assert plan["c"]["runs"] == "app" and plan["o"]["runs"] == "logic"
+    layout.apply_plan(plan)
+
+    async def go():
+        smart_run, hub, link = _attach(layout)
+        link.stored["keep.c"] = {"v": 99, "day": 0}            # an old kept value the runtime must not restore
+        await smart_run.attach(layout, hub)
+        await asyncio.sleep(0.05)
+        assert "c" not in _merged(link.frames("state"))        # no first frame for the app's control
+        await hub.handle({"t": "event", "frame": {"msg_type": "go", "value": ""}})
+        await asyncio.sleep(0.05)
+        assert layout._controls[0]._value == 4                  # not restored
+        await smart_run.detach(layout)
+        await hub.close()
+        return link
+    link = asyncio.run(asyncio.wait_for(go(), 10))
+    assert "keep.c" in link.stored and link.stored["keep.c"] == {"v": 99, "day": 0}   # untouched
+    assert link.stored["keep.o"]["v"] == 1                                              # the logic one was written
+    assert all("c" not in f for f in link.frames("state"))
+
+
+def test_mixed_layout_each_written_by_one_path(tmp_path):
+    body = (HEAD + "c = layout.ui.statTile('C', value=0, keep=True)\nm = layout.ui.button('Plus', does=c.add(1))\n"
+            "o = layout.ui.statTile('O', value=0)\nb = layout.ui.button('Go', does=o.add(5))\n")
+    body += "x = layout.ui.button('X')\n@x.on\ndef xx():\n    o.value += 0\n"
+    layout, doc, plan = built(tmp_path, body)
+    assert plan["c"]["runs"] == "app" and plan["plus"]["runs"] == "app"
+    assert plan["o"]["runs"] == "logic" and plan["go"]["runs"] == "logic"
+    layout.apply_plan(plan)
+    assert control(doc, "plus")["action"]["op"] == "increment" and "sync" in control(doc, "c")    # app: in the JSON
+    assert "increment" not in json.dumps(control(doc, "go"))                                      # logic: not
+
+    async def go():
+        smart_run, hub, link = _attach(layout)
+        await smart_run.attach(layout, hub)
+        await asyncio.sleep(0.05)
+        await hub.handle({"t": "event", "frame": {"msg_type": "go", "value": ""}})
+        await asyncio.sleep(0.05)
+        await hub.handle({"t": "event", "frame": {"msg_type": "plus", "value": ""}})     # no handler: the app does it
+        await asyncio.sleep(0.05)
+        await smart_run.detach(layout)
+        await hub.close()
+        return link
+    link = asyncio.run(asyncio.wait_for(go(), 10))
+    state = _merged(link.frames("state"))
+    assert state["o"] == 5 and "c" not in state

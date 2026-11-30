@@ -276,7 +276,7 @@ class Runtime:
         change, made here or on another copy."""
         mine = {}
         for c in self.layout._controls:
-            if c.shared:
+            if c.shared and not c._on_app:
                 mine[c.id] = c
         if not mine:
             return
@@ -370,7 +370,7 @@ class Runtime:
 
     async def restore(self):
         """Kept values come back; a daily control saved on another day starts at its seed."""
-        kept = [c for c in self.layout._controls if c.keep]
+        kept = [c for c in self.layout._controls if c.keep and not c._on_app]
         if not kept:
             return
         today = await self._today()
@@ -395,13 +395,13 @@ class Runtime:
         frame = {}
         for c in self.layout._controls:
             kind = KINDS.get(c.type)
-            if kind and kind["receives"] and c._value is not None:
+            if kind and kind["receives"] and c._value is not None and not c._on_app:
                 frame[c.id] = _copy(c._value)
         return frame
 
     async def reset_daily(self, clock=None):
         for c in self.layout._controls:
-            if c.daily:
+            if c.daily and not c._on_app:
                 v = self._seed(c)
                 c._value = v
                 self.changed(c, _copy(v))
@@ -492,6 +492,16 @@ class Runtime:
             return
         await self._call(name, fn, () if press else (value,), control.id)
 
+    def does_handler(self, control):
+        """What `does=` means as layout logic: run each action in order, one after the other, in the turn the
+        control's own handler has (so under the lock, one frame, kept and shared like any change)."""
+        actions = list(control._does)
+
+        def does(*args):
+            for a in actions:
+                a.run(control)
+        return does
+
     def register_decorator(self, entry):
         kind, args, fn, together = entry
         hub = self.hub
@@ -569,17 +579,20 @@ async def attach(layout, hub):
         await rt.restore_shared()
         daily = False
         for c in layout._controls:
-            if c.daily:
+            if c.daily and not c._on_app:
                 daily = True
         if daily:
             rt._hook_day()
         for c in layout._controls:
             emit = KINDS[c.type]["emits"]
-            if not emit:
+            if not emit or c._on_app:                # the app runs a fast-path control alone
                 continue
             target = {"id": c.id, "action": bind.command(c.id)}     # nested emit fields too
-            made = [rt.control_handler(c, fn, together, emit) for fn, together in c._handlers]
-            if not c._handlers and emit["what"] == "value":
+            handlers = list(c._handlers)
+            if c._does:                              # does= first, then the author's own handlers
+                handlers.insert(0, (rt.does_handler(c), False))
+            made = [rt.control_handler(c, fn, together, emit) for fn, together in handlers]
+            if not handlers and emit["what"] == "value":
                 made.append(rt.control_handler(c, None, False, emit))       # .value stays live
             for handler in made:
                 hub.on(target, handler)
