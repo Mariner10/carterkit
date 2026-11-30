@@ -15,7 +15,8 @@ from carterkit.testing import PeerRoom
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START = os.path.join(ROOT, "examples", "start")
 PAGES = os.path.join(ROOT, "docs", "start")
-NAMES = ["counter", "web_gauge", "daily_total", "share"]
+PHONE = ["counter", "web_gauge", "daily_total", "share"]
+NAMES = PHONE + ["computer"]
 CONTROLDOCS = os.path.join(ROOT, "carterkit", "controldocs")
 
 
@@ -48,12 +49,18 @@ async def settle(turns=60):
         await asyncio.sleep(0)
 
 
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", PHONE)
 def test_builds_checks_and_validates(name, tmp_path):
     assert project.check(path(name)) == []
     out = project.build(path(name), str(tmp_path / (name + ".carter")))
     assert os.path.isfile(out)
     assert validate.validate_layout(project.layout_of(path(name)), _resources.catalog()) == []
+
+
+def test_computer_is_a_hub_the_package_check_refuses_but_the_layout_is_valid():
+    found = project.check(path("computer"))
+    assert found and "'os'" in found[0]["detail"]
+    assert validate.validate_layout(load_layout("computer").to_dict(), _resources.catalog()) == []
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -169,13 +176,35 @@ def test_share_shows_the_same_tally_on_both_copies():
     run(go())
 
 
+def test_computer_shows_the_reading_it_takes_every_few_seconds(monkeypatch):
+    async def go():
+        spec = importlib.util.spec_from_file_location("start_computer", path("computer"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.reading = lambda: 42
+        layout = mod.layout
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        await settle()
+        assert link.frames("state")[-1]["busy"] == 42
+        await smart_run.detach(layout)
+    run(go())
+
+
+def test_computer_reading_is_a_percentage():
+    mod = importlib.util.module_from_spec(importlib.util.spec_from_file_location("start_computer2", path("computer")))
+    mod.__spec__.loader.exec_module(mod)
+    assert 0 <= mod.reading() <= 100
+
+
 def fences(text):
     return re.findall(r"```python\n(.*?)```", text, re.S)
 
 
 def test_every_page_includes_an_example_verbatim():
     pages = sorted(glob.glob(os.path.join(PAGES, "*.md")))
-    assert len(pages) == 4
+    assert len(pages) == 5
     sources = {open(path(n)).read() for n in NAMES}
     used = set()
     for page in pages:
@@ -249,7 +278,7 @@ def test_press_checks_run_in_the_engine_like_on_cpython(name, tmp_path):
 
 
 @pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set CARTERKIT_MICROPYTHON)")
-@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("name", PHONE)
 def test_every_example_starts_in_the_engine(name, tmp_path):
     async def go():
         async with phone.PhoneRun(path(name), engine=ENGINE, store_path=str(tmp_path / "s.json"),
