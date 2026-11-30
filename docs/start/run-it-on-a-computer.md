@@ -37,7 +37,8 @@ def look():
   and turns it into a percentage of its cores. Swap in anything the computer can read, such as `psutil.cpu_percent()`
   if you have psutil installed.
 - Reading the system is fine here because the code runs on the computer. For the same reason this is a hub, not a
-  package: `carterkit build computer.py` refuses it, since the phone's Python cannot ask a computer about itself.
+  package: `carterkit check computer.py` passes with a note saying so, and `carterkit build computer.py` refuses it,
+  since the phone's Python cannot ask a computer about itself.
 
 ## Pick something else when
 

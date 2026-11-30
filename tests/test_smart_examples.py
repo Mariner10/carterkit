@@ -57,10 +57,29 @@ def test_builds_checks_and_validates(name, tmp_path):
     assert validate.validate_layout(project.layout_of(path(name)), _resources.catalog()) == []
 
 
-def test_computer_is_a_hub_the_package_check_refuses_but_the_layout_is_valid():
+SAYS = ("computer.py uses os, which a phone package can't, so it runs as a hub on a computer "
+        "(carterkit run) and can't be built into a package")
+
+
+def test_computer_checks_clean_as_a_hub_with_a_note(tmp_path):
     found = project.check(path("computer"))
-    assert found and "'os'" in found[0]["detail"]
+    assert found == [{"severity": "info", "where": "computer.py", "detail": SAYS}]
     assert validate.validate_layout(load_layout("computer").to_dict(), _resources.catalog()) == []
+
+
+def test_computer_build_refuses_with_the_same_sentence(tmp_path):
+    with pytest.raises(project.ProjectError) as e:
+        project.build(path("computer"), str(tmp_path / "c.carter"))
+    assert str(e.value) == SAYS
+
+
+def test_computer_run_phone_refuses_with_the_same_sentence(tmp_path):
+    async def go():
+        async with phone.PhoneRun(path("computer"), engine=phone.find_engine() or "x"):
+            pass
+    with pytest.raises((phone.PhoneError, project.ProjectError)) as e:
+        asyncio.run(go())
+    assert SAYS in str(e.value)
 
 
 @pytest.mark.parametrize("name", NAMES)

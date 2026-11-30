@@ -278,6 +278,10 @@ class PhoneRun:
             raise PhoneError(f"{script}: line {missing[0][0]}: {DECORATOR_TEXT}")
         if missing:
             line, mod = missing[0]
+            if not mod.startswith("carterkit."):
+                from . import project
+                if project.builds_layout(open(script, encoding="utf-8").read()):
+                    raise PhoneError(project.hub_only_text(os.path.basename(script), mod))
             what = (f"{mod} runs on a computer only" if mod.startswith("carterkit.")
                     else f"{mod} is not available to a package script" if mod in _NOT_FOR_SCRIPTS
                     else f"no module named '{mod}' in the CAR-TER app's engine")

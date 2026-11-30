@@ -43,6 +43,15 @@ class ProjectError(ValueError):
     """One clear message."""
 
 
+class HubOnly(ProjectError):
+    """A single-file layout that imports what a phone package cannot: it runs as a hub on a computer."""
+
+
+def hub_only_text(rel: str, mod: str) -> str:
+    return (f"{rel} uses {mod}, which a phone package can't, so it runs as a hub on a computer "
+            "(carterkit run) and can't be built into a package")
+
+
 ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
 DOTTED = r"^[0-9]+(\.[0-9]+)*$"
 VALUE_LIKE = ("value", "default", "secret", "token", "password", "key", "example", "sample")
@@ -752,6 +761,8 @@ def _load_file(path) -> Project:
     bad = import_problems(source, rel, ())
     if bad:
         line, mod = bad[0]
+        if mod is not None and mod != DECORATOR and not mod.startswith("carterkit."):
+            raise HubOnly(hub_only_text(rel, mod))
         raise ProjectError(f"{rel}: line {line}: " + ("does not parse as Python" if mod is None else
                            DECORATOR_TEXT if mod == DECORATOR else
                            f"uses '{mod}', which a package script cannot; nothing was run"))
@@ -1194,6 +1205,9 @@ def _check(path) -> tuple[list[dict], Project | None]:
     out: list[dict] = []
     try:
         project = load(path)
+    except HubOnly as e:
+        _add(out, "info", os.path.basename(str(path)), str(e))
+        return out, None
     except ProjectError as e:
         for p in getattr(e, "problems", None) or [str(e)]:
             where, detail = _split_problem(p)
@@ -1233,6 +1247,8 @@ def check(path) -> list[dict]:
 def build_bytes(path) -> bytes:
     findings, project = _check(path)
     errors = [f for f in findings if f["severity"] == "error"]
+    if project is None and not errors and findings:
+        raise ProjectError(findings[0]["detail"])
     if errors or project is None:
         raise ProjectError("; ".join(f"{f['where']}: {f['detail']}" for f in errors))
     return _assemble_and_write(project)
@@ -1242,6 +1258,8 @@ def build(path, out: str | None = None) -> str:
     """Check, refuse on any error finding, write the archive atomically, return its path."""
     findings, project = _check(path)
     errors = [f for f in findings if f["severity"] == "error"]
+    if project is None and not errors and findings:
+        raise ProjectError(findings[0]["detail"])
     if errors or project is None:
         raise ProjectError("; ".join(f"{f['where']}: {f['detail']}" for f in errors))
     data = _assemble_and_write(project)
