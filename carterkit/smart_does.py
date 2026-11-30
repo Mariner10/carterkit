@@ -142,7 +142,7 @@ class Add(Action):
 
     def run(self, control=None):
         c = self.control
-        c.value = c.value + self.n
+        c.value = (c.value or 0) + self.n
 
 
 class Sub(Add):
@@ -162,7 +162,7 @@ class Sub(Add):
 
     def run(self, control=None):
         c = self.control
-        c.value = c.value - self.n
+        c.value = (c.value or 0) - self.n
 
 
 class SetTo(Action):

@@ -337,7 +337,8 @@ def _method(ctype: str, doc: dict, handle: str) -> str:
                     "`count.sub(1)`, `count.set(0)`, `lamp.toggle()` (add, sub, set, toggle). A list of actions runs "
                     "as layout logic. Anything else is a handler: `@control.on`. The app runs it by itself when "
                     "every control it touches has keep=True and no handler uses them; otherwise layout logic does the same "
-                    "actions, in the order given, before your own `@control.on` handlers on the same control.")
+                    "actions, in the order given, before your own `@control.on` handlers on the same control. Each action "
+                    "runs even if an earlier one fails (the failure is reported).")
     if has_value:
         params.append("source: Any = None")
         args.append("source: Where the app reads the value from: `source=layout.web(url, path=\"main.temp\")`. "

@@ -496,10 +496,14 @@ class Runtime:
         """What `does=` means as layout logic: run each action in order, one after the other, in the turn the
         control's own handler has (so under the lock, one frame, kept and shared like any change)."""
         actions = list(control._does)
+        name = "does on " + (control.label or control.id)
 
         def does(*args):
             for a in actions:
-                a.run(control)
+                try:
+                    a.run(control)
+                except Exception as e:                # each action runs even if an earlier one failed
+                    self.report(name, e, None, control.id)
         return does
 
     def register_decorator(self, entry):
@@ -558,7 +562,7 @@ class Runtime:
 
 def _check_actions(layout):
     for c in layout._controls:
-        if not c._handlers:
+        if not c._handlers and not c._does:
             continue
         emit = KINDS[c.type]["emits"]
         if _field(c._d, emit["field"]) != bind.command(c.id):

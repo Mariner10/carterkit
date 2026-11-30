@@ -748,13 +748,20 @@ def _merged(frames):
     return out
 
 
+ALL_LOGIC = "\nlayout.apply_plan({c.id: {'runs': 'logic'} for c in layout._controls})\n"
+
+
 def _presses(fx):
     return [{"msg_type": p["control"], "value": p.get("value", "")} for p in fx["presses"]]
 
 
 def _check_values(fx, state, kept):
     """A value control sends no frame back (the app already shows it), so its value is what was kept."""
+    pressed = set(p["control"] for p in fx["presses"])
     for want in fx["values"]:
+        if want["control"] not in pressed:                   # driven by a button: its own frame must say so
+            assert state.get(want["control"]) == want["value"], (want, state)
+            continue
         rec = kept("keep." + want["control"])
         got = rec["v"] if isinstance(rec, dict) else state[want["control"]]
         assert got == want["value"], (want, state, rec)
@@ -767,7 +774,7 @@ def test_fixture_behaviour_as_logic(path):
 
     async def go():
         link = RecordingLink()
-        s = Session(fx["python"], link).start()
+        s = Session(fx["python"] + ALL_LOGIC, link).start()
         await asyncio.sleep(0.05)
         for p in _presses(fx):
             await s.handle({"t": "event", "frame": p})
@@ -784,7 +791,7 @@ def test_fixture_behaviour_as_logic_in_engine(tmp_path, path):
     with open(path) as f:
         fx = json.load(f)
     p = tmp_path / "main.py"
-    p.write_text(fx["python"])
+    p.write_text(fx["python"] + ALL_LOGIC)
 
     async def go():
         async with phone.PhoneRun(str(p), engine=ENGINE) as r:
@@ -797,8 +804,8 @@ def test_fixture_behaviour_as_logic_in_engine(tmp_path, path):
     _check_values(fx, *asyncio.run(asyncio.wait_for(go(), 60)))
 
 
-def test_does_list_runs_all_in_order_then_author_handlers(tmp_path):
-    body = (HEAD + "a = layout.ui.statTile('A', value=1)\nlog = []\n"
+def test_does_list_runs_all_in_order_then_author_handlers():
+    body = (HEAD + "a = layout.ui.statTile('A', value=1)\n"
             "b = layout.ui.button('Go', does=[a.add(2), a.set(10)])\n"
             "@b.on\ndef after():\n    a.value = a.value * 2\n")
 
@@ -876,3 +883,68 @@ def test_mixed_layout_each_written_by_one_path(tmp_path):
     link = asyncio.run(asyncio.wait_for(go(), 10))
     state = _merged(link.frames("state"))
     assert state["o"] == 5 and "c" not in state
+
+
+NOSEED = "from carterkit.smart import Layout\nlayout = Layout('T')\nn = layout.ui.statTile('N')\nb = layout.ui.button('Minus', does=n.sub(1))\n"
+
+
+def test_sub_without_a_starting_value_counts_from_zero():
+    async def go():
+        link = RecordingLink()
+        s = Session(NOSEED, link).start()
+        await asyncio.sleep(0.05)
+        await s.handle({"t": "event", "frame": {"msg_type": "minus", "value": ""}})
+        await asyncio.sleep(0.05)
+        assert not link.of("error")
+        await s.stop()
+        return _merged(link.frames("state"))
+    assert asyncio.run(asyncio.wait_for(go(), 10))["n"] == -1
+
+
+@pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set CARTERKIT_MICROPYTHON)")
+def test_sub_without_a_starting_value_in_engine(tmp_path):
+    p = tmp_path / "main.py"
+    p.write_text(NOSEED)
+
+    async def go():
+        async with phone.PhoneRun(str(p), engine=ENGINE) as r:
+            await asyncio.sleep(0.5)
+            await r.event({"msg_type": "minus", "value": ""})
+            await asyncio.sleep(0.05)
+            assert not r.errors, r.errors
+            return _merged(r.frames("state"))
+    assert asyncio.run(asyncio.wait_for(go(), 60))["n"] == -1
+
+
+def test_failing_action_does_not_stop_the_rest_and_names_the_control():
+    body = ("from carterkit.smart import Layout\nlayout = Layout('T')\na = layout.ui.statTile('A', value=1)\n"
+            "t = layout.ui.statTile('T', value=0)\nbad = layout.ui.button('Bad', does=[a.add(1), t.add(1)])\n"
+            "@bad.on\ndef after():\n    a.value = a.value * 10\n")
+
+    async def go():
+        link = RecordingLink()
+        s = Session(body, link).start()
+        await asyncio.sleep(0.05)
+        a = s.script.namespace["a"]
+        def boom(control=None):
+            raise ValueError("nope")
+        s.script.namespace["bad"]._does[0].run = boom
+        await s.handle({"t": "event", "frame": {"msg_type": "bad", "value": ""}})
+        await asyncio.sleep(0.05)
+        errs = link.of("error")
+        await s.stop()
+        return _merged(link.frames("state")), errs
+    state, errs = asyncio.run(asyncio.wait_for(go(), 10))
+    assert state["t"] == 1 and state["a"] == 10            # the second action and the author's handler still ran
+    assert errs and "does on Bad" in json.dumps(errs)
+
+
+def test_hand_written_action_with_does_is_refused(tmp_path):
+    layout = Layout("T")
+    c = layout.ui.statTile("C", value=0, keep=True)
+    layout.ui.boxPlot("Box", value={"categories": ["a"], "samples": [[1, 2]]}, boxAction={"method": "x"}, does=c.add(1))
+    from carterkit import smart_run
+    from carterkit.script import LinkHub
+    hub = LinkHub(layout.to_dict(), RecordingLink())
+    with pytest.raises(LayoutError, match="written by hand"):
+        asyncio.run(smart_run.attach(layout, hub))
