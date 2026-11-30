@@ -91,6 +91,7 @@ class Runtime:
         self.dirty = set()             # kept ids changed since the last save
         self._flusher = None
         self._wake = asyncio.Event()   # set by a change or by closing: ends the flusher's retry wait
+        self._changes = {"state": 0, "keep": 0, "share": 0}   # per step, so it can tell a change arrived during its try
         self.gave_up = set()           # steps (state, keep, share) that ran out of retries, until the next change
         self._seen = set()             # (scope, handler name, message) already reported
         self._day = None
@@ -128,15 +129,21 @@ class Runtime:
     def changed(self, control, value):
         """A control's value was assigned while running: send it with the rest of this turn."""
         self.pending[control.id] = value
+        steps = ["state"]
         if control.keep:
             self.dirty.add(control.id)
+            steps.append("keep")
         if control.shared:
             self.shared_dirty.add(control.id)
-        self._kick()
+            steps.append("share")
+        self._kick(*steps)
 
-    def _kick(self):
-        """Something changed: start the flusher, or wake it from a retry wait. A step that gave up is tried again."""
+    def _kick(self, *steps):
+        """Something changed (for these steps; none named: all): start the flusher, or wake it from a retry
+        wait. A step that gave up is tried again."""
         self.gave_up.clear()
+        for step in steps or ("state", "keep", "share"):
+            self._changes[step] += 1
         if self._flusher is None and not self.closed and not self.starting:
             self._flusher = asyncio.create_task(self._flush())
         self._wake.set()
@@ -190,7 +197,11 @@ class Runtime:
                             soonest = f[1]
                         continue
                     ran = True
+                    seen = self._changes[step]
                     if await self._step(step):
+                        fails.pop(step, None)
+                        continue
+                    if self._changes[step] != seen:      # changed during the try: not parked, tried afresh
                         fails.pop(step, None)
                         continue
                     n = (f[0] if f is not None else 0) + 1
@@ -352,7 +363,7 @@ class Runtime:
         c._value = v
         if show:
             self.pending[c.id] = _copy(v)
-            self._kick()
+            self._kick("state")
 
     def _seed(self, control):
         return _copy(control._d.get("defaultValue"))
@@ -466,12 +477,12 @@ class Runtime:
             self.pending.pop(control.id, None)
             if control.keep:
                 self.dirty.add(control.id)
-                self._kick()
+                self._kick("keep")
             if control.shared:
                 from .peers import MAX_VALUE, fits
                 if fits(control.id, value):
                     self.shared_dirty.add(control.id)
-                    self._kick()
+                    self._kick("share")
                 else:
                     self.report(name, ValueError("too big"), "%s is too big to share (at most %d KB for one "
                                 "shared value); it was put back" % (control.label or control.id, MAX_VALUE // 1024),
@@ -605,6 +616,8 @@ async def detach(layout):
         task = rt._flusher
         rt.closed = True
         rt._wake.set()                           # a flusher waiting to retry does one last pass now
+        if task is None and (rt.pending or rt.dirty or rt.shared_dirty):
+            task = rt._flusher = asyncio.create_task(rt._flush())     # it had given up: closed, so one pass
         if task is not None:                     # let the last frame and keep save finish
             try:
                 await asyncio.wait_for(task, DETACH_WAIT)

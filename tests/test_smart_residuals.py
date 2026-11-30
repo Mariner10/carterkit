@@ -175,6 +175,93 @@ def test_shared_writes_are_not_delayed_by_a_failing_keep_save(monkeypatch):
     run(go())
 
 
+def test_change_during_the_last_try_is_not_stranded(monkeypatch):
+    monkeypatch.setattr(smart_run, "RETRY", (0.01, 0.01, 0.01))
+
+    async def go():
+        layout = Layout("T")
+        shown = layout.ui.statTile("Shown", value=0)
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        real = hub.broadcast
+        n = {"calls": 0}
+
+        async def flaky(t, d):
+            n["calls"] += 1
+            c = n["calls"]
+            await asyncio.sleep(0.03)
+            if c <= 4:
+                raise RuntimeError("link down")
+            return await real(t, d)
+        hub.broadcast = flaky
+        shown.value = 1
+        while n["calls"] < 4:
+            await asyncio.sleep(0.001)
+        shown.value = 2                               # during the last allowed send; the link is fine after
+        await asyncio.sleep(0.4)
+        assert phone_sees(link)[shown.id] == 2 and not layout._runtime.pending
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_keep_change_during_the_last_try_is_saved(monkeypatch):
+    monkeypatch.setattr(smart_run, "RETRY", (0.01, 0.01, 0.01))
+    real = Store.set
+    calls = []
+
+    async def store(self, key, value):
+        if str(key).startswith("keep."):
+            calls.append(1)
+            await asyncio.sleep(0.03)
+            if len(calls) <= 4:
+                raise RuntimeError("disk full")
+        return await real(self, key, value)
+    monkeypatch.setattr(Store, "set", store)
+
+    async def go():
+        layout = Layout("T")
+        k = layout.ui.statTile("Kept", value=0, keep=True)
+        hub = LinkHub(layout.to_dict(), RecordingLink())
+        await smart_run.attach(layout, hub)
+        k.value = 1
+        while len(calls) < 4:
+            await asyncio.sleep(0.001)
+        k.value = 2
+        await asyncio.sleep(0.4)
+        assert (await hub.store.get("keep." + k.id))["v"] == 2 and not layout._runtime.dirty
+        await smart_run.detach(layout)
+        await hub.close()
+    run(go())
+
+
+def test_detach_after_giving_up_saves_what_is_left(monkeypatch):
+    monkeypatch.setattr(smart_run, "RETRY", (0.01, 0.01))
+    real = Store.set
+    ok = {"on": False}
+
+    async def store(self, key, value):
+        if str(key).startswith("keep.") and not ok["on"]:
+            raise RuntimeError("disk full")
+        return await real(self, key, value)
+    monkeypatch.setattr(Store, "set", store)
+
+    async def go():
+        layout = Layout("T")
+        k = layout.ui.statTile("Kept", value=0, keep=True)
+        hub = LinkHub(layout.to_dict(), RecordingLink())
+        await smart_run.attach(layout, hub)
+        k.value = 7
+        await asyncio.sleep(0.2)
+        assert layout._runtime._flusher is None and layout._runtime.dirty     # gave up and exited
+        ok["on"] = True                                # the store recovers
+        await smart_run.detach(layout)
+        assert (await hub.store.get("keep." + k.id))["v"] == 7
+        await hub.close()
+    run(go())
+
+
 def test_detach_during_backoff_still_sends_the_last_frame(monkeypatch):
     monkeypatch.setattr(smart_run, "RETRY", (30, 30))
     never_recovers(monkeypatch)
@@ -251,7 +338,7 @@ def test_every_example_hub_checks_clean():
         if any(f["severity"] == "info" and "runs as a hub" in f["detail"] for f in found):
             hubs += 1
             assert [f for f in found if f["severity"] == "error"] == [], p
-    assert hubs >= 10
+    assert hubs == 13
 
 
 def test_old_builder_hub_checks_and_a_bad_one_fails(tmp_path):
