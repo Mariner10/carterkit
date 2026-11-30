@@ -761,3 +761,74 @@ def test_a_one_file_projects_toml_may_not_name_a_layout_file(tmp_path):
     (tmp_path / "carter.toml").write_text('[layout]\nfile = "water.py"\n')
     errs = [f for f in project.check(write(tmp_path, FAST)) if f["severity"] == "error"]
     assert errs and "[layout]" in errs[0]["detail"] and "water.py" in errs[0]["detail"]
+
+
+# ---- M4: the daily log limit; M5: a kept control's field type ---------------------------------------
+DAILY = ("from carterkit import Layout\n\nlayout = Layout('Water today')\n"
+         "total = layout.ui.statTile('Millilitres today', value=0, keep=True, daily=True)\n"
+         "plus = layout.ui.button('+250', does=total.add(250))\n")
+LIMIT = ("Millilitres today keeps one row per press; after 50,000 rows new presses are refused, and there is no "
+         "clean-up in this version")
+
+
+def test_check_notes_the_daily_log_limit(tmp_path, capsys):
+    path = write(tmp_path, DAILY, "daily.py")
+    found = project.check(path)
+    assert [f for f in found if "50,000" in f["detail"]] == [
+        {"severity": "info", "where": "layout:millilitres_today", "detail": LIMIT}]
+    assert cli.main(["check", path]) == 0 and LIMIT in capsys.readouterr().out
+    logic = DAILY.replace(", does=total.add(250))", ")\n\n\n@plus.on\ndef add():\n    total.value += 250\n")
+    assert not [f for f in project.check(write(tmp_path, logic, "logic.py")) if "50,000" in f["detail"]]
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for page in ("count-today-start-fresh-tomorrow.md", "what-a-control-can-do.md"):
+        text = " ".join(open(os.path.join(root, "docs", "start", page)).read().split())
+        assert "after that new presses are refused" in text and "no clean-up in this version" in text, page
+
+
+SETS = ("from carterkit import Layout\n\nlayout = Layout('Note')\n"
+        "note = layout.ui.label('Note', id='note', value=0, keep=True)\n"
+        "zero = layout.ui.button('Zero', does=note.set(0))\n")
+
+
+def test_kept_json_records_the_field_type(tmp_path):
+    z = zipfile.ZipFile(project.build(write(tmp_path, SETS, "note.py")))
+    kept = json.loads(z.read("source/kept.json"))
+    assert kept == {"note": {"label": "Note", "runs": "app", "type": "number", "daily": False}}
+    z = zipfile.ZipFile(project.build(write(tmp_path, DAILY, "daily.py")))
+    assert json.loads(z.read("source/kept.json"))["millilitres_today"]["daily"] is True
+
+
+STOP = "the app refuses a changed field type: every kept value in this layout would stop"
+
+
+def test_a_changed_field_type_warns_on_check_and_build(tmp_path, capsys):
+    path = write(tmp_path, SETS, "note.py")
+    project.build(path)
+    write(tmp_path, SETS.replace("value=0", "value='none'").replace("set(0)", "set('none')"), "note.py")
+    w = [f for f in project.check(path) if f["severity"] == "warn"]
+    assert len(w) == 1 and STOP in w[0]["detail"] and "'Note'" in w[0]["detail"], w
+    assert "a number" in w[0]["detail"] and "text" in w[0]["detail"]
+    assert cli.main(["build", path]) == 0 and STOP in capsys.readouterr().out
+    assert not [f for f in project.check(path) if f["severity"] == "warn"]        # built: the new type is the record
+
+
+def test_daily_or_plain_changing_warns(tmp_path):
+    path = write(tmp_path, FAST)
+    project.build(path)
+    write(tmp_path, FAST.replace("keep=True)", "keep=True, daily=True)"))
+    w = [f for f in project.check(path) if f["severity"] == "warn"]
+    assert len(w) == 1 and STOP in w[0]["detail"] and "daily" in w[0]["detail"], w
+
+
+def test_an_old_kept_record_without_a_type_says_nothing_new(tmp_path):
+    path = write(tmp_path, SETS, "note.py")
+    out = project.build(path)
+    entries = _all_entries(out)
+    entries["source/kept.json"] = b'{"note": {"label": "Note", "runs": "app"}}\n'
+    from carterkit import bundle as _b
+    p = project.load(path)
+    p.files["source"] = [(k, entries["source/kept.json"] if k == "source/kept.json" else v)
+                         for k, v in p.files["source"]]
+    (tmp_path / "note.carter").write_bytes(_b.write_bundle(**project._assemble(p)))
+    write(tmp_path, SETS.replace("value=0", "value='none'").replace("set(0)", "set('none')"), "note.py")
+    assert not [f for f in project.check(path) if f["severity"] == "warn"]

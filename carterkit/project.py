@@ -378,7 +378,9 @@ if want_meta:
             handlers.append(name)
     meta = {"id": ui.id, "name": ui.name, "version": ui.version, "hosts": list(ui.hosts), "wake": wake,
             "plan": plan, "plan_errors": [list(e) for e in errs], "handlers": handlers,
-            "kept": {c.id: {"label": c._label or c.id, "runs": plan[c.id]["runs"]} for c in ui._controls if c.keep}}
+            "kept": {c.id: {"label": c._label or c.id, "runs": plan[c.id]["runs"],
+                            "type": smart_does._field_type(c._d.get("defaultValue")), "daily": bool(c.daily)}
+                     for c in ui._controls if c.keep}}
     sys.stdout.write(json.dumps({"layout": ui.to_dict(None if errs else plan), "meta": meta}))
 else:
     sys.stdout.write(json.dumps(ui.to_dict() if _is_smart(ui) else ui.layout) if ui is not None else out.getvalue())
@@ -1247,6 +1249,10 @@ def _check_renames(project: Project, out: list) -> None:
         where = "layout:" + cid
         if cid in kept:
             now = kept[cid]["runs"]
+            changed = _kept_change(rec, kept[cid]) if was == now == "app" else None
+            if changed is not None:
+                _add(out, "warn", where, f"'{label}' {changed[0]}; the app refuses a changed field type: every kept "
+                     f"value in this layout would stop; {changed[1]}")
             if was in ("app", "logic") and was != now:
                 if now == "logic":
                     why = controls.get(cid, {}).get("why") or "layout logic uses it"
@@ -1262,6 +1268,35 @@ def _check_renames(project: Project, out: list) -> None:
         else:
             _add(out, "warn", where, f"the kept value of '{label}' would start again, because its id '{cid}' is "
                  f"not in the layout now; if you renamed it, give the control id=\"{cid}\" to keep it")
+
+
+_KIND_WORDS = {"number": "a number", "string": "text", "bool": "on or off", "json": "a list or table"}
+
+
+def _kept_change(old: dict, new: dict) -> tuple[str, str] | None:
+    """What changed in how the app keeps a control since the last build (its field type, or daily or not),
+    and the fix, or None. A record from before field types were recorded says nothing."""
+    if "type" not in old or "daily" not in old:
+        return None
+    if bool(old["daily"]) != bool(new["daily"]):
+        if new["daily"]:
+            return "is now daily=True, so the app keeps it as a daily count instead of a plain value", "drop daily=True"
+        return "is no longer daily=True, so the app keeps it as a plain value instead of a daily count", \
+            "put daily=True back"
+    if old["type"] != new["type"]:
+        return (f"was kept by the app as {_KIND_WORDS.get(old['type'], old['type'])} and is now "
+                f"{_KIND_WORDS.get(new['type'], new['type'])}",
+                "give it a starting value of the same kind as before")
+    return None
+
+
+def _check_daily(project: Project, out: list) -> None:
+    """Each daily count the app keeps writes one row per press, up to the app's limit."""
+    from .smart_does import DAILY_LOG_ROWS
+    for cid, rec in sorted((getattr(project, "kept", None) or {}).items()):
+        if rec.get("daily") and rec.get("runs") == "app":
+            _add(out, "info", "layout:" + cid, f"{rec['label']} keeps one row per press; after {DAILY_LOG_ROWS:,} rows "
+                 "new presses are refused, and there is no clean-up in this version")
 
 
 def logic_report(path) -> dict:
@@ -1378,6 +1413,7 @@ def _check(path, hub: bool = False, building: bool = False) -> tuple[list[dict],
     _check_semantics(project, out)
     _check_demo(project, out)
     _check_renames(project, out)
+    _check_daily(project, out)
     archive = None
     try:
         archive = _bundle.read_zip(_assemble_and_write(project))[0]

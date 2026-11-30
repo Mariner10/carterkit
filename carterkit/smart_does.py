@@ -487,6 +487,7 @@ MAX_FIELD = 64          # a field name: ^[a-z][A-Za-z0-9_]{0,63}$
 MAX_COLLECTION = 48     # a collection name: ^[a-z][A-Za-z0-9_]{0,47}$
 MAX_FIELDS = 64         # fields in one collection
 MAX_COLLECTIONS = 32    # collections in one source
+DAILY_LOG_ROWS = 50000  # rows in a daily counter's log: after that the app refuses new presses (no clean-up yet)
 
 
 def _hash(text):

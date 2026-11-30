@@ -27,7 +27,8 @@ plus = layout.ui.button("+250", does=total.add(250))
 - `does=total.add(250)` makes the button add 250 each time it is pressed. Change the number for another amount. The
   app does this by itself, so it runs on every phone.
 - Each press is a row in a log that keeps its day, so yesterday's presses are still there; the control shows today's.
-  The log holds up to 50,000 rows.
+  The log holds up to 50,000 rows; after that new presses are refused, and there is no clean-up in this version.
+  `carterkit check` says so for each daily count.
 
 ## Need more? Write a handler
 

@@ -82,7 +82,7 @@ flip = layout.ui.button("Flip", does=lamp.toggle())
 - Arguments: No extra arguments.
 - Applies to: a control that holds a number: `compass`, `gauge`, `progressRing`, `sparkline`, `statTile`.
 - Runs on every phone for a control that starts at 0, has `keep=True`, and is changed with `add` or `sub`. A daily control that starts elsewhere or is changed with `set` uses layout logic. A daily control that a person changes by hand uses layout logic.
-- How it works: The number starts at 0 each morning, by the phone's clock, with nothing running. Every press is a row in a log that keeps the day it happened, so yesterday's presses stay, and the control shows only today's. The log holds up to 50,000 rows.
+- How it works: The number starts at 0 each morning, by the phone's clock, with nothing running. Every press is a row in a log that keeps the day it happened, so yesterday's presses stay, and the control shows only today's. The log holds up to 50,000 rows; after that new presses are refused, and there is no clean-up in this version.
 
 ```python
 from carterkit import Layout

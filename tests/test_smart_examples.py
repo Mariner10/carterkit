@@ -51,7 +51,10 @@ async def settle(turns=60):
 
 @pytest.mark.parametrize("name", PHONE)
 def test_builds_checks_and_validates(name, tmp_path):
-    assert project.check(path(name)) == []
+    found = project.check(path(name))
+    # a daily count the app keeps gets one note: its log's limit
+    assert [f for f in found if not (f["severity"] == "info" and "50,000 rows" in f["detail"])] == []
+    assert len(found) == (1 if name == "daily_total" else 0), found
     out = project.build(path(name), str(tmp_path / (name + ".carter")))
     assert os.path.isfile(out)
     assert validate.validate_layout(project.layout_of(path(name)), _resources.catalog()) == []

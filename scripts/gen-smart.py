@@ -660,7 +660,7 @@ def reference() -> str:
     ]
     how = {"Count each day": "The number starts at 0 each morning, by the phone's clock, with nothing running. Every press is a "
            "row in a log that keeps the day it happened, so yesterday's presses stay, and the control shows only today's. "
-           "The log holds up to 50,000 rows."}
+           "The log holds up to 50,000 rows; after that new presses are refused, and there is no clean-up in this version."}
     out = [REF_HEAD]
     for title, fx, form, args, applies, runs in rows:
         extra = "- How it works: %s\n" % how[title] if title in how else ""
