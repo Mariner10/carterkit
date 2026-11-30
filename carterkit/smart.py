@@ -477,6 +477,9 @@ class Layout:
         except ValueError as e:
             raise LayoutError(str(e))
         ctl = Control(self, data, label, keep, daily, shared)
+        if does is not None and source is not None:
+            raise LayoutError("%s: a control that reads the web can't also have does=; put does= on a separate button"
+                              % name)
         if does is not None:                   # checked before anything is placed: a refusal leaves no trace
             ctl._does = smart_does.check_does(self, ctl, does)
             ctl._does_many = isinstance(does, (list, tuple))

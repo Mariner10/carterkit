@@ -488,6 +488,7 @@ def test_listed_daily_and_web_types_run_on_every_phone(tmp_path):
 def test_reference_wording_after_review():
     text = open(REFERENCE).read()
     assert "A handler or a button that reads or changes this control is a build error." in text
+    assert "The control can't have `does=` itself; put `does=` on a separate button." in text
     assert "@layout.feed(url, every=..., into=...)" in text
     assert "needs `hosts` named" not in text
     daily = [s for s in text.split("\n## ") if s.startswith("Count each day")][0]

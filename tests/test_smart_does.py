@@ -968,3 +968,19 @@ def test_hand_written_action_with_does_is_refused(tmp_path):
     hub = LinkHub(layout.to_dict(), RecordingLink())
     with pytest.raises(LayoutError, match="written by hand"):
         asyncio.run(smart_run.attach(layout, hub))
+
+
+# ---- I2: a control that reads the web has no does= ----------------------------------------------
+@pytest.mark.parametrize("make", [
+    lambda l, w, t: l.ui.slider("S", value=0, source=w, does=t.set(1)),
+    lambda l, w, t: l.ui.button("Go", source=w, does=t.add(1)),
+])
+def test_source_and_does_together_are_refused_before_placement(make):
+    l = Layout("T")
+    t = l.ui.statTile("T", value=0, keep=True)
+    w = l.web("https://api.example.com/x", path="a.b", every=600)
+    with pytest.raises(LayoutError) as e:
+        make(l, w, t)
+    assert "a control that reads the web can't also have does=; put does= on a separate button" in str(e.value)
+    assert [c.id for c in l._controls] == ["t"] and len(l.to_dict()["tabs"][0]["children"]) == 1
+    assert "api.example.com" not in l.hosts

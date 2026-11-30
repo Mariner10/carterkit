@@ -644,7 +644,8 @@ def reference() -> str:
          "as `main.temp`. every: seconds between reads, 60 to 86400, default 900.",
          "a control that shows a number: %s." % code(_applies({t: k for t, k in KINDS.items() if not k["emits"] and "number" in k["receives"]}, _web)),
          "Runs on every phone: the app reads the address by itself, on every copy, and the address's host is added to the "
-         "layout's hosts for you. A handler or a button that reads or changes this control is a build error. Read the "
+         "layout's hosts for you. A handler or a button that reads or changes this control is a build error. The "
+         "control can't have `does=` itself; put `does=` on a separate button. Read the "
          "number in Python with `@layout.feed(url, every=..., into=...)` instead (that uses layout logic). A fresh open with no network shows the "
          "starting `value`, not the last reading, so give it a starting value that can't be mistaken for a reading."),
     ]
