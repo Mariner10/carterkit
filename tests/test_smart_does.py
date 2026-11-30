@@ -1018,3 +1018,46 @@ def test_web_host_of_a_good_address(url, host):
     l = Layout("T")
     l.ui.gauge("G", value=0, source=l.web(url, path="a"))
     assert l.hosts == (host,)
+
+
+# ---- M2: what the static check counts as a declaration ---------------------------------------------
+TICK = "other = layout.ui.statTile('Other', value=0)\n\n\n@layout.every(60)\ndef tick():\n    other.value = 1\n"
+
+
+def test_a_ui_alias_declares_controls(tmp_path):
+    ns = build(tmp_path, "ui = layout.ui\ncount = ui.statTile('Count', value=0, keep=True)\n"
+                         "plus = ui.button('+1', does=count.add(1))\n" + TICK)
+    p = ns["plan"]()
+    assert p["count"]["runs"] == "app" and p["button_1"]["runs"] == "app", p
+
+
+def test_a_group_ui_alias_declares_controls(tmp_path):
+    ns = build(tmp_path, "g = layout.ui.group('G')\ngu = g.ui\ncount = gu.statTile('Count', value=0, keep=True)\n"
+                         "plus = gu.button('+1', does=count.add(1))\n" + TICK)
+    p = ns["plan"]()
+    assert p["count"]["runs"] == "app" and p["button_1"]["runs"] == "app", p
+
+
+def test_a_module_level_action_is_a_declaration(tmp_path):
+    ns = build(tmp_path, "count = layout.ui.statTile('Count', value=0, keep=True)\nadd_one = count.add(1)\n"
+                         "plus = layout.ui.button('+1', does=add_one)\n" + TICK)
+    p = ns["plan"]()
+    assert p["count"]["runs"] == "app" and p["button_1"]["runs"] == "app", p
+
+
+def test_a_module_level_action_used_by_code_is_a_use(tmp_path):
+    ns = build(tmp_path, "count = layout.ui.statTile('Count', value=0, keep=True)\nadd_one = count.add(1)\n"
+                         "plus = layout.ui.button('+1', does=add_one)\n\n\n@layout.every(60)\ndef tick():\n"
+                         "    add_one.run()\n")
+    used = smart_static.check(ns["layout"])
+    assert "tick" in used["count"] and "add_one" in used["count"], used
+
+
+def test_a_controls_own_declaration_line_is_never_a_use(tmp_path):
+    ns = build(tmp_path, "ui = layout.ui\nc = ui.statTile('C', value=0)\n"
+                         "a, b = layout.ui.statTile('A', value=0), layout.ui.statTile('B', value=0)\n"
+                         "d: object = layout.ui.statTile('D', value=0)\n"
+                         "with layout.ui.group('G') as g:\n    pass\n" + TICK)
+    used = smart_static.check(ns["layout"])
+    for cid in ("c", "a", "b", "d", "g"):
+        assert cid not in used, (cid, used)
