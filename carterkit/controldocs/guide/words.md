@@ -39,7 +39,11 @@ with care.
 | row template | the group a list or card list draws once per row of data, filled with `{{item.<field>}}` | `itemTemplate` | item template, cell template |
 | row | one entry of data in a list or card list. "Item" only inside `{{item.x}}`; "node" only for the `nodes` key | `rows` | — |
 | hub | the server a layout talks to over the mesh. "Host" means a machine, never the hub | `connection` | backend |
-| value | what a control shows or holds. "Reading" only for the hub's `readings` | `defaultValue`, `sync` | data point |
+| value | what a control shows or holds; `.value` in carterkit. "Reading" only for the hub's `readings` | `defaultValue`, `sync` | data point |
+| seed | the value a control starts with, written in the file so it shows something before data arrives; `value=` in carterkit | `defaultValue` | — |
+| sync | how a control gets its value in the JSON: a hub message, the layout's local store or a web address. carterkit writes it for you | `sync[]` | — |
+| keep, daily | a value the device remembers between openings; one that also starts again from its seed at midnight | carterkit `keep=True`, `daily=True` | — |
+| smart layout, layout logic | a layout with its own Python logic, and that logic: the words people see. It runs in the app or on a computer as a hub; never call it a "script" to someone using the app | `script/` in a `.carter` package | mini app, mini-app, mini apps |
 | family | one of the six groups of controls in the app's picker: Buttons, Inputs, Readouts, Charts, Media, Layout | control doc `pickerCategory` | — |
 | purpose | what a whole layout is for, one of the nine above | sample card `for:`, pattern `family` | — |
 | accent | the one highlight colour of a layout | `accentColor`, `theme.accentColor` | brand colour, brand color |

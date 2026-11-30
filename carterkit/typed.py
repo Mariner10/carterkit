@@ -108,6 +108,43 @@ class ScopeControls:
         """
         return self._ctl("airplay", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, tint=tint, activeTint=activeTint), props)
 
+    def ar_position(
+        self, id: str | None = None, *,
+        position: Sequence[int] | None = None,
+        span: Sequence[int] | None = None,
+        listen: str | Sequence[str] | None = None,
+        when: Any = None,
+        event: str = "broadcast",
+        send: str | None = None,
+        request: bool = False,
+        payload: Any = None,
+        sensor: str | Sequence[str] | None = None,
+        sync: Sequence[dict[str, Any]] | None = None,
+        action: Any = None,
+        visible: Any = None,
+        enabled: Any = None,
+        pulse: Any = None,
+        fallback: Any = None,
+        label: _Str | None = None,
+        sendRate: _Num | None = None,
+        hub: _Str | None = None,
+        hideLabel: _Bool | None = None,
+        **props: Any,
+    ) -> "Control":
+        """Position in your home: Sends where this phone is in your home to your hub
+        (catalog type `arPosition`)
+
+        Fields:
+            label (string): Header label. Does: Shows this text above the card in the label font size (8-24 pt, default 12); with no label no header row appears.
+            sendRate (number, default 0.1): Seconds between positions sent (0.1 = 10 a second). Does: Sends one position every this many seconds while tracking (0.1 = ten a second), never faster than the hub allows; a change in tracking is sent at once.
+            hub (string): The hub that receives the position (its target_name). Left empty, the layout's audio hub, else the only hub on the channel. Does: Names the hub to send to. Left empty it uses the layout's audio hub, else the one hub on the channel.
+            hideLabel (bool, default false): Hide the header label. Does: On hides the title row above the card even when a label is set; off shows it.
+
+        Example:
+            ui.ar_position('where', position=[0, 0], span=[4, 2], label='Where am I')
+        """
+        return self._ctl("arPosition", dict(id=id, position=position, span=span, listen=listen, when=when, event=event, send=send, request=request, payload=payload, sensor=sensor, sync=sync, action=action, visible=visible, enabled=enabled, pulse=pulse, fallback=fallback, label=label, sendRate=sendRate, hub=hub, hideLabel=hideLabel), props)
+
     def box_plot(
         self, id: str | None = None, *,
         position: Sequence[int] | None = None,
@@ -3134,6 +3171,31 @@ class BuildControls:
             ui.airplay('route', position=[5, 3])
         """
         return self._ctl("airplay", dict(id=id, position=position, span=span, label=label, tint=tint, activeTint=activeTint), props)
+
+    def ar_position(
+        self, *,
+        id: str,
+        position: Sequence[int] | None = None,
+        span: Sequence[int] | None = None,
+        label: _Str | None = None,
+        sendRate: _Num | None = None,
+        hub: _Str | None = None,
+        hideLabel: _Bool | None = None,
+        **props: Any,
+    ) -> dict[str, Any]:
+        """Position in your home: Sends where this phone is in your home to your hub
+        (catalog type `arPosition`)
+
+        Fields:
+            label (string): Header label. Does: Shows this text above the card in the label font size (8-24 pt, default 12); with no label no header row appears.
+            sendRate (number, default 0.1): Seconds between positions sent (0.1 = 10 a second). Does: Sends one position every this many seconds while tracking (0.1 = ten a second), never faster than the hub allows; a change in tracking is sent at once.
+            hub (string): The hub that receives the position (its target_name). Left empty, the layout's audio hub, else the only hub on the channel. Does: Names the hub to send to. Left empty it uses the layout's audio hub, else the one hub on the channel.
+            hideLabel (bool, default false): Hide the header label. Does: On hides the title row above the card even when a label is set; off shows it.
+
+        Example:
+            ui.ar_position('where', position=[0, 0], span=[4, 2], label='Where am I')
+        """
+        return self._ctl("arPosition", dict(id=id, position=position, span=span, label=label, sendRate=sendRate, hub=hub, hideLabel=hideLabel), props)
 
     def box_plot(
         self, *,

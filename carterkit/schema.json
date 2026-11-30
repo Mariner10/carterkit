@@ -63,6 +63,7 @@
             "airplay",
             "animations",
             "appearance",
+            "arPosition",
             "audio",
             "background",
             "boxPlot",
@@ -495,6 +496,74 @@
               "edgeSize": {
                 "x-carter-type": "number",
                 "description": "With edge soft: the fade distance from the screen edge inward in points (default 28)"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "arPosition"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "label": {
+                "x-carter-type": "string",
+                "description": "Header label"
+              },
+              "sendRate": {
+                "x-carter-type": "number",
+                "description": "Seconds between positions sent (0.1 = 10 a second)"
+              },
+              "hub": {
+                "x-carter-type": "string",
+                "description": "The hub that receives the position (its target_name). Left empty, the layout's audio hub, else the only hub on the channel"
+              },
+              "hideLabel": {
+                "x-carter-type": "bool",
+                "description": "Hide the header label"
+              },
+              "cornerRadius": {
+                "x-carter-type": "number",
+                "description": "Control corner radius"
+              },
+              "controlPadding": {
+                "x-carter-type": "number",
+                "description": "Internal padding"
+              },
+              "surfacePrimary": {
+                "x-carter-type": "color",
+                "description": "Background fill"
+              },
+              "foregroundColor": {
+                "x-carter-type": "color",
+                "description": "Primary text color"
+              },
+              "accentColor": {
+                "x-carter-type": "color",
+                "description": "Accent/tint color"
+              },
+              "borderColor": {
+                "x-carter-type": "color",
+                "description": "Border color"
+              },
+              "borderWidth": {
+                "x-carter-type": "number",
+                "description": "Border width"
+              },
+              "secondaryColor": {
+                "x-carter-type": "color",
+                "description": "Secondary text color"
+              },
+              "labelFontSize": {
+                "x-carter-type": "number",
+                "description": "Label text size"
               }
             }
           }
@@ -2005,7 +2074,8 @@
                   "airplay",
                   "video",
                   "model3d",
-                  "touchpad"
+                  "touchpad",
+                  "arPosition"
                 ]
               },
               "id": {

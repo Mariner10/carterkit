@@ -99,6 +99,10 @@ class Airplay(Control):
     """AirPlay: Pick where the sound plays"""
 
 
+class ArPosition(Control):
+    """Position in your home: Sends where this phone is in your home to your hub"""
+
+
 class BoxPlot(Control):
     """Spread: How a set of numbers spreads out"""
 
@@ -1507,6 +1511,40 @@ class UI:
 
         Example:
             layout.ui.airplay('AirPlay')
+        """
+        ...
+
+    def arPosition(
+        self,
+        label: str,
+        *,
+        id: str | None = None,
+        row: int | None = None,
+        col: int | None = None,
+        rows: int | None = None,
+        cols: int | None = None,
+        sendRate: float | None = None,
+        hub: str | None = None,
+        hideLabel: bool | None = None,
+    ) -> ArPosition:
+        """Position in your home: Sends where this phone is in your home to your hub
+
+        Args:
+            label: The control's title; its id comes from it unless id= is given.
+            id: A fixed id for this control (letters, digits, _ and -). Default: made from the label. Give one when you rename a label but want kept values to stay.
+            row: Grid row to place it at (0-based). Default: the next free place in reading order.
+            col: Grid column to place it at (0-based). Default: the next free place in reading order.
+            rows: Height in grid rows. Default 4 for this control.
+            cols: Width in grid columns. Default 2 for this control.
+            sendRate: Seconds between positions sent (0.1 = 10 a second). Does: Sends one position every this many seconds while tracking (0.1 = ten a second), never faster than the hub allows; a change in tracking is sent at once. (number, default 0.1)
+            hub: The hub that receives the position (its target_name). Left empty, the layout's audio hub, else the only hub on the channel. Does: Names the hub to send to. Left empty it uses the layout's audio hub, else the one hub on the channel. (string)
+            hideLabel: Hide the header label. Does: On hides the title row above the card even when a label is set; off shows it. (bool, default false)
+
+        Returns:
+            An ArPosition handle.
+
+        Example:
+            layout.ui.arPosition('Where am I')
         """
         ...
 
