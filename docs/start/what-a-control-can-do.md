@@ -20,8 +20,8 @@ control, whether each one "runs on every phone" or "uses layout logic", and why.
 `does=glasses.add(n)`
 
 - Arguments: n: how much to add, a number. Default 1.
-- Applies to: a control that holds a number: `accordion`, `carousel`, `compass`, `flipCard`, `gauge`, `progressRing`, `slider`, `sparkline`, `statTile`, `stepper`.
-- Runs on every phone when a button (`button`) does it, the control it changes has `keep=True`, no handler reads or changes either control and neither is `shared=True`. Otherwise it uses layout logic; `carterkit check` says which of these it was, and without `keep=True` it says to add it.
+- Applies to: a control that holds a number: `compass`, `gauge`, `progressRing`, `slider`, `sparkline`, `statTile`, `stepper`.
+- Runs on every phone when a button does it, the control it changes has `keep=True`, no handler reads or changes either control and neither is `shared=True`. Otherwise it uses layout logic; `carterkit check` says which of these it was, and without `keep=True` it says to add it.
 
 ```python
 from carterkit import Layout
@@ -35,8 +35,8 @@ plus = layout.ui.button("Plus", does=glasses.add(1))
 `does=glasses.sub(n)`
 
 - Arguments: n: how much to take, a number. Default 1.
-- Applies to: a control that holds a number: `accordion`, `carousel`, `compass`, `flipCard`, `gauge`, `progressRing`, `slider`, `sparkline`, `statTile`, `stepper`.
-- Runs on every phone when a button (`button`) does it, the control it changes has `keep=True`, no handler reads or changes either control and neither is `shared=True`. Otherwise it uses layout logic; `carterkit check` says which of these it was, and without `keep=True` it says to add it.
+- Applies to: a control that holds a number: `compass`, `gauge`, `progressRing`, `slider`, `sparkline`, `statTile`, `stepper`.
+- Runs on every phone when a button does it, the control it changes has `keep=True`, no handler reads or changes either control and neither is `shared=True`. Otherwise it uses layout logic; `carterkit check` says which of these it was, and without `keep=True` it says to add it.
 
 ```python
 from carterkit import Layout
@@ -50,8 +50,8 @@ minus = layout.ui.button("Minus", does=glasses.sub(2))
 `does=glasses.set(value)`
 
 - Arguments: value: what to put in the control, the same kind of value it starts with.
-- Applies to: a control that holds a value: `accordion`, `button`, `carousel`, `colorPicker`, `compass`, `datePicker`, `flipCard`, `gauge`, `image`, `label`, `picker`, `progressRing`, `qrCode`, `segmentedControl`, `slider`, `sparkline`, `statTile`, `statusLight`, `stepper`, `symbol`, `textInput`, `toggle`, `webView`.
-- Runs on every phone when a button (`button`) does it, the control it changes has `keep=True`, no handler reads or changes either control and neither is `shared=True`. Otherwise it uses layout logic; `carterkit check` says which of these it was, and without `keep=True` it says to add it. A control with `daily=True` uses layout logic for this one.
+- Applies to: a control that holds a value: `button`, `compass`, `gauge`, `image`, `label`, `progressRing`, `qrCode`, `slider`, `sparkline`, `statTile`, `statusLight`, `stepper`, `textInput`, `toggle`, `webView`.
+- Runs on every phone when a button does it, the control it changes has `keep=True`, no handler reads or changes either control and neither is `shared=True`. Otherwise it uses layout logic; `carterkit check` says which of these it was, and without `keep=True` it says to add it. Setting a different kind of value than the control starts with (text on a number, say) uses layout logic, and so does `set` on a control with `daily=True`.
 
 ```python
 from carterkit import Layout
@@ -66,7 +66,7 @@ reset = layout.ui.button("Reset", does=glasses.set(0))
 
 - Arguments: No arguments.
 - Applies to: an on-off control: `toggle`.
-- Runs on every phone when a button (`button`) does it, the control it changes has `keep=True`, no handler reads or changes either control and neither is `shared=True`. Otherwise it uses layout logic; `carterkit check` says which of these it was, and without `keep=True` it says to add it. A control with `daily=True` uses layout logic for this one.
+- Runs on every phone when a button does it, the control it changes has `keep=True`, no handler reads or changes either control and neither is `shared=True`. Otherwise it uses layout logic; `carterkit check` says which of these it was, and without `keep=True` it says to add it. A control with `daily=True` uses layout logic for this one.
 
 ```python
 from carterkit import Layout
@@ -80,8 +80,9 @@ flip = layout.ui.button("Flip", does=lamp.toggle())
 `daily=True` with `add` or `sub`
 
 - Arguments: No extra arguments.
-- Applies to: The number starts at 0 each morning, by the phone's clock, with nothing running. Every press is a row in a log that keeps the day it happened, so yesterday's presses stay, and the control shows only today's. The log holds up to 50,000 rows.
-- Runs on every phone for a control that starts at 0 and is changed with `add` or `sub`. A daily control that starts elsewhere, or is changed with `set`, uses layout logic.
+- Applies to: a control that holds a number: `compass`, `gauge`, `progressRing`, `sparkline`, `statTile`.
+- Runs on every phone for a control that starts at 0, has `keep=True`, and is changed with `add` or `sub`. A daily control that starts elsewhere or is changed with `set` uses layout logic. A daily control that a person changes by hand uses layout logic.
+- How it works: The number starts at 0 each morning, by the phone's clock, with nothing running. Every press is a row in a log that keeps the day it happened, so yesterday's presses stay, and the control shows only today's. The log holds up to 50,000 rows.
 
 ```python
 from carterkit import Layout
@@ -96,8 +97,8 @@ minus = layout.ui.button("Minus", does=glasses.sub(1))
 `keep=True` on the control
 
 - Arguments: No extra arguments: a text input keeps its text, a toggle its state, a slider or stepper its number.
-- Applies to: controls a person changes by hand that the app can keep by itself: `toggle`, `textInput`, `slider`, `stepper`.
-- Runs on every phone with `keep=True`. A daily one, or any other control that a person changes (a picker, a date picker and the like), uses layout logic.
+- Applies to: controls a person changes by hand that the app can keep by itself: `slider`, `stepper`, `textInput`, `toggle`.
+- Runs on every phone with `keep=True`. A daily control that a person changes by hand uses layout logic. Any other control that a person changes (a picker, a date picker and the like) uses layout logic.
 
 ```python
 from carterkit import Layout
@@ -109,9 +110,9 @@ volume = layout.ui.slider("Volume", value=5, step=1, keep=True)
 
 `source=layout.web(url, path=..., every=...)`
 
-- Arguments: url: the address, written in full. path: where the number is in the answer, as dotted names such as `main.temp`. every: seconds between reads, 60 to 86400, default 900.
-- Applies to: a control that shows a number: `accordion`, `carousel`, `compass`, `flipCard`, `gauge`, `progressRing`, `slider`, `sparkline`, `statTile`, `stepper`.
-- Runs on every phone: the app reads the address by itself, on every copy, and the address's host is added to the layout's hosts for you. A control a handler writes, or an address that is not written out in full, uses layout logic or needs `hosts` named. A fresh open with no network shows the starting `value`, not the last reading, so give it a starting value that can't be mistaken for a reading.
+- Arguments: url: the address, written in full (`https://...`). path: where the number is in the answer, as dotted names such as `main.temp`. every: seconds between reads, 60 to 86400, default 900.
+- Applies to: a control that shows a number: `gauge`, `progressRing`, `sparkline`, `statTile`.
+- Runs on every phone: the app reads the address by itself, on every copy, and the address's host is added to the layout's hosts for you. A handler or a button that reads or changes this control is a build error. Read the number in Python with `@layout.feed(url, every=..., into=...)` instead (that uses layout logic). A fresh open with no network shows the starting `value`, not the last reading, so give it a starting value that can't be mistaken for a reading.
 
 ```python
 from carterkit import Layout

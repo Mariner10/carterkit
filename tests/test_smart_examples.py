@@ -433,3 +433,56 @@ def test_web_page_says_what_happens_offline():
     text = open(os.path.join(PAGES, "show-a-number-from-the-web.md")).read()
     assert "no network shows the starting `value`" in text and "-99" in text
     assert "also offline" not in text
+
+
+def listed(title):
+    sec = [s for s in open(REFERENCE).read().split("\n## ") if s.startswith(title)][0]
+    line = [ln for ln in sec.splitlines() if ln.startswith("- Applies to:")][0]
+    return re.findall(r"`(\w+)`", line)
+
+
+@pytest.mark.parametrize("title,shape", [
+    ("Add to a number", "add"), ("Take from a number", "sub"), ("Set a value", "set"), ("Flip a switch", "toggle")])
+def test_listed_types_run_on_every_phone_for_a_press(title, shape, tmp_path):
+    from carterkit.smart_kinds import KINDS
+    names = listed(title)
+    assert names and "accordion" not in names and "carousel" not in names and "flipCard" not in names
+    assert {"statTile", "gauge"} <= set(names) or shape == "toggle"
+    for t in names:
+        ok = False
+        for val in (1, True, "a"):
+            act = {"add": "add(1)", "sub": "sub(1)", "set": "set(%r)" % val, "toggle": "toggle()"}[shape]
+            f = tmp_path / (t + shape + ".py")
+            f.write_text("from carterkit import Layout\nlayout = Layout('P')\nc = layout.ui.%s('X', value=%r, keep=True)\n"
+                         "b = layout.ui.button('Go', does=c.%s)\n" % (t, val, act))
+            try:
+                ok = project.logic_report(str(f))["needs_logic"] is False
+            except project.ProjectError:
+                continue
+            break
+        assert ok, t
+
+
+def test_listed_daily_and_web_types_run_on_every_phone(tmp_path):
+    for t in listed("Count each day"):
+        f = tmp_path / (t + "d.py")
+        f.write_text("from carterkit import Layout\nlayout = Layout('P')\nc = layout.ui.%s('X', value=0, keep=True, daily=True)\n"
+                     "b = layout.ui.button('Go', does=c.add(1))\n" % t)
+        assert project.logic_report(str(f))["needs_logic"] is False, t
+    web = listed("Show a number from a website")
+    assert "gauge" in web and "statTile" in web
+    for t in web:
+        f = tmp_path / (t + "w.py")
+        f.write_text("from carterkit import Layout\nlayout = Layout('P')\nc = layout.ui.%s('X', value=0, source=layout.web('https://a.example/x', path='a.b'))\n" % t)
+        assert project.logic_report(str(f))["needs_logic"] is False, t
+
+
+def test_reference_wording_after_review():
+    text = open(REFERENCE).read()
+    assert "A handler or a button that reads or changes this control is a build error." in text
+    assert "@layout.feed(url, every=..., into=...)" in text
+    assert "needs `hosts` named" not in text
+    daily = [s for s in text.split("\n## ") if s.startswith("Count each day")][0]
+    assert "has `keep=True`" in daily and "- How it works:" in daily and "50,000 rows" in daily
+    assert "text on a number" in text and "daily control that a person changes by hand uses layout logic" in text
+    assert "sits near its bottom until the first reading" in open(os.path.join(PAGES, "show-a-number-from-the-web.md")).read()

@@ -557,53 +557,105 @@ def _fixture_python(name: str) -> str:
     return json.loads((FIXTURES / (name + ".json")).read_text())["python"]
 
 
+_SAMPLES = (1, True, "a", "#ff0000", "2026-01-01T00:00:00Z")
+
+
+def _runs_in_app(source: str, ids: list[str]) -> bool:
+    """Run `source` (a file that builds `layout`) as a file, and say whether the real plan runs `ids` in the app.
+    It is a file because the plan reads the code that uses each control."""
+    import tempfile
+    from carterkit import smart_static
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "probe.py"
+        path.write_text(source)
+        ns = {"__file__": str(path)}
+        try:
+            exec(compile(source, str(path), "exec"), ns)
+            layout = ns["layout"]
+            plan = layout.plan(used=smart_static.check(layout))
+        except Exception:  # noqa: BLE001  (a kind that refuses the shape is not on the list)
+            return False
+    return all(plan[i]["runs"] == "app" for i in ids)
+
+
+def _applies(kinds, shape) -> list[str]:
+    """The control types for which `shape(type, sample)` -> (source, ids) runs in the app, for some sample value."""
+    return [t for t in sorted(kinds) if any(_runs_in_app(*shape(t, v)) for v in _SAMPLES)]
+
+
+_HEAD = "from carterkit import Layout\nlayout = Layout('Probe')\n"
+
+
+def _press(act):
+    args = {"add": "1", "sub": "1", "set": "%r", "toggle": ""}[act]
+
+    def shape(t, v):
+        a = args % v if "%" in args else args
+        return (_HEAD + "c = layout.ui.%s('X', value=%r, keep=True)\nb = layout.ui.button('Go', does=c.%s(%s))\n"
+                % (t, v, act, a), ["x", "go"])
+    return shape
+
+
+def _daily(t, v):
+    return (_HEAD + "c = layout.ui.%s('X', value=0, keep=True, daily=True)\nb = layout.ui.button('Go', does=c.add(1))\n" % t,
+            ["x", "go"])
+
+
+def _by_hand(t, v):
+    return _HEAD + "c = layout.ui.%s('X', value=%r, keep=True)\n" % (t, v), ["x"]
+
+
+def _web(t, v):
+    return (_HEAD + "c = layout.ui.%s('X', value=0, source=layout.web('https://a.example/x', path='a.b'))\n" % t, ["x"])
+
+
 def reference() -> str:
-    """docs/start/what-a-control-can-do.md: one section per action and source, from the fixtures and KINDS."""
+    """docs/start/what-a-control-can-do.md: one section per action and source, from the fixtures and the real plan."""
     from carterkit.smart_kinds import KINDS
-    numbers = sorted(t for t, k in KINDS.items() if "number" in k["receives"])
-    bools = sorted(t for t, k in KINDS.items() if "bool" in k["receives"])
     presses = sorted(t for t, k in KINDS.items() if k["emits"] and k["emits"]["what"] == "press")
-    holds = sorted(t for t, k in KINDS.items() if set(k["receives"]) & {"number", "string", "bool", "color", "date", "scalar"})
-    own = ("toggle", "textInput", "slider", "stepper")
     code = lambda ts: ", ".join("`%s`" % t for t in ts)  # noqa: E731
-    on_press = ("Runs on every phone when a button (%s) does it, the control it changes has `keep=True`, no handler "
+    on_press = ("Runs on every phone when a button does it, the control it changes has `keep=True`, no handler "
                 "reads or changes either control and neither is `shared=True`. Otherwise it uses layout logic; "
-                "`carterkit check` says which of these it was, and without `keep=True` it says to add it." % code(presses))
+                "`carterkit check` says which of these it was, and without `keep=True` it says to add it.")
+    kept_by_hand = ("A daily control that a person changes by hand uses layout logic.")
     rows = [
         ("Add to a number", "kept_add", "`does=glasses.add(n)`", "n: how much to add, a number. Default 1.",
-         "a control that holds a number: %s." % code(numbers), on_press),
+         "a control that holds a number: %s." % code(_applies(KINDS, _press("add"))), on_press),
         ("Take from a number", "kept_sub", "`does=glasses.sub(n)`", "n: how much to take, a number. Default 1.",
-         "a control that holds a number: %s." % code(numbers), on_press),
+         "a control that holds a number: %s." % code(_applies(KINDS, _press("sub"))), on_press),
         ("Set a value", "kept_set", "`does=glasses.set(value)`", "value: what to put in the control, the same kind of value it starts with.",
-         "a control that holds a value: %s." % code(holds),
-         on_press + " A control with `daily=True` uses layout logic for this one."),
+         "a control that holds a value: %s." % code(_applies(KINDS, _press("set"))),
+         on_press + " Setting a different kind of value than the control starts with (text on a number, say) uses "
+         "layout logic, and so does `set` on a control with `daily=True`."),
         ("Flip a switch", "kept_toggle", "`does=lamp.toggle()`", "No arguments.",
-         "an on-off control: %s." % code(bools),
+         "an on-off control: %s." % code(_applies(KINDS, _press("toggle"))),
          on_press + " A control with `daily=True` uses layout logic for this one."),
         ("Count each day", "daily_add", "`daily=True` with `add` or `sub`", "No extra arguments.",
-         "The number starts at 0 each morning, by the phone's clock, with nothing running. Every press is a row in a log "
-         "that keeps the day it happened, so yesterday's presses stay, and the control shows only today's. The log holds "
-         "up to 50,000 rows.",
-         "Runs on every phone for a control that starts at 0 and is changed with `add` or `sub`. A daily control that "
-         "starts elsewhere, or is changed with `set`, uses layout logic."),
+         "a control that holds a number: %s." % code(_applies(KINDS, _daily)),
+         "Runs on every phone for a control that starts at 0, has `keep=True`, and is changed with `add` or `sub`. A "
+         "daily control that starts elsewhere or is changed with `set` uses layout logic. " + kept_by_hand),
         ("Keep what a person does", "kept_number_input", "`keep=True` on the control",
          "No extra arguments: a text input keeps its text, a toggle its state, a slider or stepper its number.",
-         "controls a person changes by hand that the app can keep by itself: %s." % code(own),
-         "Runs on every phone with `keep=True`. A daily one, or any other control that a person changes (a picker, a date "
-         "picker and the like), uses layout logic."),
+         "controls a person changes by hand that the app can keep by itself: %s." % code(_applies({t: k for t, k in KINDS.items() if k["emits"] and k["emits"]["what"] == "value" and k["receives"]}, _by_hand)),
+         "Runs on every phone with `keep=True`. " + kept_by_hand + " Any other control that a person changes (a picker, "
+         "a date picker and the like) uses layout logic."),
         ("Show a number from a website", "web_source", "`source=layout.web(url, path=..., every=...)`",
-         "url: the address, written in full. path: where the number is in the answer, as dotted names such as `main.temp`. "
-         "every: seconds between reads, 60 to 86400, default 900.",
-         "a control that shows a number: %s." % code(numbers),
+         "url: the address, written in full (`https://...`). path: where the number is in the answer, as dotted names such "
+         "as `main.temp`. every: seconds between reads, 60 to 86400, default 900.",
+         "a control that shows a number: %s." % code(_applies({t: k for t, k in KINDS.items() if not k["emits"] and "number" in k["receives"]}, _web)),
          "Runs on every phone: the app reads the address by itself, on every copy, and the address's host is added to the "
-         "layout's hosts for you. A control a handler writes, or an address that is not written out in full, uses layout "
-         "logic or needs `hosts` named. A fresh open with no network shows the starting `value`, not the last reading, so "
-         "give it a starting value that can't be mistaken for a reading."),
+         "layout's hosts for you. A handler or a button that reads or changes this control is a build error. Read the "
+         "number in Python with `@layout.feed(url, every=..., into=...)` instead (that uses layout logic). A fresh open with no network shows the "
+         "starting `value`, not the last reading, so give it a starting value that can't be mistaken for a reading."),
     ]
+    how = {"Count each day": "The number starts at 0 each morning, by the phone's clock, with nothing running. Every press is a "
+           "row in a log that keeps the day it happened, so yesterday's presses stay, and the control shows only today's. "
+           "The log holds up to 50,000 rows."}
     out = [REF_HEAD]
     for title, fx, form, args, applies, runs in rows:
-        out.append("\n## %s\n\n%s\n\n- Arguments: %s\n- Applies to: %s\n- %s\n\n```python\n%s```\n" % (
-            title, form, args, applies, runs, _fixture_python(fx)))
+        extra = "- How it works: %s\n" % how[title] if title in how else ""
+        out.append("\n## %s\n\n%s\n\n- Arguments: %s\n- Applies to: %s\n- %s\n%s\n```python\n%s```\n" % (
+            title, form, args, applies, runs, extra, _fixture_python(fx)))
     out.append("\n" + REF_TAIL)
     return "".join(out)
 
