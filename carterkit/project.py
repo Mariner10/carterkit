@@ -1195,12 +1195,19 @@ def _check_semantics(project: Project, out: list) -> None:
         sends = {_host(s) for s in toml["privacy"].get("sends") or []}
         for h in fetch:
             if _host(h) not in sends:
-                _add(out, "error", "privacy.sends", f"script.fetch_hosts {_shown_host(h)} is not listed in [privacy].sends")
+                if toml.get("script"):
+                    _add(out, "error", "privacy.sends", f"script.fetch_hosts {_shown_host(h)} is not listed in [privacy].sends")
+                else:
+                    _add(out, "error", "privacy.sends", f"the host {_shown_host(h)} of a web source the app reads is "
+                         "not listed in [privacy].sends")
         for n, a in addrs:
             if _host(a) not in sends:
                 _add(out, "error", "privacy.sends", f"connections.{n}.address host {_shown_host(_host(a))} is not listed")
     elif fetch or any(c.get("type") == "http" for c in conns.values()):
-        _add(out, "warn", "privacy", "the script fetches from the web or a connection uses http: add a [privacy] section")
+        if toml.get("script") or not fetch:
+            _add(out, "warn", "privacy", "the script fetches from the web or a connection uses http: add a [privacy] section")
+        else:
+            _add(out, "warn", "privacy", "the app reads a web source from the web: add a [privacy] section naming its host")
 
 
 def _check_renames(project: Project, out: list) -> None:
@@ -1227,14 +1234,17 @@ def _check_renames(project: Project, out: list) -> None:
         if cid in kept:
             now = kept[cid]["runs"]
             if was in ("app", "logic") and was != now:
-                who = ("layout logic (" + (controls.get(cid, {}).get("why") or "layout logic uses it") + ")"
-                       if now == "logic" else "the app")
-                left = "the app" if now == "logic" else "layout logic"
-                _add(out, "warn", where, f"'{label}' is now kept by {who}, so its count starts again from its "
-                     f"starting value; the count {left} kept stays behind")
+                if now == "logic":
+                    why = controls.get(cid, {}).get("why") or "layout logic uses it"
+                    msg = (f"'{label}' is now kept by layout logic, because {why}; its value starts again from its "
+                           "starting value; the value the app kept stays behind")
+                else:
+                    msg = (f"'{label}' is now kept by the app; its value starts again from its starting value; "
+                           "the value layout logic kept stays behind")
+                _add(out, "warn", where, msg)
         elif cid in ids:
-            _add(out, "warn", where, f"'{label}' is no longer kept (keep=True is gone), so its kept value is dropped "
-                 "and it starts again from its starting value")
+            _add(out, "warn", where, f"'{label}' is no longer kept (keep=True is gone), so its value starts again "
+                 "from its starting value")
         else:
             _add(out, "warn", where, f"the kept value of '{label}' would start again, because its id '{cid}' is "
                  f"not in the layout now; if you renamed it, give the control id=\"{cid}\" to keep it")
@@ -1515,7 +1525,7 @@ def _toml_from_manifest(m: dict) -> dict:
     return doc
 
 
-_ROOT_FILES = ("carter.toml", "layout.json", "layout.py", "README.md", "info.json", "info.generated.json", "preview.png")
+_ROOT_FILES = ("carter.toml", "layout.json", "README.md", "info.json", "info.generated.json", "preview.png")
 _ROOT_DIRS = ("data", "assets", "keyart", "history", "examples", "locales", "server", "demo")
 _CAUGHT = (_bundle.BundleError, ValueError, KeyError, TypeError, AttributeError, UnicodeError, RecursionError)
 
@@ -1528,7 +1538,76 @@ def _target_ok(rel: str, script: bool = False) -> None:
         raise ProjectError(f"entry '{rel}' is not a place a project keeps files")
 
 
-def _unpack_files(b: dict) -> tuple[dict, list]:
+_RECORDS = ("kept.json", "layout.sha256")
+
+
+def _one_file(b: dict) -> str | None:
+    """The folder ("script" or "source") holding the Python of a package that one .py file built, else None.
+    Only a one-file build writes the records beside the Python."""
+    for folder in ("source", "script"):
+        entries = (b["sections"].get(folder) or {}).get("entries") or {}
+        if any(f"{folder}/{r}" in entries for r in _RECORDS) and f"{folder}/main.py" in entries:
+            return folder
+    return None
+
+
+def _web_hosts(layout_bytes: bytes) -> list[str]:
+    """The hosts of the web sources a built layout reads by itself."""
+    from urllib.parse import urlsplit
+    hosts: set[str] = set()
+
+    def walk(o: Any) -> None:
+        if isinstance(o, dict):
+            if o.get("method") == "http" and isinstance(o.get("url"), str):
+                h = urlsplit(o["url"]).hostname
+                if h:
+                    hosts.add(h.lower())
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    try:
+        walk(json.loads(layout_bytes))
+    except ValueError:
+        pass
+    return sorted(hosts)
+
+
+def _file_toml(b: dict, folder: str, source: str) -> dict:
+    """The package matters a one-file package's .py cannot say: the manifest's project fields minus
+    what Layout(...), the file's hosts and decorators, and the build's defaults give back."""
+    doc = _toml_from_manifest(b["manifest"])
+    pkg = doc.get("package", {})
+    for k in ("id", "name", "version"):
+        pkg.pop(k, None)
+    if pkg.get("kind") == "layout":
+        del pkg["kind"]
+    if pkg.get("revision") == 1:
+        del pkg["revision"]
+    if not pkg:
+        doc.pop("package", None)
+    literal, _ = _literal_hosts(source, "")
+    derived = sorted(set(literal) | set(_web_hosts(b["layout"])))
+    sc = doc.get("script")
+    if sc is not None:
+        sc.pop("entry", None)
+        sc.pop("files", None)
+        sc["fetch_hosts"] = [h for h in sc.get("fetch_hosts") or [] if h not in derived]
+        implied = [w for w, hint in (("refresh", "on_wake"), ("daily", "daily")) if hint in source]
+        sc["wake"] = [w for w in sc.get("wake") or [] if w not in implied]
+        for k in ("fetch_hosts", "wake"):
+            if not sc[k]:
+                del sc[k]
+        if not sc:
+            del doc["script"]
+    hosts = sorted(set(derived) | set(((b["manifest"].get("project") or {}).get("script") or {}).get("fetchHosts") or []))
+    if doc.get("privacy") == {"reads": [], "sends": hosts}:
+        del doc["privacy"]
+    return doc
+
+
+def _unpack_files(b: dict, stem: str = "main", warnings: list | None = None) -> tuple[dict, list]:
     """Every file of the project folder (target -> bytes) and the skipped section names. Refuses clashes."""
     files: dict[str, bytes] = {}
 
@@ -1538,7 +1617,23 @@ def _unpack_files(b: dict) -> tuple[dict, list]:
             raise ProjectError(f"two entries unpack to '{target}'")
         files[target] = blob
 
-    put("layout.json", b["layout"])
+    mode = _one_file(b)                       # "script" | "source" | None
+    if mode is not None:
+        entries = b["sections"][mode]["entries"]
+        recorded = (entries.get(f"{mode}/layout.sha256") or b"").decode("utf-8", "replace").strip()
+        if recorded and recorded != _bundle.sha256(b["layout"]):
+            # the layout was edited after the Python was built: the Python is no longer a layout source
+            put(stem + ".py.txt", entries[f"{mode}/main.py"], True)
+            if warnings is not None:
+                warnings.append("the layout was changed after its Python was built; the Python is kept as "
+                                f"{stem}.py.txt for reference")
+            put("layout.json", b["layout"])
+            b = dict(b, sections={k: v for k, v in b["sections"].items() if k not in ("script", "source")})
+            mode = "edited"
+        else:
+            put(stem + ".py", entries[f"{mode}/main.py"], True)
+    else:
+        put("layout.json", b["layout"])
     for path, blob in b["entries"].items():
         top = path.split("/", 1)[0]
         if path in ("info.json", "info.generated.json", "preview.png", "data/collections.json") \
@@ -1556,11 +1651,11 @@ def _unpack_files(b: dict) -> tuple[dict, list]:
             continue
         for path, blob in sorted(sec["entries"].items()):
             rel = path[len(name) + 1:]
-            if rel in ("kept.json", "layout.sha256") and name in ("script", "source"):
-                continue                      # records of the build, not project files
+            if mode in ("script", "source") and name == mode and (rel in _RECORDS or rel == "main.py"):
+                continue                      # the .py is written above; the records belong to the build
             if name == "source":
-                put("layout.py", blob)         # the Python the app kept; layout.json stays the layout
-                continue
+                skipped.append(name)          # not a one-file package: the app's copy of the Python stays in the archive
+                break
             if name == "script":
                 if rel.startswith(".") or rel in _ROOT_FILES or rel.split("/", 1)[0] in _ROOT_DIRS:
                     raise ProjectError(f"script file '{rel}' would unpack over a project file")
@@ -1576,30 +1671,38 @@ def _unpack_files(b: dict) -> tuple[dict, list]:
         for i in range(1, len(parts)):
             if "/".join(parts[:i]) in files:
                 raise ProjectError(f"'{'/'.join(parts[:i])}' is both a file and a folder")
-    return files, skipped
+    return files, skipped, mode
 
 
-def _carter_toml(m: dict) -> bytes:
-    text = to_toml(_toml_from_manifest(m))
-    problems = toml_problems(_parse_toml(text))
-    if problems:
-        raise ProjectError("the archive's project fields make no valid carter.toml: " + "; ".join(problems))
-    return text.encode()
-
-
-def unpack(archive_path, dest) -> tuple[list[str], list[str]]:
+def unpack(archive_path, dest, warnings: list | None = None) -> tuple[list[str], list[str]]:
     """An archive -> a project folder. `dest` must not exist or be empty. Returns (files written (relative),
     section names skipped because carterkit does not build them). The folder is built beside `dest` and renamed
-    into place, so a refusal leaves nothing behind."""
+    into place, so a refusal leaves nothing behind. A package one .py file built comes back as that file
+    (`<archive name>.py`) and a carter.toml only for what the file cannot say. `warnings`, when given,
+    receives what the person should know."""
     with open(archive_path, "rb") as fh:
         raw = fh.read()
     dest = os.path.abspath(str(dest))
     if os.path.exists(dest) and (not os.path.isdir(dest) or os.listdir(dest)):
         raise ProjectError(f"{dest} exists and is not empty")
+    stem = os.path.splitext(os.path.basename(str(archive_path)))[0]
+    if not stem or not _bundle.is_safe_name(stem) or stem.startswith("."):
+        stem = "main"
     try:
         b = _bundle.read_bundle(raw, known=SECTIONS)   # carterkit understands its own sections, required or not
-        files, skipped = _unpack_files(b)
-        files["carter.toml"] = _carter_toml(b["manifest"])
+        files, skipped, mode = _unpack_files(b, stem, warnings)
+        if mode in ("script", "source"):
+            doc = _file_toml(b, mode, files[stem + ".py"].decode("utf-8", "replace"))
+            if doc:
+                files["carter.toml"] = to_toml(doc).encode()
+        else:
+            doc = _toml_from_manifest(b["manifest"])
+            if mode == "edited":
+                doc.pop("script", None)
+            problems = toml_problems(_parse_toml(to_toml(doc)))
+            if problems:
+                raise ProjectError("the archive's project fields make no valid carter.toml: " + "; ".join(problems))
+            files["carter.toml"] = to_toml(doc).encode()
     except _CAUGHT as e:
         raise ProjectError(f"{archive_path}: {e}")
     parent = os.path.dirname(dest)

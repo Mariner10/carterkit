@@ -411,10 +411,13 @@ def _cmd_unpack(args) -> int:
         base = os.path.basename(args.file)
         dest = base[:-len(".carter")] if base.endswith(".carter") else base + ".d"
     try:
-        written, skipped = project.unpack(args.file, dest)
+        warns: list = []
+        written, skipped = project.unpack(args.file, dest, warnings=warns)
     except (project.ProjectError, OSError) as e:
         print(f"carterkit unpack: {e}", file=sys.stderr)
         return 1
+    for w in warns:
+        print(f"warn  {w}")
     for name in skipped:
         print(f"skipped section {name}/ (carterkit does not build it)")
     print(f"unpacked {args.file} -> {dest}/ ({len(written)} files)")

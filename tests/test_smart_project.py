@@ -463,25 +463,88 @@ t = layout.ui.gauge("Temp", value=0, source=layout.web("https://api.example.com/
 '''
 
 
+KEPT_ENTRIES = ("layout.json", "kept.json", "layout.sha256")
+
+
+def _entries(path):
+    z = zipfile.ZipFile(path)
+    out = {n: z.read(n) for n in z.namelist() if n.split("/")[-1] in KEPT_ENTRIES or n.endswith("main.py")}
+    return out
+
+
 @pytest.mark.parametrize("text", [FAST, WATER])
-def test_unpack_round_trip(tmp_path, text):
+def test_one_file_package_unpacks_as_one_file(tmp_path, text):
     path = write(tmp_path, text)
     out = project.build(path)
     dest = tmp_path / "un"
     written, _ = project.unpack(out, str(dest))
-    assert not [w for w in written if w.endswith(("kept.json", "layout.sha256"))]
-    assert text in [(dest / w).read_text() for w in written if w.endswith(".py")]
-    again = project.build(str(dest), str(tmp_path / "again.carter"))
+    assert sorted(written) == ["water.py"]                    # no layout.json, no carter.toml: the file says it all
+    assert (dest / "water.py").read_text() == text
+    again = project.build(str(dest / "water.py"))
+    assert _entries(again) == _entries(out)
+
+
+def test_extra_toml_matters_survive_the_trip(tmp_path):
+    (tmp_path / "carter.toml").write_text('[package]\nsubtitle = "Daily"\n[privacy]\nreads = []\n'
+                                          'sends = ["api.example.com", "extra.example.org"]\n')
+    path = write(tmp_path, WEBONLY, "temp.py")
+    out = project.build(path)
+    dest = tmp_path / "un"
+    written, _ = project.unpack(out, str(dest))
+    assert sorted(written) == ["carter.toml", "temp.py"]
+    toml = (dest / "carter.toml").read_text()
+    assert "extra.example.org" in toml and "Daily" in toml
+    assert "[script]" not in toml and "id =" not in toml and "name =" not in toml and "revision" not in toml
+    again = project.build(str(dest / "temp.py"))
+    assert _entries(again) == _entries(out)
+    assert json.loads(zipfile.ZipFile(again).read("carter.json"))["project"]["privacy"] == \
+        json.loads(zipfile.ZipFile(out).read("carter.json"))["project"]["privacy"]
+
+
+def test_derived_privacy_is_left_out_of_the_toml(tmp_path):
+    out = project.build(write(tmp_path, WEBONLY, "temp.py"))
+    written, _ = project.unpack(out, str(tmp_path / "un"))
+    assert written == ["temp.py"]
+
+
+def test_layout_changed_after_the_python_was_built(tmp_path):
+    from carterkit import bundle as _b
+    path = write(tmp_path, FAST)
+    p = project.load(path)
+    p.layout = dict(p.layout, name="Edited")
+    p.layout_bytes = project._layout_json(p.layout)
+    (tmp_path / "edited.carter").write_bytes(_b.write_bundle(**project._assemble(p)))
+    warns = []
+    written, _ = project.unpack(str(tmp_path / "edited.carter"), str(tmp_path / "un"), warnings=warns)
+    assert "layout.json" in written and "carter.toml" in written and "edited.py.txt" in written
+    assert "edited.py" not in written
+    assert (tmp_path / "un" / "edited.py.txt").read_text() == FAST
+    assert warns == ["the layout was changed after its Python was built; the Python is kept as edited.py.txt for reference"]
+    assert project.build(str(tmp_path / "un"))                 # still a folder project that builds
+
+
+def test_folder_package_with_layout_py_entry_round_trips(tmp_path):
+    folder = tmp_path / "f"
+    folder.mkdir()
+    (folder / "carter.toml").write_text('[package]\nid = "net.x.f"\nname = "F"\nversion = "1.0.0"\n'
+                                        '[script]\nentry = "layout.py"\n')
+    (folder / "layout.py").write_text(WATER)
+    out = project.build(str(folder))
+    project.unpack(out, str(tmp_path / "un"))
+    again = project.build(str(tmp_path / "un"), str(tmp_path / "again.carter"))
     assert zipfile.ZipFile(again).read("layout.json") == zipfile.ZipFile(out).read("layout.json")
+    assert zipfile.ZipFile(again).read("script/layout.py") == zipfile.ZipFile(out).read("script/layout.py")
 
 
 def test_privacy_checks_web_hosts_beside_a_toml(tmp_path):
     (tmp_path / "carter.toml").write_text('[privacy]\nreads = []\nsends = ["other.example.org"]\n')
     errs = [f for f in project.check(write(tmp_path, WEBONLY, "temp.py")) if f["severity"] == "error"]
     assert errs and errs[0]["where"] == "privacy.sends" and "api.example.com" in errs[0]["detail"]
+    assert "web source" in errs[0]["detail"] and "script.fetch_hosts" not in errs[0]["detail"]
     (tmp_path / "carter.toml").write_text('[package]\nsubtitle = "x"\n')
     warns = [f for f in project.check(str(tmp_path / "temp.py")) if f["severity"] == "warn"]
-    assert any(f["where"] == "privacy" for f in warns)
+    assert any(f["where"] == "privacy" and "web source" in f["detail"] and "script fetches" not in f["detail"]
+               for f in warns)
 
 
 def test_toml_script_is_ignored_when_nothing_needs_logic(tmp_path):
@@ -503,7 +566,8 @@ def test_path_change_warns_both_ways(tmp_path):
     write(tmp_path, USED)
     w = [f for f in project.check(path) if f["severity"] == "warn"]
     assert len(w) == 1 and "'Glasses today' is now kept by layout logic" in w[0]["detail"]
-    assert "zero" in w[0]["detail"] and "starts again" in w[0]["detail"]
+    assert "zero" in w[0]["detail"] and "its value starts again" in w[0]["detail"]
+    assert "((" not in w[0]["detail"] and "layout logic (" not in w[0]["detail"]
     project.build(path)
     write(tmp_path, FAST)
     w = [f for f in project.check(path) if f["severity"] == "warn"]
