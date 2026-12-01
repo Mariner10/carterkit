@@ -357,6 +357,14 @@ def _cmd_run(args) -> int:
         return 0
 
 
+def _say_fallback(project) -> None:
+    """One line when the project's Python ran on this computer's Python only because no phone engine was found."""
+    if project.fell_back():
+        print("note: no phone engine was found, so the Python ran on this computer with your rights (only for "
+              "files you trust); with a carter-engine (CARTERKIT_MICROPYTHON) it runs inside the engine instead",
+              file=sys.stderr)
+
+
 def _cmd_check(args) -> int:
     import os
     from . import project
@@ -366,9 +374,11 @@ def _cmd_check(args) -> int:
             os.path.isfile(args.dir) and args.dir.endswith((".toml", ".py"))):
         print(f"carterkit check: no carter.toml in {args.dir} (or give a .py file)", file=sys.stderr)
         return 2
+    project._FELL_BACK[0] = False
     findings, report = project.check_with_report(args.dir, hub=getattr(args, "hub", False))
     for f in findings:
         print(f"{f['severity']}  {f['where']}: {f['detail']}")
+    _say_fallback(project)
     errors = sum(f["severity"] == "error" for f in findings)
     warns = sum(f["severity"] == "warn" for f in findings)
     if errors:
@@ -393,12 +403,15 @@ def _cmd_check(args) -> int:
 def _cmd_build(args) -> int:
     import os
     from . import project
+    project._FELL_BACK[0] = False
     try:
         warns: list = []
         out = project.build(args.dir, out=args.output, warnings=warns)
     except project.ProjectError as e:
         print(f"carterkit build: {e}", file=sys.stderr)
+        _say_fallback(project)
         return 1
+    _say_fallback(project)
     for f in warns:
         print(f"warn  {f['where']}: {f['detail']}")
     print(f"built {out} ({os.path.getsize(out)} bytes)")
@@ -733,7 +746,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = sub.add_parser("check", help="check a project folder, a .py file, or one layout JSON file; exit 1 on errors",
                        description="Check a project folder, a .py file, or one layout JSON file; exit 1 on errors. "
-                       "Checking a .py file runs it on this computer; only do that with files you trust. "
+                       "Checking a .py file runs it: inside the phone engine when one is found (no files, no network; safe for "
+                       "a file from anyone), else on this computer's Python with your rights (only files you trust; "
+                       "CARTERKIT_SANDBOX=engine refuses that, CARTERKIT_SANDBOX=python asks for it). "
                        "A .py file that uses what a phone can't (os, sockets...) runs as a hub on a computer: "
                        "plain check does not run it and says so; --hub runs it here to check it.")
     c.add_argument("dir", nargs="?", default=".", help="the project folder (default .), a .py file or a layout .json")
@@ -748,7 +763,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     c = sub.add_parser("build", help="build a project folder, or one .py file, into a .carter file",
                        description="Build a project folder, or one .py file, into a .carter file. Building a .py "
-                       "file runs it on this computer; only do that with files you trust.")
+                       "file runs it: inside the phone engine when one is found (safe for a file from anyone), "
+                       "else on this computer's Python with your rights (only files you trust). "
+                       "CARTERKIT_SANDBOX=engine or =python picks one.")
     c.add_argument("dir", nargs="?", default=".", help="the project folder (default .) or a .py file")
     c.add_argument("-o", "--output", help="write the file here (default dist/<id>-<version>.carter; "
                    "NAME.carter beside a .py file)")

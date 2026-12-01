@@ -18,6 +18,69 @@ class Used(dict):
     suspected = frozenset()
 
 
+def static_names(layout, namespace):
+    """What the static check needs to know of the live objects, as plain JSON-ready data: which module-level
+    names of `namespace` (the file's globals) are bound to the layout, to controls, to `ui` objects and to
+    actions. `carterkit.smart_static.used_from` reads the source text with it. Runs on the phone engine."""
+    from .smart_ui import UI, Control
+    names = {}
+    layout_names = []
+    control_names = []
+    ui_names = []
+    actions = {}
+    for key, val in list(namespace.items()):
+        if not isinstance(key, str):
+            continue
+        if val is layout:
+            layout_names.append(key)
+        for c in layout._controls:
+            if val is c:
+                names[key] = c.id
+        if isinstance(val, Control):
+            control_names.append(key)
+        if isinstance(val, UI):
+            ui_names.append(key)
+        acts = val if isinstance(val, (list, tuple)) and val and all(isinstance(a, Action) for a in val) else [val]
+        if all(isinstance(a, Action) for a in acts):
+            actions[key] = [a.control.id for a in acts]
+    internals = ("_controls", "_ids", "_tabs", "_runtime", "_decorators", "_groups", "_globals", "_open", "_implicit")
+    handlers = bool(layout._decorators)
+    for c in layout._controls:
+        if c._handlers:
+            handlers = True
+    return {"names": names, "layout_names": layout_names, "control_names": control_names, "ui_names": ui_names,
+            "actions": actions, "private": [a for a in internals if hasattr(layout, a)],
+            "controls": [c.id for c in layout._controls], "handlers": handlers}
+
+
+def package_of(layout, used):
+    """What a build takes from a layout that has run: `{"layout": the dict the app reads, "meta": {id, name,
+    version, hosts, wake, plan, plan_errors, handlers, kept}}`. `used` is the static check's result (a `Used`,
+    or None when the code could not be read). The layout is told its plan. One definition for a build on a
+    computer's Python and one inside the phone engine."""
+    plan_ = layout.plan(used=used)
+    layout.apply_plan(plan_)
+    errs = plan_errors(plan_)
+    wake = []
+    for kind in [d[0] for d in layout._decorators] + ["daily" for c in layout._controls if c.daily and not c._on_app]:
+        w = {"on_wake": "refresh", "daily": "daily"}.get(kind)
+        if w and w not in wake:
+            wake.append(w)
+    handlers = []
+    for name in [getattr(d[2], "__name__", "?") for d in layout._decorators] + [
+            getattr(h[0], "__name__", "?") for c in layout._controls for h in c._handlers]:
+        if name not in handlers:
+            handlers.append(name)
+    kept = {}
+    for c in layout._controls:
+        if c.keep:
+            kept[c.id] = {"label": c._label or c.id, "runs": plan_[c.id]["runs"],
+                          "type": _field_type(c._d.get("defaultValue")), "daily": bool(c.daily)}
+    meta = {"id": layout.id, "name": layout.name, "version": layout.version, "hosts": list(layout.hosts),
+            "wake": wake, "plan": plan_, "plan_errors": [list(e) for e in errs], "handlers": handlers, "kept": kept}
+    return {"layout": layout.to_dict(None if errs else plan_), "meta": meta}
+
+
 def _err(text):
     from .smart import LayoutError
     return LayoutError(text)

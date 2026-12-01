@@ -211,9 +211,9 @@ def _finite_float(text):
     return value
 
 
-def strict_loads(data):
+def strict_loads(data, object_hook=None):
     """json.loads that refuses NaN, Infinity and numbers too big for a float (the phone's decoders do)."""
-    return json.loads(data, parse_constant=_no_constant, parse_float=_finite_float)
+    return json.loads(data, parse_constant=_no_constant, parse_float=_finite_float, object_hook=object_hook)
 
 
 def _json(obj):

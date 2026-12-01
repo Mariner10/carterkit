@@ -229,14 +229,16 @@ def test_example_weather_desk(tmp_path):
 
 # -- layout sources --------------------------------------------------------------------------------------------------
 
-def test_layout_py_prints_json(tmp_path):
+def test_layout_py_prints_json(tmp_path, monkeypatch):
+    monkeypatch.setenv("CARTERKIT_SANDBOX", "python")       # the old form: this computer's Python only
     root = make(tmp_path, lay=False, files={"layout.py": "import json\nprint(json.dumps(%r))\n" % layout()})
     b = bundle.read_bundle(project.build_bytes(root))
     assert json.loads(b["layout"])["id"] == "demo"
     assert b["layout"].endswith(b"\n") and b'  "id"' in b["layout"]
 
 
-def test_layout_py_failure_is_a_finding(tmp_path):
+def test_layout_py_failure_is_a_finding(tmp_path, monkeypatch):
+    monkeypatch.setenv("CARTERKIT_SANDBOX", "python")
     root = make(tmp_path, lay=False, files={"layout.py": "import sys\nsys.exit(3)\n"})
     f = errors(root)
     assert f and "exited 3" in f[0]["detail"]

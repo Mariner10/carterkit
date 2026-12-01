@@ -40,7 +40,9 @@ def look():
   package: `carterkit check computer.py` passes with a note saying so, and `carterkit build computer.py` refuses it,
   since the phone's Python cannot ask a computer about itself. Plain `check` does not run the file;
   `carterkit check --hub computer.py` runs it to check the layout it builds, so use that only on files you trust.
-- Building or checking a file runs it on this computer; only do that with files you trust. That goes for every
+- Building or checking a file runs it. With the phone engine installed (`carter-engine`) it runs inside the
+  engine, which has no files and no network; without it, it runs on this computer's Python with your rights, so
+  only do that with files you trust (`check` and `build` say in one line when that happened). That goes for every
   layout file, not only a hub: `carterkit unpack` hands back the Python of a package as `.txt`
   (`counter.py.txt`), so you read it before you rename it and build it.
 

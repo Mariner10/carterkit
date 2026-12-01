@@ -4,8 +4,13 @@ A project folder holds `carter.toml` (the project file), a layout (`layout.json`
 `main.py`/`script/`, `assets/`, `examples/`, `data/`, `demo/`, `locales/`, `server/` (or `hub/`), `keyart/`,
 `history/`, `info.json`, `info.generated.json`, `preview.png`, `README.md`. `tests/` is never packed.
 
-The `layout.py` contract: `python layout.py` (cwd = the project folder, 60 s limit, PYTHONDONTWRITEBYTECODE=1)
-prints the layout JSON object to stdout and exits 0. Anything else is an error finding.
+A project's Python (a one-file project, a `layout.py`, a script that defines a `Layout`) is run to get its layout:
+inside the phone engine when one is found (no files, no network, memory and step limits: safe for a file from
+anyone), else in a child Python on this computer with the person's rights. `sandbox="engine"` / `"python"` on the
+calls below, or `CARTERKIT_SANDBOX`, picks one. `build_source` builds a file given as text, for servers.
+
+The old `layout.py` contract (Python only): `python layout.py` (cwd = the project folder, 60 s limit,
+PYTHONDONTWRITEBYTECODE=1) prints the layout JSON object to stdout and exits 0. Anything else is an error finding.
 
 The build is deterministic: it never reads the clock (`created`/`updated` come from carter.toml) and walks files in
 sorted order, so the same folder always gives the same bytes. Archive writing and reading are `bundle.py`'s.
@@ -371,34 +376,297 @@ if want_meta:
         sys.stderr.write("a single .py file is a project when it builds a Layout: from carterkit import Layout\\n")
         sys.exit(3)
     from carterkit import smart_does, smart_static
-    plan = smart_static.planned(ui, path)
-    errs = smart_does.plan_errors(plan)
-    wake = []
-    for kind in [d[0] for d in ui._decorators] + ["daily" for c in ui._controls if c.daily and not c._on_app]:
-        w = {"on_wake": "refresh", "daily": "daily"}.get(kind)
-        if w and w not in wake:
-            wake.append(w)
-    handlers = []
-    for name in [getattr(d[2], "__name__", "?") for d in ui._decorators] + [
-            getattr(h[0], "__name__", "?") for c in ui._controls for h in c._handlers]:
-        if name not in handlers:
-            handlers.append(name)
-    meta = {"id": ui.id, "name": ui.name, "version": ui.version, "hosts": list(ui.hosts), "wake": wake,
-            "plan": plan, "plan_errors": [list(e) for e in errs], "handlers": handlers,
-            "kept": {c.id: {"label": c._label or c.id, "runs": plan[c.id]["runs"],
-                            "type": smart_does._field_type(c._d.get("defaultValue")), "daily": bool(c.daily)}
-                     for c in ui._controls if c.keep}}
-    sys.stdout.write(json.dumps({"layout": ui.to_dict(None if errs else plan), "meta": meta}))
+    sys.stdout.write(json.dumps(smart_does.package_of(ui, smart_static.check(ui, path))))
 else:
     sys.stdout.write(json.dumps(ui.to_dict() if _is_smart(ui) else ui.layout) if ui is not None else out.getvalue())
 """
 
 
-def _run_layout_py(root: str, rel: str, as_main: bool = True, meta: bool = False) -> bytes:
-    """Run one Python file of a project in a child and return what it printed. The file runs here, on this
-    computer, with what the person can do: only files they trust. The child is isolated (-I): nothing beside
-    the file can stand in for carterkit or a standard module, and the file's folder comes after them. -I drops
-    PYTHONUTF8, so -X utf8 keeps its text UTF-8 whatever the locale."""
+#: The program the phone engine runs for a build (``--plain``: no hub, no files, no network). It execs the
+#: file, finds its Layout and answers with ONE line on the message channel, which starts with a key the host
+#: wrote to its input a moment before: the file never sees that key, so nothing it prints or sends can pass
+#: for the answer. What the file prints goes nowhere. Floats travel as their eight bytes, so a number is the
+#: same number on both sides.
+_ENGINE_DRIVER = """
+import json, struct, binascii, sys, io, _carterhost
+
+
+def _main():
+    send, dumps, pack, hexlify = _carterhost.send, json.dumps, struct.pack, binascii.hexlify
+    line = _carterhost.recv(-1) or ""
+    key, fkey = line[:32], line[32:64]
+    job = json.loads(_carterhost.options())["build"]
+    name = job["name"]
+
+    def plain(v):
+        if v is None or isinstance(v, (str, bool, int)):
+            return v
+        if isinstance(v, float):
+            return {fkey: hexlify(pack(">d", v)).decode()}
+        if isinstance(v, dict):
+            out = {}
+            for k in v:
+                if not isinstance(k, str):
+                    raise TypeError("a layout's keys are text, not %r" % (k,))
+                out[k] = plain(v[k])
+            return out
+        if isinstance(v, (list, tuple)):
+            return [plain(x) for x in v]
+        raise TypeError("%s is not something a layout can hold" % type(v).__name__)
+
+    def answer():
+        ns = {"__name__": "__main__" if job["as_main"] else "carter_script", "__file__": name}
+        exec(compile(job["source"], name, "exec"), ns)
+        from carterkit.script import _is_smart, find_layout
+        from carterkit import smart_does
+        ui = find_layout(ns)
+        if ui is None:
+            return {"smart": False, "layout": None}
+        if not _is_smart(ui):
+            return {"smart": False, "layout": ui.layout}
+        if job["want"] == "layout":
+            return {"smart": True, "layout": ui.to_dict()}
+        if job["want"] == "names":
+            return {"smart": True, "names": smart_does.static_names(ui, ns)}
+        used = None
+        if job["used"] is not None:
+            used = smart_does.Used(job["used"]["found"])
+            used.suspected = frozenset(job["used"]["suspected"])
+        return dict(smart_does.package_of(ui, used), smart=True)
+
+    try:
+        text = dumps(plain(answer()))
+    except BaseException as e:
+        at = 0
+        try:
+            trace = io.StringIO()
+            sys.print_exception(e, trace)
+            mark = 'File "%s", line ' % name
+            for row in trace.getvalue().split("\\n"):
+                if mark in row:
+                    at = int(row.split(mark)[1].split(",")[0])
+        except Exception:
+            pass
+        text = dumps({"error": type(e).__name__ + ": " + str(e), "line": at})
+    send(key + text)
+
+
+_main()
+"""
+
+ENGINE_HEAP = "8M"                  # the file's whole memory, with carterkit in it
+ENGINE_STEPS = 20000000             # the app's own limit for one turn (CARTER_TURN_STEPS): well under a second here
+ENGINE_TIMEOUT = 10                 # seconds; the step limit ends an endless loop long before, but a step
+                                    # can be slow (a loop that prints): the clock is the ceiling
+ENGINE_ANSWER_MAX = 4 * 1024 * 1024
+SANDBOXES = ("engine", "python")
+_FELL_BACK = [False]
+
+
+def fell_back() -> bool:
+    """Did a check or build in this process run a file on this computer's Python only because no phone
+    engine was found (nobody asked for that with ``sandbox=`` or ``CARTERKIT_SANDBOX``)?"""
+    return _FELL_BACK[0]
+
+
+def _sandbox(sandbox: str | None) -> tuple[str, bool]:
+    """Where a project's Python runs: ``engine`` (the phone engine: no files, no network, a memory and a step
+    limit; safe for a file from anyone) or ``python`` (a child Python with your rights; only files you trust).
+    None: ``CARTERKIT_SANDBOX`` if set, else the engine when there is one, else Python. Second value: True
+    when Python was picked only for want of an engine."""
+    choice = sandbox if sandbox is not None else (os.environ.get("CARTERKIT_SANDBOX") or None)
+    if choice is None:
+        from .phone import find_engine
+        return ("engine", False) if find_engine() else ("python", True)
+    if choice not in SANDBOXES:
+        raise ProjectError(f"sandbox is 'engine' or 'python', not {choice!r}")
+    return choice, False
+
+
+def _computer_only(rel: str, why: str) -> ProjectError:
+    return ProjectError(f"{rel}: {why}, so it runs on a computer only and is not run in the phone engine; for a "
+                        "file you trust, pass sandbox=\"python\" (or set CARTERKIT_SANDBOX=python) to run it "
+                        "on this computer's Python")
+
+
+def _need_engine() -> str:
+    from .phone import find_engine
+    engine = find_engine()
+    if not engine:
+        raise ProjectError("no phone engine on this computer: set CARTERKIT_MICROPYTHON to a carter-engine binary "
+                           "(scripts/phone_engine/build-engine.sh in the carterkit repository builds it), or, for "
+                           "files you trust, pass sandbox=\"python\" (or set CARTERKIT_SANDBOX=python)")
+    return engine
+
+
+def _engine_ask(root: str, rel: str, job: dict) -> dict:
+    """One run of the build program in the phone engine; its answer, decoded."""
+    import secrets
+    import struct
+    import threading
+    from . import phone
+    engine = _need_engine()
+    key, fkey = secrets.token_hex(16), secrets.token_hex(16)
+    # The engine has no files of its own: it is handed carterkit (this copy), the stand-ins and the project's
+    # own modules, as `carterkit run --phone` does.
+    handed = ["--dev", "--files", os.path.join(phone.PKG, "_phone"), "--files", phone.PKG + "=carterkit"]
+    for name in job.pop("own", ()):
+        full = os.path.join(root, name)
+        handed += ["--files", full + "=" + name] if os.path.isdir(full) else ["--files", full + ".py"]
+    tmp = tempfile.mkdtemp(prefix="carterkit-build-")
+    proc = None
+    try:
+        with open(os.path.join(tmp, "build.py"), "w", encoding="utf-8") as f:
+            f.write(_ENGINE_DRIVER)
+        with open(os.path.join(tmp, "options.json"), "w", encoding="utf-8") as f:
+            json.dump({"plain": True, "name": "carterkit-build", "build": job}, f, ensure_ascii=False)
+        try:
+            proc = subprocess.Popen(
+                [engine, "--plain", "--heap", ENGINE_HEAP, "--steps", str(ENGINE_STEPS), *handed,
+                 phone.vocabulary_file(), os.path.join(tmp, "build.py"), os.path.join(tmp, "options.json")],
+                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env={}, cwd=tmp)
+        except OSError as e:
+            raise ProjectError(f"{rel}: the phone engine did not start ({e})")
+        got = bytearray()
+
+        def read():
+            while True:
+                chunk = proc.stderr.read1(65536)
+                if not chunk:
+                    return
+                got.extend(chunk)
+                if len(got) > ENGINE_ANSWER_MAX:
+                    proc.kill()
+                    return
+
+        reader = threading.Thread(target=read, daemon=True)
+        reader.start()
+        try:
+            proc.stdin.write((key + fkey + "\n").encode())
+            proc.stdin.close()
+        except OSError:
+            pass
+        reader.join(ENGINE_TIMEOUT)
+        if reader.is_alive():
+            proc.kill()
+            reader.join(5)
+            raise ProjectError(f"{rel}: took longer than {ENGINE_TIMEOUT} s")
+        try:
+            code = proc.wait(ENGINE_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise ProjectError(f"{rel}: took longer than {ENGINE_TIMEOUT} s")
+    finally:
+        if proc is not None:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            for pipe in (proc.stdin, proc.stderr):
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
+        shutil.rmtree(tmp, ignore_errors=True)
+    if len(got) > ENGINE_ANSWER_MAX:
+        raise ProjectError(f"{rel}: wrote more than {ENGINE_ANSWER_MAX // (1024 * 1024)} MB; nothing was built")
+    mine = [row for row in bytes(got).split(b"\n") if row.startswith(key.encode())]
+    if not mine:
+        if code == 3:
+            raise ProjectError(f"{rel}: ran too long (an endless loop?); it was stopped after "
+                               f"{ENGINE_STEPS:,} steps")
+        raise ProjectError(f"{rel}: the phone engine stopped without an answer (exit {code}); the file may need "
+                           f"more than the {ENGINE_HEAP} of memory a build gives it")
+
+    def number(d: dict):
+        if len(d) == 1 and fkey in d:
+            v = struct.unpack(">d", bytes.fromhex(d[fkey]))[0]
+            if v != v or v in (float("inf"), float("-inf")):
+                raise ValueError("a number that is not finite")
+            return v
+        return d
+
+    try:
+        doc = _bundle.strict_loads(mine[0][len(key):].decode("utf-8"), object_hook=number)
+    except (ValueError, TypeError) as e:
+        raise ProjectError(f"{rel}: not JSON ({e})")
+    if not isinstance(doc, dict):
+        raise ProjectError(f"{rel}: the phone engine's answer is not a build result")
+    if "error" in doc:
+        line = doc.get("line")
+        raise ProjectError(f"{rel}: " + (f"line {line}: " if isinstance(line, int) and line > 0 else "")
+                           + str(doc["error"])[:2000])
+    return doc
+
+
+def _is_text_list(v) -> bool:
+    return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+
+def _result_ok(doc: dict) -> bool:
+    """Is this the shape a build result has? The engine ran someone's file, so its answer is read as data."""
+    meta = doc.get("meta")
+    if not (isinstance(doc.get("layout"), dict) and isinstance(meta, dict)):
+        return False
+    plan = meta.get("plan")
+    kept = meta.get("kept")
+    return (all(isinstance(meta.get(k), str) for k in ("id", "name"))
+            and isinstance(meta.get("version"), (int, str)) and not isinstance(meta.get("version"), bool)
+            and _is_text_list(meta.get("hosts")) and _is_text_list(meta.get("handlers"))
+            and _is_text_list(meta.get("wake")) and all(w in WAKE for w in meta["wake"])
+            and isinstance(plan, dict) and all(
+                isinstance(v, dict) and v.get("runs") in ("app", "logic") and isinstance(v.get("why"), str)
+                for v in plan.values())
+            and isinstance(meta.get("plan_errors"), list) and all(
+                _is_text_list(e) and len(e) == 2 for e in meta["plan_errors"])
+            and isinstance(kept, dict) and set(kept) <= set(plan) and all(
+                isinstance(v, dict) and isinstance(v.get("label"), str) and v.get("runs") in ("app", "logic")
+                and isinstance(v.get("type"), str) and isinstance(v.get("daily"), bool) for v in kept.values()))
+
+
+def _run_in_engine(root: str, rel: str, as_main: bool, meta: bool) -> bytes:
+    """`_run_layout_py` inside the phone engine: nothing of the file runs on this computer's Python."""
+    from . import phone, smart_static
+    source = _read(root, rel).decode("utf-8", "replace")
+    own = [] if meta else phone.own_modules(root)
+    bad = phone.import_problems(source, rel, own)
+    if bad:
+        line, mod = bad[0]
+        raise (ProjectError(f"{rel}: line {line}: does not parse as Python") if mod is None else
+               ProjectError(f"{rel}: line {line}: {phone.DECORATOR_TEXT}") if mod == phone.DECORATOR else
+               _computer_only(rel, f"line {line}: it uses '{mod}'"))
+    job = {"source": source, "name": rel, "as_main": as_main, "want": "names" if meta else "layout",
+           "used": None, "own": own}
+    first = _engine_ask(root, rel, dict(job))
+    if not meta:
+        if not isinstance(first.get("layout"), dict):
+            raise _computer_only(rel, "it defines no Layout (a layout.py that prints its JSON is the old form)")
+        return json.dumps(first["layout"]).encode()
+    if first.get("smart") is not True or not isinstance(first.get("names"), dict):
+        raise ProjectError(f"{rel}: a single .py file is a project when it builds a Layout: "
+                           "from carterkit import Layout")
+    try:
+        used = smart_static.used_from(first["names"], source, os.path.join(root, rel))
+    except (KeyError, TypeError, AttributeError, ValueError):
+        raise ProjectError(f"{rel}: the phone engine's answer is not a build result")
+    job["want"] = "meta"
+    job["used"] = None if used is None else {"found": dict(used), "suspected": sorted(used.suspected)}
+    second = _engine_ask(root, rel, dict(job))
+    if not _result_ok(second):
+        raise ProjectError(f"{rel}: the phone engine's answer is not a build result")
+    return json.dumps({"layout": second["layout"], "meta": second["meta"]}).encode()
+
+
+def _run_layout_py(root: str, rel: str, as_main: bool = True, meta: bool = False, sandbox: str | None = None) -> bytes:
+    """Run one Python file of a project and return the layout JSON it gives (with ``meta``: the layout and
+    what the build takes from the file). ``sandbox`` says where (see `_sandbox`): inside the phone engine,
+    which is safe for a file from anyone, or in a child Python on this computer, with what the person can
+    do: only files they trust. That child is isolated (-I): nothing beside the file can stand in for
+    carterkit or a standard module, and the file's folder comes after them. -I drops PYTHONUTF8, so -X utf8
+    keeps its text UTF-8 whatever the locale."""
+    where, fallback = _sandbox(sandbox)
+    if where == "engine":
+        return _run_in_engine(root, rel, as_main, meta)
+    if fallback:
+        _FELL_BACK[0] = True
     kit = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     # the kit, then the person's own PYTHONPATH (absolute entries only: a relative one would be the file's folder)
     path = [kit] + [p for p in (os.environ.get("PYTHONPATH") or "").split(os.pathsep) if os.path.isabs(p)]
@@ -435,7 +703,7 @@ def _parse_obj(raw: bytes, rel: str) -> dict:
     return obj
 
 
-def _resolve_layout(root: str, toml: dict) -> tuple[dict, bytes]:
+def _resolve_layout(root: str, toml: dict, sandbox: str | None = None) -> tuple[dict, bytes]:
     sec = toml.get("layout") or {}
     rel = sec.get("file")
     entry = (toml.get("script") or {}).get("entry") or "main.py"
@@ -460,7 +728,7 @@ def _resolve_layout(root: str, toml: dict) -> tuple[dict, bytes]:
             raise ProjectError(f"{rel}: line {line}: " + ("does not parse as Python" if mod is None else
                                DECORATOR_TEXT if mod == DECORATOR else
                                f"uses '{mod}', which a package script cannot; nothing was run"))
-    raw = _run_layout_py(root, rel, as_main=rel != entry) if rel.endswith(".py") else _read(root, rel)
+    raw = _run_layout_py(root, rel, as_main=rel != entry, sandbox=sandbox) if rel.endswith(".py") else _read(root, rel)
     obj = _parse_obj(raw, rel)
     pages = sec.get("pages") or []
     if pages or rel.endswith(".py"):
@@ -788,7 +1056,7 @@ def _line_of(text: str, key: str) -> int:
     return 1
 
 
-def _load_file(path) -> Project:
+def _load_file(path, sandbox: str | None = None) -> Project:
     """One ``.py`` file that builds a Layout is a project: the package's id, name and version come
     from the Layout, the hosts it fetches from its source, the wake-ups from its decorators."""
     path = os.path.abspath(str(path))
@@ -803,7 +1071,7 @@ def _load_file(path) -> Project:
         raise ProjectError(f"{rel}: line {line}: " + ("does not parse as Python" if mod is None else
                            DECORATOR_TEXT if mod == DECORATOR else
                            f"uses '{mod}', which a package script cannot; nothing was run"))
-    got = _parse_obj(_run_layout_py(root, rel, as_main=False, meta=True), rel)
+    got = _parse_obj(_run_layout_py(root, rel, as_main=False, meta=True, sandbox=sandbox), rel)
     layout, meta = got["layout"], got["meta"]
     toml_file = os.path.join(root, "carter.toml")
     text, extra = "", {}
@@ -895,16 +1163,19 @@ def _json_bytes(obj) -> bytes:
     return (json.dumps(obj, indent=2) + "\n").encode()
 
 
-def layout_of(path) -> dict:
+def layout_of(path, sandbox: str | None = None) -> dict:
     """The layout a build of ``path`` (a ``.py`` file or a project folder) would pack, without
     writing a file."""
-    return load(path).layout
+    return load(path, sandbox=sandbox).layout
 
 
-def load(path) -> Project:
-    """Read a project folder (or its carter.toml, or one ``.py`` file): type-check the file, resolve the layout, gather the files."""
+def load(path, sandbox: str | None = None) -> Project:
+    """Read a project folder (or its carter.toml, or one ``.py`` file): type-check the file, resolve the layout,
+    gather the files. ``sandbox`` says where the project's Python runs: ``"engine"`` (the phone engine: safe for
+    a file from anyone), ``"python"`` (this computer's Python, with your rights: only files you trust), or None:
+    ``CARTERKIT_SANDBOX`` if set, else the engine when one is found, else Python."""
     if _is_py_file(path):
-        return _load_file(path)
+        return _load_file(path, sandbox)
     root, tp = _toml_path(path)
     if not os.path.isfile(tp):
         raise ProjectError(f"{tp}: no carter.toml here")
@@ -925,7 +1196,7 @@ def load(path) -> Project:
     for k, spec in SPEC["package"]["keys"].items():
         if "default" in spec:
             pkg.setdefault(k, spec["default"])
-    layout, raw = _resolve_layout(root, toml)
+    layout, raw = _resolve_layout(root, toml, sandbox)
     project = Project(root=root, toml=toml, layout=layout, layout_bytes=raw)
     project.toml_text = text  # type: ignore[attr-defined]
     _collect(project)
@@ -1317,10 +1588,10 @@ def _check_daily(project: Project, out: list) -> None:
                  "new presses are refused, and there is no clean-up in this version")
 
 
-def logic_report(path) -> dict:
+def logic_report(path, sandbox: str | None = None) -> dict:
     """Where each control runs: ``{"needs_logic": bool, "handlers": [names], "controls": {id: {"runs":
     "app" | "logic", "why": text}}}``. A file that builds no Layout is a ProjectError."""
-    project = load(path)
+    project = load(path, sandbox=sandbox)
     got = getattr(project, "logic", None)
     if got is None:
         raise ProjectError(f"{path}: not a file that builds a Layout, so nothing says where it runs")
@@ -1328,9 +1599,9 @@ def logic_report(path) -> dict:
             "controls": {k: dict(v) for k, v in got["controls"].items()}}
 
 
-def needs_logic(path) -> bool:
+def needs_logic(path, sandbox: str | None = None) -> bool:
     """Does anything in this file need layout logic on the phone? False: every control runs in the app by itself."""
-    return logic_report(path)["needs_logic"]
+    return logic_report(path, sandbox=sandbox)["needs_logic"]
 
 
 def _check_demo(project: Project, out: list) -> None:
@@ -1388,13 +1659,13 @@ def _check_hub(path, out: list) -> bool:
     root, rel = os.path.dirname(path), os.path.basename(path)
     try:
         try:
-            got = _parse_obj(_run_layout_py(root, rel, as_main=False, meta=True), rel)["layout"]
+            got = _parse_obj(_run_layout_py(root, rel, as_main=False, meta=True, sandbox="python"), rel)["layout"]
         except ProjectError as e:
             if "a single .py file is a project when it builds" not in str(e):
                 raise
             # not a new Layout: the old builder's (it prints its layout), or none at all
             try:
-                got = _parse_obj(_run_layout_py(root, rel, as_main=False), rel)
+                got = _parse_obj(_run_layout_py(root, rel, as_main=False, sandbox="python"), rel)
             except ProjectError:
                 raise ProjectError(f"{rel}: builds no Layout (from carterkit import Layout)")
     except ProjectError as e:
@@ -1409,12 +1680,13 @@ def _check_hub(path, out: list) -> bool:
     return any(f["severity"] == "error" for f in out)
 
 
-def _check(path, hub: bool = False, building: bool = False) -> tuple[list[dict], Project | None]:
+def _check(path, hub: bool = False, building: bool = False,
+           sandbox: str | None = None) -> tuple[list[dict], Project | None]:
     """`hub`: a file that uses what a phone can't is run here, on this computer, to check it (`check --hub`).
     Without it, such a file is never run: the note says how to run it (or, `building`, why it can't be built)."""
     out: list[dict] = []
     try:
-        project = load(path)
+        project = load(path, sandbox=sandbox)
     except HubOnly as e:
         if not hub:
             _add(out, "info", e.rel, str(e) if building else hub_check_text(e.rel, e.mod))
@@ -1448,19 +1720,20 @@ def _assemble_and_write(project: Project) -> bytes:
     return _bundle.write_bundle(**_assemble(project))
 
 
-def check(path, hub: bool = False) -> list[dict]:
+def check(path, hub: bool = False, sandbox: str | None = None) -> list[dict]:
     """Findings {severity: error|warn|info, where, detail}. Never raises for content problems. A .py file
-    that uses what a phone can't (a hub) is run to check it only with ``hub=True``: only for files you trust."""
+    that uses what a phone can't (a hub) is run to check it only with ``hub=True``, on this computer's
+    Python: only for files you trust. ``sandbox``: where any other Python of the project runs (see `load`)."""
     try:
-        return _check(path, hub)[0]
+        return _check(path, hub, sandbox=sandbox)[0]
     except ProjectError as e:
         return [{"severity": "error", "where": "project", "detail": str(e)}]
 
 
-def check_with_report(path, hub: bool = False) -> tuple[list[dict], dict | None]:
+def check_with_report(path, hub: bool = False, sandbox: str | None = None) -> tuple[list[dict], dict | None]:
     """`check`'s findings and, for a file that builds a Layout, where each control runs: one load of the file."""
     try:
-        findings, project = _check(path, hub)
+        findings, project = _check(path, hub, sandbox=sandbox)
     except ProjectError as e:
         return [{"severity": "error", "where": "project", "detail": str(e)}], None
     got = getattr(project, "logic", None)
@@ -1469,28 +1742,27 @@ def check_with_report(path, hub: bool = False) -> tuple[list[dict], dict | None]
     return findings, report
 
 
-def build_bytes(path) -> bytes:
-    findings, project = _check(path, building=True)
+def _built(path, sandbox: str | None = None) -> tuple[list[dict], Project, bytes]:
+    """Check, refuse on any error finding, assemble: the findings, the project and the archive's bytes."""
+    findings, project = _check(path, building=True, sandbox=sandbox)
     errors = [f for f in findings if f["severity"] == "error"]
     if project is None and not errors and findings:
         raise ProjectError(findings[0]["detail"])
     if errors or project is None:
-        raise ProjectError("; ".join(f"{f['where']}: {f['detail']}" for f in errors))
-    return _assemble_and_write(project)
+        raise _fail([f"{f['where']}: {f['detail']}" for f in errors])
+    return findings, project, _assemble_and_write(project)
 
 
-def build(path, out: str | None = None, warnings: list | None = None) -> str:
+def build_bytes(path, sandbox: str | None = None) -> bytes:
+    return _built(path, sandbox)[2]
+
+
+def build(path, out: str | None = None, warnings: list | None = None, sandbox: str | None = None) -> str:
     """Check, refuse on any error finding, write the archive atomically, return its path.
-    `warnings`, when given, receives the warning findings."""
-    findings, project = _check(path, building=True)
+    `warnings`, when given, receives the warning findings. ``sandbox``: see `load`."""
+    findings, project, data = _built(path, sandbox)
     if warnings is not None:
         warnings.extend(f for f in findings if f["severity"] == "warn")
-    errors = [f for f in findings if f["severity"] == "error"]
-    if project is None and not errors and findings:
-        raise ProjectError(findings[0]["detail"])
-    if errors or project is None:
-        raise ProjectError("; ".join(f"{f['where']}: {f['detail']}" for f in errors))
-    data = _assemble_and_write(project)
     out = os.path.abspath(out or default_output(project))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out), prefix=".carter-build-")
@@ -1503,6 +1775,43 @@ def build(path, out: str | None = None, warnings: list | None = None) -> str:
             os.unlink(tmp)
         raise
     return out
+
+
+def build_source(source: str, *, name: str = "main.py", toml: str | None = None, sandbox: str = "engine") -> dict:
+    """Build one Layout file given as text (for a server that builds what it is sent).
+
+    Returns ``{"package": bytes (the unsealed .carter), "layout": dict, "logic": what `logic_report` returns,
+    "hosts": [...], "wake": [...], "meta": {"id", "name", "version"}, "findings": [{"severity", "where",
+    "detail"}, ...]}``. Raises ProjectError (its ``problems`` lists them) when it does not build: an error
+    finding raises, warnings are returned. ``toml`` is the text of a ``carter.toml`` to go beside the file.
+
+    With ``sandbox="engine"`` (the default here) the text is only ever run inside the phone engine, never on
+    this computer's Python: no files, no network, a memory and a step limit. The text is written to a private
+    temporary folder, which is removed again."""
+    if not (isinstance(name, str) and re.match(r"[A-Za-z_][A-Za-z0-9_]{0,63}\.py\Z", name)):
+        raise ProjectError("name: a Python file name such as main.py")
+    if not isinstance(source, str) or (toml is not None and not isinstance(toml, str)):
+        raise ProjectError("source and toml are text")
+    if _sandbox(sandbox)[0] == "engine":
+        _need_engine()
+    tmp = tempfile.mkdtemp(prefix="carterkit-source-")         # 0700, ours alone
+    try:
+        with open(os.path.join(tmp, name), "w", encoding="utf-8", newline="") as f:
+            f.write(source)
+        if toml is not None:
+            with open(os.path.join(tmp, "carter.toml"), "w", encoding="utf-8", newline="") as f:
+                f.write(toml)
+        findings, project, data = _built(os.path.join(tmp, name), sandbox)
+        got = project.logic  # type: ignore[attr-defined]
+        return {"package": data, "layout": project.layout,
+                "logic": {"needs_logic": got["needs_logic"], "handlers": list(got["handlers"]),
+                          "controls": {k: dict(v) for k, v in got["controls"].items()}},
+                "hosts": list(project.hosts),  # type: ignore[attr-defined]
+                "wake": list((project.toml.get("script") or {}).get("wake") or []),
+                "meta": {k: project.toml["package"][k] for k in ("id", "name", "version")},
+                "findings": [dict(f) for f in findings]}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 # -- to_toml ---------------------------------------------------------------------------------------------------------

@@ -945,10 +945,11 @@ def test_check_and_build_help_say_the_file_runs(capsys):
         with pytest.raises(SystemExit):
             cli.main([cmd, "--help"])
         out = " ".join(capsys.readouterr().out.split())
-        assert "runs it on this computer" in out and "only do that with files you trust" in out, cmd
+        assert "inside the phone engine when one is found" in out and "only files you trust" in out, cmd
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     page = " ".join(open(os.path.join(root, "docs", "start", "run-it-on-a-computer.md")).read().split())
-    assert "Building or checking a file runs it on this computer; only do that with files you trust." in page
+    assert "it runs on this computer's Python with your rights, so only do that with files you trust" in page
+    assert "With the phone engine installed (`carter-engine`) it runs inside the engine" in page
 
 
 def test_the_persons_own_pythonpath_still_reaches_a_hub_file(tmp_path, monkeypatch):
@@ -1043,6 +1044,7 @@ def test_the_child_reads_and_writes_utf8(tmp_path, monkeypatch):
     monkeypatch.setenv("LC_ALL", "C")
     monkeypatch.setenv("LANG", "C")
     monkeypatch.delenv("PYTHONUTF8", raising=False)
+    monkeypatch.setenv("CARTERKIT_SANDBOX", "python")       # this is about the child Python
     seen = []
     real = project.subprocess.run
     monkeypatch.setattr(project.subprocess, "run", lambda args, **k: seen.append(list(args)) or real(args, **k))

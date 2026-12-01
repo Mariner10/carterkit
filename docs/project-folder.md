@@ -220,7 +220,8 @@ layout_edits = "keep"
   It is built beside the target and renamed into place, so a refusal leaves nothing behind. Unpack never writes
   a hidden path, two files to one place, or a file and a folder of the same name. A section carterkit does not
   build is skipped, and the command prints `skipped section <name>/ (carterkit does not build it)`.
-  Checking or building a `.py` file runs it on your computer, so unpack writes every Python file of the
+  Checking or building a `.py` file runs it (on your computer's Python when no phone engine is found; see
+  "Where the layout comes from"), so unpack writes every Python file of the
   package set aside as `.txt` (`counter.py` → `counter.py.txt`), `.pyc` and the rest alike, and anything
   else in a one-file package's `script/` that a build does not pack as `<name>.txt`: read it, then drop the
   `.txt` to build or check it. `carterkit unpack --trust`
@@ -242,12 +243,22 @@ The build takes the first of these that exists (or the file `[layout].file` name
 3. The script (`main.py`), when it defines a `Layout`. A project can be that one file plus
    `carter.toml`; `examples/projects/counter` is one.
 
-`check` and `build` run that Python on your computer, so only check or build a folder you
-trust. The Python runs isolated from the folder: nothing in it can stand in for carterkit or a
-standard module, and the folder's own modules come after them. A script is first held to the script rules (no `os`, no sockets;
-see `docs/scripts.md`) and is not run if it breaks them.
+`check` and `build` run that Python. Where depends on what this computer has:
 
-A Python file has 60 seconds and must exit 0. The script is loaded the way the app loads it,
+- With the phone engine (`carter-engine` on the PATH, or `CARTERKIT_MICROPYTHON=<path>`) the Python runs inside
+  it: no files, no network, a memory limit and a step limit. That is safe for a file from anyone. The file must
+  define a `Layout`; a `layout.py` that prints its JSON, or one that uses what the engine lacks (`os`...), runs
+  on a computer only and is refused with a note saying so.
+- Without the engine the Python runs on your computer with your rights, so only check or build a folder you
+  trust; `carterkit check` and `build` say so in one line. It runs isolated from the folder: nothing in it
+  can stand in for carterkit or a standard module, and the folder's own modules come after them.
+
+`CARTERKIT_SANDBOX=engine` or `CARTERKIT_SANDBOX=python` picks one (in Python: `sandbox="engine"` on
+`project.check`, `build`, `load`...): `engine` never falls back to your computer's Python, `python` is for the
+old `layout.py` forms in a folder you trust. Either way a script is first held to the script rules (no `os`,
+no sockets; see `docs/scripts.md`) and is not run if it breaks them.
+
+On your computer's Python a file has 60 seconds and must exit 0. The script is loaded the way the app loads it,
 so its `if __name__ == "__main__":` block does not run during a build.
 
 `carterkit check` also reads every packed `.py` file and refuses an import the app's engine

@@ -1,7 +1,9 @@
 """The static check behind `Layout.plan(used=...)`: which controls does the layout's own code reach?
 
-Computer only (it needs `ast`, which the phone engine does not have). `project` and `check` call
-`check(layout)` and pass the result to `Layout.plan(used=...)`.
+Computer only (it needs `ast`, which the phone engine does not have). It has two halves: the facts about
+the live objects (`smart_does.static_names`, which also runs on the phone engine) and the walk over the
+source text (`used_from`, here). `check(layout)` does both on a computer; a build inside the engine runs
+the first half there and the second half here. The result goes to `Layout.plan(used=...)`.
 
 A control the code never names, apart from its own declaration and the `does=` / `source=` of
 other controls, can be run by the app alone. A declaration is `<x>.ui.<method>(...)`, also through a
@@ -19,8 +21,7 @@ put in a container, a default argument): only `layout.<name>` is a safe use of i
 import ast
 import os
 
-from .smart_does import Action, Used
-from .smart_ui import UI, Control
+from .smart_does import Used, static_names
 
 _WIRE_NAMES = ("globals", "vars", "locals", "getattr", "setattr", "delattr", "eval", "exec", "__import__")
 _BUILDERS = ("add", "sub", "set", "toggle")
@@ -165,6 +166,35 @@ class _Walk(ast.NodeVisitor):
             self._use(cid, node.lineno, node.id)
 
 
+def used_from(names, source, path):
+    """`{control id: why}` for every control the code in `source` uses, given what `smart_does.static_names`
+    found in the file's globals. `path` names the file (its folder holds the project's own modules).
+    None when the source does not parse."""
+    try:
+        tree = ast.parse(source, path)
+    except (SyntaxError, ValueError):
+        return None
+    walk = _Walk(dict(names["names"]), set(names["layout_names"]), set(names["private"]),
+                 os.path.dirname(os.path.abspath(path)), names["control_names"], names["ui_names"],
+                 dict(names["actions"]))
+    walk.visit(tree)
+    found = Used(walk.found)
+    guess = set()
+    if walk.wire is not None:
+        for cid in names["controls"]:
+            if cid not in found:
+                found[cid] = walk.wire
+                guess.add(cid)
+    elif names["handlers"]:
+        named = set(names["names"].values())
+        for cid in names["controls"]:
+            if cid not in found and cid not in named:
+                found[cid] = "it has no name in the file, so a handler might use it"
+                guess.add(cid)
+    found.suspected = frozenset(guess)
+    return found
+
+
 def check(layout, path=None):
     """`{control id: why}` for every control the code in `path` uses; None when it cannot be read."""
     path = path or layout._file
@@ -172,43 +202,10 @@ def check(layout, path=None):
         return None
     try:
         with open(path, encoding="utf-8") as f:
-            tree = ast.parse(f.read(), path)
-    except (OSError, SyntaxError, ValueError):
+            source = f.read()
+    except (OSError, ValueError):
         return None
-    names = {}
-    layout_names = set()
-    for key, val in list(layout._globals.items()):
-        if val is layout:
-            layout_names.add(key)
-        for c in layout._controls:
-            if val is c:
-                names[key] = c.id
-    internals = ("_controls", "_ids", "_tabs", "_runtime", "_decorators", "_groups", "_globals", "_open", "_implicit")
-    private = set(a for a in internals if hasattr(layout, a))
-    control_names = [k for k, v in list(layout._globals.items()) if isinstance(v, Control)]
-    ui_names = [k for k, v in list(layout._globals.items()) if isinstance(v, UI)]
-    actions = {}
-    for k, v in list(layout._globals.items()):
-        acts = v if isinstance(v, (list, tuple)) and v and all(isinstance(a, Action) for a in v) else [v]
-        if all(isinstance(a, Action) for a in acts):
-            actions[k] = [a.control.id for a in acts]
-    walk = _Walk(names, layout_names, private, os.path.dirname(os.path.abspath(path)), control_names,
-                 ui_names, actions)
-    walk.visit(tree)
-    found = Used(walk.found)
-    guess = set()
-    if walk.wire is not None:
-        for c in layout._controls:
-            if c.id not in found:
-                found[c.id] = walk.wire
-                guess.add(c.id)
-    elif layout._decorators or any(c._handlers for c in layout._controls):
-        for c in layout._controls:
-            if c.id not in found and c.id not in set(names.values()):
-                found[c.id] = "it has no name in the file, so a handler might use it"
-                guess.add(c.id)
-    found.suspected = frozenset(guess)
-    return found
+    return used_from(static_names(layout, layout._globals), source, path)
 
 
 def planned(layout, path=None):
