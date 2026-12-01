@@ -278,6 +278,8 @@ class Layout:
         self._controls = []            # every Control added, in order
         self._sensors = []             # sensors a handler reads: written as `publishers`
         self._decorators = []          # (kind, args, fn, together) recorded before the layout runs
+        self._records = []             # tables the app keeps (layout.records)
+        self._glance = {}              # the surfaces outside the app (widget, live_activity, lock_screen, control_center)
 
     def __enter__(self):
         raise LayoutError(_OLD_BUILDER_SAYS)
@@ -452,7 +454,7 @@ class Layout:
             raise LayoutError("%s: daily needs a value to go back to: pass value=" % name)
         if keep and "defaultValue" not in props:
             raise LayoutError("%s: keep needs a value to go back to: pass value=" % name)
-        if kind["needs_seed"] and "defaultValue" not in props:
+        if kind["needs_seed"] and "defaultValue" not in props and not isinstance(source, (smart_does.View, smart_does.History)):
             raise LayoutError("%s needs a starting value: pass value=. It shows until real data arrives, "
                               "for example value=%s" % (name, json.dumps(kind["sample"])))
         if label is not None:
@@ -471,18 +473,20 @@ class Layout:
         except ValueError as e:
             raise LayoutError(str(e))
         ctl = Control(self, data, label, keep, daily, shared)
+        ctl._scope = tab
         if does is not None and source is not None:
-            raise LayoutError("%s: a control that reads the web can't also have does=; put does= on a separate button"
-                              % name)
+            raise LayoutError("%s: a control that reads %s can't also have does=; put does= on a separate button"
+                              % (name, "the web" if isinstance(source, smart_does.WebSource) else "records"))
         if does is not None:                   # checked before anything is placed: a refusal leaves no trace
             ctl._does = smart_does.check_does(self, ctl, does)
             ctl._does_many = isinstance(does, (list, tuple))
         hosts = self.hosts
         if source is not None:
             ctl._source = smart_does.check_source(ctl, source)
-            if ctl._source.host() not in hosts:
+            if ctl._source.host() is not None and ctl._source.host() not in hosts:
                 hosts = _hosts(tuple(hosts) + (ctl._source.host(),))      # the web host the app reads from
         r, c = tab.place(name, rows, cols, row, col)
+        smart_does.claim_form(ctl, tab)
         data["position"] = [r, c]
         data["span"] = [rows, cols]
         if kind["receives"] and "sync" not in data:
@@ -750,6 +754,27 @@ class Layout:
             **kw: `value`, `done`, `total`, `unit`, `detail`, `cancellable`, `show` and the rest of the hub's progress options.
         """
         return self._hub("progress").progress(title, **kw)
+
+    # ---- records: tables the app keeps -----------------------------------
+    def records(self, name: str, **fields: str | dict) -> "smart_does.Records":
+        """A table the app keeps on the phone: `drinks = layout.records("drinks", ml="number", kind="string")`.
+
+        A button adds a row with `does=drinks.add(ml=250)`; a list, a chart or a number shows the rows with
+        `source=drinks.view(...)`. The app does both by itself, so a log runs on every phone with no layout
+        logic. Rows stay when the layout is closed, edited or replaced.
+
+        Args:
+            name: The table's name: a lower-case letter, then letters, digits and _.
+            **fields: Each field and its type: "string", "number", "integer", "bool", "date" or "json". Or the
+                type with options, like `ml={"type": "number", "unit": "ml", "label": "Amount"}` (label,
+                unit, required, default, choices, range, decimals and the rest of the app's field options).
+
+        Returns:
+            The records, for `does=` (`add`) and `source=` (`view`).
+        """
+        r = smart_does.make_records(self, name, fields)
+        self._records.append(r)
+        return r
 
     # ---- output ---------------------------------------------------------
     def web(self, url: str, *, path: str, every: int | float = 900) -> "smart_does.WebSource":

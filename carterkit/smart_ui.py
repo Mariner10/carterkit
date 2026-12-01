@@ -112,6 +112,7 @@ class Control:
         self._does_many = False
         self._does = []                # actions from does=
         self._source = None            # the source= it is filled from
+        self._scope = None             # the grid it was placed in (a tab's, or a group's)
 
     @property
     def value(self):
@@ -225,6 +226,18 @@ class Control:
         self._no_runtime("toggle()", "%s.value = not %s.value" % (self.id, self.id))
         from . import smart_does
         return smart_does.make_toggle(self)
+
+    def history(self, by: str = "day") -> "smart_does.History":
+        """A source for `source=`: what this daily number came to on each past day, for a chart or sparkline.
+
+        `layout.ui.chart("Past days", source=total.history())`. It reads the log the app keeps for a number with
+        `keep=True, daily=True` that buttons change with `add` or `sub`, so it runs on every phone.
+
+        Args:
+            by: Total by "day", "week", "month" or "year".
+        """
+        from . import smart_does
+        return smart_does.make_history(self, by)
 
     @property
     def id(self) -> str:

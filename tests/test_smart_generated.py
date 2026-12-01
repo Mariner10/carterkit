@@ -244,12 +244,12 @@ def test_does_hover_says_where_it_runs_per_control():
 def test_does_and_source_have_real_types():
     from carterkit.smart_kinds import KINDS
     stub = STUB.read_text()
-    assert "from .smart_does import Action, Add, SetTo, Sub, Toggle, WebSource" in stub
+    assert "from .smart_does import Action, Add, History, SetTo, Sub, Toggle, View, WebSource" in stub
     assert ": Any = None" not in "".join(l for l in stub.splitlines(True) if "does:" in l or "source:" in l)
     for name, k in KINDS.items():
         sig = _method_doc(stub, name)
         assert ("does: Action | Sequence[Action] | None = None" in sig) == bool(k["emits"]), name
-        assert ("source: WebSource | None = None" in sig) == bool(k["receives"]), name
+        assert ("source: WebSource | View | History | None = None" in sig) == bool(k["receives"]), name
     for builder, ret in (("add", "Add"), ("sub", "Sub"), ("set", "SetTo"), ("toggle", "Toggle")):
         assert re.search(r"def %s\(self[^)]*\) -> %s:" % (builder, ret), stub), builder
     from carterkit import smart, smart_ui

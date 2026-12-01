@@ -48,7 +48,7 @@ Editor stubs for `layout.ui`: one method per control type, one handle class per 
 """
 from typing import Any, Callable, Literal, Sequence, overload
 
-from .smart_does import Action, Add, SetTo, Sub, Toggle, WebSource
+from .smart_does import Action, Add, History, SetTo, Sub, Toggle, View, WebSource
 
 # Aliases (a control type named `list` would otherwise shadow the builtin inside `UI`).
 _AnyList = list[Any]
@@ -351,9 +351,11 @@ def _method(ctype: str, doc: dict, handle: str) -> str:
                         "in this version (only a button's press runs in the app by itself): layout logic does the "
                         "actions, " + after + " Anything else is a handler: `@control.on`.")
     if has_value:
-        params.append("source: WebSource | None = None")
-        args.append("source: Where the app reads the value from: `source=layout.web(url, path=\"main.temp\")`. "
-                    "It is the only source the app reads for you; for anything else write a `@layout.feed` handler.")
+        params.append("source: WebSource | View | History | None = None")
+        args.append("source: Where the app reads the value from by itself: a number from the web "
+                    "(`source=layout.web(url, path=\"main.temp\")`), a view of records (`source=drinks.view(...)`: rows "
+                    "for a list, `total=` for one number, `group=` for a chart) or a daily number's past days "
+                    "(`source=total.history()`, for a chart or sparkline). For anything else write a `@layout.feed` handler.")
     for f in fs:
         t = ALIASES.get(pytype(f), pytype(f))
         params.append(f"{f['name']}: {t} | None = None")
@@ -400,7 +402,11 @@ def _handle(ctype: str, doc: dict, name: str) -> str:
                 "        Args:", "            n: The amount to add.", '        """', "        ...",
                 "    def sub(self, n: float = 1) -> Sub:",
                 '        """An action for `does=`: subtract `n` from this control\'s number when the button is pressed.', "",
-                "        Args:", "            n: The amount to subtract.", '        """', "        ..."]
+                "        Args:", "            n: The amount to subtract.", '        """', "        ...",
+                '    def history(self, by: Literal["day", "week", "month", "year"] = "day") -> History:',
+                '        """A source for `source=`: what this daily number came to on each past day, like `layout.ui.chart("Past days", source=total.history())`.',
+                "", "        It reads the log the app keeps for a number with keep=True and daily=True, so it runs on every phone.", "",
+                "        Args:", "            by: Total by day, week, month or year.", '        """', "        ..."]
     if "bool" in [r["type"] for r in io.get("receives") or []]:
         out += ["", "    def toggle(self) -> Toggle:",
                 '        """An action for `does=`: flip this on/off control when the button is pressed, like `does=lamp.toggle()`."""',

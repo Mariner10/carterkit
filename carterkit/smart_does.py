@@ -42,7 +42,7 @@ def static_names(layout, namespace):
             ui_names.append(key)
         acts = val if isinstance(val, (list, tuple)) and val and all(isinstance(a, Action) for a in val) else [val]
         if all(isinstance(a, Action) for a in acts):
-            actions[key] = [a.control.id for a in acts]
+            actions[key] = [a.control.id for a in acts if a.control is not None]
     internals = ("_controls", "_ids", "_tabs", "_runtime", "_decorators", "_groups", "_globals", "_open", "_implicit")
     handlers = bool(layout._decorators)
     for c in layout._controls:
@@ -135,7 +135,10 @@ class Action:
     verb = ""
 
     def __init__(self, control):
-        self.control = control
+        self.control = control         # the control it changes; None for a row added to records
+
+    def layout(self):
+        return self.control._layout
 
     def describe(self):
         raise NotImplementedError
@@ -310,6 +313,18 @@ class WebSource:
         """The host of the address, in lower case (no user, port or path)."""
         return _host_of(self.url)
 
+    def fits(self, owner):
+        if owner.shared or owner.keep or owner.daily:
+            raise _err("%s: source= fills it from the web by itself on every copy, so drop shared=, keep= and daily=" % _name(owner))
+
+    def sync(self, owner, infos):
+        return self.lower()
+
+    def used_error(self, owner, uses):
+        return ("'%s' gets its number from the web by itself, so layout logic can't use it in this version; "
+                "to use the number in Python, read it with @layout.feed(url, every=..., into=...) instead. "
+                "Used by: %s" % (_name(owner), "; ".join(uses)))
+
     def run(self, control):
         raise _err("a web source is read by the app; as layout logic, use @layout.feed(url, into=control)")
 
@@ -403,21 +418,32 @@ def check_does(layout, owner, does):
         raise _err("%s: does= is empty; give actions like %s.add(1)" % (_name(owner), "a_control"))
     for a in many:
         if not isinstance(a, Action):
-            raise _err("%s: does= takes actions from a control (%s), like does=count.add(1); for anything else "
-                       "write a handler with @%s.on; got %r" % (_name(owner), NAMES, owner.id, a))
-        if a.control._layout is not layout:
-            raise _err("%s: does= names a control of another layout" % _name(owner))
+            raise _err("%s: does= takes actions from a control (%s), like does=count.add(1), or a row for records, "
+                       "like does=drinks.add(ml=250); for anything else write a handler with @%s.on; got %r"
+                       % (_name(owner), NAMES, owner.id, a))
+        if a.layout() is not layout:
+            raise _err("%s: does= names %s of another layout" % (_name(owner), "records" if a.control is None else "a control"))
+    for a in many:
+        if isinstance(a, RecordAdd):
+            if isinstance(does, (list, tuple)):
+                raise _err("%s: adding a row is something the app does by itself, so it can't sit in a list of actions; "
+                           "give does=%s.add(...) a button of its own" % (_name(owner), a.records.name))
+            if kind["emits"]["what"] != "press":
+                raise _err("%s: a row is added by a button: put does=%s.add(...) on a layout.ui.button(...), with the "
+                           "inputs it saves beside it in one group" % (_name(owner), a.records.name))
+            if owner.shared:
+                raise _err("%s: a button that adds a row runs in the app by itself; drop shared=True" % _name(owner))
     return list(many)
 
 
 def check_source(owner, source):
     if not _kind(owner)["receives"]:
         raise _err("%s has no value to fill; give source= to a control that shows one" % owner.type)
-    if owner.shared or owner.keep or owner.daily:
-        raise _err("%s: source= fills it from the web by itself on every copy, so drop shared=, keep= and daily=" % _name(owner))
-    if not isinstance(source, WebSource):
-        raise _err("%s: source= takes layout.web(url, path=...), the one source the app reads for you; for "
+    if not isinstance(source, (WebSource, View, History)):
+        raise _err("%s: source= takes what the app reads for you: layout.web(url, path=...), a view of records "
+                   "(drinks.view(...)) or a daily number's past days (total.history()); for "
                    "anything else write a @layout.feed handler; got %r" % (_name(owner), source))
+    source.fits(owner)
     return source
 
 
@@ -446,25 +472,27 @@ def plan(layout, used=None):
 
     errors = {}
     suspected = getattr(used, "suspected", frozenset()) if used is not None else frozenset()
+    parts = record_parts(layout)       # controls the app runs for records: used by code is an error too
     for c in controls:
-        if c._source is not None:
+        if c._source is not None or c.id in parts:
             uses = []
             if used is not None and c.id in used and c.id not in suspected:
                 uses.append(used[c.id])
-            if c._handlers and not uses:
+            if c._handlers and not [u for u in uses if "handler" in u]:
                 uses.append("handler %s uses it" % getattr(c._handlers[0][0], "__name__", "?"))
             for em in controls:
                 for a in em._does:
                     if a.control is c and ("%s changes it" % _name(em)) not in uses:
                         uses.append("%s changes it" % _name(em))
-            if uses:
-                errors[c.id] = ("'%s' gets its number from the web by itself, so layout logic can't use it in this version; "
-                                "to use the number in Python, read it with @layout.feed(url, every=..., into=...) instead. "
-                                "Used by: %s" % (_name(c), "; ".join(uses)))
+            if uses and c._source is not None:
+                errors[c.id] = c._source.used_error(c, uses)
+            elif uses:
+                errors[c.id] = ("'%s' %s, which the app does by itself, so layout logic can't use it in this version. "
+                                "Used by: %s" % (_name(c), parts[c.id], "; ".join(uses)))
     for c in controls:
         k = _kind(c)
-        if c._source is not None:
-            continue                  # the app always fetches it itself: used by code is an error, never logic
+        if c._source is not None or c.id in parts:
+            continue                  # the app always does it itself: used by code is an error, never logic
         if c.shared:
             add(c.id, "shared=True needs layout logic (peers)")
         if used is not None and c.id in used:
@@ -483,7 +511,7 @@ def plan(layout, used=None):
                 add(c.id, "%s resets daily to its starting value, which the app does only from 0; start it at value=0" % _name(c))
     for em in controls:
         for a in em._does:
-            if a.control._source is not None:
+            if a.control is None or a.control._source is not None:
                 continue
             w = a.blocker(em)
             if w == KEEP_HINT:
@@ -505,7 +533,7 @@ def plan(layout, used=None):
         for em in controls:
             for a in em._does:
                 t = a.control
-                if t._source is not None:
+                if t is None or t._source is not None:
                     continue
                 key = (em.id, id(a))
                 t_bad = own[t.id] or pushed[t.id] or pulled[t.id] or keep_needed[t.id]
@@ -536,6 +564,13 @@ def plan(layout, used=None):
             out[c.id] = {"runs": "app", "why": ""}
         if c.id in errors:
             out[c.id]["error"] = errors[c.id]
+    for c in controls:
+        if isinstance(c._source, History) and "error" not in out[c.id]:
+            t = c._source.control
+            if out[t.id]["runs"] != "app":
+                out[c.id]["error"] = ("'%s' shows the past days of %s from the log the app keeps while it counts that "
+                                      "number by itself, but %s runs as layout logic: %s"
+                                      % (_name(c), _name(t), _name(t), out[t.id]["why"]))
     return out
 
 
@@ -615,10 +650,10 @@ def fast_values(layout, plan):
     for c in layout._controls:
         if plan.get(c.id, {}).get("runs") != "app" or c._d["type"] not in _all_kinds() or not _kind(c)["receives"]:
             continue
-        if c._source is not None:
+        if isinstance(c._source, WebSource):
             out[c.id] = {"field": None, "type": None, "default": None, "log": None, "web": c._source}
             continue
-        if not c.keep:
+        if not c.keep or c._source is not None:
             continue
         field = field_name(c.id)
         if field in seen:
@@ -678,22 +713,24 @@ def _drop(node, path, value):
 
 
 def lower_sources(layout, out):
-    """Without a plan (every other control wired for layout logic), a web source is still the app's own http
-    sync: the app reads it by itself on every copy, a computer hub's too."""
+    """Without a plan (every other control wired for layout logic), what the app always does by itself is still
+    written as the app's own: a web source is its http sync, and records are its local store (the table, the
+    rows a button adds, the views that lists, charts and totals read), on every copy, a computer hub's too."""
     from .bind import command
-    ids = set(c.id for c in layout._controls if c._source is not None)
-    if not ids:
-        return
     found = {}
-    _find(out["tabs"], ids, found)
+    _find(out["tabs"], set(c.id for c in layout._controls) | set(g.id for g in layout._groups), found)
     for c in layout._controls:
         node = found.get(c.id)
-        if c._source is None or node is None:
+        if not isinstance(c._source, WebSource) or node is None:
             continue
         node["sync"] = [c._source.lower()]
         k = _kind(c)
         if k["emits"]:
             _drop(node, k["emits"]["field"], command(c.id))
+    collections = {}
+    lower_records(layout, found, None, collections)
+    if collections:
+        out["sources"] = {KEPT: {"type": "local", "collections": collections}}
 
 
 def lower(layout, plan, out):
@@ -726,14 +763,16 @@ def lower(layout, plan, out):
             raise _err("%d values are kept by the app, but it keeps at most %d per layout; keep fewer, or let layout logic keep the rest"
                        % (len(kept), MAX_FIELDS))
         collections[KEPT] = {"singleton": True, "fields": kept, "defaults": defaults}
-    if collections:
-        if len(collections) > MAX_COLLECTIONS:
-            raise _err("the app keeps at most %d collections per layout (one for kept values plus one per daily counter), "
-                       "but this layout needs %d; make fewer counters daily" % (MAX_COLLECTIONS, len(collections)))
-        out["sources"] = {KEPT: {"type": "local", "collections": collections}}
     found = {}
     app = set(c.id for c in layout._controls if plan.get(c.id, {}).get("runs") == "app")
-    _find(out["tabs"], app, found)
+    _find(out["tabs"], app | set(g.id for g in layout._groups), found)
+    lower_records(layout, found, infos, collections)
+    if collections:
+        if len(collections) > MAX_COLLECTIONS:
+            raise _err("the app keeps at most %d collections per layout (one for kept values, one per daily counter and "
+                       "one per records table), but this layout needs %d; make fewer counters daily, or fewer tables"
+                       % (MAX_COLLECTIONS, len(collections)))
+        out["sources"] = {KEPT: {"type": "local", "collections": collections}}
     from .bind import command, listen
     from .smart import STATE
     for cid in app:
@@ -763,5 +802,672 @@ def lower(layout, plan, out):
                                                  "set": {info["field"]: "{{value}}"}})
     for c in emitters:
         node = found.get(c.id)
-        if node is not None:
+        if node is not None and c._does[0].control is not None:
             _put(node, _kind(c)["emits"]["field"], c._does[0].lower(infos))
+
+
+# ---- records: tables the app keeps (layout.records) ----
+FIELD_TYPES = ("string", "number", "integer", "bool", "date", "json")
+FIELD_OPTIONS = ("type", "label", "unit", "required", "default", "choices", "multiple", "range", "decimals", "labels",
+                 "symbol", "display", "compute")
+BUCKETS = ("day", "week", "month", "year")
+TOTALS = ("sum", "avg", "min", "max")
+ROW_FIELDS = ("id", "createdAt", "updatedAt")        # what every row has, kept by the app
+VIEW_KEYWORDS = ("where", "since", "order", "limit", "group", "total", "fill")
+_SINCE = {"today": "{{today}}", "week": "{{startOfWeek}}", "month": "{{startOfMonth}}", "year": "{{startOfYear}}"}
+_TYPE_WORDS = {"string": "text", "number": "a number", "integer": "a whole number", "bool": "on or off",
+               "date": "a date", "json": "a list or table (json)"}
+#: The inputs that can fill in a field of each type, in a form.
+_INPUTS = {"number": ("stepper", "slider", "textInput"), "integer": ("stepper", "slider", "textInput"),
+           "string": ("textInput", "picker", "segmentedControl", "colorPicker"), "bool": ("toggle",),
+           "date": ("datePicker", "textInput"), "json": ()}
+_ROWS_IN = ("list", "logConsole")
+_GROUPS_IN = ("chart", "pieChart", "heatmap", "sparkline", "list")
+_HISTORY_IN = ("chart", "sparkline", "list")
+
+
+def store_name_ok(name, most):
+    """A collection or field name of the app's store: a lower-case letter, then letters, digits and _."""
+    if not isinstance(name, str) or not ("a" <= name[:1] <= "z") or len(name) > most:
+        return False
+    for ch in name:
+        if not (("a" <= ch <= "z") or ("A" <= ch <= "Z") or ("0" <= ch <= "9") or ch == "_"):
+            return False
+    return True
+
+
+def _words(name):
+    """A field name as a column title: `last_seen` -> `Last seen`."""
+    text = name.replace("_", " ")
+    return text[:1].upper() + text[1:]
+
+
+def _whole(v):
+    return _num(v) and v == int(v)
+
+
+def _looks_like_a_date(v):
+    return (isinstance(v, str) and len(v) >= 10 and v[4] == "-" and v[7] == "-"
+            and v[:4].isdigit() and v[5:7].isdigit() and v[8:10].isdigit())
+
+
+def make_records(layout, name, fields):
+    """Check and build what `layout.records(name, **fields)` returns."""
+    if not store_name_ok(name, MAX_COLLECTION):
+        raise _err("records: the name starts with a lower-case letter, then letters, digits and _ (at most %d), "
+                   "like layout.records(\"drinks\", ml=\"number\"); got %r" % (MAX_COLLECTION, name))
+    if name == KEPT:
+        raise _err("records: '%s' is the name the app uses for kept values; pick another" % KEPT)
+    for r in layout._records:
+        if r.name == name:
+            raise _err("records: '%s' is already declared; keep the one handle and use it again" % name)
+    if not fields:
+        raise _err("records: '%s' needs at least one field, like layout.records(\"%s\", ml=\"number\"); the types are %s"
+                   % (name, name, ", ".join(FIELD_TYPES)))
+    if len(fields) > MAX_FIELDS:
+        raise _err("records: '%s' has %d fields; the app keeps at most %d in one table" % (name, len(fields), MAX_FIELDS))
+    for key in fields:
+        decl = fields[key]
+        if key in RESERVED_FIELDS:
+            raise _err("records: '%s' is a name the app uses itself (%s); call the field something else"
+                       % (key, ", ".join(RESERVED_FIELDS)))
+        if not store_name_ok(key, MAX_FIELD):
+            raise _err("records: a field name starts with a lower-case letter, then letters, digits and _; got %r" % (key,))
+        kind = decl.get("type") if isinstance(decl, dict) else decl
+        if isinstance(decl, dict) and "type" not in decl:
+            raise _err("records: field '%s' needs a type, like {\"type\": \"number\", \"unit\": \"ml\"}; the types are %s"
+                       % (key, ", ".join(FIELD_TYPES)))
+        if not isinstance(kind, str) or kind not in FIELD_TYPES:
+            raise _err("records: field '%s' has no type %r; the types are %s" % (key, kind, ", ".join(FIELD_TYPES)))
+        if isinstance(decl, dict):
+            for opt in decl:
+                if opt not in FIELD_OPTIONS:
+                    raise _err("records: field '%s' has no option '%s'; documented: %s"
+                               % (key, opt, ", ".join(o for o in FIELD_OPTIONS if o != "type")))
+            if not _json_ok(decl):
+                raise _err("records: the options of field '%s' must be plain values (text, numbers, lists)" % key)
+    return Records(layout, name, fields)
+
+
+def _json_ok(v):
+    from .smart_ui import _json_ok as ok
+    return ok(v)
+
+
+class Records:
+    """A table the app keeps on the phone: what `layout.records(name, **fields)` returns.
+
+    `does=drinks.add(ml=250)` on a button adds a row; `source=drinks.view(...)` on a list, a chart or a number
+    shows the rows. The app does both by itself, so they run on every phone, with no layout logic.
+    """
+
+    def __init__(self, layout, name, fields):
+        self._layout = layout
+        self.name = name
+        self.fields = fields
+
+    def _type(self, field):
+        if field in ROW_FIELDS:
+            return "string" if field == "id" else "date"
+        decl = self.fields[field]
+        return decl["type"] if isinstance(decl, dict) else decl
+
+    def _title(self, field):
+        decl = self.fields.get(field)
+        if isinstance(decl, dict) and isinstance(decl.get("label"), str):
+            return decl["label"]
+        return _words(field)
+
+    def _known(self, field, what):
+        if field not in self.fields and field not in ROW_FIELDS:
+            raise _err("%s: '%s' has no field '%s'; its fields are: %s" % (what, self.name, field, ", ".join(self.fields)))
+
+    def declaration(self):
+        """The collection as the app's store declares it."""
+        fields = {}
+        for key in self.fields:
+            decl = self.fields[key]
+            fields[key] = _copy(decl) if isinstance(decl, dict) else decl
+        return {"fields": fields, "order": list(self.fields)}
+
+    def add(self, **values: object) -> "RecordAdd":
+        """An action for `does=`: add one row when the button is pressed, like `does=drinks.add(ml=250)`.
+
+        Give each field a fixed value, or an input control whose value the person fills in: then the inputs and the
+        button sit in one group (`with layout.ui.group("New drink"):`), and the button saves them together.
+        A field you leave out stays empty. Every row also gets the moment it was added, by the app.
+
+        Args:
+            **values: A value for each field to fill: a number, text, True or False; `"now"` or `"today"` for a
+                date field; or an input control (a stepper, slider, text input, toggle, picker, date picker).
+        """
+        if self._layout._runtime is not None:
+            raise _err("%s.add(...) builds an action for does=: the app adds the row by itself when the button is "
+                       "pressed. A handler can't add rows in this version" % self.name)
+        if not values:
+            raise _err("%s.add() needs at least one field, like %s.add(%s=...); its fields are: %s"
+                       % (self.name, self.name, list(self.fields)[0], ", ".join(self.fields)))
+        from .smart_ui import Control
+        out = {}
+        for key in values:
+            v = values[key]
+            if key not in self.fields:
+                raise _err("%s.add: '%s' has no field '%s'; its fields are: %s"
+                           % (self.name, self.name, key, ", ".join(self.fields)))
+            kind = self._type(key)
+            decl = self.fields[key]
+            if isinstance(decl, dict) and "compute" in decl:
+                raise _err("%s.add: '%s' is worked out from other fields; leave it out" % (self.name, key))
+            if isinstance(v, Control):
+                if v._layout is not self._layout:
+                    raise _err("%s.add: %s is a control of another layout" % (self.name, _name(v)))
+                k = _kind(v)
+                if not k["emits"] or k["emits"]["what"] != "value":
+                    raise _err("%s.add: %s is a %s, which is not something a person fills in; a row is filled in from "
+                               "inputs: %s for '%s'" % (self.name, _name(v), v.type,
+                                                        " or ".join(_INPUTS[kind]) or "a fixed value", key))
+                if v.type not in _INPUTS[kind]:
+                    raise _err("%s.add: '%s' is %s, which %s can fill in; %s is a %s"
+                               % (self.name, key, _TYPE_WORDS[kind], " or ".join(_INPUTS[kind]) or "only a fixed value",
+                                  _name(v), v.type))
+                out[key] = v
+                continue
+            ok = True
+            if kind == "number":
+                ok = _num(v)
+            elif kind == "integer":
+                if _num(v) and not _whole(v):
+                    raise _err("%s.add: '%s' is a whole number; got %r" % (self.name, key, v))
+                ok = _num(v)
+            elif kind == "bool":
+                if not isinstance(v, bool):
+                    raise _err("%s.add: '%s' is on or off (True or False); got %r" % (self.name, key, v))
+            elif kind == "date":
+                if v == "now" or v == "today":
+                    v = "{{%s}}" % v
+                elif not _looks_like_a_date(v):
+                    raise _err("%s.add: '%s' is a date: give \"now\", \"today\" or a date like \"2026-01-31\"; got %r"
+                               % (self.name, key, v))
+            elif kind == "string":
+                ok = isinstance(v, str)
+                if ok and "{{" in v:
+                    raise _err("%s.add: '%s' has {{ in its text, which the app would read as a token" % (self.name, key))
+            else:
+                ok = _json_ok(v)
+            if not ok:
+                raise _err("%s.add: '%s' is %s; got %r" % (self.name, key, _TYPE_WORDS[kind], v))
+            out[key] = _copy(v)
+        return RecordAdd(self, out)
+
+    def view(self, *, where: dict | None = None, since: str | None = None, order: str | None = None,
+             limit: int | None = None, group: str | None = None, total: str | None = None, fill: bool = False,
+             **other: object) -> "View":
+        """A source for `source=`: what a control shows of these records, read by the app itself.
+
+        With nothing else it is the rows, for a list. `total=` makes it one number, for a statTile, gauge or
+        label. `group=` makes it one value per group, for a chart, pieChart, sparkline or list.
+
+        Args:
+            where: Only rows whose fields match, like `where={"kind": "water"}` (the app's `where` form).
+            since: Only rows added since the start of "today", "week", "month" or "year".
+            order: "newest" or "oldest", or a field name ("-" in front for largest first). With `group=`:
+                "key", "-key", "value" or "-value".
+            limit: At most this many rows (or groups), 1 to 1000.
+            group: One value per group: a field ("kind"), a date field by day, week, month or year
+                ("when:day"), or just "day", "week", "month" or "year" for when each row was added.
+            total: One number: "count", or a field and what to work out, like "ml:sum" (sum, avg, min, max).
+                With `group=` it is worked out per group (default "count").
+            fill: With a group by day, week, month or year: also show the empty ones in between.
+        """
+        return make_view(self, where, since, order, limit, group, total, fill, other)
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        raise _err("%s.%s: records have add(...) for does= and view(...) for source=, nothing else in this version"
+                   % (self.name, name))
+
+
+def _copy(v):
+    from .smart_ui import _copy as copy
+    return copy(v)
+
+
+class RecordAdd(Action):
+    """`drinks.add(ml=250)` in `does=`: the button adds one row to the records."""
+    verb = "add a row"
+
+    def __init__(self, records, values):
+        Action.__init__(self, None)
+        self.records = records
+        self.values = values
+
+    def layout(self):
+        return self.records._layout
+
+    def inputs(self):
+        """The input controls whose values the row takes, in order."""
+        from .smart_ui import Control
+        return [v for v in self.values.values() if isinstance(v, Control)]
+
+    def describe(self):
+        return "add a row to %s" % self.records.name
+
+    def form(self):
+        from .smart_ui import Control
+        row = {}
+        for key in self.values:
+            v = self.values[key]
+            row[key] = {"control": v.id} if isinstance(v, Control) else v
+        return {"do": "record", "records": self.records.name, "row": row}
+
+    def blocker(self, emitter):
+        return None
+
+    def fast(self, emitter, plan):
+        return None                     # written by lower_records, plan or no plan
+
+    def lower(self, infos=None):
+        """The app's insert: fixed values as they are, an input as the form's draft field of its id."""
+        from .smart_ui import Control
+        row = {}
+        for key in self.values:
+            v = self.values[key]
+            row[key] = "{{form.%s}}" % v.id if isinstance(v, Control) else v
+        return {"method": "local", "op": "insert", "collection": self.records.name, "set": row}
+
+    def run(self, control=None):
+        raise _err("%s adds a row to '%s', which the app does by itself; it does not run as layout logic"
+                   % (_name(control) if control is not None else "a button", self.records.name))
+
+
+def make_view(records, where, since, order, limit, group, total, fill, other):
+    """Check and build what `records.view(...)` returns: the app's own query stage, and the shape it gives."""
+    name = records.name
+    for key in other:
+        raise _err("%s.view has no keyword '%s'; its keywords are: %s" % (name, key, ", ".join(VIEW_KEYWORDS)))
+    stage = {}
+    numbers = [f for f in records.fields if records._type(f) in ("number", "integer")]
+
+    def check_where(w):
+        if not isinstance(w, dict):
+            raise _err("%s.view: where= is fields and the values to match, like where={\"kind\": \"water\"}; got %r" % (name, w))
+        for key in w:
+            if key in ("and", "or"):
+                if not isinstance(w[key], (list, tuple)):
+                    raise _err("%s.view: where '%s' takes a list of conditions" % (name, key))
+                for part in w[key]:
+                    check_where(part)
+            else:
+                records._known(key, "%s.view where=" % name)
+        if not _json_ok(w):
+            raise _err("%s.view: where= holds plain values (text, numbers, lists); got %r" % (name, w))
+
+    if where is not None:
+        check_where(where)
+        stage["where"] = _copy(where)
+    if since is not None:
+        if since not in _SINCE:
+            raise _err("%s.view: since= is one of today, week, month, year (rows added since the start of it); got %r"
+                       % (name, since))
+        added = {"createdAt": {"gte": _SINCE[since]}}
+        if "where" not in stage:
+            stage["where"] = added
+        elif "createdAt" in stage["where"]:
+            stage["where"] = {"and": [stage["where"], added]}
+        else:
+            stage["where"]["createdAt"] = added["createdAt"]
+    shape = "rows"
+    info = {"field": None, "op": None, "title": None}
+    if group is not None:
+        shape = "groups"
+        field, _, bucket = group.partition(":") if isinstance(group, str) else ("", "", "")
+        if isinstance(group, str) and group in BUCKETS and group not in records.fields:
+            field, bucket = "createdAt", group
+            info["title"] = _words(group)
+        elif not isinstance(group, str) or (field not in records.fields and field not in ROW_FIELDS):
+            raise _err("%s.view: group= has no field %r; it is a field (%s), a date field by day, week, month, year like "
+                       "\"when:day\", or just \"day\" for the day each row was added"
+                       % (name, field if isinstance(group, str) else group, ", ".join(records.fields)))
+        kind = records._type(field)
+        if kind == "json":
+            raise _err("%s.view: '%s' holds a list or table (json), which can't be grouped" % (name, field))
+        if bucket:
+            if bucket not in BUCKETS:
+                raise _err("%s.view: group= buckets a date field by day, week, month, year; got %r" % (name, bucket))
+            if kind != "date":
+                raise _err("%s.view: '%s' is %s; only a date field is grouped by day, week, month, year"
+                           % (name, field, _TYPE_WORDS[kind]))
+            stage["groupBy"] = {"field": field, "bucket": bucket}
+            if fill:
+                stage["groupBy"]["fill"] = True
+        else:
+            stage["groupBy"] = field
+        if info["title"] is None:
+            info["title"] = records._title(field) if field in records.fields else _words(field)
+        info["field"] = field
+    if fill and not (group is not None and isinstance(stage.get("groupBy"), dict)):
+        raise _err("%s.view: fill=True shows the empty days (or weeks, months, years) of a chart; it needs group= by "
+                   "one of those, like group=\"day\"" % name)
+    if total is not None:
+        example = "%s:sum" % (numbers[0] if numbers else "amount")
+        if total == "count":
+            stage["aggregate"] = "count"
+            info["op"] = "count"
+        else:
+            field, _, op = total.partition(":") if isinstance(total, str) else ("", "", "")
+            if not op or field not in records.fields:
+                raise _err("%s.view: total= is \"count\", or a field and what to work out, like \"%s\" (%s); got %r"
+                           % (name, example, ", ".join(TOTALS), total))
+            if op not in TOTALS:
+                raise _err("%s.view: total= works out one of %s, like \"%s\"; got %r" % (name, ", ".join(TOTALS), example, op))
+            kind = records._type(field)
+            if kind in ("bool", "json") or (op in ("sum", "avg") and kind not in ("number", "integer")):
+                raise _err("%s.view: '%s' is %s, so it has no %s; %s"
+                           % (name, field, _TYPE_WORDS[kind], op,
+                              "total a number field" + (" (%s)" % ", ".join(numbers) if numbers else "")))
+            stage["aggregate"] = {"op": op, "field": field}
+            info["op"] = op
+            info["of"] = kind
+        if shape == "rows":
+            shape = "total"
+    elif shape == "groups":
+        stage["aggregate"] = "count"
+        info["op"] = "count"
+    if order is not None:
+        if shape == "groups":
+            if order not in ("key", "-key", "value", "-value"):
+                raise _err("%s.view: with group=, order= is \"key\", \"-key\", \"value\" or \"-value\"; got %r" % (name, order))
+            stage["orderBy"] = order
+        elif order == "newest" or order == "oldest":
+            stage["orderBy"] = "-createdAt" if order == "newest" else "createdAt"
+        else:
+            if not isinstance(order, str):
+                raise _err("%s.view: order= is \"newest\", \"oldest\" or a field name (\"-\" in front for largest first)" % name)
+            records._known(order[1:] if order.startswith("-") else order, "%s.view order=" % name)
+            stage["orderBy"] = order
+    if limit is not None:
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > 1000:
+            raise _err("%s.view: limit= is 1 to 1000 rows, not %r" % (name, limit))
+        stage["limit"] = limit
+    return View(records, stage, shape, info)
+
+
+class View:
+    """`drinks.view(...)` in `source=`: rows of the records for a list, one number for a readout, or one value
+    per group for a chart. The app reads it by itself and refreshes it when a row is added."""
+
+    def __init__(self, records, stage, shape, info):
+        self.records = records
+        self.stage = stage
+        self.shape = shape             # "rows" | "total" | "groups"
+        self.info = info
+
+    def describe(self):
+        return "%s of %s" % (self.shape, self.records.name)
+
+    def form(self):
+        return dict({"source": "records", "records": self.records.name}, **self.stage)
+
+    def host(self):
+        return None
+
+    def fits(self, owner):
+        name = _name(owner)
+        k = _kind(owner)
+        if self.records._layout is not owner._layout:
+            raise _err("%s: source= names records of another layout" % name)
+        if owner.shared or owner.keep or owner.daily:
+            raise _err("%s: source= fills it from the app's records by itself, so drop shared=, keep= and daily=" % name)
+        if self.shape == "rows":
+            if owner.type not in _ROWS_IN:
+                raise _err("%s: this view gives rows, which a list shows (layout.ui.list); for a %s ask for one number "
+                           "with total=\"count\" or total=\"field:sum\", or one value per group with group="
+                           % (name, owner.type))
+        elif self.shape == "total":
+            text = self.info.get("of") in ("string", "date")
+            fine = not k["emits"] and ("scalar" in k["receives"] or (not text and "number" in k["receives"]))
+            if text and not fine:
+                raise _err("%s: this total is %s, not a number; show it in a label" % (name, _TYPE_WORDS[self.info["of"]]))
+            if not fine:
+                raise _err("%s: this view gives one number, which a statTile, gauge, progressRing or label shows; "
+                           "a %s does not" % (name, owner.type))
+        elif owner.type not in _GROUPS_IN:
+            raise _err("%s: a view with group= gives one value per group, which a chart, pieChart, heatmap, sparkline "
+                       "or list shows; for one number in a %s, drop group=" % (name, owner.type))
+
+    def sync(self, owner, infos):
+        entry = {"method": "local", "collection": self.records.name}
+        for key in ("where", "groupBy", "aggregate", "orderBy", "limit"):
+            if key in self.stage:
+                entry[key] = _copy(self.stage[key])
+        if self.shape == "groups" and owner.type == "sparkline":
+            entry["valuePath"] = "series.0.values"
+        elif self.shape == "groups" and owner.type == "list":
+            entry["valuePath"] = "rows"
+        return entry
+
+    def columns(self, owner):
+        """The columns of a list that shows this view, when the author gave none."""
+        if owner.type != "list" or "listColumns" in owner._d:
+            return None
+        if self.shape == "groups":
+            op = self.info["op"]
+            return [{"key": "key", "label": self.info["title"]},
+                    {"key": "value", "label": op[:1].upper() + op[1:], "format": "number"}]
+        cols = []
+        dated = False
+        r = self.records
+        for key in r.fields:
+            kind = r._type(key)
+            if kind == "json":
+                continue
+            col = {"key": key, "label": r._title(key)}
+            if kind in ("number", "integer"):
+                col["format"] = "number"
+            elif kind == "date":
+                col["format"] = "date"
+                dated = True
+            cols.append(col)
+        if not dated:
+            cols.append({"key": "createdAt", "label": "Added", "format": "relative"})
+        return cols
+
+    def used_error(self, owner, uses):
+        return ("'%s' is filled from the records '%s' by the app itself, so layout logic can't read or change it in "
+                "this version. Used by: %s" % (_name(owner), self.records.name, "; ".join(uses)))
+
+    def run(self, control):
+        raise _err("a view of records is read by the app; it does not run as layout logic")
+
+
+def make_history(control, by):
+    name = _name(control)
+    if not is_number_valued(control):
+        raise _err("%s: history() is the past days of a number; a %s holds %s"
+                   % (name, control.type, _kind(control)["says"] or "no value"))
+    if not (control.keep and control.daily):
+        raise _err("%s: history() reads the log the app keeps for a number with keep=True and daily=True (one row per "
+                   "press, by day); to chart anything else, keep rows with layout.records(...)" % name)
+    if by not in BUCKETS:
+        raise _err("%s: history() totals by day, week, month, year; got %r" % (name, by))
+    return History(control, by)
+
+
+class History:
+    """`total.history()` in `source=`: what a daily number came to on each past day, for a chart."""
+
+    def __init__(self, control, by):
+        self.control = control
+        self.by = by
+
+    def describe(self):
+        return "past %ss of %s" % (self.by, _name(self.control))
+
+    def form(self):
+        return {"source": "history", "control": self.control.id, "by": self.by}
+
+    def host(self):
+        return None
+
+    def fits(self, owner):
+        if self.control._layout is not owner._layout:
+            raise _err("%s: source= names a control of another layout" % _name(owner))
+        if owner.shared or owner.keep or owner.daily:
+            raise _err("%s: source= fills it from the app's log by itself, so drop shared=, keep= and daily=" % _name(owner))
+        if owner.type not in _HISTORY_IN:
+            raise _err("%s: the past days of %s are one value per day, which a chart, sparkline or list shows; "
+                       "a %s does not" % (_name(owner), _name(self.control), owner.type))
+
+    def sync(self, owner, infos):
+        log = ((infos or {}).get(self.control.id) or {}).get("log")
+        if not log:
+            return None                 # nothing planned (a computer run): layout logic counts, and keeps no log
+        entry = {"method": "local", "collection": log, "groupBy": {"field": "at", "bucket": self.by},
+                 "aggregate": {"op": "sum", "field": "by"}}
+        if owner.type == "sparkline":
+            entry["valuePath"] = "series.0.values"
+        elif owner.type == "list":
+            entry["valuePath"] = "rows"
+        return entry
+
+    def columns(self, owner):
+        if owner.type != "list" or "listColumns" in owner._d:
+            return None
+        return [{"key": "key", "label": _words(self.by)}, {"key": "value", "label": _name(self.control), "format": "number"}]
+
+    def used_error(self, owner, uses):
+        return ("'%s' is filled from the app's log of %s by the app itself, so layout logic can't read or change it in "
+                "this version. Used by: %s" % (_name(owner), _name(self.control), "; ".join(uses)))
+
+    def run(self, control):
+        raise _err("a history is read by the app; it does not run as layout logic")
+
+
+# ---- a form: inputs and the button that saves them, in one group ----
+def claim_form(emitter, scope):
+    """`emitter` (a button, just placed in `scope`) saves inputs into records: the group they share becomes the
+    form. Raises, leaving the group as it was, when they do not share one or an input cannot be a form field."""
+    action = emitter._does[0] if emitter._does and isinstance(emitter._does[0], RecordAdd) else None
+    if action is None:
+        return
+    inputs = action.inputs()
+    if not inputs:
+        return
+    name = _name(emitter)
+    group = scope.owner
+    told = ("%s: the inputs it saves (%s) and the button go in one group, so the app saves them together: "
+            "with layout.ui.group(\"New entry\") as g: ... g.ui.button(\"%s\", does=%s.add(...))"
+            % (name, ", ".join(_name(i) for i in inputs), emitter._label or "Save", action.records.name))
+    if group is None:
+        raise _err(told)
+    for i in inputs:
+        if i._scope is not scope:
+            raise _err(told)
+        if i.keep or i.daily or i.shared:
+            raise _err("%s: %s is filled in and saved as a row, so drop keep=, daily= and shared= from it" % (name, _name(i)))
+        if i._does or i._source is not None:
+            raise _err("%s: %s is filled in and saved as a row, so it can't have does= or source= of its own" % (name, _name(i)))
+    if getattr(group, "_form", None) is not None:
+        raise _err("%s: this group already has one Save button (%s); a group saves one row, so give the second "
+                   "button a group of its own" % (name, _name(group._form)))
+    group._form = emitter
+
+
+def record_parts(layout):
+    """`{control id: what it does}` for the controls the app runs for records whatever else happens: a button
+    that adds a row, and the inputs a form saves."""
+    out = {}
+    for c in layout._controls:
+        if c._does and isinstance(c._does[0], RecordAdd):
+            a = c._does[0]
+            out[c.id] = "adds a row to '%s'" % a.records.name
+            for i in a.inputs():
+                out[i.id] = "is saved into '%s' by %s" % (a.records.name, _name(c))
+    return out
+
+
+def _strip(node, control):
+    """Take the layout-logic wiring off a control the app runs by itself."""
+    from .bind import command, listen
+    from .smart import STATE
+    if node.get("sync") == [listen(control.id, filter={"msg_type": STATE})]:
+        del node["sync"]
+    k = _kind(control)
+    if k["emits"]:
+        _drop(node, k["emits"]["field"], command(control.id))
+
+
+def _inputs_in(children, out):
+    for child in children:
+        k = _all_kinds().get(child.get("type"))
+        if k and k["emits"] and k["emits"]["what"] == "value":
+            out.append(child.get("id"))
+        _inputs_in(child.get("children") or [], out)
+
+
+def lower_records(layout, found, infos, collections):
+    """Write what the app does for records into the layout being built: the tables into `collections`, each
+    view as its control's sync, each row a button adds as its action, and each form onto its group. `found`
+    maps ids to the nodes of the output; `infos` is `fast_values` (None when nothing is planned)."""
+    for r in layout._records:
+        if r.name in collections:
+            raise _err("records: '%s' is also the name of a daily number's log; give the records or that control "
+                       "another name" % r.name)
+        collections[r.name] = r.declaration()
+    for c in layout._controls:
+        node = found.get(c.id)
+        if node is None:
+            continue
+        if isinstance(c._source, (View, History)):
+            _strip(node, c)
+            entry = c._source.sync(c, infos)
+            if entry is None:
+                node.pop("sync", None)
+            else:
+                node["sync"] = [entry]
+            cols = c._source.columns(c)
+            if cols is not None:
+                node["listColumns"] = cols
+        if c._does and isinstance(c._does[0], RecordAdd):
+            a = c._does[0]
+            _strip(node, c)
+            if not a.inputs():
+                _put(node, _kind(c)["emits"]["field"], a.lower())
+    for group in layout._groups:
+        emitter = getattr(group, "_form", None)
+        node = found.get(group.id)
+        if emitter is None or node is None:
+            continue
+        a = emitter._does[0]
+        inputs = a.inputs()
+        ids = [i.id for i in inputs]
+        inside = []
+        _inputs_in(node.get("children") or [], inside)
+        for cid in inside:
+            if cid not in ids:
+                raise _err("%s sits in the group that %s saves, but is not in %s.add(...); name it there, or move it "
+                           "out of the group" % (layout._ids.get(cid, cid), _name(emitter), a.records.name))
+        checks = {}
+        for key in a.values:
+            v = a.values[key]
+            if v not in inputs:
+                continue
+            rule = {}
+            kind = a.records._type(key)
+            if kind == "integer" or (kind in ("number", "date") and v.type == "textInput"):
+                rule["kind"] = kind
+            decl = a.records.fields[key]
+            if isinstance(decl, dict) and decl.get("required") is True:
+                rule["required"] = True
+            if rule:
+                checks[v.id] = rule
+            if v.id in found:
+                _strip(found[v.id], v)
+        form = {"collection": a.records.name}
+        if checks:
+            form["fields"] = checks
+        form["submit"] = a.lower()
+        node["form"] = form
+        if emitter.id in found:
+            found[emitter.id]["role"] = "submit"

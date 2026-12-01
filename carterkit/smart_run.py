@@ -561,7 +561,14 @@ class Runtime:
 
 
 def _check_actions(layout):
+    from . import smart_does
+    parts = smart_does.record_parts(layout)
     for c in layout._controls:
+        if c.id in parts and c._handlers:
+            raise LayoutError("%s %s, which the app does by itself, so it can't also have a handler (%s) in this "
+                              "version" % (c.label or c.type, parts[c.id], getattr(c._handlers[0][0], "__name__", "?")))
+        if c.id in parts:
+            continue
         if not c._handlers and not c._does:
             continue
         emit = KINDS[c.type]["emits"]
