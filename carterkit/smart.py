@@ -23,6 +23,15 @@ STATE = "state"                # msg_type of the one frame the logic sends
 MAX_ROWS = 10
 _DEFAULT_ICON = "square.grid.2x2"
 _GROUP_SPAN = (3, 2)           # group-def defaultSpan
+#: Widget sizes: the app's family, the most rows and the most tiles it shows (None: as many as given).
+#: The same numbers as the `constraints` of controldocs/widgets.md; a test holds them together.
+WIDGET_SIZES = {"small": ("systemSmall", 1, None), "medium": ("systemMedium", None, None),
+                "large": ("systemLarge", None, None), "lock": ("accessoryRectangular", 1, None),
+                "circle": ("accessoryCircular", 1, 1), "inline": ("accessoryInline", 1, 1)}
+LIVE_ROWS = 2                  # rows the Live Activity has room for (live-activity.md, expandedBottomMaxRows)
+_TILES = {"progressRing": "ring", "gauge": "gauge", "chart": "sparkline", "sparkline": "sparkline",
+          "statusLight": "light", "toggle": "toggle", "button": "button", "stepper": "step", "slider": "step"}
+_PRESSABLE = ("button", "toggle", "stepper", "slider")
 # Accent folding with both cases spelled out: str.lower() is ASCII-only on the phone engine,
 # so the table must not depend on it (ids have to come out the same on both engines).
 _FOLD = {}
@@ -755,6 +764,180 @@ class Layout:
         """
         return self._hub("progress").progress(title, **kw)
 
+    # ---- surfaces outside the app: widgets, the Live Activity, the lock screen, Control Center ----
+    def _tile(self, control, what, plain=False):
+        if not isinstance(control, Control) or isinstance(control, Group):
+            raise LayoutError("%s shows controls of this layout, like layout.%s(total); got %s"
+                              % (what, what, "a group (name the controls in it)" if isinstance(control, Group)
+                                 else repr(control)))
+        if control._layout is not self:
+            raise LayoutError("%s: %s is a control of another layout" % (what, control.label or control.id))
+        kind = "value" if plain else _TILES.get(control.type, "value")
+        tile = {"tile": kind, "control": control.id}
+        if kind == "step":
+            step = control._d.get("step")
+            tile["delta"] = step if isinstance(step, (int, float)) and not isinstance(step, bool) and step else 1
+        return tile
+
+    def _scene(self, show, what, plain=False):
+        """Rows of tiles from controls: each argument is one row, a control or a list of controls side by side."""
+        if not show:
+            raise LayoutError("%s needs at least one control to show, like layout.%s(total)" % (what, what))
+        rows = []
+        for item in show:
+            row = item if isinstance(item, (list, tuple)) else [item]
+            if not row:
+                raise LayoutError("%s: a row needs at least one control" % what)
+            rows.append([self._tile(c, what, plain) for c in row])
+        return rows
+
+    def _surface(self, rows):
+        g = self._glance
+        if "hero" not in g:
+            for row in rows:
+                for tile in row:
+                    if tile["tile"] not in ("button", "toggle", "step"):
+                        g.setdefault("hero", tile["control"])
+        return g
+
+    def widget(self, *show: object, title: str | None = None, size: str = "medium", id: str | None = None,
+               icon: str | None = None, **other: object) -> None:
+        """A widget for the Home Screen or Lock Screen that shows these controls: `layout.widget(total, size="small")`.
+
+        Each argument is one row: a control, or a list of controls side by side. The person adds the widget
+        themselves (the "Layout Scene" widget) and picks it by its title. A gauge shows as a gauge, a ring as a
+        ring, a toggle or button can be pressed; everything else shows its value.
+
+        Args:
+            *show: The controls, one row each; a list is one row of several.
+            title: The name in the widget gallery. Default: the layout's name.
+            size: "small", "medium" or "large" for the Home Screen; "lock", "circle" or "inline" for the Lock
+                Screen. small, lock, circle and inline show one row; circle and inline one control.
+            id: A fixed id for the widget. Default: made from the title and the size.
+            icon: An SF Symbols name shown in the gallery.
+        """
+        for key in other:
+            raise LayoutError("widget has no keyword '%s'; its keywords are: title, size, id, icon" % key)
+        if size not in WIDGET_SIZES:
+            raise LayoutError("widget: size is one of small, medium, large, lock, circle, inline; got %r" % (size,))
+        family, most_rows, most_tiles = WIDGET_SIZES[size]
+        rows = self._scene(show, "widget", plain=size in ("lock", "inline"))
+        if most_tiles is not None and (len(rows) > 1 or len(rows[0]) > most_tiles):
+            raise LayoutError("widget: a %s widget shows one control; give it one, or use size=\"small\"" % size)
+        if most_rows is not None and len(rows) > most_rows:
+            raise LayoutError("widget: a %s widget shows one row; put the controls side by side in a list, like "
+                              "layout.widget([a, b], size=\"%s\"), or use size=\"medium\"" % (size, size))
+        if size == "circle" and rows[0][0]["tile"] not in ("gauge", "ring", "value"):
+            rows[0][0] = {"tile": "value", "control": rows[0][0]["control"]}
+        wid = id if id is not None else "%s_%s" % (slug(title or self.name, "widget"), size)
+        widgets = self._glance.get("widgets", [])
+        for w in widgets:
+            if w["id"] == wid:
+                raise LayoutError("widget: there is already a %s widget '%s'; give this one its own title= or id="
+                                  % (size, wid))
+        entry = {"id": wid, "title": title or self.name}
+        if icon is not None:
+            entry["icon"] = icon
+        entry["families"] = [family]
+        entry["scene"] = {"rows": rows}
+        self._surface(rows).setdefault("widgets", widgets).append(entry)
+
+    def live_activity(self, *show: object, buttons: list | tuple = (), tier: str | None = None) -> None:
+        """A Live Activity while the layout is open: these controls in the Dynamic Island and on the Lock Screen.
+
+        `layout.live_activity(progress, buttons=[pause])`. The first control is also the small one beside the
+        island. There is room for two rows; the buttons share the last one.
+
+        Args:
+            *show: The controls, one row each; a list is one row of several.
+            buttons: Controls the person can press there: a button, toggle, stepper or slider.
+            tier: How fresh it is kept: "realtime", "fresh" (the default), "periodic" or "manual".
+        """
+        from .glance import LIVE_TIERS
+        if tier is not None and tier not in LIVE_TIERS:
+            raise LayoutError("live_activity: tier is one of %s; got %r" % (", ".join(LIVE_TIERS), tier))
+        if "island" in self._glance:
+            raise LayoutError("live_activity is set once per layout; name every control in the one call")
+        rows = self._scene(show, "live_activity")
+        if not isinstance(buttons, (list, tuple)):
+            buttons = [buttons]
+        pressed = []
+        for b in buttons:
+            tile = self._tile(b, "live_activity")
+            if not isinstance(b, Control) or b.type not in _PRESSABLE:
+                raise LayoutError("live_activity: buttons= takes controls a person presses: a button, toggle, stepper "
+                                  "or slider; %s is a %s" % (b.label or b.id, b.type))
+            pressed.append(tile)
+        if pressed:
+            rows.append(pressed)
+        if len(rows) > LIVE_ROWS:
+            raise LayoutError("live_activity: the Live Activity has room for %d rows (the buttons are one); got %d. "
+                              "Put controls side by side in a list, like layout.live_activity([a, b])"
+                              % (LIVE_ROWS, len(rows)))
+        first = rows[0][0]
+        small = {"tile": first["tile"] if first["tile"] in ("ring", "light", "value") else "value",
+                 "control": first["control"]}
+        g = self._surface(rows)
+        g["liveActivity"] = True
+        if tier is not None:
+            g["live"] = {"tier": tier}
+        g["island"] = {"compactLeading": {"tile": "icon"}, "compactTrailing": small, "minimal": dict(small),
+                       "expanded": {"bottom": {"rows": rows}}}
+
+    def lock_screen(self, *show: object) -> None:
+        """The banner on the Lock Screen while the layout's Live Activity runs: `layout.lock_screen(total, [a, b])`.
+
+        Without it the banner shows what `live_activity` shows. Calling it turns the Live Activity on.
+
+        Args:
+            *show: The controls, one row each; a list is one row of several.
+        """
+        if "lockScreen" in self._glance:
+            raise LayoutError("lock_screen is set once per layout; name every control in the one call")
+        rows = self._scene(show, "lock_screen")
+        g = self._surface(rows)
+        g["liveActivity"] = True
+        g["lockScreen"] = {"rows": rows}
+
+    def control_center(self, control: Control, *, label: str | None = None, icon: str | None = None,
+                       step: int | float | None = None) -> None:
+        """A tile the person can add to Control Center, the Lock Screen corners or the Action button.
+
+        `layout.control_center(lamp)` for a toggle or a button. A stepper or slider becomes a button that
+        moves it by `step`: `layout.control_center(volume, step=10)`, and again with `step=-10` for down.
+
+        Args:
+            control: A toggle, a button, a stepper or a slider of this layout.
+            label: The tile's name. Default: the control's label.
+            icon: An SF Symbols name for the tile.
+            step: For a stepper or slider: how much one press adds (negative to take away).
+        """
+        self._tile(control, "control_center")
+        name = control.label or control.id
+        if control.type not in _PRESSABLE:
+            raise LayoutError("control_center: iOS offers only switches and buttons there, so it takes a toggle, a "
+                              "button, a stepper or a slider; %s is a %s" % (name, control.type))
+        numeric = control.type in ("stepper", "slider")
+        if numeric != (step is not None) or (numeric and (isinstance(step, bool) or not isinstance(step, (int, float)) or step == 0)):
+            raise LayoutError("control_center: %s" % (
+                "a %s becomes a button that moves it: pass step=, like layout.control_center(%s, step=10), and "
+                "again with step=-10 for down" % (control.type, control.id) if numeric else
+                "step= is for a stepper or slider; %s is a %s" % (name, control.type)))
+        kind = "step" if numeric else control.type
+        cid = control.id if not numeric else "%s_%s" % (control.id, "up" if step > 0 else "down")
+        entries = self._glance.get("controls", [])
+        for e in entries:
+            if e["id"] == cid:
+                raise LayoutError("control_center: %s is already there" % name)
+        entry = {"id": cid, "kind": kind,
+                 "label": label if label is not None else ("%s %s%s" % (name, "+" if step > 0 else "", step) if numeric else name)}
+        if icon is not None:
+            entry["icon"] = icon
+        entry["control"] = control.id
+        if numeric:
+            entry["delta"] = step
+        self._glance.setdefault("controls", entries).append(entry)
+
     # ---- records: tables the app keeps -----------------------------------
     def records(self, name: str, **fields: str | dict) -> "smart_does.Records":
         """A table the app keeps on the phone: `drinks = layout.records("drinks", ml="number", kind="string")`.
@@ -840,6 +1023,14 @@ class Layout:
                 out["appearance"] = _clone(self._theme["appearance"])
         if self._sensors:
             out["publishers"] = [{"sensor": n} for n in self._sensors]
+        if self._glance:
+            glance = {"title": self.name}
+            if self._theme is not None and self._theme["theme"].get("accentColor"):
+                glance["tint"] = self._theme["theme"]["accentColor"]
+            for key in ("hero", "liveActivity", "live", "controls", "widgets", "island", "lockScreen"):
+                if key in self._glance:
+                    glance[key] = _clone(self._glance[key])
+            out["glance"] = glance
         out["tabs"] = [_clone(d) for _, d in self._tabs]
         if plan is not None:
             smart_does.lower(self, plan, out)

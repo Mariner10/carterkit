@@ -8,7 +8,8 @@ the first half there and the second half here. The result goes to `Layout.plan(u
 A control the code never names, apart from its own declaration and the `does=` / `source=` of
 other controls, can be run by the app alone. A declaration is `<x>.ui.<method>(...)`, also through a
 module-level alias of a `ui` (`ui = layout.ui`), and a module-level action (`add_one = count.add(1)`):
-naming that action anywhere but in a `does=` is a use of its control. Binding a name is never a use.
+naming that action anywhere but in a `does=` is a use of its control. Binding a name is never a use, and
+neither is naming a control for a surface (`layout.widget(total)`, `live_activity`, `lock_screen`, `control_center`).
 A control with no module-level name cannot be traced, so when any handler exists it counts as used.
 
 Code that can reach a control without naming it defeats a name search, so it trips a wire and
@@ -25,6 +26,7 @@ from .smart_does import Used, static_names
 
 _WIRE_NAMES = ("globals", "vars", "locals", "getattr", "setattr", "delattr", "eval", "exec", "__import__")
 _BUILDERS = ("add", "sub", "set", "toggle")
+_SURFACES = ("widget", "live_activity", "lock_screen", "control_center")
 
 
 class _Walk(ast.NodeVisitor):
@@ -88,6 +90,10 @@ class _Walk(ast.NodeVisitor):
             self.trip(node, "import from %s (the project's own module) could reach any control" % top)
 
     def visit_Call(self, node):
+        f = node.func
+        if (isinstance(f, ast.Attribute) and f.attr in _SURFACES and isinstance(f.value, ast.Name)
+                and f.value.id in self.layout_names):
+            return                      # layout.widget(total): it names controls to show; nothing runs
         ui = self._is_ui_call(node)
         self.visit(node.func)
         for a in node.args:
