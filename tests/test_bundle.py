@@ -452,6 +452,154 @@ def test_seal_verdicts():
     assert cb.verify_seal(changed, trusted)[0] == 'broken'
 
 
+def _keys():
+    pytest.importorskip('cryptography')
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    return Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
+
+
+def _record(sealed):
+    comment = cb.read_zip(sealed)[1]
+    return json.loads(comment[len(cb.SEAL_PREFIX):])
+
+
+def _resealed(sealed, change):
+    record = _record(sealed)
+    change(record)
+    return cb.replace_comment(sealed, cb.SEAL_PREFIX + json.dumps(record, separators=(',', ':')).encode())
+
+
+def test_with_provenance():
+    base = bundle()
+    out = cb.with_provenance(base, {'tool': 'carter-cloud 1', 'author': 'abc', 'model': 'x'})
+    assert out == cb.with_provenance(base, {'model': 'x', 'author': 'abc', 'tool': 'carter-cloud 1'})   # same bytes
+    b = cb.read_bundle(out)
+    assert b['manifest']['bundle']['provenance'] == {'author': 'abc', 'model': 'x', 'tool': 'carter-cloud 1'}
+    assert b['layout'] == LAYOUT and b['manifest']['entries'] == cb.read_bundle(base)['manifest']['entries']
+    before, after = cb.read_zip(base)[0], cb.read_zip(out)[0]
+    assert [p for p, _ in before] == [p for p, _ in after] and after[0] == ('mimetype', cb.MIMETYPE)
+    assert [p for (p, d), (_, e) in zip(before, after) if d != e] == ['carter.json']
+    assert dict(after)['carter.json'] == cb._json(b['manifest'])                  # written as write_bundle writes
+    again = cb.with_provenance(out, {'tool': 'other', 'step': '2'})               # merged, later claims win
+    assert cb.read_bundle(again)['manifest']['bundle']['provenance'] == {
+        'author': 'abc', 'model': 'x', 'step': '2', 'tool': 'other'}
+    assert cb.summary(again)['provenance']['step'] == '2'
+    for bad in ({'a': 1}, {1: 'a'}, ['a'], None, {'a': None}):
+        with pytest.raises(cb.BundleError, match='text -> text'):
+            cb.with_provenance(base, bad)
+    with pytest.raises(cb.BundleError, match="no 'bundle' block"):
+        cb.with_provenance(cb.write_bundle(LAYOUT), {'a': 'b'})
+    with pytest.raises(cb.BundleError):
+        cb.with_provenance(LAYOUT, {'a': 'b'})
+
+
+def test_with_provenance_drops_the_seal():
+    key, _ = _keys()
+    sealed = cb.seal(bundle(), key)
+    out = cb.with_provenance(sealed, {'a': 'b'})
+    assert cb.read_zip(out)[1] == b'' and cb.verify_seal(out, [cb.raw_public(key)])[0] == 'unsigned'
+
+
+def test_seal_with_an_author_round_trip():
+    publisher, author = _keys()
+    trusted = [cb.raw_public(publisher)]
+    author_id = cb.key_id(cb.raw_public(author))
+    package = cb.with_provenance(bundle(), {'author': author_id, 'tool': 'carter-cloud 1'})
+    block = cb.author_block(package, author)
+    assert sorted(block) == ['key', 'keyId', 'manifest'] and block['keyId'] == author_id
+    assert base64.b64decode(block['key']) == cb.raw_public(author)
+    sealed = cb.seal(package, publisher, author=block)
+    assert cb.read_bundle(sealed)['layout'] == LAYOUT
+    assert cb.verify_seal(sealed, trusted) == ('signed', cb.key_id(trusted[0]))          # the contract is unchanged
+    record = _record(sealed)
+    assert list(record) == ['alg', 'keyId', 'layout', 'manifest', 'author'] and record['author'] == block
+    assert cb.read_zip(sealed)[1] == cb.SEAL_PREFIX + json.dumps(record, separators=(',', ':')).encode()
+    assert len(cb.read_zip(sealed)[1]) <= cb.MAX_SEAL
+    assert cb.seal_info(sealed, trusted) == {
+        'state': 'signed', 'detail': cb.key_id(trusted[0]), 'keyId': cb.key_id(trusted[0]),
+        'provenance': {'author': author_id, 'tool': 'carter-cloud 1'},
+        'author': {'keyId': author_id, 'valid': True, 'claimed': True}}
+    # an unknown publisher: the author's own signature still checks out, the state says how far to believe it
+    info = cb.seal_info(sealed, [])
+    assert info['state'] == 'unknown' and info['author'] == {'keyId': author_id, 'valid': True, 'claimed': True}
+    # no author, no seal
+    plain = cb.seal(package, publisher)
+    assert 'author' not in _record(plain) and cb.seal_info(plain, trusted)['author'] is None
+    assert cb.seal_info(plain, trusted)['state'] == 'signed'
+    assert cb.seal_info(package, trusted) == {'state': 'unsigned', 'detail': '', 'keyId': None, 'author': None,
+                                              'provenance': {'author': author_id, 'tool': 'carter-cloud 1'}}
+    assert cb.seal_info(LAYOUT, trusted) == {'state': 'unsigned', 'detail': '', 'keyId': None, 'author': None,
+                                             'provenance': {}}
+    assert cb.seal_info(bundle(), trusted)['provenance'] == {}
+    # an author the manifest does not name is valid but not claimed
+    unnamed = cb.with_provenance(bundle(), {'tool': 'x'})
+    info = cb.seal_info(cb.seal(unnamed, publisher, author=cb.author_block(unnamed, author)), trusted)
+    assert info['state'] == 'signed' and info['author'] == {'keyId': author_id, 'valid': True, 'claimed': False}
+
+
+def test_seal_with_an_author_tamper_cases():
+    publisher, author = _keys()
+    other = _keys()[0]
+    trusted = [cb.raw_public(publisher)]
+    author_id = cb.key_id(cb.raw_public(author))
+    package = cb.with_provenance(bundle(), {'author': author_id})
+    sealed = cb.seal(package, publisher, author=cb.author_block(package, author))
+    entries, comment = cb.read_zip(sealed)
+
+    def changed(path, old, new):
+        out = cb.write_zip([(p, d.replace(old, new) if p == path else d) for p, d in entries], comment)
+        assert out != sealed
+        return out
+
+    # the layout changed (the manifest's hash of it no longer holds: the reader refuses; the seal is broken too)
+    bad = changed('layout.json', b'Boiler Room', b'Boiler Rooom')
+    with pytest.raises(cb.BundleError):
+        cb.read_bundle(bad)
+    info = cb.seal_info(bad, trusted)
+    assert info['state'] == 'broken' and 'layout' in info['detail'] and cb.verify_seal(bad, trusted)[0] == 'broken'
+    # the manifest changed: neither signature holds
+    bad = changed('carter.json', b'Boiler Room', b'Boiler Rooom')
+    info = cb.seal_info(bad, trusted)
+    assert info['state'] == 'broken' and 'manifest' in info['detail']
+    assert info['author'] == {'keyId': author_id, 'valid': False, 'claimed': True}
+    # the provenance was re-pointed at another author after sealing: broken, and no longer this author's claim
+    bad = changed('carter.json', author_id.encode(), cb.key_id(cb.raw_public(other)).encode())
+    info = cb.seal_info(bad, trusted)
+    assert info['state'] == 'broken' and info['author'] == {'keyId': author_id, 'valid': False, 'claimed': False}
+    # an author signature over other bytes (another package's manifest)
+    elsewhere = cb.author_block(cb.with_provenance(bundle(), {'author': author_id, 'x': 'y'}), author)
+    info = cb.seal_info(cb.seal(package, publisher, author=elsewhere), trusted)
+    assert info['state'] == 'signed' and info['author'] == {'keyId': author_id, 'valid': False, 'claimed': True}
+    # the key beside the signature is not the key the id names: someone signing as the claimed author
+    forged = dict(cb.author_block(package, other), keyId=author_id)
+    info = cb.seal_info(cb.seal(package, publisher, author=forged), trusted)
+    assert info['state'] == 'signed' and info['author'] == {'keyId': author_id, 'valid': False, 'claimed': True}
+    # the author member swapped after sealing: the publisher's seal does not cover the comment, so the author
+    # must stand on its own signature and on the manifest's claim
+    swapped = _resealed(sealed, lambda r: r.update(author=cb.author_block(package, other)))
+    info = cb.seal_info(swapped, trusted)
+    assert info['state'] == 'signed'
+    assert info['author'] == {'keyId': cb.key_id(cb.raw_public(other)), 'valid': True, 'claimed': False}
+    # malformed author members never raise
+    for junk in ('x', 5, [], {}, {'keyId': author_id}, {'keyId': 5, 'key': 'a', 'manifest': 'b'},
+                 {'keyId': author_id, 'key': '!!', 'manifest': '!!'},
+                 {'keyId': author_id, 'key': base64.b64encode(b'short').decode(), 'manifest': ''}):
+        info = cb.seal_info(_resealed(sealed, lambda r: r.update(author=junk)), trusted)
+        assert info['state'] == 'signed' and info['author']['valid'] is False, junk
+        assert cb.verify_seal(_resealed(sealed, lambda r: r.update(author=junk)), trusted)[0] == 'signed'
+    # shape and size are checked when sealing
+    for junk in ('x', {}, {'keyId': author_id}, dict(cb.author_block(package, author), extra='1'),
+                 dict(cb.author_block(package, author), key=5)):
+        with pytest.raises(cb.BundleError, match='author is'):
+            cb.seal(package, publisher, author=junk)
+    with pytest.raises(cb.BundleError, match='the seal would be'):
+        cb.seal(package, publisher, author=dict(cb.author_block(package, author), key='A' * cb.MAX_SEAL))
+    oversize = cb.replace_comment(sealed, comment + b' ' * (cb.MAX_SEAL + 1 - len(comment)))
+    info = cb.seal_info(oversize, trusted)
+    assert info['state'] == 'broken' and info['keyId'] is None and info['author'] is None
+    assert info['provenance'] == {'author': author_id}
+
+
 def test_key_id_matches_the_app():
     assert cb.key_id(bytes(32)) == '66687aadf862bd77'
 

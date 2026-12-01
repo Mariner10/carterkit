@@ -2,6 +2,8 @@ import json
 import os
 import zipfile
 
+import pytest
+
 import carterkit
 from carterkit import cli
 
@@ -94,3 +96,32 @@ def test_inspect_and_unpack_hostile_manifest_exit_1(tmp_path, capsys):
     assert cli.main(["inspect", str(bad)]) == 1
     assert cli.main(["unpack", str(bad), str(tmp_path / "o")]) == 1
     assert "Traceback" not in capsys.readouterr().err
+
+
+def test_inspect_shows_provenance_and_the_author(tmp_path, capsys):
+    pytest.importorskip("cryptography")
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from carterkit import bundle
+    publisher, author = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
+    out = str(tmp_path / "x.carter")
+    assert cli.main(["build", os.path.join(ROOT, "examples", "start", "counter.py"), "-o", out]) == 0
+    capsys.readouterr()
+    assert cli.main(["inspect", out]) == 0
+    text = capsys.readouterr().out
+    assert "provenance: tool = carterkit " in text and "seal:       unsealed" in text and "author:" not in text
+    author_id = bundle.key_id(bundle.raw_public(author))
+    data = bundle.with_provenance(open(out, "rb").read(), {"author": author_id, "built-by": "carter-cloud"})
+    sealed = bundle.seal(data, publisher, author=bundle.author_block(data, author))
+    open(out, "wb").write(sealed)
+    assert cli.main(["inspect", out]) == 0
+    text = capsys.readouterr().out
+    assert f"provenance: author = {author_id}" in text and "            built-by = carter-cloud" in text
+    assert f"seal:       sealed (key {bundle.key_id(bundle.raw_public(publisher))}; not verified here" in text
+    assert f"author:     key {author_id} (signature valid; named in provenance)" in text
+    assert cli.main(["inspect", out, "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["author"] == {"keyId": author_id, "valid": True, "claimed": True} and got["provenance"]["author"]
+    other = bundle.author_block(bundle.with_provenance(data, {"x": "y"}), author)
+    open(out, "wb").write(bundle.seal(data, publisher, author=other))
+    assert cli.main(["inspect", out]) == 0
+    assert "signature NOT valid" in capsys.readouterr().out

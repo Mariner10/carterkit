@@ -6,6 +6,10 @@ The format, in short. A bundle is a stored (uncompressed) zip. The first entry i
 entries, `assets/` files, and declared sections. A seal (Ed25519 over carter.json and over layout.json) sits in the
 zip's end comment. The reader refuses everything the phone's reader refuses.
 
+Where a package comes from: `with_provenance` writes claims (text -> text) into the manifest's `bundle.provenance`,
+which the publisher's seal covers; `author_block` is the author's own signature over the manifest, carried in the
+seal record (`seal(..., author=)`); `seal_info` reads both back and says what is proven.
+
 Spec: CAR-TER docs/superpowers/specs/2026-11-25-carter-bundle-v1.md. The phone's reader is
 Packages/CARTERLayoutFile (StoredZip, LayoutPackage, LayoutSeal).
 """
@@ -686,7 +690,8 @@ def summary(data, known=()):
             'entries': len(b['entries']), 'bytes': len(data), 'minReader': m.get('minReader', 1),
             'app': m.get('app'), 'sections': secs, 'assets': len(b['assets']), 'data': b['data'] is not None,
             'keyart': len(b['keyart']),
-            'seal': 'sealed' if b['comment'].startswith(SEAL_PREFIX) else 'unsealed'}
+            'seal': 'sealed' if b['comment'].startswith(SEAL_PREFIX) else 'unsealed',
+            'provenance': info.get('provenance') or {}}
 
 
 # -- the seal (LayoutSeal) ------------------------------------------------------------------------------------------
@@ -701,14 +706,61 @@ def raw_public(private_key):
     return private_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
 
 
-def seal(package, private_key):
-    """`package` with a seal by `private_key` (an Ed25519PrivateKey) in its end comment."""
+def with_provenance(package, claims):
+    """`package` with `claims` (text -> text) merged into its manifest's `bundle.provenance`: who made it, with
+    what, from what. Only carter.json changes (the entries and their sha256 stay), written as `write_bundle`
+    writes it; a seal is dropped, because the manifest it signed is gone. Same input -> same bytes."""
+    if not _is_str_map(claims):
+        raise BundleError('provenance claims are text -> text')
+    entries, _ = read_zip(package)
+    manifest = _manifest(entries, dict(entries))
+    block = manifest.get('bundle')
+    if not isinstance(block, dict):
+        raise BundleError("the package has no 'bundle' block to carry provenance")
+    merged = dict(block.get('provenance') or {})
+    merged.update(claims)
+    block['provenance'] = dict(sorted(merged.items()))
+    if not _manifest_ok(manifest):
+        raise BundleError('the manifest would be unreadable by the app')
+    out = write_zip([(p, _json(manifest) if p == 'carter.json' else d) for p, d in entries])
+    if len(out) > MAX_PACKAGE:
+        raise BundleError('bundle is %d bytes' % len(out))
+    return out
+
+
+def author_block(package, private_key):
+    """The author's own signature for a seal: `{"keyId", "key": base64 of the raw public key, "manifest": base64
+    of the Ed25519 signature over the exact bytes of carter.json}`. Sign after `with_provenance`, and name the
+    key there (`{"author": keyId}`), so the publisher's seal vouches for the claim."""
+    by = dict(read_zip(package)[0])
+    if 'carter.json' not in by:
+        raise BundleError("the package lacks 'carter.json'")
+    raw = raw_public(private_key)
+    return {'keyId': key_id(raw), 'key': base64.b64encode(raw).decode(),
+            'manifest': base64.b64encode(private_key.sign(by['carter.json'])).decode()}
+
+
+def _author_ok(a):
+    return (isinstance(a, dict) and set(a) == {'keyId', 'key', 'manifest'}
+            and all(isinstance(v, str) for v in a.values()))
+
+
+def seal(package, private_key, author=None):
+    """`package` with a seal by `private_key` (an Ed25519PrivateKey) in its end comment. `author`: an
+    `author_block` to carry in the seal record (the app's reader ignores members it does not know)."""
     entries, _ = read_zip(package)
     by = dict(entries)
     record = {'alg': 'ed25519', 'keyId': key_id(raw_public(private_key)),
               'layout': base64.b64encode(private_key.sign(by['layout.json'])).decode(),
               'manifest': base64.b64encode(private_key.sign(by['carter.json'])).decode()}
-    return replace_comment(package, SEAL_PREFIX + json.dumps(record, separators=(',', ':')).encode())
+    if author is not None:
+        if not _author_ok(author):
+            raise BundleError('author is {"keyId", "key", "manifest"}, each text (see author_block)')
+        record['author'] = {k: author[k] for k in ('keyId', 'key', 'manifest')}
+    comment = SEAL_PREFIX + json.dumps(record, separators=(',', ':')).encode()
+    if len(comment) > MAX_SEAL:
+        raise BundleError('the seal would be %d bytes' % len(comment))
+    return replace_comment(package, comment)
 
 
 def verify_seal(data, trusted_raw_keys):
@@ -747,3 +799,56 @@ def verify_seal(data, trusted_raw_keys):
     except (InvalidSignature, KeyError, ValueError):
         return 'broken', 'the layout changed after it was signed'
     return 'signed', record['keyId']
+
+
+def seal_info(data, trusted_raw_keys):
+    """What a package says of where it comes from, and what of that is proven. -> `{"state": 'unsigned' |
+    'signed' | 'unknown' | 'broken', "detail": text, "keyId": the sealing key's id or None, "provenance": the
+    manifest's claims ({} if none), "author": None | {"keyId": text, "valid": bool, "claimed": bool}}`.
+
+    `state` and `detail` are `verify_seal`'s. `author.valid`: the author's signature in the seal holds over
+    carter.json with the key beside it, and that key has the id it states. `author.claimed`: the manifest's
+    provenance names that id as `author`. The publisher's signature covers the manifest, so when the state is
+    'signed', a valid and claimed author is one the publisher vouches for; in any other state it is only a claim."""
+    from cryptography.exceptions import InvalidSignature
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    state, detail = verify_seal(data, trusted_raw_keys)
+    out = {'state': state, 'detail': detail, 'keyId': None, 'provenance': {}, 'author': None}
+    try:
+        entries, comment = read_zip(data)
+    except BundleError:
+        return out
+    by = dict(entries)
+    try:
+        claims = (strict_loads(by['carter.json']).get('bundle') or {}).get('provenance')
+    except (KeyError, ValueError, AttributeError, RecursionError):
+        claims = None
+    if _is_str_map(claims):
+        out['provenance'] = dict(claims)
+    if not comment.startswith(SEAL_PREFIX) or len(comment) > MAX_SEAL:
+        return out
+    try:
+        record = json.loads(comment[len(SEAL_PREFIX):])
+    except ValueError:
+        return out
+    if not isinstance(record, dict) or record.get('alg') != 'ed25519':
+        return out
+    if isinstance(record.get('keyId'), str):
+        out['keyId'] = record['keyId']
+    author = record.get('author')
+    if author is None:
+        return out
+    stated = author.get('keyId') if isinstance(author, dict) else None
+    stated = stated if isinstance(stated, str) else ''
+    valid = False
+    if _author_ok(author):
+        try:
+            raw = base64.b64decode(author['key'], validate=True)
+            if key_id(raw) == stated:
+                Ed25519PublicKey.from_public_bytes(raw).verify(base64.b64decode(author['manifest'], validate=True),
+                                                               by['carter.json'])
+                valid = True
+        except (InvalidSignature, KeyError, ValueError):
+            valid = False
+    out['author'] = {'keyId': stated, 'valid': valid, 'claimed': bool(stated) and out['provenance'].get('author') == stated}
+    return out

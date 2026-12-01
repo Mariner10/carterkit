@@ -445,6 +445,9 @@ def _cmd_inspect(args) -> int:
         with open(args.file, "rb") as fh:
             data = fh.read()
         s = bundle.summary(data, known=project.SECTIONS)
+        if s["seal"] == "sealed":
+            info = bundle.seal_info(data, [])
+            s["sealKeyId"], s["author"] = info["keyId"], info["author"]
     except (bundle.BundleError, OSError, ValueError, KeyError, TypeError, AttributeError, UnicodeError,
             RecursionError) as e:
         print(f"carterkit inspect: {args.file}: {e}", file=sys.stderr)
@@ -473,7 +476,18 @@ def _cmd_inspect(args) -> int:
     print(f"assets:     {s['assets']}")
     print(f"data:       {'yes' if s['data'] else 'no'}")
     print(f"key art:    {s['keyart']}")
-    print("seal:       " + ("sealed (not verified here)" if s["seal"] == "sealed" else "unsealed"))
+    for k, v in sorted(s["provenance"].items()):
+        print(f"{'provenance:' if k == min(s['provenance']) else '':<12}{k} = {v}")
+    if s["seal"] == "sealed":
+        key = f"key {s['sealKeyId']}; " if s.get("sealKeyId") else ""
+        print(f"seal:       sealed ({key}not verified here: carterkit knows no trusted keys)")
+        a = s.get("author")
+        if a is not None:
+            sig = "signature valid" if a["valid"] else "signature NOT valid"
+            named = "named in provenance" if a["claimed"] else "not named in provenance"
+            print(f"author:     key {a['keyId'] or '?'} ({sig}; {named})")
+    else:
+        print("seal:       unsealed")
     print("integrity: ok")
     return 0
 
