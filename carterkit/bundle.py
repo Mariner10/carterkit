@@ -223,7 +223,7 @@ def strict_loads(data, object_hook=None):
 def _json(obj):
     try:
         return (json.dumps(obj, indent=2, ensure_ascii=False, allow_nan=False) + '\n').encode()
-    except (ValueError, UnicodeEncodeError) as e:
+    except (ValueError, TypeError, UnicodeEncodeError, RecursionError) as e:
         raise BundleError('cannot write JSON: %s' % e)
 
 
@@ -706,26 +706,68 @@ def raw_public(private_key):
     return private_key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
 
 
+def _opened(package):
+    """A package to rewrite: its entries and its manifest (read with the reader's rules)."""
+    entries, _ = read_zip(package)
+    return entries, _manifest(entries, dict(entries))
+
+
+def _rewritten(entries, manifest, layout=None):
+    """The package again with this manifest (and, when given, these layout.json bytes): every other entry as it
+    was and in place, written as `write_bundle` writes, no seal (the manifest it signed is gone). The result must
+    pass the reader."""
+    if not _manifest_ok(manifest):
+        raise BundleError('the manifest would be unreadable by the app')
+    swap = {'carter.json': _json(manifest)}
+    if layout is not None:
+        swap['layout.json'] = layout
+    out = write_zip([(p, swap.get(p, d)) for p, d in entries])
+    read_bundle(out, known=tuple(manifest.get('sections') or ()))
+    return out
+
+
 def with_provenance(package, claims):
     """`package` with `claims` (text -> text) merged into its manifest's `bundle.provenance`: who made it, with
     what, from what. Only carter.json changes (the entries and their sha256 stay), written as `write_bundle`
     writes it; a seal is dropped, because the manifest it signed is gone. Same input -> same bytes."""
     if not _is_str_map(claims):
         raise BundleError('provenance claims are text -> text')
-    entries, _ = read_zip(package)
-    manifest = _manifest(entries, dict(entries))
+    entries, manifest = _opened(package)
     block = manifest.get('bundle')
     if not isinstance(block, dict):
         raise BundleError("the package has no 'bundle' block to carry provenance")
     merged = dict(block.get('provenance') or {})
     merged.update(claims)
     block['provenance'] = dict(sorted(merged.items()))
-    if not _manifest_ok(manifest):
-        raise BundleError('the manifest would be unreadable by the app')
-    out = write_zip([(p, _json(manifest) if p == 'carter.json' else d) for p, d in entries])
-    if len(out) > MAX_PACKAGE:
-        raise BundleError('bundle is %d bytes' % len(out))
-    return out
+    return _rewritten(entries, manifest)
+
+
+def with_layout(package, layout):
+    """`package` with its layout.json replaced by `layout` (a dict: say, the built layout with a person's edits
+    on top). The manifest follows: the entry's sha256, layoutId, layoutName, the size and the control types it
+    requires. Every other entry stays as built (script/ and source/ keep the hash of what the file itself
+    builds). A seal is dropped. Same input -> same bytes."""
+    if not isinstance(layout, dict):
+        raise BundleError('layout is not a JSON object')
+    blob = _json(layout)                                   # as a build writes layout.json
+    _layout_doc(blob)
+    entries, manifest = _opened(package)
+    if 'layout.json' not in (manifest.get('entries') or {}):
+        raise BundleError("the package lacks 'layout.json'")
+    manifest['entries']['layout.json'] = sha256(blob)
+    for key, field in (('id', 'layoutId'), ('name', 'layoutName')):
+        if isinstance(layout.get(key), str):
+            manifest[field] = layout[key]
+        else:
+            manifest.pop(field, None)
+    block = manifest.get('bundle')
+    if isinstance(block, dict):
+        body = [blob if p == 'layout.json' else d for p, d in entries if p not in ('mimetype', 'carter.json')]
+        block['size'] = {'entries': len(body), 'bytes': sum(len(d) for d in body)}
+        if isinstance(block.get('requires'), dict) and 'controls' in block['requires']:
+            from .project import control_types
+            block['requires']['controls'] = control_types(layout)
+    return _rewritten(entries, manifest, blob)
 
 
 def author_block(package, private_key):

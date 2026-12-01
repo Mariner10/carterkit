@@ -493,6 +493,64 @@ def test_with_provenance():
         cb.with_provenance(LAYOUT, {'a': 'b'})
 
 
+def test_with_layout():
+    from carterkit import project
+    here = os.path.dirname(HERE)
+    base = project.build_bytes(os.path.join(here, 'examples', 'start', 'counter_handler.py'))
+    was = cb.read_bundle(base, known=project.SECTIONS)
+    layout = json.loads(was['layout'])
+    layout['id'], layout['name'] = 'doc-123', 'Zähler'
+    layout['tabs'][0]['children'].append({'type': 'gauge', 'id': 'g', 'position': [0, 2]})
+    out = cb.with_layout(base, layout)
+    assert out == cb.with_layout(base, json.loads(json.dumps(layout)))                    # same bytes
+    b = cb.read_bundle(out, known=project.SECTIONS)
+    m = b['manifest']
+    blob = (json.dumps(layout, indent=2, ensure_ascii=False) + '\n').encode()
+    assert b['layout'] == blob and m['entries']['layout.json'] == cb.sha256(blob)
+    assert m['layoutId'] == 'doc-123' and m['layoutName'] == 'Zähler'
+    assert m['bundle']['requires']['controls'] == sorted(set(was['manifest']['bundle']['requires']['controls'])
+                                                         | {'gauge'})
+    body = [(p, d) for p, d in cb.read_zip(out)[0] if p not in ('mimetype', 'carter.json')]
+    assert m['bundle']['size'] == {'entries': len(body), 'bytes': sum(len(d) for _, d in body)}
+    assert all(m['entries'][p] == cb.sha256(d) for p, d in body)
+    before, after = cb.read_zip(base)[0], cb.read_zip(out)[0]
+    assert [p for p, _ in before] == [p for p, _ in after]
+    assert sorted(p for (p, d), (_, e) in zip(before, after) if d != e) == ['carter.json', 'layout.json']
+    assert any(p.startswith('script/') for p, _ in after)
+    assert {k: v for k, v in m['entries'].items() if k != 'layout.json'} == {
+        k: v for k, v in was['manifest']['entries'].items() if k != 'layout.json'}
+    assert {k: v for k, v in m['bundle'].items() if k not in ('size', 'requires')} == {
+        k: v for k, v in was['manifest']['bundle'].items() if k not in ('size', 'requires')}
+    # source/ too (a file nothing of which needs logic keeps its Python there)
+    plain = project.build_bytes(os.path.join(here, 'examples', 'start', 'counter.py'))
+    src = {p: d for p, d in cb.read_zip(plain)[0] if p.startswith('source/')}
+    assert src and {p: d for p, d in cb.read_zip(cb.with_layout(plain, layout))[0] if p.startswith('source/')} == src
+    # without an id or a name the manifest names none; a package with no bundle block works
+    bare = cb.read_bundle(cb.with_layout(cb.write_bundle(LAYOUT), {'tabs': []}))
+    assert 'layoutId' not in bare['manifest'] and 'layoutName' not in bare['manifest']
+    # refusals
+    for bad in ('x', [], None, b'{}'):
+        with pytest.raises(cb.BundleError, match='not a JSON object'):
+            cb.with_layout(base, bad)
+    with pytest.raises(cb.BundleError):
+        cb.with_layout(base, {'x': float('nan')})
+    with pytest.raises(cb.BundleError, match='layout is'):
+        cb.with_layout(base, {'x': 'a' * (cb.MAX_LAYOUT + 1)})
+    with pytest.raises(cb.BundleError):
+        cb.with_layout(LAYOUT, layout)
+    with pytest.raises(cb.BundleError):
+        cb.with_layout(base, {'b': object()})
+
+
+def test_with_layout_drops_the_seal():
+    key, _ = _keys()
+    sealed = cb.seal(bundle(), key)
+    out = cb.with_layout(sealed, {'id': 'other', 'name': 'Other', 'tabs': []})
+    assert cb.read_zip(out)[1] == b'' and cb.verify_seal(out, [cb.raw_public(key)])[0] == 'unsigned'
+    assert cb.read_bundle(out)['manifest']['layoutId'] == 'other'
+    assert cb.read_bundle(out)['manifest']['keyart'] == cb.read_bundle(sealed)['manifest']['keyart']
+
+
 def test_with_provenance_drops_the_seal():
     key, _ = _keys()
     sealed = cb.seal(bundle(), key)
