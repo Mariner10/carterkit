@@ -32,6 +32,11 @@ LIVE_ROWS = 2                  # rows the Live Activity has room for (live-activ
 _TILES = {"progressRing": "ring", "gauge": "gauge", "chart": "sparkline", "sparkline": "sparkline",
           "statusLight": "light", "toggle": "toggle", "button": "button", "stepper": "step", "slider": "step"}
 _PRESSABLE = ("button", "toggle", "stepper", "slider")
+#: Can a surface outside the app press a control of a smart layout? Not yet: the app's surfaces only run a
+#: hub's actions, and a smart layout's presses are the app's own store or layout logic. False: a surface shows
+#: values only, and asking for a button there is a LayoutError. True (once CAR-TER runs them): they are written.
+SURFACE_PRESSES = False
+SURFACE_PRESSES_SAYS = ("surfaces can show values in this version; buttons on them arrive with a later CAR-TER")
 # Accent folding with both cases spelled out: str.lower() is ASCII-only on the phone engine,
 # so the table must not depend on it (ids have to come out the same on both engines).
 _FOLD = {}
@@ -773,6 +778,10 @@ class Layout:
         if control._layout is not self:
             raise LayoutError("%s: %s is a control of another layout" % (what, control.label or control.id))
         kind = "value" if plain else _TILES.get(control.type, "value")
+        if kind in ("toggle", "button", "step") and not SURFACE_PRESSES:
+            if control.type == "button":
+                raise LayoutError("%s: %s is a button, and %s" % (what, control.label or control.id, SURFACE_PRESSES_SAYS))
+            kind = "value"              # a toggle, stepper or slider still shows what it holds
         tile = {"tile": kind, "control": control.id}
         if kind == "step":
             step = control._d.get("step")
@@ -806,7 +815,8 @@ class Layout:
 
         Each argument is one row: a control, or a list of controls side by side. The person adds the widget
         themselves (the "Layout Scene" widget) and picks it by its title. A gauge shows as a gauge, a ring as a
-        ring, a toggle or button can be pressed; everything else shows its value.
+        ring; everything else shows its value. A widget shows values only in this version: a button on it is
+        refused (buttons on surfaces arrive with a later CAR-TER).
 
         Args:
             *show: The controls, one row each; a list is one row of several.
@@ -850,7 +860,8 @@ class Layout:
 
         Args:
             *show: The controls, one row each; a list is one row of several.
-            buttons: Controls the person can press there: a button, toggle, stepper or slider.
+            buttons: Controls the person can press there: a button, toggle, stepper or slider. Not in this
+                version: it is refused until a later CAR-TER can run them.
             tier: How fresh it is kept: "realtime", "fresh" (the default), "periodic" or "manual".
         """
         from .glance import LIVE_TIERS
@@ -862,6 +873,8 @@ class Layout:
         if not isinstance(buttons, (list, tuple)):
             buttons = [buttons]
         pressed = []
+        if buttons and not SURFACE_PRESSES:
+            raise LayoutError("live_activity: buttons= can't be used yet: %s" % SURFACE_PRESSES_SAYS)
         for b in buttons:
             tile = self._tile(b, "live_activity")
             if not isinstance(b, Control) or b.type not in _PRESSABLE:
@@ -903,6 +916,9 @@ class Layout:
                        step: int | float | None = None) -> None:
         """A tile the person can add to Control Center, the Lock Screen corners or the Action button.
 
+        Not in this version: it is refused with a message until a later CAR-TER can run a smart layout's
+        buttons from there.
+
         `layout.control_center(lamp)` for a toggle or a button. A stepper or slider becomes a button that
         moves it by `step`: `layout.control_center(volume, step=10)`, and again with `step=-10` for down.
 
@@ -912,6 +928,8 @@ class Layout:
             icon: An SF Symbols name for the tile.
             step: For a stepper or slider: how much one press adds (negative to take away).
         """
+        if not SURFACE_PRESSES:
+            raise LayoutError("control_center can't be used yet: %s" % SURFACE_PRESSES_SAYS)
         self._tile(control, "control_center")
         name = control.label or control.id
         if control.type not in _PRESSABLE:

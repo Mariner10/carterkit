@@ -7,11 +7,17 @@ import re
 import pytest
 
 import carterkit
-from carterkit import Layout, phone, project
+from carterkit import Layout, phone, project, smart
 from carterkit.smart import LayoutError, WIDGET_SIZES, LIVE_ROWS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE = phone.find_engine()
+
+
+@pytest.fixture
+def presses(monkeypatch):
+    """The day CAR-TER runs a smart layout's buttons from a surface: one switch."""
+    monkeypatch.setattr(smart, "SURFACE_PRESSES", True)
 
 
 def says(fn, *parts):
@@ -33,7 +39,7 @@ def make():
     return layout, temp, done, state, light, start, target
 
 
-def test_widgets():
+def test_widgets(presses):
     layout, temp, done, state, light, start, target = make()
     layout.widget(temp, size="small")
     layout.widget([temp, done], state, [light, target], title="Oven now", size="large", icon="flame")
@@ -71,7 +77,7 @@ def test_widget_refusals():
     layout.widget(done, size="small", id="done_small")
 
 
-def test_live_activity_and_lock_screen():
+def test_live_activity_and_lock_screen(presses):
     layout, temp, done, state, light, start, target = make()
     layout.live_activity(done, buttons=[start, light])
     layout.lock_screen([temp, done], state)
@@ -100,7 +106,7 @@ def test_live_activity_and_lock_screen():
     assert alone.to_dict()["glance"]["liveActivity"] is True
 
 
-def test_control_center():
+def test_control_center(presses):
     layout, temp, done, state, light, start, target = make()
     layout.control_center(light, icon="lightbulb")
     layout.control_center(start, label="Start oven")
@@ -118,6 +124,40 @@ def test_control_center():
     says(lambda: layout.control_center(target, step=0), "step=")
     found = carterkit.validate_layout(json.loads(json.dumps(layout.to_dict())))
     assert [f for f in found if f["severity"] in ("error", "warn")] == []
+
+
+def test_surfaces_show_values_only_in_this_version():
+    assert smart.SURFACE_PRESSES is False
+    layout, temp, done, state, light, start, target = make()
+    later = "surfaces can show values in this version; buttons on them arrive with a later CAR-TER"
+    says(lambda: layout.control_center(light), later)
+    says(lambda: layout.control_center(start), later)
+    says(lambda: layout.live_activity(done, buttons=[start]), later)
+    says(lambda: layout.widget([temp, start]), "Start is a button", later)
+    says(lambda: layout.lock_screen(start), later)
+    assert "glance" not in layout.to_dict()                       # a refusal leaves nothing behind
+    layout.widget([temp, light, target], size="medium")           # a toggle or stepper still shows what it holds
+    layout.live_activity(done, light)
+    layout.lock_screen(target)
+    g = layout.to_dict()["glance"]
+    assert g["widgets"][0]["scene"]["rows"] == [[{"tile": "gauge", "control": "temp"}, {"tile": "value", "control": "light"},
+                                                 {"tile": "value", "control": "target"}]]
+    assert "controls" not in g
+    text = json.dumps(g)
+    for kind in ("toggle", "button", "step"):
+        assert '"tile": "%s"' % kind not in text
+    found = carterkit.validate_layout(json.loads(json.dumps(layout.to_dict())))
+    assert [f for f in found if f["severity"] in ("error", "warn")] == []
+
+
+def test_the_refusal_is_a_build_error_in_both_sandboxes(tmp_path):
+    text = ('from carterkit import Layout\nlayout = Layout("T")\nn = layout.ui.statTile("N", value=0, keep=True)\n'
+            'plus = layout.ui.button("Plus", does=n.add(1))\nlayout.control_center(plus)\n')
+    p = tmp_path / "main.py"
+    p.write_text(text)
+    for sandbox in ("python",) + (("engine",) if ENGINE else ()):
+        errs = [f for f in project.check(str(p), sandbox=sandbox) if f["severity"] == "error"]
+        assert errs and "buttons on them arrive with a later CAR-TER" in errs[0]["detail"], (sandbox, errs)
 
 
 def test_no_surface_no_glance_block():
@@ -148,7 +188,8 @@ def test_the_start_example(tmp_path):
     assert [f for f in found if f["severity"] != "info"] == [], found
     assert project.needs_logic(SURFACES) is False
     g = project.layout_of(SURFACES)["glance"]
-    assert g["widgets"] and g["liveActivity"] is True and g["controls"] and g["lockScreen"]
+    assert g["widgets"] and g["liveActivity"] is True and g["lockScreen"] and "controls" not in g
+    assert not re.search(r'"tile": "(toggle|button|step)"', json.dumps(g))
 
 
 @pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set CARTERKIT_MICROPYTHON)")
