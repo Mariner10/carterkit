@@ -1,0 +1,157 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water log\", id=\"water_log\")\ndrinks = layout.records(\"drinks\", ml=\"number\", kind=\"string\")\nglass = layout.ui.button(\"Glass\", does=drinks.add(ml=250, kind=\"water\"))\ntoday = layout.ui.statTile(\"Today\", value=0, source=drinks.view(total=\"ml:sum\", since=\"today\"))\nby_day = layout.ui.chart(\"By day\", source=drinks.view(group=\"day\", total=\"ml:sum\"))\nlatest = layout.ui.list(\"Latest\", source=drinks.view(order=\"newest\", limit=20))\n",
+  "app_only": true,
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "drinks": {
+            "fields": {
+              "ml": "number",
+              "kind": "string"
+            },
+            "order": [
+              "ml",
+              "kind"
+            ]
+          }
+        }
+      }
+    },
+    "controls": {
+      "glass": {
+        "type": "button",
+        "id": "glass",
+        "label": "Glass",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          1,
+          1
+        ],
+        "action": {
+          "method": "local",
+          "op": "insert",
+          "collection": "drinks",
+          "set": {
+            "ml": 250,
+            "kind": "water"
+          }
+        }
+      },
+      "today": {
+        "type": "statTile",
+        "id": "today",
+        "defaultValue": 0,
+        "label": "Today",
+        "position": [
+          0,
+          1
+        ],
+        "span": [
+          3,
+          2
+        ],
+        "sync": [
+          {
+            "method": "local",
+            "collection": "drinks",
+            "where": {
+              "createdAt": {
+                "gte": "{{today}}"
+              }
+            },
+            "aggregate": {
+              "op": "sum",
+              "field": "ml"
+            }
+          }
+        ]
+      },
+      "by_day": {
+        "type": "chart",
+        "id": "by_day",
+        "label": "By day",
+        "position": [
+          3,
+          0
+        ],
+        "span": [
+          3,
+          4
+        ],
+        "sync": [
+          {
+            "method": "local",
+            "collection": "drinks",
+            "groupBy": {
+              "field": "createdAt",
+              "bucket": "day"
+            },
+            "aggregate": {
+              "op": "sum",
+              "field": "ml"
+            }
+          }
+        ]
+      },
+      "latest": {
+        "type": "list",
+        "id": "latest",
+        "label": "Latest",
+        "position": [
+          6,
+          0
+        ],
+        "span": [
+          3,
+          4
+        ],
+        "sync": [
+          {
+            "method": "local",
+            "collection": "drinks",
+            "orderBy": "-createdAt",
+            "limit": 20
+          }
+        ],
+        "listColumns": [
+          {
+            "key": "ml",
+            "label": "Ml",
+            "format": "number"
+          },
+          {
+            "key": "kind",
+            "label": "Kind"
+          },
+          {
+            "key": "createdAt",
+            "label": "Added",
+            "format": "relative"
+          }
+        ]
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "glass"
+    },
+    {
+      "control": "glass"
+    },
+    {
+      "control": "glass"
+    }
+  ],
+  "values": [
+    {
+      "control": "today",
+      "value": 750
+    }
+  ]
+}

@@ -527,14 +527,15 @@ def generate() -> tuple[str, str]:
 REF_HEAD = """---
 id: what-a-control-can-do
 title: What a control can do
-answers: ["how do I make a button add one", "how do I show a number from a website", "what can a button do without code", "when does my layout need layout logic", "how do I change a number with a button", "what runs on every phone", "why does my layout need layout logic", "how do I rename a control and keep its value"]
+answers: ["how do I make a button add one", "how do I show a number from a website", "what can a button do without code", "when does my layout need layout logic", "how do I change a number with a button", "what runs on every phone", "why does my layout need layout logic", "how do I rename a control and keep its value", "how do I add a row to a log with a button", "how do I show a chart of a log"]
 words: [layout, control, value]
-see: [make-it-remember, count-today-start-fresh-tomorrow, show-a-number-from-the-web, share-it-with-someone, buttons, button, stat-tile]
+see: [make-it-remember, count-today-start-fresh-tomorrow, show-a-number-from-the-web, keep-a-log, put-it-on-the-home-screen, share-it-with-someone, buttons, button, stat-tile]
 ---
 # What a control can do
 
 A control can do a small set of things without any code of yours running: a button adds to a number, takes from it,
-sets it or flips it, a control keeps what a person does to it, and a control shows a number read from a website. Those
+sets it or flips it, a control keeps what a person does to it, a control shows a number read from a website, and a
+button adds a row to a log that a list, a chart and a total show. Those
 run in the app, so they run on every phone, with nothing to switch on. This page lists each one, and says when a
 layout needs layout logic instead.
 
@@ -624,6 +625,11 @@ def _web(t, v):
     return (_HEAD + "c = layout.ui.%s('X', value=0, source=layout.web('https://a.example/x', path='a.b'))\n" % t, ["x"])
 
 
+def smart_does_inputs() -> dict:
+    from carterkit import smart_does
+    return smart_does._INPUTS
+
+
 def reference() -> str:
     """docs/start/what-a-control-can-do.md: one section per action and source, from the fixtures and the real plan."""
     from carterkit.smart_kinds import KINDS
@@ -663,6 +669,33 @@ def reference() -> str:
          "control can't have `does=` itself; put `does=` on a separate button. Read the "
          "number in Python with `@layout.feed(url, every=..., into=...)` instead (that uses layout logic). A fresh open with no network shows the "
          "starting `value`, not the last reading, so give it a starting value that can't be mistaken for a reading."),
+        ("Add a row to a log", "record_add", "`does=drinks.add(field=value, ...)`",
+         "one value for each field to fill: a number, text, `True` or `False`, and `\"now\"` or `\"today\"` for a date field. "
+         "`drinks` is what `layout.records(\"drinks\", ml=\"number\", kind=\"string\")` returned.",
+         "a button: %s." % code(presses),
+         "Runs on every phone, always: the app adds the row by itself. It has no layout logic form in this version, so a "
+         "handler on that button, or `add` in a list of actions, is a build error."),
+        ("Save what a person fills in as a row", "record_form", "`does=readings.add(field=an_input, ...)`",
+         "an input control for each field the person fills in (fixed values can be mixed in). The inputs and the button "
+         "sit in one group, which becomes a form: the button saves the row and clears the inputs.",
+         "a button, with these inputs: %s." % code(sorted(set(t for ts in smart_does_inputs().values() for t in ts))),
+         "Runs on every phone, always. Every input in the group belongs to the row, an input there can't have `keep=`, "
+         "`daily=`, `shared=`, `does=`, `source=` or a handler, and one group saves one row; each is refused with a message."),
+        ("Show a log: rows, a total or a chart", "record_view", "`source=drinks.view(where=, since=, order=, limit=, group=, total=, fill=)`",
+         "nothing: the rows. `total`: one number, `\"count\"` or a field and `sum`, `avg`, `min` or `max`, like `\"ml:sum\"`. "
+         "`group`: one value per group, a field, a date field by `day`, `week`, `month` or `year` like `\"when:day\"`, or just "
+         "`\"day\"` for when each row was added. `since`: only rows added since the start of `\"today\"`, `\"week\"`, "
+         "`\"month\"` or `\"year\"`. `where`: only rows that match, like `{\"kind\": \"tea\"}`. `order`: `\"newest\"`, "
+         "`\"oldest\"` or a field. `limit`: 1 to 1000. `fill`: also the empty days of a chart.",
+         "rows: `list`, `logConsole`. One number: a control that shows a number, such as `statTile`, `gauge`, `progressRing` or "
+         "`label`. Groups: `chart`, `pieChart`, `heatmap`, `sparkline`, `list`.",
+         "Runs on every phone, always: the app reads the rows by itself and refreshes when one is added. A handler or a "
+         "button that reads or changes this control is a build error. A chart or list filled this way needs no starting `value`."),
+        ("Chart the past days of a daily count", "daily_history", "`source=glasses.history(by)`",
+         "by: `\"day\"` (the default), `\"week\"`, `\"month\"` or `\"year\"`.",
+         "`chart`, `sparkline`, `list`, reading a number control with `keep=True, daily=True`.",
+         "Runs on every phone while the app counts the number by itself (see Count each day). When the count uses layout "
+         "logic there is no log to read, and that is a build error that says why."),
     ]
     how = {"Count each day": "The number starts at 0 each morning, by the phone's clock, with nothing running. Every press is a "
            "row in a log that keeps the day it happened, so yesterday's presses stay, and the control shows only today's. "

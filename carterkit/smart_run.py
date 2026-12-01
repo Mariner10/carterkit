@@ -594,9 +594,11 @@ async def attach(layout, hub):
                 daily = True
         if daily:
             rt._hook_day()
+        from . import smart_does
+        parts = smart_does.record_parts(layout)
         for c in layout._controls:
             emit = KINDS[c.type]["emits"]
-            if not emit or c._on_app:                # the app runs a fast-path control alone
+            if not emit or c._on_app or c.id in parts:     # the app runs a fast-path control, and records, alone
                 continue
             target = {"id": c.id, "action": bind.command(c.id)}     # nested emit fields too
             handlers = list(c._handlers)

@@ -30,6 +30,25 @@ plus = layout.ui.button("+250", does=total.add(250))
   The log holds up to 50,000 rows; after that new presses are refused, and there is no clean-up in this version.
   `carterkit check` says so for each daily count.
 
+## See the past days
+
+Because each press is kept with its day, a chart can show what the total came to on each past day. Give a chart or
+sparkline `source=total.history()`; `history("week")` totals by week, and `"month"` and `"year"` work too.
+
+```python
+"""Water drunk today, with a chart of the past days. Build: carterkit build daily_chart.py; try it: carterkit run daily_chart.py."""
+from carterkit import Layout
+
+layout = Layout("Water today")
+total = layout.ui.statTile("Millilitres today", value=0, keep=True, daily=True)
+plus = layout.ui.button("+250", does=total.add(250))
+past = layout.ui.chart("Past days", source=total.history())
+```
+
+The chart reads the log the app keeps, so it works while the app counts by itself: with `keep=True`, `daily=True`,
+a start of 0 and buttons that `add` or `sub`. With a handler on the total there is no log, and `carterkit check`
+says so.
+
 ## Need more? Write a handler
 
 When pressing should do more than add, write a handler. It runs as layout logic, so layout logic keeps the total
@@ -55,6 +74,7 @@ Name the control first, then decorate the name: the phone's Python can't take `@
 ## Pick something else when
 
 - The number should never reset: [[make-it-remember]].
+- You want each entry kept, with its own fields, a list and a chart: [[keep-a-log]].
 - You want each day kept, to see a week or a streak: [[track-a-habit]].
 - The amount is typed in rather than a fixed step: a stepper or entry in [[inputs]].
 

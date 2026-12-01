@@ -1,0 +1,113 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water\", id=\"water\")\nglasses = layout.ui.statTile(\"Glasses today\", value=0, keep=True, daily=True)\nplus = layout.ui.button(\"Plus\", does=glasses.add(1))\npast = layout.ui.chart(\"Past days\", source=glasses.history())\n",
+  "app_only": true,
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "glasses_today_log": {
+            "fields": {
+              "by": "number",
+              "at": "date"
+            }
+          }
+        }
+      }
+    },
+    "controls": {
+      "glasses_today": {
+        "type": "statTile",
+        "id": "glasses_today",
+        "defaultValue": 0,
+        "label": "Glasses today",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          3,
+          2
+        ],
+        "sync": [
+          {
+            "method": "local",
+            "collection": "glasses_today_log",
+            "where": {
+              "at": {
+                "gte": "{{today}}"
+              }
+            },
+            "aggregate": {
+              "op": "sum",
+              "field": "by"
+            }
+          }
+        ]
+      },
+      "plus": {
+        "type": "button",
+        "id": "plus",
+        "label": "Plus",
+        "position": [
+          0,
+          2
+        ],
+        "span": [
+          1,
+          1
+        ],
+        "action": {
+          "method": "local",
+          "op": "insert",
+          "collection": "glasses_today_log",
+          "set": {
+            "by": 1,
+            "at": "{{now}}"
+          }
+        }
+      },
+      "past_days": {
+        "type": "chart",
+        "id": "past_days",
+        "label": "Past days",
+        "position": [
+          3,
+          0
+        ],
+        "span": [
+          3,
+          4
+        ],
+        "sync": [
+          {
+            "method": "local",
+            "collection": "glasses_today_log",
+            "groupBy": {
+              "field": "at",
+              "bucket": "day"
+            },
+            "aggregate": {
+              "op": "sum",
+              "field": "by"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "plus"
+    },
+    {
+      "control": "plus"
+    }
+  ],
+  "values": [
+    {
+      "control": "glasses_today",
+      "value": 2
+    }
+  ]
+}

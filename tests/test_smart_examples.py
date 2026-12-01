@@ -15,7 +15,8 @@ from carterkit.testing import PeerRoom
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START = os.path.join(ROOT, "examples", "start")
 PAGES = os.path.join(ROOT, "docs", "start")
-PHONE = ["counter", "web_gauge", "daily_total", "share", "counter_handler", "web_gauge_feed", "daily_total_handler"]
+PHONE = ["counter", "web_gauge", "daily_total", "share", "counter_handler", "web_gauge_feed", "daily_total_handler",
+         "log", "log_form", "daily_chart", "surfaces"]
 NAMES = PHONE + ["computer"]
 CONTROLDOCS = os.path.join(ROOT, "carterkit", "controldocs")
 
@@ -54,7 +55,7 @@ def test_builds_checks_and_validates(name, tmp_path):
     found = project.check(path(name))
     # a daily count the app keeps gets one note: its log's limit
     assert [f for f in found if not (f["severity"] == "info" and "50,000 rows" in f["detail"])] == []
-    assert len(found) == (1 if name == "daily_total" else 0), found
+    assert len(found) == (1 if name in ("daily_total", "daily_chart", "surfaces") else 0), found
     out = project.build(path(name), str(tmp_path / (name + ".carter")))
     assert os.path.isfile(out)
     assert validate.validate_layout(project.layout_of(path(name)), _resources.catalog()) == []
@@ -233,7 +234,7 @@ def fences(text):
 
 def test_every_page_includes_an_example_verbatim():
     pages = sorted(glob.glob(os.path.join(PAGES, "*.md")))
-    assert len(pages) == 6
+    assert len(pages) == 8
     sources = {open(path(n)).read() for n in NAMES}
     used = set()
     for page in pages:

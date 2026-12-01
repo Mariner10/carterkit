@@ -1,14 +1,15 @@
 ---
 id: what-a-control-can-do
 title: What a control can do
-answers: ["how do I make a button add one", "how do I show a number from a website", "what can a button do without code", "when does my layout need layout logic", "how do I change a number with a button", "what runs on every phone", "why does my layout need layout logic", "how do I rename a control and keep its value"]
+answers: ["how do I make a button add one", "how do I show a number from a website", "what can a button do without code", "when does my layout need layout logic", "how do I change a number with a button", "what runs on every phone", "why does my layout need layout logic", "how do I rename a control and keep its value", "how do I add a row to a log with a button", "how do I show a chart of a log"]
 words: [layout, control, value]
-see: [make-it-remember, count-today-start-fresh-tomorrow, show-a-number-from-the-web, share-it-with-someone, buttons, button, stat-tile]
+see: [make-it-remember, count-today-start-fresh-tomorrow, show-a-number-from-the-web, keep-a-log, put-it-on-the-home-screen, share-it-with-someone, buttons, button, stat-tile]
 ---
 # What a control can do
 
 A control can do a small set of things without any code of yours running: a button adds to a number, takes from it,
-sets it or flips it, a control keeps what a person does to it, and a control shows a number read from a website. Those
+sets it or flips it, a control keeps what a person does to it, a control shows a number read from a website, and a
+button adds a row to a log that a list, a chart and a total show. Those
 run in the app, so they run on every phone, with nothing to switch on. This page lists each one, and says when a
 layout needs layout logic instead.
 
@@ -118,6 +119,75 @@ volume = layout.ui.slider("Volume", value=5, step=1, keep=True)
 from carterkit import Layout
 layout = Layout("Water", id="water")
 temp = layout.ui.gauge("Temp", value=0, source=layout.web("https://api.example.com/now", path="main.temp", every=600))
+```
+
+## Add a row to a log
+
+`does=drinks.add(field=value, ...)`
+
+- Arguments: one value for each field to fill: a number, text, `True` or `False`, and `"now"` or `"today"` for a date field. `drinks` is what `layout.records("drinks", ml="number", kind="string")` returned.
+- Applies to: a button: `button`.
+- Runs on every phone, always: the app adds the row by itself. It has no layout logic form in this version, so a handler on that button, or `add` in a list of actions, is a build error.
+
+```python
+from carterkit import Layout
+layout = Layout("Water log", id="water_log")
+drinks = layout.records("drinks", ml="number", kind="string")
+glass = layout.ui.button("Glass", does=drinks.add(ml=250, kind="water"))
+total = layout.ui.statTile("Total", value=0, source=drinks.view(total="ml:sum"))
+```
+
+## Save what a person fills in as a row
+
+`does=readings.add(field=an_input, ...)`
+
+- Arguments: an input control for each field the person fills in (fixed values can be mixed in). The inputs and the button sit in one group, which becomes a form: the button saves the row and clears the inputs.
+- Applies to: a button, with these inputs: `colorPicker`, `datePicker`, `picker`, `segmentedControl`, `slider`, `stepper`, `textInput`, `toggle`.
+- Runs on every phone, always. Every input in the group belongs to the row, an input there can't have `keep=`, `daily=`, `shared=`, `does=`, `source=` or a handler, and one group saves one row; each is refused with a message.
+
+```python
+from carterkit import Layout
+layout = Layout("Readings", id="readings")
+readings = layout.records("readings", temp="number", note="string")
+with layout.ui.group("New reading") as new:
+    temp = new.ui.stepper("Temp", value=20, min=-30, max=50)
+    note = new.ui.textInput("Note")
+    save = new.ui.button("Save", does=readings.add(temp=temp, note=note))
+count = layout.ui.statTile("Count", value=0, source=readings.view(total="count"))
+```
+
+## Show a log: rows, a total or a chart
+
+`source=drinks.view(where=, since=, order=, limit=, group=, total=, fill=)`
+
+- Arguments: nothing: the rows. `total`: one number, `"count"` or a field and `sum`, `avg`, `min` or `max`, like `"ml:sum"`. `group`: one value per group, a field, a date field by `day`, `week`, `month` or `year` like `"when:day"`, or just `"day"` for when each row was added. `since`: only rows added since the start of `"today"`, `"week"`, `"month"` or `"year"`. `where`: only rows that match, like `{"kind": "tea"}`. `order`: `"newest"`, `"oldest"` or a field. `limit`: 1 to 1000. `fill`: also the empty days of a chart.
+- Applies to: rows: `list`, `logConsole`. One number: a control that shows a number, such as `statTile`, `gauge`, `progressRing` or `label`. Groups: `chart`, `pieChart`, `heatmap`, `sparkline`, `list`.
+- Runs on every phone, always: the app reads the rows by itself and refreshes when one is added. A handler or a button that reads or changes this control is a build error. A chart or list filled this way needs no starting `value`.
+
+```python
+from carterkit import Layout
+layout = Layout("Water log", id="water_log")
+drinks = layout.records("drinks", ml="number", kind="string")
+glass = layout.ui.button("Glass", does=drinks.add(ml=250, kind="water"))
+today = layout.ui.statTile("Today", value=0, source=drinks.view(total="ml:sum", since="today"))
+by_day = layout.ui.chart("By day", source=drinks.view(group="day", total="ml:sum"))
+latest = layout.ui.list("Latest", source=drinks.view(order="newest", limit=20))
+```
+
+## Chart the past days of a daily count
+
+`source=glasses.history(by)`
+
+- Arguments: by: `"day"` (the default), `"week"`, `"month"` or `"year"`.
+- Applies to: `chart`, `sparkline`, `list`, reading a number control with `keep=True, daily=True`.
+- Runs on every phone while the app counts the number by itself (see Count each day). When the count uses layout logic there is no log to read, and that is a build error that says why.
+
+```python
+from carterkit import Layout
+layout = Layout("Water", id="water")
+glasses = layout.ui.statTile("Glasses today", value=0, keep=True, daily=True)
+plus = layout.ui.button("Plus", does=glasses.add(1))
+past = layout.ui.chart("Past days", source=glasses.history())
 ```
 
 ## Two meanings of "shared"

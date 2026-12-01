@@ -1,0 +1,85 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Water log\", id=\"water_log\")\ndrinks = layout.records(\"drinks\", ml=\"number\", kind=\"string\")\nglass = layout.ui.button(\"Glass\", does=drinks.add(ml=250, kind=\"water\"))\ntotal = layout.ui.statTile(\"Total\", value=0, source=drinks.view(total=\"ml:sum\"))\n",
+  "app_only": true,
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "drinks": {
+            "fields": {
+              "ml": "number",
+              "kind": "string"
+            },
+            "order": [
+              "ml",
+              "kind"
+            ]
+          }
+        }
+      }
+    },
+    "controls": {
+      "glass": {
+        "type": "button",
+        "id": "glass",
+        "label": "Glass",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          1,
+          1
+        ],
+        "action": {
+          "method": "local",
+          "op": "insert",
+          "collection": "drinks",
+          "set": {
+            "ml": 250,
+            "kind": "water"
+          }
+        }
+      },
+      "total": {
+        "type": "statTile",
+        "id": "total",
+        "defaultValue": 0,
+        "label": "Total",
+        "position": [
+          0,
+          1
+        ],
+        "span": [
+          3,
+          2
+        ],
+        "sync": [
+          {
+            "method": "local",
+            "collection": "drinks",
+            "aggregate": {
+              "op": "sum",
+              "field": "ml"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "glass"
+    },
+    {
+      "control": "glass"
+    }
+  ],
+  "values": [
+    {
+      "control": "total",
+      "value": 500
+    }
+  ]
+}

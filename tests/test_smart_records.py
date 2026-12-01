@@ -389,3 +389,25 @@ def test_start_examples_run_on_every_phone(name, tmp_path):
     assert [f for f in found if f["severity"] != "info"] == [], found
     assert project.needs_logic(path) is False
     assert clean(project.layout_of(path)) == []
+
+
+def test_a_computer_run_leaves_records_to_the_app():
+    """Run as a hub (nothing planned), the logic wires nothing for the record parts: a stray frame does nothing."""
+    import asyncio
+    from carterkit import smart_run
+    from carterkit.script import LinkHub, RecordingLink
+    ns = {}
+    exec(FORM, ns)
+    layout = ns["layout"]
+
+    async def go():
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        for cid in ("save", "temp", "note"):
+            await hub.handle({"t": "event", "frame": {"msg_type": cid, "value": 1}})
+        for _ in range(30):
+            await asyncio.sleep(0)
+        await smart_run.detach(layout)
+        return link.of("error")
+    assert asyncio.run(asyncio.wait_for(go(), 10)) == []

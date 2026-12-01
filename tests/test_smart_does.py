@@ -374,6 +374,8 @@ import carterkit
 from carterkit import smart_does
 
 FIXTURES = sorted(glob.glob(os.path.join(os.path.dirname(__file__), "fixtures", "does", "*.json")))
+#: Records are the app's own: there is no layout-logic form of them in this version, so nothing to run as logic.
+AS_LOGIC = [f for f in FIXTURES if not json.load(open(f)).get("app_only")]
 FIELD = re.compile(r"^[a-z][A-Za-z0-9_]{0,63}$")
 COLLECTION = re.compile(r"^[a-z][A-Za-z0-9_]{0,47}$")
 
@@ -411,7 +413,8 @@ def fixture(name):
 def test_fixtures_exist_for_every_row():
     names = set(os.path.basename(f)[:-5] for f in FIXTURES)
     assert {"kept_add", "kept_sub", "kept_set", "kept_toggle", "kept_text_input", "kept_number_input",
-            "daily_add", "web_source", "value_is_a_number"} <= names
+            "daily_add", "web_source", "value_is_a_number", "record_add", "record_form", "record_view",
+            "daily_history"} <= names
 
 
 @pytest.mark.parametrize("path", FIXTURES, ids=[os.path.basename(f)[:-5] for f in FIXTURES])
@@ -423,6 +426,10 @@ def test_fixture_layouts(tmp_path, path):
     assert sorted(fx["layout"]["controls"]) == sorted(c.id for c in layout._controls)     # every control is in the fixture
     for cid, want in fx["layout"]["controls"].items():
         assert control(doc, cid) == want, cid                                              # the whole control, not some keys
+    for gid, want in fx["layout"].get("groups", {}).items():                              # a form sits on its group
+        got = dict(control(doc, gid))
+        got.pop("children")
+        assert got == want, gid
     assert "meshsocket" not in json.dumps(doc)
     for h in fx.get("hosts", []):
         assert h in layout.hosts
@@ -785,7 +792,7 @@ def _check_values(fx, state, kept):
         assert got == want["value"], (want, state, rec)
 
 
-@pytest.mark.parametrize("path", FIXTURES, ids=[os.path.basename(f)[:-5] for f in FIXTURES])
+@pytest.mark.parametrize("path", AS_LOGIC, ids=[os.path.basename(f)[:-5] for f in AS_LOGIC])
 def test_fixture_behaviour_as_logic(path):
     with open(path) as f:
         fx = json.load(f)
@@ -804,7 +811,7 @@ def test_fixture_behaviour_as_logic(path):
 
 
 @pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set CARTERKIT_MICROPYTHON)")
-@pytest.mark.parametrize("path", FIXTURES, ids=[os.path.basename(f)[:-5] for f in FIXTURES])
+@pytest.mark.parametrize("path", AS_LOGIC, ids=[os.path.basename(f)[:-5] for f in AS_LOGIC])
 def test_fixture_behaviour_as_logic_in_engine(tmp_path, path):
     with open(path) as f:
         fx = json.load(f)
