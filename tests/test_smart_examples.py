@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 START = os.path.join(ROOT, "examples", "start")
 PAGES = os.path.join(ROOT, "docs", "start")
 PHONE = ["counter", "web_gauge", "daily_total", "share", "counter_handler", "web_gauge_feed", "daily_total_handler",
-         "log", "log_form", "daily_chart", "surfaces"]
+         "log", "log_form", "daily_chart", "surfaces", "scan_log"]
 NAMES = PHONE + ["computer"]
 CONTROLDOCS = os.path.join(ROOT, "carterkit", "controldocs")
 

@@ -960,8 +960,9 @@ class Layout:
     def records(self, name: str, **fields: str | dict) -> "smart_does.Records":
         """A table the app keeps on the phone: `drinks = layout.records("drinks", ml="number", kind="string")`.
 
-        A button adds a row with `does=drinks.add(ml=250)`; a list, a chart or a number shows the rows with
-        `source=drinks.view(...)`. The app does both by itself, so a log runs on every phone with no layout
+        A button adds a row with `does=drinks.add(ml=250)`, and a camera, text input, picker or the like adds one
+        with the value it sends, `does=codes.add(code=codes.value)`; a list, a chart or a number shows the rows with
+        `source=drinks.view(...)`. The app does all of it by itself, so a log runs on every phone with no layout
         logic. Rows stay when the layout is closed, edited or replaced.
 
         Args:
@@ -971,7 +972,8 @@ class Layout:
                 unit, required, default, choices, range, decimals and the rest of the app's field options).
 
         Returns:
-            The records, for `does=` (`add`) and `source=` (`view`).
+            The records, for `does=` (`add`, with `.value` for the value of the control that adds the row) and
+            `source=` (`view`).
         """
         r = smart_does.make_records(self, name, fields)
         self._records.append(r)

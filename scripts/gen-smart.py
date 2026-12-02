@@ -347,9 +347,14 @@ def _method(ctype: str, doc: dict, handle: str) -> str:
                         "it touches has keep=True and no handler uses them; otherwise layout logic does the same "
                         "actions, " + after)
         else:
+            from carterkit import smart_does
+            row = ""
+            if ctype in dict(smart_does.OWN_VALUE):
+                row = (" Or a row with the value it sends, `does=codes.add(code=codes.value)` (`codes` from "
+                       "`layout.records`), which the app adds by itself each time.")
             args.append("does: What happens when this is used, " + forms + " On this control it runs as layout logic "
                         "in this version (only a button's press runs in the app by itself): layout logic does the "
-                        "actions, " + after + " Anything else is a handler: `@control.on`.")
+                        "actions, " + after + " Anything else is a handler: `@control.on`." + row)
     if has_value:
         params.append("source: WebSource | View | History | None = None")
         args.append("source: Where the app reads the value from by itself: a number from the web "
@@ -527,7 +532,7 @@ def generate() -> tuple[str, str]:
 REF_HEAD = """---
 id: what-a-control-can-do
 title: What a control can do
-answers: ["how do I make a button add one", "how do I show a number from a website", "what can a button do without code", "when does my layout need layout logic", "how do I change a number with a button", "what runs on every phone", "why does my layout need layout logic", "how do I rename a control and keep its value", "how do I add a row to a log with a button", "how do I show a chart of a log"]
+answers: ["how do I make a button add one", "how do I show a number from a website", "what can a button do without code", "when does my layout need layout logic", "how do I change a number with a button", "what runs on every phone", "why does my layout need layout logic", "how do I rename a control and keep its value", "how do I add a row to a log with a button", "how do I show a chart of a log", "how do I save each code I scan"]
 words: [layout, control, value]
 see: [make-it-remember, count-today-start-fresh-tomorrow, show-a-number-from-the-web, keep-a-log, put-it-on-the-home-screen, share-it-with-someone, buttons, button, stat-tile]
 ---
@@ -535,12 +540,12 @@ see: [make-it-remember, count-today-start-fresh-tomorrow, show-a-number-from-the
 
 A control can do a small set of things without any code of yours running: a button adds to a number, takes from it,
 sets it or flips it, a control keeps what a person does to it, a control shows a number read from a website, and a
-button adds a row to a log that a list, a chart and a total show. Those
+button, or a control with the value it sends, adds a row to a log that a list, a chart and a total show. Those
 run in the app, so they run on every phone, with nothing to switch on. This page lists each one, and says when a
 layout needs layout logic instead.
 
-Say it with `does=` on a button (or `source=` on a control that shows a value). `carterkit check` says, control by
-control, whether each one "runs on every phone" or "uses layout logic", and why.
+Say it with `does=` on a button or on the control that sends the value (or `source=` on a control that shows one).
+`carterkit check` says, control by control, whether each one "runs on every phone" or "uses layout logic", and why.
 """
 
 REF_TAIL = """## Two meanings of "shared"
@@ -630,6 +635,17 @@ def smart_does_inputs() -> dict:
     return smart_does._INPUTS
 
 
+def _own_value(kinds) -> list[str]:
+    """The control types that add a row with their own value (`does=r.add(f=r.value)`) on the app's own path, for
+    a field of some type."""
+    from carterkit import smart_does
+
+    def shape(t, field):
+        return (_HEAD + "r = layout.records('r', f=%r)\nc = layout.ui.%s('X', does=r.add(f=r.value))\n" % (field, t),
+                ["x"])
+    return [t for t in sorted(kinds) if any(_runs_in_app(*shape(t, f)) for f in smart_does.FIELD_TYPES)]
+
+
 def reference() -> str:
     """docs/start/what-a-control-can-do.md: one section per action and source, from the fixtures and the real plan."""
     from carterkit.smart_kinds import KINDS
@@ -681,6 +697,17 @@ def reference() -> str:
          "a button, with these inputs: %s." % code(sorted(set(t for ts in smart_does_inputs().values() for t in ts))),
          "Runs on every phone, always. Every input in the group belongs to the row, an input there can't have `keep=`, "
          "`daily=`, `shared=`, `does=`, `source=` or a handler, and one group saves one row; each is refused with a message."),
+        ("Add a row with what a control sends", "record_value", "`does=codes.add(field=codes.value, ...)`",
+         "`codes.value` for the field the control's own value goes in, of the kind it sends: text from a camera (each "
+         "code or line of text it reads), a text input (on Return), a picker or a segmented control (each pick); a "
+         "number from a stepper (each step) or a slider (when you let go); a date from a date picker; on or off from a "
+         "toggle. Other fields take fixed values, as for a button. No Save button.",
+         "a control that sends a value of its own: %s." % code(_own_value({t: k for t, k in KINDS.items() if k["emits"]})),
+         "Runs on every phone, always: the app adds a row each time the control sends. A camera sends the same code "
+         "again only after its `debounce` (3 seconds unless you say), and a slider is given `continuous=False`, so it "
+         "adds one row when you let go. The control keeps nothing of its own: `keep=`, `daily=`, `shared=`, a handler "
+         "or a field of another kind are refused with a message. A color picker sends while you drag through colors, "
+         "so it saves its choice through a form (above)."),
         ("Show a log: rows, a total or a chart", "record_view", "`source=drinks.view(where=, since=, order=, limit=, group=, total=, fill=)`",
          "nothing: the rows. `total`: one number, `\"count\"` or a field and `sum`, `avg`, `min` or `max`, like `\"ml:sum\"`. "
          "`group`: one value per group, a field, a date field by `day`, `week`, `month` or `year` like `\"when:day\"`, or just "

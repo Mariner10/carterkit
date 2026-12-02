@@ -427,10 +427,19 @@ def check_does(layout, owner, does):
         if isinstance(a, RecordAdd):
             if isinstance(does, (list, tuple)):
                 raise _err("%s: adding a row is something the app does by itself, so it can't sit in a list of actions; "
-                           "give does=%s.add(...) a button of its own" % (_name(owner), a.records.name))
+                           "give does=%s.add(...) a %s of its own" % (_name(owner), a.records.name,
+                                                                      "control" if a.own() else "button"))
+            if a.own() is not None:
+                check_own_value(owner, a)
+                continue
             if kind["emits"]["what"] != "press":
+                hint = ""
+                if owner.type in _OWN:
+                    fits = [f for f in a.records.fields if a.records._type(f) in _OWN[owner.type]]
+                    hint = ("; or, to add a row with the value this %s sends, give its field %s.value: does=%s.add(%s=%s.value)"
+                            % (owner.type, a.records.name, a.records.name, fits[0] if fits else "field", a.records.name))
                 raise _err("%s: a row is added by a button: put does=%s.add(...) on a layout.ui.button(...), with the "
-                           "inputs it saves beside it in one group" % (_name(owner), a.records.name))
+                           "inputs it saves beside it in one group%s" % (_name(owner), a.records.name, hint))
             if owner.shared:
                 raise _err("%s: a button that adds a row runs in the app by itself; drop shared=True" % _name(owner))
     return list(many)
@@ -821,9 +830,24 @@ _TYPE_WORDS = {"string": "text", "number": "a number", "integer": "a whole numbe
 _INPUTS = {"number": ("stepper", "slider", "textInput"), "integer": ("stepper", "slider", "textInput"),
            "string": ("textInput", "picker", "segmentedControl", "colorPicker"), "bool": ("toggle",),
            "date": ("datePicker", "textInput"), "json": ()}
+_INPUTS_ANY = []                    # every control that can be a form's input, for any field
+for _ts in _INPUTS.values():
+    for _t in _ts:
+        if _t not in _INPUTS_ANY:
+            _INPUTS_ANY.append(_t)
 _ROWS_IN = ("list", "logConsole")
 _GROUPS_IN = ("chart", "pieChart", "heatmap", "sparkline", "list")
 _HISTORY_IN = ("chart", "sparkline", "list")
+#: The controls that can add a row with the value they send (`does=codes.add(code=codes.value)`), and the field
+#: types that value fills. From the ControlDocs io: each emits its own value, once per deliberate use (a code read,
+#: a Return, a pick, a step, a flip, a slider let go). Left out: a colorPicker (its color sheet sends while you drag,
+#: so one visit would add several rows), a joystick, touchpad or radar (a stream of moves) and the controls that send
+#: a position or a tap (accordion, carousel, flipCard, symbol).
+OWN_VALUE = (("camera", ("string",)), ("textInput", ("string",)), ("picker", ("string",)),
+             ("segmentedControl", ("string",)), ("slider", ("number", "integer")), ("stepper", ("number", "integer")),
+             ("datePicker", ("date",)), ("toggle", ("bool",)))
+_OWN = dict(OWN_VALUE)
+_SENDS = {"string": "text", "number": "a number", "date": "a date", "bool": "on or off"}
 
 
 def store_name_ok(name, most):
@@ -897,8 +921,9 @@ def _json_ok(v):
 class Records:
     """A table the app keeps on the phone: what `layout.records(name, **fields)` returns.
 
-    `does=drinks.add(ml=250)` on a button adds a row; `source=drinks.view(...)` on a list, a chart or a number
-    shows the rows. The app does both by itself, so they run on every phone, with no layout logic.
+    `does=drinks.add(ml=250)` on a button adds a row; `does=codes.add(code=codes.value)` on a camera, text input,
+    picker and the like adds one with the value it sends; `source=drinks.view(...)` on a list, a chart or a number
+    shows the rows. The app does all of it by itself, so they run on every phone, with no layout logic.
     """
 
     def __init__(self, layout, name, fields):
@@ -935,11 +960,15 @@ class Records:
 
         Give each field a fixed value, or an input control whose value the person fills in: then the inputs and the
         button sit in one group (`with layout.ui.group("New drink"):`), and the button saves them together.
-        A field you leave out stays empty. Every row also gets the moment it was added, by the app.
+        On a control that sends a value of its own, give its field `drinks.value`: each code a camera reads, each
+        Return in a text input, each pick, step or flip is a row (`layout.ui.camera("Scan",
+        does=codes.add(code=codes.value))`). A field you leave out stays empty. Every row also gets the moment it
+        was added, by the app.
 
         Args:
             **values: A value for each field to fill: a number, text, True or False; `"now"` or `"today"` for a
-                date field; or an input control (a stepper, slider, text input, toggle, picker, date picker).
+                date field; an input control (a stepper, slider, text input, toggle, picker, date picker); or
+                `drinks.value`, the value the control that does it sends.
         """
         if self._layout._runtime is not None:
             raise _err("%s.add(...) builds an action for does=: the app adds the row by itself when the button is "
@@ -949,6 +978,7 @@ class Records:
                        % (self.name, self.name, list(self.fields)[0], ", ".join(self.fields)))
         from .smart_ui import Control
         out = {}
+        own = []
         for key in values:
             v = values[key]
             if key not in self.fields:
@@ -958,6 +988,13 @@ class Records:
             decl = self.fields[key]
             if isinstance(decl, dict) and "compute" in decl:
                 raise _err("%s.add: '%s' is worked out from other fields; leave it out" % (self.name, key))
+            if isinstance(v, OwnValue):
+                if v.records is not self:
+                    raise _err("%s.add: %s.value is the value for %s.add(...); here write %s.value"
+                               % (self.name, v.records.name, v.records.name, self.name))
+                own.append(key)
+                out[key] = v
+                continue
             if isinstance(v, Control):
                 if v._layout is not self._layout:
                     raise _err("%s.add: %s is a control of another layout" % (self.name, _name(v)))
@@ -967,9 +1004,13 @@ class Records:
                                "inputs: %s for '%s'" % (self.name, _name(v), v.type,
                                                         " or ".join(_INPUTS[kind]) or "a fixed value", key))
                 if v.type not in _INPUTS[kind]:
-                    raise _err("%s.add: '%s' is %s, which %s can fill in; %s is a %s"
+                    hint = ""
+                    if v.type in _OWN and v.type not in _INPUTS_ANY:
+                        hint = ("; a %s adds a row with what it sends by itself: give it does=%s.add(%s=%s.value), "
+                                "with no Save button" % (v.type, self.name, key, self.name))
+                    raise _err("%s.add: '%s' is %s, which %s can fill in; %s is a %s%s"
                                % (self.name, key, _TYPE_WORDS[kind], " or ".join(_INPUTS[kind]) or "only a fixed value",
-                                  _name(v), v.type))
+                                  _name(v), v.type, hint))
                 out[key] = v
                 continue
             ok = True
@@ -997,7 +1038,29 @@ class Records:
             if not ok:
                 raise _err("%s.add: '%s' is %s; got %r" % (self.name, key, _TYPE_WORDS[kind], v))
             out[key] = _copy(v)
+        if len(own) > 1:
+            raise _err("%s.add: %s.value fills one field, the one the control's value goes in; it is given for %s"
+                       % (self.name, self.name, " and ".join("'%s'" % k for k in own)))
+        if own:
+            inputs = [v for v in out.values() if isinstance(v, Control)]
+            if inputs:
+                raise _err("%s.add: a row with %s.value is added by the control that sends it, by itself; inputs (%s) "
+                           "are saved by a Save button in a group with them, so give them a row of their own"
+                           % (self.name, self.name, ", ".join(_name(i) for i in inputs)))
         return RecordAdd(self, out)
+
+    @property
+    def value(self) -> "OwnValue":
+        """For `does=` on the control that adds the row: the value it sends, in the field you give it.
+
+        `layout.ui.camera("Scan", does=codes.add(code=codes.value))` adds a row with each code the camera reads; on a
+        text input it is the text (on Return), on a picker or segmented control the choice, on a slider or stepper
+        the number, on a date picker the date, on a toggle on or off. The app adds the row by itself.
+        """
+        if self._layout._runtime is not None:
+            raise _err("%s.value stands for a control's value in does=%s.add(...), which the app adds by itself; a "
+                       "handler can't add rows or read records in this version" % (self.name, self.name))
+        return OwnValue(self)
 
     def view(self, *, where: dict | None = None, since: str | None = None, order: str | None = None,
              limit: int | None = None, group: str | None = None, total: str | None = None, fill: bool = False,
@@ -1024,8 +1087,61 @@ class Records:
     def __getattr__(self, name):
         if name.startswith("_"):
             raise AttributeError(name)
-        raise _err("%s.%s: records have add(...) for does= and view(...) for source=, nothing else in this version"
-                   % (self.name, name))
+        raise _err("%s.%s: records have add(...) for does= (with %s.value for the value of the control that adds the "
+                   "row) and view(...) for source=, nothing else in this version" % (self.name, name, self.name))
+
+
+class OwnValue:
+    """`codes.value` in `does=codes.add(code=codes.value)`: the value the control that adds the row sends."""
+
+    def __init__(self, records):
+        self.records = records
+
+    def __repr__(self):
+        return "%s.value (only in does=%s.add(...))" % (self.records.name, self.records.name)
+
+
+def check_own_value(owner, action):
+    """`owner` adds a row with its own value (`does=codes.add(code=codes.value)`): it must be a control that sends
+    one value per use, of a kind that fills that field, and keep nothing itself. A LayoutError otherwise."""
+    r = action.records
+    field = action.own()
+    can = ", ".join(t for t, _ in OWN_VALUE)
+    if owner.type not in _OWN:
+        if _kind(owner)["emits"]["what"] == "press":
+            raise _err("%s: a %s sends no value of its own, so %s.value has nothing to save; give the field a fixed "
+                       "value, or an input beside the button in one group. %s.value is for a control that sends one: %s"
+                       % (_name(owner), owner.type, r.name, r.name, can))
+        form = ""
+        if owner.type in _INPUTS_ANY:
+            form = ("; to save a %s's choice, put it in a group with a Save button: does=%s.add(%s=<the %s>)"
+                    % (owner.type, r.name, field, owner.type))
+        raise _err("%s: a %s can't add a row with its own value in this version; the controls that can are %s%s"
+                   % (_name(owner), owner.type, can, form))
+    kind = r._type(field)
+    if kind not in _OWN[owner.type]:
+        senders = [t for t, kinds in OWN_VALUE if kind in kinds]
+        sends = _SENDS[_kind(owner)["emits"]["type"]]
+        raise _err("%s.add: '%s' is %s, which %s sends by itself; %s is a %s, which sends %s"
+                   % (r.name, field, _TYPE_WORDS[kind], " or ".join(senders) or "no control", _name(owner),
+                      owner.type, sends))
+    if kind == "integer":
+        d = owner._d
+        for key, default in (("step", 1), ("min", None), ("defaultValue", None)):
+            v = d.get(key, default)
+            if v is not None and not _whole(v):
+                raise _err("%s.add: '%s' is a whole number, but %s %s %r; give it a whole step=, min= and value=, "
+                           "or make the field \"number\"" % (r.name, field, _name(owner),
+                                                               {"step": "steps by", "min": "starts its range at",
+                                                                "defaultValue": "starts at"}[key], v))
+    if owner.keep or owner.daily or owner.shared:
+        raise _err("%s adds a row to '%s' with its own value, which the app does by itself, so it keeps nothing of its "
+                   "own: drop keep=, daily= and shared=" % (_name(owner), r.name))
+    if owner.type == "slider" and owner._d.get("continuous") is True:
+        raise _err("%s: a slider that adds a row adds one when you let go; drop continuous=True" % _name(owner))
+    if owner.type == "camera" and owner._d.get("snapshot") is True and owner._d.get("snapshotAction") is None:
+        raise _err("%s adds a row for each code it reads, and its photo button would fire the same action and add "
+                   "a row too. Drop snapshot=True, or give the photo a snapshotAction of its own" % _name(owner))
 
 
 def _copy(v):
@@ -1050,6 +1166,13 @@ class RecordAdd(Action):
         from .smart_ui import Control
         return [v for v in self.values.values() if isinstance(v, Control)]
 
+    def own(self):
+        """The field that takes the value of the control that adds the row (`codes.value`), or None."""
+        for key in self.values:
+            if isinstance(self.values[key], OwnValue):
+                return key
+        return None
+
     def describe(self):
         return "add a row to %s" % self.records.name
 
@@ -1058,7 +1181,7 @@ class RecordAdd(Action):
         row = {}
         for key in self.values:
             v = self.values[key]
-            row[key] = {"control": v.id} if isinstance(v, Control) else v
+            row[key] = {"control": v.id} if isinstance(v, Control) else {"own": True} if isinstance(v, OwnValue) else v
         return {"do": "record", "records": self.records.name, "row": row}
 
     def blocker(self, emitter):
@@ -1068,12 +1191,13 @@ class RecordAdd(Action):
         return None                     # written by lower_records, plan or no plan
 
     def lower(self, infos=None):
-        """The app's insert: fixed values as they are, an input as the form's draft field of its id."""
+        """The app's insert: fixed values as they are, an input as the form's draft field of its id, the control's
+        own value as the value it sends."""
         from .smart_ui import Control
         row = {}
         for key in self.values:
             v = self.values[key]
-            row[key] = "{{form.%s}}" % v.id if isinstance(v, Control) else v
+            row[key] = "{{form.%s}}" % v.id if isinstance(v, Control) else "{{value}}" if isinstance(v, OwnValue) else v
         return {"method": "local", "op": "insert", "collection": self.records.name, "set": row}
 
     def run(self, control=None):
@@ -1434,6 +1558,8 @@ def lower_records(layout, found, infos, collections):
             _strip(node, c)
             if not a.inputs():
                 _put(node, _kind(c)["emits"]["field"], a.lower())
+            if a.own() is not None and c.type == "slider" and "continuous" not in node:
+                node["continuous"] = False          # one row when it is let go, not one per step of a drag
     for group in layout._groups:
         emitter = getattr(group, "_form", None)
         node = found.get(group.id)

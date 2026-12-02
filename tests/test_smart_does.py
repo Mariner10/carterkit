@@ -414,7 +414,7 @@ def test_fixtures_exist_for_every_row():
     names = set(os.path.basename(f)[:-5] for f in FIXTURES)
     assert {"kept_add", "kept_sub", "kept_set", "kept_toggle", "kept_text_input", "kept_number_input",
             "daily_add", "web_source", "value_is_a_number", "record_add", "record_form", "record_view",
-            "daily_history"} <= names
+            "daily_history", "record_value"} <= names
 
 
 @pytest.mark.parametrize("path", FIXTURES, ids=[os.path.basename(f)[:-5] for f in FIXTURES])

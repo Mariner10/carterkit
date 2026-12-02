@@ -1,7 +1,7 @@
 ---
 id: what-a-control-can-do
 title: What a control can do
-answers: ["how do I make a button add one", "how do I show a number from a website", "what can a button do without code", "when does my layout need layout logic", "how do I change a number with a button", "what runs on every phone", "why does my layout need layout logic", "how do I rename a control and keep its value", "how do I add a row to a log with a button", "how do I show a chart of a log"]
+answers: ["how do I make a button add one", "how do I show a number from a website", "what can a button do without code", "when does my layout need layout logic", "how do I change a number with a button", "what runs on every phone", "why does my layout need layout logic", "how do I rename a control and keep its value", "how do I add a row to a log with a button", "how do I show a chart of a log", "how do I save each code I scan"]
 words: [layout, control, value]
 see: [make-it-remember, count-today-start-fresh-tomorrow, show-a-number-from-the-web, keep-a-log, put-it-on-the-home-screen, share-it-with-someone, buttons, button, stat-tile]
 ---
@@ -9,12 +9,12 @@ see: [make-it-remember, count-today-start-fresh-tomorrow, show-a-number-from-the
 
 A control can do a small set of things without any code of yours running: a button adds to a number, takes from it,
 sets it or flips it, a control keeps what a person does to it, a control shows a number read from a website, and a
-button adds a row to a log that a list, a chart and a total show. Those
+button, or a control with the value it sends, adds a row to a log that a list, a chart and a total show. Those
 run in the app, so they run on every phone, with nothing to switch on. This page lists each one, and says when a
 layout needs layout logic instead.
 
-Say it with `does=` on a button (or `source=` on a control that shows a value). `carterkit check` says, control by
-control, whether each one "runs on every phone" or "uses layout logic", and why.
+Say it with `does=` on a button or on the control that sends the value (or `source=` on a control that shows one).
+`carterkit check` says, control by control, whether each one "runs on every phone" or "uses layout logic", and why.
 
 ## Add to a number
 
@@ -154,6 +154,22 @@ with layout.ui.group("New reading") as new:
     note = new.ui.textInput("Note")
     save = new.ui.button("Save", does=readings.add(temp=temp, note=note))
 count = layout.ui.statTile("Count", value=0, source=readings.view(total="count"))
+```
+
+## Add a row with what a control sends
+
+`does=codes.add(field=codes.value, ...)`
+
+- Arguments: `codes.value` for the field the control's own value goes in, of the kind it sends: text from a camera (each code or line of text it reads), a text input (on Return), a picker or a segmented control (each pick); a number from a stepper (each step) or a slider (when you let go); a date from a date picker; on or off from a toggle. Other fields take fixed values, as for a button. No Save button.
+- Applies to: a control that sends a value of its own: `camera`, `datePicker`, `picker`, `segmentedControl`, `slider`, `stepper`, `textInput`, `toggle`.
+- Runs on every phone, always: the app adds a row each time the control sends. A camera sends the same code again only after its `debounce` (3 seconds unless you say), and a slider is given `continuous=False`, so it adds one row when you let go. The control keeps nothing of its own: `keep=`, `daily=`, `shared=`, a handler or a field of another kind are refused with a message. A color picker sends while you drag through colors, so it saves its choice through a form (above).
+
+```python
+from carterkit import Layout
+layout = Layout("Scans", id="scans")
+codes = layout.records("codes", code="string")
+scan = layout.ui.camera("Scan", scan=["barcode"], does=codes.add(code=codes.value))
+count = layout.ui.statTile("Count", value=0, source=codes.view(total="count"))
 ```
 
 ## Show a log: rows, a total or a chart

@@ -1,0 +1,80 @@
+{
+  "python": "from carterkit import Layout\nlayout = Layout(\"Scans\", id=\"scans\")\ncodes = layout.records(\"codes\", code=\"string\")\nscan = layout.ui.camera(\"Scan\", scan=[\"barcode\"], does=codes.add(code=codes.value))\ncount = layout.ui.statTile(\"Count\", value=0, source=codes.view(total=\"count\"))\n",
+  "app_only": true,
+  "layout": {
+    "sources": {
+      "kept": {
+        "type": "local",
+        "collections": {
+          "codes": {
+            "fields": {
+              "code": "string"
+            },
+            "order": [
+              "code"
+            ]
+          }
+        }
+      }
+    },
+    "controls": {
+      "scan": {
+        "type": "camera",
+        "id": "scan",
+        "scan": [
+          "barcode"
+        ],
+        "label": "Scan",
+        "position": [
+          0,
+          0
+        ],
+        "span": [
+          3,
+          4
+        ],
+        "action": {
+          "method": "local",
+          "op": "insert",
+          "collection": "codes",
+          "set": {
+            "code": "{{value}}"
+          }
+        }
+      },
+      "count": {
+        "type": "statTile",
+        "id": "count",
+        "defaultValue": 0,
+        "label": "Count",
+        "position": [
+          3,
+          0
+        ],
+        "span": [
+          3,
+          2
+        ],
+        "sync": [
+          {
+            "method": "local",
+            "collection": "codes",
+            "aggregate": "count"
+          }
+        ]
+      }
+    }
+  },
+  "presses": [
+    {
+      "control": "scan",
+      "value": "4006381333931"
+    }
+  ],
+  "values": [
+    {
+      "control": "count",
+      "value": 1
+    }
+  ]
+}

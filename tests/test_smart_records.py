@@ -382,7 +382,7 @@ def test_history_refusals(tmp_path):
 
 # ---- the start page files -------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("name", ["log", "log_form", "daily_chart"])
+@pytest.mark.parametrize("name", ["log", "log_form", "daily_chart", "scan_log"])
 def test_start_examples_run_on_every_phone(name, tmp_path):
     path = os.path.join(ROOT, "examples", "start", name + ".py")
     found = project.check(path)
@@ -411,3 +411,224 @@ def test_a_computer_run_leaves_records_to_the_app():
         await smart_run.detach(layout)
         return link.of("error")
     assert asyncio.run(asyncio.wait_for(go(), 10)) == []
+
+
+# ---- a control adds a row with its own value: does=codes.add(code=codes.value) ----------------------------------------
+
+SCAN = '''from carterkit import Layout
+
+layout = Layout("Scans", id="scans")
+codes = layout.records("codes", code="string", when="date", where="string")
+scan = layout.ui.camera("Scan", scan=["barcode"], symbologies=["ean13", "qr"], sendMode="auto", debounce=5,
+                        torch=True, haptic="success", does=codes.add(code=codes.value, when="now", where="pantry"))
+count = layout.ui.statTile("Scanned", value=0, source=codes.view(total="count"))
+latest = layout.ui.list("Latest", source=codes.view(order="newest", limit=20))
+'''
+
+#: Each control that sends a value of its own, a field type it fills, and anything it needs to be made.
+OWN = [("camera", "string", ""), ("textInput", "string", ""), ("picker", "string", ", options=['a', 'b']"),
+       ("segmentedControl", "string", ", options=['a', 'b']"), ("slider", "number", ""), ("stepper", "number", ""),
+       ("stepper", "integer", ""), ("slider", "integer", ", step=5"), ("datePicker", "date", ""), ("toggle", "bool", "")]
+
+
+def insert(collection, **row):
+    return {"method": "local", "op": "insert", "collection": collection, "set": row}
+
+
+def test_a_scanner_saves_each_code_it_reads(tmp_path):
+    layout, doc, plan = built(tmp_path, SCAN)
+    cam = control(doc, "scan")
+    assert cam["action"] == insert("codes", code="{{value}}", when="{{now}}", where="pantry")
+    for key, want in (("scan", ["barcode"]), ("symbologies", ["ean13", "qr"]), ("sendMode", "auto"), ("debounce", 5),
+                      ("torch", True), ("haptic", "success")):
+        assert cam[key] == want, key
+    assert "sync" not in cam and "meshsocket" not in json.dumps(doc)
+    assert doc["sources"]["kept"]["collections"]["codes"]["fields"] == {"code": "string", "when": "date",
+                                                                       "where": "string"}
+    assert all(v == {"runs": "app", "why": ""} for v in plan.values()), plan
+    assert clean(doc) == []
+    assert control(layout.to_dict(), "scan") == cam                     # nothing planned: the same, the app's own
+
+
+@pytest.mark.parametrize("ctype,field,extra", OWN, ids=["%s-%s" % (t, f) for t, f, _ in OWN])
+def test_each_control_that_sends_a_value_can_add_it_as_a_row(tmp_path, ctype, field, extra):
+    text = ('from carterkit import Layout\nlayout = Layout("T")\nr = layout.records("r", f="%s")\n'
+            'x = layout.ui.%s("X", does=r.add(f=r.value)%s)\n' % (field, ctype, extra))
+    layout, doc, plan = built(tmp_path, text)
+    node = control(doc, "x")
+    assert node["action"] == insert("r", f="{{value}}")
+    assert "sync" not in node
+    assert plan["x"] == {"runs": "app", "why": ""}
+    if ctype == "slider":
+        assert node["continuous"] is False                              # one row when you let go, not one per step
+    assert clean(doc) == []
+
+
+def test_own_value_controls_send_a_value_by_their_docs():
+    """The list is the app's: each control's io says it emits its value, of a type that fills those fields."""
+    from carterkit import smart_does
+    from carterkit.smart_kinds import KINDS
+    fills = {"string": ("string",), "number": ("number", "integer"), "date": ("date",), "bool": ("bool",)}
+    for ctype, fields in smart_does.OWN_VALUE:
+        emits = KINDS[ctype]["emits"]
+        assert emits and emits["what"] == "value" and emits["field"] == "action", ctype
+        assert fields == fills[emits["type"]], ctype
+    assert set(t for t, _, _ in OWN) == set(t for t, _ in smart_does.OWN_VALUE)
+
+
+def test_own_value_refusals():
+    def make(body):
+        layout = Layout("T")
+        r = layout.records("r", n="number", whole="integer", s="string", ok="bool", d="date", j="json")
+        return lambda: body(layout, r)
+
+    def on_a_button(layout, r):
+        layout.ui.button("Go", does=r.add(s=r.value))
+    says(make(on_a_button), "Go", "button", "r.value", "camera", "textInput", "toggle")
+
+    def on_a_colour_picker(layout, r):
+        layout.ui.colorPicker("C", does=r.add(s=r.value))
+    says(make(on_a_colour_picker), "colorPicker", "camera", "Save")
+
+    def on_a_joystick(layout, r):
+        layout.ui.joystick("J", does=r.add(j=r.value))
+    says(make(on_a_joystick), "joystick", "camera")
+
+    def wrong_type(layout, r):
+        layout.ui.slider("Volume", does=r.add(s=r.value))
+    says(make(wrong_type), "'s' is text", "camera", "textInput", "picker", "segmentedControl", "Volume is a slider",
+         "a number")
+
+    def text_into_a_number(layout, r):
+        layout.ui.textInput("Note", does=r.add(n=r.value))
+    says(make(text_into_a_number), "'n' is a number", "slider", "stepper", "Note is a textInput")
+
+    def json_field(layout, r):
+        layout.ui.camera("Scan", does=r.add(j=r.value))
+    says(make(json_field), "'j'", "no control")
+
+    def half_steps(layout, r):
+        layout.ui.stepper("Half", step=0.5, does=r.add(whole=r.value))
+    says(make(half_steps), "whole number", "Half", "step")
+
+    def dragging(layout, r):
+        layout.ui.slider("S", continuous=True, does=r.add(n=r.value))
+    says(make(dragging), "continuous=True", "let go")
+
+    def kept(layout, r):
+        layout.ui.toggle("T", value=False, keep=True, does=r.add(ok=r.value))
+    says(make(kept), "keep=")
+
+    def shared(layout, r):
+        layout.ui.toggle("T", value=False, shared=True, does=r.add(ok=r.value))
+    says(make(shared), "shared=")
+
+    def twice(layout, r):
+        layout.ui.camera("Scan", does=r.add(s=r.value, j=r.value))
+    says(make(twice), "one field")
+
+    def with_an_input(layout, r):
+        with layout.ui.group("G") as g:
+            n = g.ui.stepper("N")
+            g.ui.camera("Scan", does=r.add(s=r.value, n=n))
+    says(make(with_an_input), "Save", "N")
+
+    def another_table(layout, r):
+        other = layout.records("other", s="string")
+        layout.ui.camera("Scan", does=r.add(s=other.value))
+    says(make(another_table), "other.value", "r.value")
+
+    def in_a_list(layout, r):
+        c = layout.ui.statTile("C", value=0, keep=True)
+        layout.ui.camera("Scan", does=[c.add(1), r.add(s=r.value)])
+    says(make(in_a_list), "by itself")
+
+    def photo(layout, r):
+        layout.ui.camera("Scan", snapshot=True, does=r.add(s=r.value))
+    says(make(photo), "snapshot", "photo")
+
+
+def test_a_separate_save_button_points_at_the_controls_own_value():
+    """The owner's first try: a camera and a Save button. The refusal says what to write instead."""
+    layout = Layout("T")
+    codes = layout.records("codes", code="string")
+    scanner = layout.ui.camera("Scan")
+    says(lambda: layout.ui.button("Save", does=codes.add(code=scanner)), "Scan is a camera",
+         "does=codes.add(code=codes.value)")
+    with pytest.raises(LayoutError) as e:
+        layout.ui.textInput("Note", does=codes.add(code="x"))
+    assert "button" in str(e.value) and "codes.value" in str(e.value)
+
+
+def test_the_value_stands_only_in_does():
+    layout = Layout("T")
+    r = layout.records("r", s="string")
+    assert "r.value" in repr(r.value)
+    says(lambda: layout.ui.label("L", value=r.value), "r.value")
+    says(lambda: layout.ui.statTile("N", source=r.value), "view(")
+    layout._runtime = object()
+    says(lambda: r.value, "does=", "handler")
+
+
+def test_a_handler_on_the_scanner_is_a_build_error(tmp_path):
+    p = tmp_path / "fx.py"
+    p.write_text(SCAN + "\n\n@scan.on\ndef more(v):\n    pass\n")
+    errs = [f for f in project.check(str(p), sandbox="python") if f["severity"] == "error"]
+    assert [f for f in errs if f["where"] == "layout:scan" and "handler more" in f["detail"]
+            and "codes" in f["detail"]], errs
+
+
+def test_a_scanner_builds_without_layout_logic(tmp_path):
+    p = tmp_path / "scan.py"
+    p.write_text(SCAN)
+    assert [f for f in project.check(str(p), sandbox="python") if f["severity"] != "info"] == []
+    report = project.logic_report(str(p), sandbox="python")
+    assert report["needs_logic"] is False and report["handlers"] == []
+    assert report["controls"]["scan"] == {"runs": "app", "why": ""}
+    assert set(v["runs"] for v in report["controls"].values()) == {"app"}
+
+
+@pytest.mark.skipif(not ENGINE, reason="no MicroPython binary (set CARTERKIT_MICROPYTHON)")
+@pytest.mark.parametrize("name", ["scan_log"])
+def test_the_engine_builds_the_scan_example_the_same(tmp_path, name):
+    path = os.path.join(ROOT, "examples", "start", name + ".py")
+    assert project.build_bytes(path, sandbox="engine") == project.build_bytes(path, sandbox="python")
+    p = tmp_path / "main.py"
+    p.write_text(SCAN)
+    assert project.build_bytes(str(p), sandbox="engine") == project.build_bytes(str(p), sandbox="python")
+    got = project.build_source(SCAN)
+    assert got["logic"]["needs_logic"] is False and got["logic"]["controls"]["scan"]["runs"] == "app"
+    cam = control(got["layout"], "scan")
+    assert cam["action"]["set"]["code"] == "{{value}}" and cam["debounce"] == 5 and cam["haptic"] == "success"
+
+
+def test_a_computer_run_leaves_the_scanner_to_the_app():
+    import asyncio
+    from carterkit import smart_run
+    from carterkit.script import LinkHub, RecordingLink
+    ns = {}
+    exec(SCAN, ns)
+    layout = ns["layout"]
+
+    async def go():
+        link = RecordingLink()
+        hub = LinkHub(layout.to_dict(), link)
+        await smart_run.attach(layout, hub)
+        await hub.handle({"t": "event", "frame": {"msg_type": "scan", "value": "4006381333931"}})
+        for _ in range(30):
+            await asyncio.sleep(0)
+        await smart_run.detach(layout)
+        return link.of("error")
+    assert asyncio.run(asyncio.wait_for(go(), 10)) == []
+
+
+def test_the_reference_lists_the_controls_that_add_their_own_value():
+    from carterkit import smart_does
+    text = open(os.path.join(ROOT, "docs", "start", "what-a-control-can-do.md")).read()
+    sec = [s for s in text.split("\n## ") if "codes.value" in s.split("\n", 3)[2]]
+    assert sec, "no section for does=codes.add(field=codes.value)"
+    line = [ln for ln in sec[0].splitlines() if ln.startswith("- Applies to:")][0]
+    import re
+    assert sorted(re.findall(r"`(\w+)`", line)) == sorted(t for t, _ in smart_does.OWN_VALUE)
+    with open(os.path.join(ROOT, "tests", "fixtures", "does", "record_value.json")) as f:
+        assert json.load(f)["python"] in sec[0]

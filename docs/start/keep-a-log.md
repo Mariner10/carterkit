@@ -1,9 +1,9 @@
 ---
 id: keep-a-log
 title: Keep a log
-answers: ["how do I keep a log", "how do I record each time something happens", "how do I show a list of entries", "how do I chart my entries by day", "how do I add an entry with a form", "how do I count or total my entries", "how do I track what I drink or spend", "how do I keep records on the phone"]
+answers: ["how do I keep a log", "how do I record each time something happens", "how do I show a list of entries", "how do I chart my entries by day", "how do I add an entry with a form", "how do I count or total my entries", "how do I track what I drink or spend", "how do I keep records on the phone", "how do I save what I scan", "how do I log barcodes", "how do I save each value a control sends"]
 words: [layout, control, value]
-see: [what-a-control-can-do, count-today-start-fresh-tomorrow, lists, charts, list, chart, stat-tile, local-store]
+see: [what-a-control-can-do, count-today-start-fresh-tomorrow, lists, charts, list, chart, stat-tile, local-store, camera]
 ---
 # Keep a log
 
@@ -75,10 +75,37 @@ with layout.tab("All"):
   options are `label`, `required`, `default`, `choices` and `range`; `required` stops Save until the field is filled.
 - Every input in that group belongs to the row, so keep other inputs outside the group. One group saves one row.
 
+## Let the control add the row
+
+A control that sends a value of its own can add the row by itself, with no Save button: give the field it fills
+`codes.value`. Here each code the camera reads is a new row.
+
+```python
+"""Scan barcodes into a log the app keeps: each code the camera reads is a row, with no Save button. Build: carterkit build scan_log.py; try it: carterkit run scan_log.py."""
+from carterkit import Layout
+
+layout = Layout("Pantry scans")
+codes = layout.records("codes", code="string", shelf="string")
+scanner = layout.ui.camera("Scan", scan=["barcode"], debounce=5, haptic="success",
+                           does=codes.add(code=codes.value, shelf="pantry"))
+today = layout.ui.statTile("Scanned today", value=0, source=codes.view(total="count", since="today"))
+with layout.tab("Scanned"):
+    latest = layout.ui.list("Latest", source=codes.view(order="newest", limit=50))
+```
+
+- `codes.value` stands for what the control sends: the code or text a camera reads, the text of a text input when
+  Return is pressed, the choice of a picker or segmented control, the number of a stepper (each step) or a slider
+  (when you let go), the date of a date picker, on or off from a toggle. The field must be of that kind. The other
+  fields take fixed values, like `shelf="pantry"`, or `"now"` for a date.
+- The camera sends a code once it holds steady, and the same code again only after `debounce` seconds (3 unless you
+  say). `sendMode="tap"` saves only the code you tap, and `scan=["text"]` reads printed text instead of barcodes.
+- The control keeps nothing of its own, so it can't have `keep=`, `daily=`, `shared=` or a handler; `carterkit check`
+  says so.
+
 ## Pick something else when
 
 - You only need today's total, back to zero each morning: [[count-today-start-fresh-tomorrow]].
 - One number that never resets: [[make-it-remember]].
 - The entries come from a website: [[show-a-number-from-the-web]].
 
-Controls used: [[button]], [[stat-tile]], [[chart]], [[list]], [[stepper]], [[text-input]].
+Controls used: [[button]], [[stat-tile]], [[chart]], [[list]], [[stepper]], [[text-input]], [[camera]].
