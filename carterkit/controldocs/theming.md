@@ -272,12 +272,12 @@ fields:
     does: Sets one corner shape for the whole layout, and the smaller radii follow it.
     valueHelp: {"sharp": "4 pt corners", "soft": "12 pt corners", "round": "22 pt corners"}
   - name: type
-    values: [system, rounded, serif, mono]
+    values: [system, rounded, serif, mono, { value: allo, since: "2.0.2" }]
     type: enum
     description: Theme token. Type face
     summary: The type style for the whole layout
-    does: Switches every text to one type design, replacing a custom font family.
-    valueHelp: {"system": "the normal system font", "rounded": "a rounded system font", "serif": "a serif font", "mono": "a monospaced font"}
+    does: Switches every text to one type design, replacing a custom font family. allo is Allo, a soft variable sans bundled with the app, whose letters round as the layout's corners do (sharp, soft, round). The app's own bar is always in Allo, whatever the layout's type.
+    valueHelp: {"system": "the normal system font", "rounded": "a rounded system font", "serif": "a serif font", "mono": "a monospaced font", "allo": "Allo, a soft sans whose letters round with the corners"}
   - name: density
     type: number
     min: 0.7
@@ -291,7 +291,7 @@ fields:
     type: string
     description: Custom font family name (e.g. Times New Roman)
     summary: A custom font by name
-    does: Draws text in the named font family instead of the system font.
+    does: Draws text in the named font family instead of the system font. Allo is bundled with the app; any other name must be a font the phone has.
   - name: fontDesign
     values: [default, rounded, serif, monospaced]
     type: enum
@@ -790,7 +790,7 @@ The live builder above re-themes a small demo layout as you change values — fl
 | `controlPadding` | number | `8` | Inner control padding |
 | `cardPadding` | number | `12` | Group card padding |
 | `blurEnabled` | bool | `true` | Glass material blur |
-| `fontFamily` | string | — | Custom font (e.g. `"Times New Roman"`) |
+| `fontFamily` | string | — | Custom font (e.g. `"Times New Roman"`); `"Allo"` is bundled |
 | `fontDesign` | string | `default` | `default`, `rounded`, `serif`, `monospaced` |
 | `typeMotion` | string | `still` | How text answers actions: `still`, `calm`, `lively`, `inflate`, `wave` |
 | `labelFontSize` | number | `12` | Label text size |

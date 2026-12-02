@@ -3,7 +3,7 @@ type: arPosition
 label: AR Position
 icon: location.viewfinder
 category: controls
-since: next
+since: "2.0.2"
 defaultSpan: [4, 2]
 addIntent: show
 pickerCategory: Media
@@ -62,7 +62,7 @@ states:
     shows: AR isn't available on this device
 fields:
   - name: label
-    since: next
+    since: "2.0.2"
     edit: inline
     depth: surface
     title: Title
@@ -71,7 +71,7 @@ fields:
     summary: The name shown above the status
     does: Shows this text above the card in the label font size (8-24 pt, default 12); with no label no header row appears.
   - name: sendRate
-    since: next
+    since: "2.0.2"
     edit: scrub
     depth: hold
     title: Send every
@@ -83,7 +83,7 @@ fields:
     summary: How often the position is sent
     does: Sends one position every this many seconds while tracking (0.1 = ten a second), never faster than the hub allows; a change in tracking is sent at once.
   - name: hub
-    since: next
+    since: "2.0.2"
     edit: part
     depth: hold
     title: Hub
@@ -92,7 +92,7 @@ fields:
     summary: Which hub gets the position
     does: Names the hub to send to. Left empty it uses the layout's audio hub, else the one hub on the channel.
   - name: hideLabel
-    since: next
+    since: "2.0.2"
     edit: part
     depth: hold
     title: Hide title
@@ -129,7 +129,7 @@ themeFields:
 colorSlots:
   - slot: label
     default: secondaryColor
-    since: next
+    since: "2.0.2"
     summary: The color of the title
     does: Colors the label above the card; until set it keeps the theme's secondary text color.
 ---

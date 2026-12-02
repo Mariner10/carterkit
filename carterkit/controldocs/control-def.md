@@ -6,7 +6,7 @@ icon: square.dashed.inset.filled
 category: models
 fields:
   - name: type
-    values: [button, toggle, slider, label, textInput, stepper, segmentedControl, colorPicker, image, gauge, sparkline, progressRing, map, picker, datePicker, graph, chat, list, statusLight, logConsole, divider, spacer, webView, joystick, qrCode, carousel, flipCard, accordion, cardList, camera, chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, sortboard, compass, pinboard, canvas, symbol, statTile, keyValue, { value: airplay, since: "2.0.1" }, { value: video, since: "2.0.1" }, { value: model3d, since: "2.0.1" }, { value: touchpad, since: "2.0.1" }, { value: arPosition, since: next }]
+    values: [button, toggle, slider, label, textInput, stepper, segmentedControl, colorPicker, image, gauge, sparkline, progressRing, map, picker, datePicker, graph, chat, list, statusLight, logConsole, divider, spacer, webView, joystick, qrCode, carousel, flipCard, accordion, cardList, camera, chart, pieChart, heatmap, radar, boxPlot, gantt, sankey, treemap, chord, sortboard, compass, pinboard, canvas, symbol, statTile, keyValue, { value: airplay, since: "2.0.1" }, { value: video, since: "2.0.1" }, { value: model3d, since: "2.0.1" }, { value: touchpad, since: "2.0.1" }, { value: arPosition, since: "2.0.2" }]
     type: enum
     description: Control type (required); decides which per-type fields apply
     summary: What kind of control this is
