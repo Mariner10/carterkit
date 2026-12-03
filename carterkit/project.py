@@ -703,6 +703,24 @@ def _parse_obj(raw: bytes, rel: str) -> dict:
     return obj
 
 
+def _wire_by_id(root: str, entry: str, layout: dict) -> list:
+    """A hand-written layout with layout logic beside it is wired to that logic by control id
+    (`bind.wire_by_id`): what the logic pushes to listens, every input sends."""
+    if not os.path.isfile(os.path.join(root, entry)):
+        return []
+    from .bind import logic_refs, wire_by_id
+    ids, patterns = set(), set()
+    for folder, dirs, names in os.walk(root):
+        rel = os.path.relpath(folder, root)
+        dirs[:] = [d for d in dirs if not _skip(d) and not (rel == "." and d in ("tests", "dist"))]
+        for n in names:
+            if n.endswith(".py"):
+                a, b = logic_refs(_read(folder, n).decode("utf-8", "replace"))
+                ids |= a
+                patterns |= b
+    return wire_by_id(layout, ids, patterns)
+
+
 def _resolve_layout(root: str, toml: dict, sandbox: str | None = None) -> tuple[dict, bytes]:
     sec = toml.get("layout") or {}
     rel = sec.get("file")
@@ -730,6 +748,8 @@ def _resolve_layout(root: str, toml: dict, sandbox: str | None = None) -> tuple[
                                f"uses '{mod}', which a package script cannot; nothing was run"))
     raw = _run_layout_py(root, rel, as_main=rel != entry, sandbox=sandbox) if rel.endswith(".py") else _read(root, rel)
     obj = _parse_obj(raw, rel)
+    if not rel.endswith(".py") and _wire_by_id(root, entry, obj):
+        raw = _layout_json(obj)
     pages = sec.get("pages") or []
     if pages or rel.endswith(".py"):
         obj = dict(obj)
@@ -1626,9 +1646,7 @@ _DATA_TYPES = frozenset({
     "list", "cardList", "chart", "sparkline", "statTile", "gauge", "progressRing", "logConsole", "map", "keyValue",
     "heatmap", "pieChart", "radar", "boxPlot", "gantt", "treemap", "chord", "statusLight",
     "table", "timeline", "calendar", "leaderboard"})
-_INPUT_TYPES = frozenset({
-    "button", "stepper", "slider", "toggle", "segmentedControl", "picker", "textInput", "datePicker", "colorPicker",
-    "knob", "sortboard", "pinboard", "touchpad", "joystick", "dpad"})
+from .bind import INPUT_TYPES as _INPUT_TYPES
 _SEED_ONLY = frozenset({"logConsole", "sparkline"})   # no display cell holds a sample of these shapes
 _VALUE_KEYS = frozenset({"defaultValue", "value", "rows", "sync", "action", "sampleValues"})   # data, not controls
 

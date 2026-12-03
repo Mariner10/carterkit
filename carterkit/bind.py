@@ -329,3 +329,104 @@ def connection(url: str | None, *, channel: str = "home", name: str = "CAR-TER",
     if can_broadcast is not None:
         conn["identity"]["can_broadcast"] = can_broadcast
     return conn
+
+
+#: Control types a person changes or taps: each one sends (its value rides as ``value``).
+INPUT_TYPES = frozenset({
+    "button", "stepper", "slider", "toggle", "segmentedControl", "picker", "textInput", "datePicker", "colorPicker",
+    "knob", "sortboard", "pinboard", "touchpad", "joystick", "dpad"})
+_VALUE_KEYS = frozenset({"defaultValue", "value", "rows", "sync", "action", "longPressAction", "sampleValues"})
+
+
+def _glob(pattern: str, s: str) -> bool:
+    """``*`` matches any run of characters (the formatted parts of an f-string id)."""
+    parts = pattern.split("*")
+    if len(parts) == 1:
+        return s == pattern
+    if not (s.startswith(parts[0]) and s.endswith(parts[-1])) or len(s) < len(parts[0]) + len(parts[-1]):
+        return False
+    i = len(parts[0])
+    for p in parts[1:-1]:
+        j = s.find(p, i, len(s) - len(parts[-1]))
+        if j < 0:
+            return False
+        i = j + len(p)
+    return True
+
+
+def controls_of(layout: dict) -> list:
+    """Every dict with an id under the layout's tabs (groups, panels, expand blocks included), not walking into
+    values, bindings or actions."""
+    found: list = []
+
+    def walk(o) -> None:
+        if isinstance(o, dict):
+            if isinstance(o.get("id"), str) and o["id"] and isinstance(o.get("type"), str):
+                found.append(o)
+            for k, v in o.items():
+                if k not in _VALUE_KEYS:
+                    walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk([t for t in layout.get("tabs") or [] if isinstance(t, dict)])
+    return found
+
+
+def wire_by_id(layout: dict, pushed=(), patterns=()) -> list:
+    """Wire a hand-written layout to its layout logic by control id, the way ``send=`` / ``listen=`` do in the
+    Python form: an input with no ``action`` sends ``command(id)``; a control the logic pushes to (an id in
+    ``pushed``, or matching a ``patterns`` entry such as ``"cell-*"``) with no ``sync`` listens on ``listen(id)``.
+    Wiring a control already has is never touched. Changes ``layout`` in place; returns the ids it wired."""
+    pushed, patterns = set(pushed), list(patterns)
+    wired = []
+    for c in controls_of(layout):
+        cid, did = c["id"], False
+        if c["type"] in INPUT_TYPES and "action" not in c:
+            c["action"] = command(cid)
+            did = True
+        if "sync" not in c and (cid in pushed or any(_glob(p, cid) for p in patterns)):
+            c["sync"] = [listen(cid)]
+            did = True
+        if did:
+            wired.append(cid)
+    return wired
+
+
+def _id_shape(node):
+    """A control id written in the source: ``("id", text)``, ``("pattern", "cell-*")`` for an f-string, a ``%``
+    format or a ``+`` of text and values, or None when nothing of it is written out."""
+    import ast
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return "id", node.value
+    if isinstance(node, ast.JoinedStr):
+        text = "".join(v.value if isinstance(v, ast.Constant) else "*" for v in node.values)
+    elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and isinstance(node.left, ast.Constant) \
+            and isinstance(node.left.value, str):
+        text = re.sub(r"%[-+ #0-9.]*[a-zA-Z]", "*", node.left.value)
+    elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        a, b = _id_shape(node.left), _id_shape(node.right)
+        text = (a[1] if a else "*") + (b[1] if b else "*")
+    else:
+        return None
+    while "**" in text:
+        text = text.replace("**", "*")
+    return ("pattern", text) if text.strip("*") else None
+
+
+def logic_refs(source: str) -> tuple:
+    """The controls a script pushes to by a written id: ``(ids, patterns)``. ``hub.push("t", v)`` gives ``"t"``,
+    ``hub.push(f"cell-{i}", v)`` gives the pattern ``"cell-*"``. An id held in a variable is not seen."""
+    import ast
+    ids, patterns = set(), set()
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return ids, patterns
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "push" \
+                and len(node.args) >= 2:
+            shape = _id_shape(node.args[0])
+            if shape:
+                (ids if shape[0] == "id" else patterns).add(shape[1])
+    return ids, patterns

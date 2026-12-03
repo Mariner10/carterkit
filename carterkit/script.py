@@ -449,6 +449,19 @@ def _built_plan(ui, layout):
             for c in ui._controls}
 
 
+def _wired(source: str, layout: dict) -> dict:
+    """A copy of a hand-written layout wired to ``source`` by control id, as a build wires it (on a computer;
+    in the app the layout comes from a built package, already wired)."""
+    try:
+        from .bind import logic_refs, wire_by_id
+    except Exception:                    # the phone engine: no ast, and nothing to wire
+        return layout
+    import json
+    layout = json.loads(json.dumps(layout))
+    wire_by_id(layout, *logic_refs(source))
+    return layout
+
+
 class Session:
     """One script running against one link.
 
@@ -461,6 +474,8 @@ class Session:
         self.link = link
         self.script = Script(source, name)
         target = self.script.ui if self.script.ui is not None else layout
+        if self.script.ui is None and isinstance(layout, dict):
+            target = _wired(source, layout)
         if self.script.smart:
             ui = target
             built = _built_plan(ui, layout)
