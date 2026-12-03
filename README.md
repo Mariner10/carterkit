@@ -27,7 +27,7 @@ import random
 from carterkit import Layout
 
 with Layout("demo", cols=4, rows=3) as ui:
-    gauge = ui.gauge("level", label="Level", min=0, max=100, listen="level")
+    gauge = ui.gauge("level", label="Level", min=0, max=100, listen="level", defaultValue=40)
     button = ui.button("reset", label="Reset", send="reset")
 
 

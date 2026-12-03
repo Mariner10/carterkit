@@ -891,6 +891,66 @@ def _check_demo(project: Project, out: list) -> None:
             _add(out, "warn", path, w)
 
 
+# Sample values (Carter, 2026-12-02): a project only becomes a .carter when every control that shows data has
+# something to show before data. The app shows a layout's `sampleValues` entry on a control with nothing of its own
+# until the first real value (CAR-TER App/AppState+SampleValues.swift, layout-config.md "Sample values").
+_DATA_TYPES = frozenset({
+    "list", "cardList", "chart", "sparkline", "statTile", "gauge", "progressRing", "logConsole", "map", "keyValue",
+    "heatmap", "pieChart", "radar", "boxPlot", "gantt", "treemap", "chord", "statusLight",
+    "table", "timeline", "calendar", "leaderboard"})
+_INPUT_TYPES = frozenset({
+    "button", "stepper", "slider", "toggle", "segmentedControl", "picker", "textInput", "datePicker", "colorPicker",
+    "knob", "sortboard", "pinboard", "touchpad", "joystick", "dpad"})
+_SEED_ONLY = frozenset({"logConsole", "sparkline"})   # no display cell holds a sample of these shapes
+_VALUE_KEYS = frozenset({"defaultValue", "value", "rows", "sync", "action", "sampleValues"})   # data, not controls
+
+
+def _shown_controls(layout: dict) -> list[dict]:
+    """Every tab, and every dict with an id under a tab, without walking into values, bindings or actions."""
+    found: list[dict] = []
+
+    def walk(o: Any) -> None:
+        if isinstance(o, dict):
+            if isinstance(o.get("id"), str) and o["id"]:
+                found.append(o)
+            for k, v in o.items():
+                if k not in _VALUE_KEYS:
+                    walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk([t for t in layout.get("tabs") or [] if isinstance(t, dict)])
+    return found
+
+
+def _check_samples(layout: dict, out: list) -> None:
+    samples = layout.get("sampleValues") if isinstance(layout.get("sampleValues"), dict) else {}
+    controls = _shown_controls(layout)
+    for c in controls:
+        cid, typ = c["id"], c.get("type")
+        if c.get("dynamic") and not c.get("children"):
+            _add(out, "error", f"layout:{cid}", "a dynamic group shows nothing until its first deck arrives: "
+                 "give it seed children (the deck replaces them)")
+            continue
+        listens = isinstance(c.get("sync"), list) and any(
+            isinstance(b, dict) and b.get("type") == "listen" for b in c["sync"])
+        if not (typ in _DATA_TYPES or (listens and isinstance(typ, str) and typ not in _INPUT_TYPES)):
+            continue
+        if any(f in c for f in ("defaultValue", "value")):
+            continue
+        if typ == "label" and c.get("text") not in (None, ""):
+            continue
+        if typ in _SEED_ONLY:
+            _add(out, "error", f"layout:{cid}", f"shows data but has nothing to show before data arrives: give the "
+                 f"{typ} a defaultValue (a seed); a sampleValues entry does not show on a {typ}")
+        elif cid not in samples:
+            _add(out, "error", f"layout:{cid}", "shows data but has nothing to show before data arrives: give it a "
+                 "defaultValue (a seed) or a sampleValues entry")
+    ids = {c["id"] for c in controls}
+    for sid in sorted(set(samples) - ids):
+        _add(out, "warn", f"layout:sampleValues.{sid}", "no control with that id in the layout")
+
+
 def _scan_secrets(project: Project, out: list, toml_text: str, archive: list | None = None) -> None:
     """Every text file that would be packed, and every text entry of the finished archive (carter.json included),
     is searched for secret patterns. A finding names the file and the kind, never the value."""
@@ -930,6 +990,8 @@ def _check(path) -> tuple[list[dict], Project | None]:
         _add(out, sev, "layout:" + str(f.get("where", "")), f.get("detail", ""), kind=f.get("kind"))
     _check_semantics(project, out)
     _check_demo(project, out)
+    # Takes the layout, not the project, so it can later be pointed at an auto-wired layout.
+    _check_samples(project.layout, out)
     archive = None
     try:
         archive = _bundle.read_zip(_assemble_and_write(project))[0]

@@ -17,7 +17,8 @@ import random
 from carterkit import Layout
 
 with Layout("__NAME__", id="__ID__", cols=4, rows=3) as ui:
-    gauge = ui.gauge("level", label="Level", min=0, max=100, listen="level")
+    # defaultValue: what the gauge shows before the first push (a .carter needs a seed on each data control)
+    gauge = ui.gauge("level", label="Level", min=0, max=100, listen="level", defaultValue=40)
     button = ui.button("reset", label="Reset", send="reset")
 
 
