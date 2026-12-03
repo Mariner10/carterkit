@@ -77,6 +77,8 @@ These calls are the same on a computer and in the app. They come from one file,
 | `hub.on_broadcast(fn)` | every frame no handler took |
 
 An identical push is skipped (pass `force=True` to send it anyway).
+A script's first pushes replace the samples: each control shows its seed or `sampleValues` entry
+until its first push (see "Sample values (required)" in `docs/project-folder.md`).
 
 ## The rules for a package script
 

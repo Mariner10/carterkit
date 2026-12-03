@@ -41,6 +41,29 @@
       "kind": "apiKey"
     }
   ],
+  "sampleValues": {
+    "temp": 12.5,
+    "stations": [
+      {
+        "id": "north-pier",
+        "name": "North Pier",
+        "city": "Aberdeen",
+        "temp": 8.5
+      },
+      {
+        "id": "city-hall",
+        "name": "City Hall",
+        "city": "Leeds",
+        "temp": 11
+      },
+      {
+        "id": "hill-farm",
+        "name": "Hill Farm",
+        "city": "Keswick",
+        "temp": 6.2
+      }
+    ]
+  },
   "tabs": [
     {
       "id": "desk",
@@ -111,6 +134,12 @@
           "label": "Last readings",
           "sparklinePoints": 24,
           "sparklineFill": true,
+          "defaultValue": [
+            10.5,
+            11.0,
+            12.2,
+            11.4
+          ],
           "sync": [
             {
               "method": "local",

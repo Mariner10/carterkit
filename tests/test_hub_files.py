@@ -14,7 +14,7 @@ SCRIPT = '''
 from carterkit.layout import Layout
 
 with Layout("Cities", id="cities", cols=2, rows=2) as ui:
-    out = ui.label("out", text="", listen="out")
+    out = ui.label("out", text="-", listen="out")
 
 async def run(hub):
     cities = await hub.files.json("tables/cities.json")

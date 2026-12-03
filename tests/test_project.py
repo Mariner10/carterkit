@@ -422,6 +422,107 @@ def test_script_required_flag(tmp_path):
     assert project.build_bytes(str(out)) == data
 
 
+# -- sample values (aif-todpf) -------------------------------------------------------------------------------------
+
+def shows(*controls, **extra):
+    """A layout whose controls are `controls` (each placed on its own row)."""
+    kids = [dict(c, position=[0, i]) for i, c in enumerate(controls)]
+    lay = layout(**extra)
+    lay["tabs"][0]["children"] = kids
+    return lay
+
+
+LISTENS = [{"method": "meshsocket", "type": "listen", "event": "broadcast", "valuePath": "v"}]
+
+
+def samples_found(tmp_path, lay):
+    return [f for f in project.check(make(tmp_path, lay=lay)) if "sampleValues" in f["where"]
+            or "before data" in f["detail"] or "seed children" in f["detail"]]
+
+
+def test_a_data_control_without_a_seed_is_an_error_and_build_refuses(tmp_path):
+    root = make(tmp_path, lay=shows({"type": "gauge", "id": "temp", "min": 0, "max": 40}))
+    bad = [f for f in errors(root) if f["where"] == "layout:temp"]
+    assert bad and "defaultValue" in bad[0]["detail"] and "sampleValues" in bad[0]["detail"]
+    with pytest.raises(ProjectError, match="layout:temp"):
+        project.build(root)
+
+
+def test_a_listening_display_control_needs_a_seed_too(tmp_path):
+    lay = shows({"type": "label", "id": "now", "label": "Now", "sync": LISTENS},
+                {"type": "slider", "id": "vol", "min": 0, "max": 10, "sync": LISTENS})   # an input is not data
+    assert [f["where"] for f in samples_found(tmp_path, lay)] == ["layout:now"]
+
+
+def test_a_seed_a_sample_or_label_text_satisfies_it(tmp_path):
+    lay = shows({"type": "gauge", "id": "temp", "min": 0, "max": 40, "defaultValue": 18},
+                {"type": "statTile", "id": "rate", "label": "Rate", "value": 72},
+                {"type": "list", "id": "rows", "listColumns": [{"key": "name", "label": "Name"}]},
+                {"type": "label", "id": "now", "label": "Now", "text": "Light cloud", "sync": LISTENS},
+                sampleValues={"rows": [{"id": "basil", "name": "Basil"}]})
+    assert samples_found(tmp_path, lay) == []
+    assert project.build(make(tmp_path / "b", lay=lay))
+
+
+def test_empty_label_text_is_not_a_seed(tmp_path):
+    lay = shows({"type": "label", "id": "now", "label": "Now", "text": "", "sync": LISTENS})
+    assert [f["where"] for f in samples_found(tmp_path, lay)] == ["layout:now"]
+
+
+@pytest.mark.parametrize("typ", ["logConsole", "sparkline"])
+def test_log_console_and_sparkline_need_a_default_value(tmp_path, typ):
+    lay = shows({"type": typ, "id": "c"}, sampleValues={"c": [1, 2, 3]})
+    found = samples_found(tmp_path, lay)
+    assert [f["where"] for f in found] == ["layout:c"] and f"give the {typ} a defaultValue" in found[0]["detail"]
+    assert samples_found(tmp_path / "b", shows({"type": typ, "id": "c", "defaultValue": [1, 2, 3]})) == []
+
+
+def test_a_dynamic_group_with_no_children_is_an_error(tmp_path):
+    empty = {"type": "group", "id": "deck", "dynamic": "deck_state", "grid": {"columns": 2, "rows": 2},
+             "children": []}
+    found = samples_found(tmp_path, shows(empty))
+    assert [f["where"] for f in found] == ["layout:deck"] and "seed children" in found[0]["detail"]
+    seeded = dict(empty, children=[{"type": "label", "id": "hint", "text": "Waiting for the player",
+                                    "position": [0, 0]}])
+    assert samples_found(tmp_path / "b", shows(seeded)) == []
+
+
+def test_controls_inside_groups_are_checked(tmp_path):
+    group = {"type": "group", "id": "g", "grid": {"columns": 2, "rows": 2},
+             "children": [{"type": "progressRing", "id": "ring", "position": [0, 0]}]}
+    assert [f["where"] for f in samples_found(tmp_path, shows(group))] == ["layout:ring"]
+
+
+def test_a_sample_values_id_that_is_not_a_control_is_a_warning(tmp_path):
+    lay = shows({"type": "gauge", "id": "temp", "min": 0, "max": 40},
+                sampleValues={"temp": 18, "tmep": 18})
+    found = samples_found(tmp_path, lay)
+    assert [(f["severity"], f["where"]) for f in found] == [("warn", "layout:sampleValues.tmep")]
+
+
+def test_list_rows_in_seeds_are_not_controls(tmp_path):
+    rows = [{"id": "r1", "type": "chart", "name": "a row whose fields look like a control"}]
+    lay = shows({"type": "list", "id": "rows", "defaultValue": rows}, sampleValues={"r1": 1})
+    found = samples_found(tmp_path, lay)
+    assert [(f["severity"], f["where"]) for f in found] == [("warn", "layout:sampleValues.r1")]
+
+
+def test_check_samples_takes_any_layout():
+    out = []
+    project._check_samples(shows({"type": "chart", "id": "c"}), out)
+    assert [(f["severity"], f["where"]) for f in out] == [("error", "layout:c")]
+
+
+def test_the_starter_and_both_examples_pass(tmp_path):
+    from carterkit import scaffold
+    here = os.path.join(os.path.dirname(__file__), "..", "examples", "projects")
+    starter = str(tmp_path / "starter")
+    scaffold.scaffold(starter)
+    for root in (starter, os.path.join(here, "counter"), os.path.join(here, "weather-desk")):
+        found = [f for f in project.check(root) if f["where"].startswith("layout:")]
+        assert found == [], (root, found)
+
+
 # -- schema and toml writer ------------------------------------------------------------------------------------------
 
 def test_schema_matches_shipped_file_and_spec():

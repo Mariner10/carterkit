@@ -11,7 +11,7 @@ SCRIPT = '''
 from carterkit.layout import Layout
 
 with Layout("Today", id="today", cols=1, rows=1) as ui:
-    out = ui.label("out", listen="out")
+    out = ui.label("out", text="0", listen="out")
 
 async def run(hub):
     await out.push(await hub.store.get("woken", 0))

@@ -264,6 +264,35 @@ so its `if __name__ == "__main__":` block does not run during a build.
 `carterkit check` also reads every packed `.py` file and refuses an import the app's engine
 cannot satisfy (see `docs/scripts.md`).
 
+## Sample values (required)
+
+A layout never opens empty. Every control that shows data needs something to show before data
+arrives, or `check` reports an error and `build` refuses. A control shows data when its type is a
+data type (`list`, `cardList`, `chart`, `sparkline`, `statTile`, `gauge`, `progressRing`,
+`logConsole`, `map`, `keyValue`, `heatmap`, `pieChart`, `radar`, `boxPlot`, `gantt`, `treemap`,
+`chord`, `statusLight`), or when it has a `sync` binding with `"type": "listen"` and is not an input
+(a button, slider, toggle and so on).
+
+Any one of these satisfies it:
+
+- a `defaultValue` (or `value`) on the control: a seed;
+- for a `label`, a non-empty `text`;
+- an entry for the control's id in the layout's `sampleValues`. The app shows it on a control with
+  nothing of its own until the first real value, and never sends or saves it.
+
+A `logConsole` or a `sparkline` needs a `defaultValue`: no sample shows on those. A group with
+`dynamic` set needs seed children; the first deck replaces them. A `sampleValues` id that is not a
+control is a warning.
+
+```json
+"sampleValues": { "temp": 12.5, "stations": [{ "id": "north-pier", "name": "North Pier", "temp": 8.5 }] },
+"tabs": [{ "children": [
+  { "type": "gauge", "id": "temp", "min": -20, "max": 45 },
+  { "type": "sparkline", "id": "trend", "defaultValue": [10.5, 11.0, 12.2, 11.4] },
+  { "type": "list", "id": "stations", "listColumns": [{ "key": "name", "label": "Station" }] }
+]}]
+```
+
 ## Keys
 
 The manifest holds key names only. The app asks for each key at install and keeps it in the
