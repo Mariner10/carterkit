@@ -95,3 +95,14 @@ def test_a_project_builds_the_wired_layout(tmp_path):
     kids = {c["id"]: c for c in built["tabs"][0]["children"]}
     assert kids["t"]["sync"] == [bind.listen("t")] and kids["s"]["action"] == bind.command("s")
     assert os.path.isfile(out)
+
+
+def test_a_pattern_never_wires_a_group():
+    """`hub.push("bc-%s" % task, ...)` gives the pattern "bc-*"; a group is a container, never pushed to."""
+    head = _c("bc-head", "group", children=[_c("bc-water", "toggle")])
+    lay = _layout(head, _c("bc-prune", "toggle"))
+    bind.wire_by_id(lay, (), {"bc-*"})
+    kids = {c["id"]: c for c in lay["tabs"][0]["children"]}
+    assert "sync" not in kids["bc-head"]
+    assert kids["bc-prune"]["sync"] == [bind.listen("bc-prune")]
+    assert kids["bc-head"]["children"][0]["sync"] == [bind.listen("bc-water")]

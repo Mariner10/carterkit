@@ -385,7 +385,8 @@ def wire_by_id(layout: dict, pushed=(), patterns=()) -> list:
         if c["type"] in INPUT_TYPES and "action" not in c:
             c["action"] = command(cid)
             did = True
-        if "sync" not in c and (cid in pushed or any(_glob(p, cid) for p in patterns)):
+        container = c["type"] == "group" or "children" in c        # holds controls; never pushed a value
+        if "sync" not in c and not container and (cid in pushed or any(_glob(p, cid) for p in patterns)):
             c["sync"] = [listen(cid)]
             did = True
         if did:
