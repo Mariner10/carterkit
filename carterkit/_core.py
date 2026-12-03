@@ -68,3 +68,17 @@ ENGINE_MODULES = frozenset((
     # this package
     "carterkit",
 ))
+
+
+#: What the app's engine (CAR-TER 2.0.2) lacks of modules a package script may import, and of text methods,
+#: although a computer's Python has them: `carterkit check` refuses them in a package script. Measured in the
+#: engine; tests/test_logic_lints.py keeps the list true.
+ENGINE_LACKS = {
+    "time": frozenset(("localtime", "gmtime", "mktime", "strftime", "strptime", "asctime", "ctime", "monotonic",
+                       "perf_counter", "timezone")),
+    "random": frozenset(("shuffle", "sample", "choices", "gauss")),
+    "math": frozenset(("comb", "perm", "prod", "dist", "hypot", "gcd", "lcm", "isqrt", "cbrt", "exp2", "fsum")),
+    "str": frozenset(("capitalize", "title", "swapcase", "casefold", "zfill", "ljust", "rjust", "expandtabs",
+                      "isalnum", "istitle", "removeprefix", "removesuffix", "format_map", "translate", "maketrans",
+                      "isdecimal", "isnumeric", "isidentifier", "isprintable", "isascii")),
+}

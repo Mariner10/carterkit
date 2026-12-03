@@ -199,6 +199,155 @@ def import_problems(source: str, name: str, own=()) -> list:
     return sorted(set(out))
 
 
+#: Hub calls that only do something when awaited.
+_AWAITED = ("push", "fill", "push_tab", "toast", "notify", "haptic", "confirm", "fetch", "open_sheet", "close_sheet",
+            "broadcast")
+#: How to do without what the engine lacks.
+_WAYS = {"time": "use `await hub.now()` (the phone's local date, time and UTC offset) with hub.day_number and "
+                 "hub.date_of; time.ticks_ms() and time.ticks_diff() measure a span",
+         "random": "swap items with random.randrange (Fisher-Yates), or pick with random.choice",
+         "math": "write it out; it is a few lines",
+         "str": "for a capital first letter: s[:1].upper() + s[1:]; for padding: '%05d' % n or '{:>8}'.format(s); "
+                "for digits: s.isdigit()"}
+_ZERO_ARG_TEXT = frozenset(("capitalize", "title", "swapcase", "casefold", "expandtabs", "isalnum", "istitle",
+                            "isdecimal", "isnumeric", "isidentifier", "isprintable", "isascii"))
+_NOT_TEXT = frozenset(("hub", "layout", "ui", "self"))
+
+
+def _thousands_problem(spec: str) -> bool:
+    """A format spec with ',' and a decimal type: the engine ignores the ',' (54853.08, not 54,853.08)."""
+    import re
+    return bool(re.search(r",[^{}]*[fFeEgG%]$", spec))
+
+
+def logic_problems(source: str, name: str, layout: dict) -> list:
+    """What a package script does that the phone runs differently from a computer, or never runs:
+    ``[(line, text)]``. Only what is written out is judged (a literal id, a literal name); an id built in a
+    variable is not guessed. ``layout`` is the (wired) layout the script drives."""
+    import ast
+    import json as _json
+    from ._core import ENGINE_LACKS
+    from .bind import controls_of
+    from .hubcore import HAPTICS, UNITS
+    try:
+        tree = ast.parse(source, name)
+    except SyntaxError:
+        return []
+    ids = {c["id"] for c in controls_of(layout)}
+    said = _json.dumps(layout)
+    found = set()
+
+    probed = {n.args[0].id for n in ast.walk(tree)       # hasattr(time, ...): the script checks first
+              if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in ("hasattr", "getattr")
+              and n.args and isinstance(n.args[0], ast.Name)}
+    guarded = set()                                       # lines inside a try that catches AttributeError
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Try) and any(h.type is None or any(
+                isinstance(t, ast.Name) and t.id in ("AttributeError", "Exception", "ImportError")
+                for t in (h.type.elts if isinstance(h.type, ast.Tuple) else [h.type])) for h in n.handlers):
+            for b in n.body:
+                guarded |= set(range(b.lineno, (getattr(b, "end_lineno", None) or b.lineno) + 1))
+    strings = [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+
+    def lack(line, mod, attr, shown=None):
+        if line in guarded:
+            return
+        found.add((line, f"{shown or mod + '.' + attr} is not in the phone's engine (it runs on a computer and "
+                         f"fails on the phone): {_WAYS[mod]}"))
+
+    mods = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                if a.name in ENGINE_LACKS:
+                    mods[a.asname or a.name] = a.name
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module in ENGINE_LACKS:
+            for a in node.names:
+                if a.name in ENGINE_LACKS[node.module]:
+                    lack(node.lineno, node.module, a.name)
+    hubs = {"hub"} | {n.args.args[0].arg for n in ast.walk(tree)          # run(hub)'s own name for it
+                      if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "run" and n.args.args}
+    confirmed = set()              # names that hold what hub.confirm returned
+
+    def is_confirm(n):
+        return isinstance(n, ast.Await) and isinstance(n.value, ast.Call) and \
+            isinstance(n.value.func, ast.Attribute) and n.value.func.attr == "confirm"
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and is_confirm(node.value):
+            confirmed |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+    truths = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.If, ast.While, ast.IfExp, ast.Assert)):
+            truths.append(node.test)
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            truths.append(node.operand)
+        elif isinstance(node, ast.BoolOp):
+            truths.extend(node.values)
+        elif isinstance(node, ast.comprehension):
+            truths.extend(node.ifs)
+    for t in truths:
+        if is_confirm(t) or (isinstance(t, ast.Name) and t.id in confirmed):
+            found.add((t.lineno, "hub.confirm returns 'confirm', 'cancel', 'timeout' or 'busy', and every one is "
+                                 "true, so this goes ahead on Cancel: compare it, "
+                                 "`if await hub.confirm(...) != \"confirm\": return`"))
+
+    def text(n):
+        return n.value if isinstance(n, ast.Constant) and isinstance(n.value, str) else None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in mods \
+                and node.value.id not in probed and node.attr in ENGINE_LACKS[mods[node.value.id]]:
+            lack(node.lineno, mods[node.value.id], node.attr)
+        if isinstance(node, ast.FormattedValue) and isinstance(node.format_spec, ast.JoinedStr):
+            spec = "".join(text(v) or "" for v in node.format_spec.values)
+            if _thousands_problem(spec):
+                found.add((node.lineno, f"':{spec}': the phone's engine ignores ',' in a decimal format, so the "
+                                        "thousands are not grouped; group them yourself"))
+        if text(node) is not None and "{" in node.value:
+            import re
+            for spec in re.findall(r"\{[^{}]*:([^{}]*)\}", node.value):
+                if _thousands_problem(spec):
+                    found.add((node.lineno, f"':{spec}': the phone's engine ignores ',' in a decimal format, so "
+                                            "the thousands are not grouped; group them yourself"))
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and \
+                isinstance(node.value.func, ast.Attribute):
+            f = node.value.func
+            store = f.attr in ("get", "set", "delete", "keys") and isinstance(f.value, ast.Attribute) and \
+                f.value.attr == "store"
+            root = f.value
+            while isinstance(root, (ast.Attribute, ast.Call)):
+                root = root.value if isinstance(root, ast.Attribute) else root.func
+            root = root.id if isinstance(root, ast.Name) else None
+            on_hub = root in hubs
+            if (f.attr == "push" and root not in ("layout", "ui", "self")) or (on_hub and (f.attr in _AWAITED or store)):
+                shown = ("hub.store." if store else "") + f.attr
+                found.add((node.lineno, f"{shown}(...) does nothing without await: write `await ...{shown}(...)`"))
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        attr, args = node.func.attr, node.args
+        if attr in ENGINE_LACKS["str"] and not (isinstance(node.func.value, ast.Name) and
+                                                (node.func.value.id in _NOT_TEXT or node.func.value.id in mods)):
+            if args or node.keywords:
+                if attr not in _ZERO_ARG_TEXT:
+                    lack(node.lineno, "str", attr, f".{attr}()")
+            else:
+                lack(node.lineno, "str", attr, f".{attr}()")
+        if attr == "on" and len(args) == 1 and text(args[0]) is not None:
+            cid = args[0].value
+            if cid not in ids and _json.dumps(cid) not in said and strings.count(cid) < 2:   # sent from here?
+                found.add((node.lineno, f"no control or command '{cid}' in the layout, so this handler never "
+                                        "runs"))
+        elif attr == "push" and len(args) >= 2 and text(args[0]) is not None and args[0].value not in ids:
+            found.add((node.lineno, f"no control with id '{args[0].value}' in the layout"))
+        elif attr == "haptic" and len(args) == 1 and text(args[0]) is not None and args[0].value not in HAPTICS:
+            found.add((node.lineno, f"haptic '{args[0].value}' is not one of {', '.join(HAPTICS)}"))
+        elif attr == "progress":
+            for k in node.keywords:
+                if k.arg == "unit" and text(k.value) is not None and k.value.value not in UNITS:
+                    found.add((node.lineno, f"progress unit '{k.value.value}' is not one of {', '.join(UNITS)} "
+                                            "(seconds: 'none')"))
+    return sorted(found)
+
+
 def _folder_modules(root: str) -> list:
     """``(module name, file name)`` of every module in a folder: ``util.py``, a package ``parts/``."""
     out = []

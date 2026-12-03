@@ -1493,9 +1493,11 @@ def _check_semantics(project: Project, out: list) -> None:
             except UnicodeDecodeError:
                 _add(out, "error", rel, "a file for the script must be text (UTF-8); pictures belong in assets/")
     if scripts:
-        from .phone import DECORATOR, DECORATOR_TEXT, import_problems
+        from .phone import DECORATOR, DECORATOR_TEXT, import_problems, logic_problems
         own = {rel.split("/")[0].removesuffix(".py") for rel in scripts}
         for rel, blob in sorted(scripts.items()):
+            for line, text in logic_problems(blob.decode("utf-8", "replace"), rel, project.layout):
+                _add(out, "error", f"script:{rel}", f"line {line}: {text}")
             for line, mod in import_problems(blob.decode("utf-8", "replace"), rel, own):
                 if mod is None:
                     _add(out, "error", f"script:{rel}", f"line {line}: does not parse as Python")
