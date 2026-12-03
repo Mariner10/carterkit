@@ -705,20 +705,25 @@ def _parse_obj(raw: bytes, rel: str) -> dict:
 
 def _wire_by_id(root: str, entry: str, layout: dict) -> list:
     """A hand-written layout with layout logic beside it is wired to that logic by control id
-    (`bind.wire_by_id`): what the logic pushes to listens, every input sends."""
+    (`bind.wire_by_id`) from what the packed script files push to and handle: the entry, the folder's own
+    modules beside it and `script/`. Links and other folders (a venv, tools) are not read."""
     if not os.path.isfile(os.path.join(root, entry)):
         return []
     from .bind import logic_refs, wire_by_id
-    ids, patterns = set(), set()
-    for folder, dirs, names in os.walk(root):
-        rel = os.path.relpath(folder, root)
-        dirs[:] = [d for d in dirs if not _skip(d) and not (rel == "." and d in ("tests", "dist"))]
-        for n in names:
-            if n.endswith(".py"):
-                a, b = logic_refs(_read(folder, n).decode("utf-8", "replace"))
-                ids |= a
-                patterns |= b
-    return wire_by_id(layout, ids, patterns)
+    files = [os.path.join(root, entry)] + [os.path.join(root, n) for n in sorted(os.listdir(root))
+                                           if n.endswith(".py") and n != entry]
+    for folder, dirs, names in os.walk(os.path.join(root, "script")):
+        dirs[:] = sorted(d for d in dirs if not _skip(d))
+        files += [os.path.join(folder, n) for n in sorted(names) if n.endswith(".py")]
+    pushed, handled = set(), set()
+    for f in files:
+        if os.path.islink(f) or not os.path.isfile(f):
+            continue
+        with open(f, encoding="utf-8", errors="replace") as fh:
+            a, b = logic_refs(fh.read())
+        pushed |= a
+        handled |= b
+    return wire_by_id(layout, pushed, handled)
 
 
 def _resolve_layout(root: str, toml: dict, sandbox: str | None = None) -> tuple[dict, bytes]:
@@ -748,8 +753,6 @@ def _resolve_layout(root: str, toml: dict, sandbox: str | None = None) -> tuple[
                                f"uses '{mod}', which a package script cannot; nothing was run"))
     raw = _run_layout_py(root, rel, as_main=rel != entry, sandbox=sandbox) if rel.endswith(".py") else _read(root, rel)
     obj = _parse_obj(raw, rel)
-    if not rel.endswith(".py") and _wire_by_id(root, entry, obj):
-        raw = _layout_json(obj)
     pages = sec.get("pages") or []
     if pages or rel.endswith(".py"):
         obj = dict(obj)
@@ -760,6 +763,8 @@ def _resolve_layout(root: str, toml: dict, sandbox: str | None = None) -> tuple[
             tabs.append(_parse_obj(_read(root, p), p))
         if pages:
             obj["tabs"] = tabs
+        raw = _layout_json(obj)
+    if not rel.endswith(".py") and _wire_by_id(root, entry, obj):       # after the pages: their controls too
         raw = _layout_json(obj)
     return obj, raw
 
@@ -1496,7 +1501,8 @@ def _check_semantics(project: Project, out: list) -> None:
         from .phone import DECORATOR, DECORATOR_TEXT, import_problems, logic_problems
         own = {rel.split("/")[0].removesuffix(".py") for rel in scripts}
         for rel, blob in sorted(scripts.items()):
-            for line, text in logic_problems(blob.decode("utf-8", "replace"), rel, project.layout):
+            others = "\n".join(b.decode("utf-8", "replace") for r, b in sorted(scripts.items()) if r != rel)
+            for line, text in logic_problems(blob.decode("utf-8", "replace"), rel, project.layout, others):
                 _add(out, "error", f"script:{rel}", f"line {line}: {text}")
             for line, mod in import_problems(blob.decode("utf-8", "replace"), rel, own):
                 if mod is None:

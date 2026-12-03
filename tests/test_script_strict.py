@@ -21,6 +21,9 @@ async def run(hub):
 
 RUN_FAILS = '''
 async def run(hub):
+    @hub.on("go")
+    async def go(frame):
+        pass
     await hub.push("n", 1)
     await hub.push("nope", 2)
 '''
@@ -67,3 +70,43 @@ def test_a_confirm_answer_in_the_table_is_refused():
 def test_no_layout_says_how_to_pass_layout_json():
     with pytest.raises(ScriptError, match=r'layout=json\.load\(open\("layout\.json"\)\)'):
         Session("async def run(hub):\n    pass\n", RecordingLink())
+
+
+TIMER = '''
+async def run(hub):
+    state = {"n": 0}
+
+    async def tick():
+        state["n"] += 1
+        if state["n"] == 1:
+            raise ValueError("first tick")
+        await hub.push("n", state["n"])
+    hub.every(1, tick, now=True)
+'''
+
+
+def test_a_timer_that_raises_keeps_ticking_and_the_test_still_fails(monkeypatch):
+    real_sleep = asyncio.sleep
+    monkeypatch.setattr(asyncio, "sleep", lambda s: real_sleep(s / 100))     # a second lasts 10 ms here
+
+    async def go():
+        link = RecordingLink()
+        s = Session(TIMER, link, layout=LAYOUT).start()
+        await s.finished.wait()
+        await real_sleep(0.1)
+        assert len([m for m in link.posted if m.get("t") == "frame"]) >= 2     # it went on ticking
+        with pytest.raises(ScriptError, match="first tick"):
+            link.frames()
+        with pytest.raises(ScriptError, match="first tick"):
+            await s.stop()
+    asyncio.run(go())
+
+
+def test_reading_the_frames_after_a_failed_run_fails():
+    async def go():
+        link = RecordingLink()
+        s = Session(RUN_FAILS, link, layout=LAYOUT).start()
+        await s.finished.wait()
+        with pytest.raises(ScriptError, match="nope"):
+            link.frames()
+    asyncio.run(go())

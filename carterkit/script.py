@@ -126,9 +126,11 @@ class RecordingLink(Link):
     ``route``: every routed message is accepted with ``{"ok": True}``, and a ``confirm``
     prompt is then answered with ``answer`` (None: nobody answers).
 
-    An error the script reports (a handler or ``run`` raised) raises :class:`ScriptError` in the test, so a
-    test cannot pass over a broken script; ``errors=True`` keeps them as ``{"t": "error"}`` messages instead,
-    for a test about the error itself."""
+    An error the script reports (a handler, ``run``, a timer or a task raised) fails the test, so a test
+    cannot pass over a broken script: it is kept in ``failures`` and raised as :class:`ScriptError` by the
+    next ``Session.handle``, by ``Session.stop`` and when the test reads ``frames``, ``routed`` or ``of``. The
+    script itself goes on (a timer still ticks). ``errors=True`` keeps them as ``{"t": "error"}`` messages
+    instead, for a test about the error itself."""
 
     def __init__(self, answers: dict | None = None, *, answer="confirm", errors: bool = False):
         for op in ("confirm", "prompt"):
@@ -139,6 +141,7 @@ class RecordingLink(Link):
         self.answers = dict(answers or {})
         self.answer = answer
         self.errors = errors
+        self.failures = []
         self.stored = {}
         self.files = {}                          # path -> text: what hub.files reads
         self.hub = None
@@ -147,7 +150,7 @@ class RecordingLink(Link):
     def post(self, message: dict) -> None:
         self.posted.append(message)
         if message.get("t") == "error" and not self.errors:
-            raise ScriptError(f"{message.get('where')}: {message.get('text')}\n{message.get('trace') or ''}")
+            self.failures.append(message)
         if message.get("t") == "call" and self.hub is not None:
             task = asyncio.create_task(self._reply(message))     # needs a running loop
             self._tasks.add(task)
@@ -194,8 +197,17 @@ class RecordingLink(Link):
             return {"t": "reply", "id": call.get("id"), "error": str(e)}
         return {"t": "reply", "id": call.get("id"), "result": result}
 
+    def fail_if_failed(self) -> None:
+        """Raise the script's first error, unless this link keeps errors (``errors=True``)."""
+        if self.failures and not self.errors:
+            m = self.failures[0]
+            more = f" (and {len(self.failures) - 1} more)" if len(self.failures) > 1 else ""
+            raise ScriptError(f"{m.get('where')}: {m.get('text')}{more}\n{m.get('trace') or ''}")
+
     def of(self, t: str) -> list:
         """Every posted message of one kind."""
+        if t != "error":
+            self.fail_if_failed()
         return [m for m in self.posted if m.get("t") == t]
 
     def frames(self, msg_type: str | None = None) -> list:
@@ -531,11 +543,8 @@ class Session:
             raise
         except Exception as e:
             self.failed = e
-            try:
-                self.link.post({"t": "error", "where": "run", "text": type(e).__name__ + ": " + str(e),
-                                "trace": format_error(e)})
-            except ScriptError:
-                pass                             # a strict test link: the next handle() raises it
+            self.link.post({"t": "error", "where": "run", "text": type(e).__name__ + ": " + str(e),
+                            "trace": format_error(e)})
         finally:
             self.hub._run_over = True
             self.finished.set()
@@ -543,12 +552,15 @@ class Session:
     async def handle(self, message: dict) -> None:
         """One message from the outside (see :mod:`carterkit.script`). With a test link that does not keep
         errors (``RecordingLink()``), a ``run`` that failed raises here."""
-        if self.failed is not None and getattr(self.link, "errors", True) is False:
-            raise ScriptError("run() failed: " + type(self.failed).__name__ + ": " + str(self.failed))
+        check = getattr(self.link, "fail_if_failed", None)
+        if check is not None:
+            check()
         await self.hub.handle(message)
+        if check is not None:
+            check()
 
     async def stop(self) -> None:
-        """Cancel ``run`` and release the layout."""
+        """Cancel ``run`` and release the layout. With a test link, raises the first error the script hit."""
         task, self._task = self._task, None
         if task is not None:
             task.cancel()
@@ -560,3 +572,6 @@ class Session:
                 pass
         await self.hub.close()
         self.finished.set()
+        check = getattr(self.link, "fail_if_failed", None)
+        if check is not None:
+            check()                              # a test link: an error the script hit fails the test here

@@ -54,10 +54,11 @@ if __name__ == "__main__":
 - The `Layout` block is the layout. A project may keep the layout in `layout.json`
   instead; then the script has only `run(hub)` and names controls by id:
   `await hub.push("count", 3)`, `@hub.on("more")`. You write no wiring for that: `check`,
-  `build`, `run` and a test's `Session` connect every input (button, stepper, toggle...) to
-  `@hub.on(its id)`, with its value, and every control the script pushes to by a written id
-  (`"count"`, or a pattern such as `f"cell-{i}"`) to `hub.push`. A control that has its own
-  `sync` or `action` keeps it. An id held only in a variable is not seen: write it out.
+  `build` and `run` connect every control the script handles with `@hub.on("id")` (it sends its
+  value) and every control it pushes to by a written id (`"count"`, or a pattern that starts with
+  written text, such as `f"cell-{i}"`). A control that already has a `sync` or an `action` keeps
+  it; a control the script never names keeps working on the phone alone. An id held only in a
+  variable is not seen: write it out.
 - `async def run(hub)` is the behaviour. Handlers stay active after `run` returns.
 - The last three lines only matter on a computer. The app never runs them.
 
@@ -121,7 +122,7 @@ script on your own computer:
   `title`, `capitalize`, `zfill`, `ljust` or `rjust`; a `,` in a decimal format (`{:,.2f}`) is
   ignored. `carterkit check` refuses these (the list is `ENGINE_LACKS` in `carterkit/_core.py`) and
   says what to write instead; a use behind `hasattr` or in a `try` that catches `AttributeError` is
-  left alone.
+  left alone, and so is a line ending in `# carterkit: ok` (for the rare line the check reads wrong).
 
 ## Trying a script the way the app will run it
 
@@ -158,15 +159,16 @@ The engine is the `carter-engine` binary. Set `CARTERKIT_MICROPYTHON` to it;
 
 ## Testing a script
 
-No engine and no phone needed. For a project with `layout.json`, pass the layout:
+No engine and no phone needed. For a project with `layout.json`, pass the layout as it is built:
 
 ```python
-import asyncio, json, pathlib
+import asyncio, pathlib
+from carterkit import project
 from carterkit.script import RecordingLink, Session
 
 HERE = pathlib.Path(__file__).parent.parent
 SRC = (HERE / "main.py").read_text()
-LAYOUT = json.loads((HERE / "layout.json").read_text())
+LAYOUT = project.load(str(HERE)).layout              # as it is built: wired, with every page
 
 async def use(s, cid, value=None):
     frame, _ = s.hub.sent_by(cid, value)            # what the control sends when it is used
@@ -187,8 +189,10 @@ def test_cancel_keeps_the_count():
 
 - `s.hub.sent_by(id, value)` raises for an id no control has, so a test cannot use a control
   that is not there.
-- An error in a handler or in `run` fails the test (it raises `ScriptError`). A test about the error
-  itself uses `RecordingLink(errors=True)` and reads `link.of("error")`.
+- An error the script hits (in a handler, `run`, a timer or a task) fails the test: `ScriptError` is
+  raised by the next `s.handle(...)`, when the test reads `link.frames()`, `link.routed(...)` or
+  `link.of(...)`, and by `await s.stop()`. The script itself goes on, as on the phone. A test about the
+  error itself uses `RecordingLink(errors=True)` and reads `link.of("error")`.
 - What the script asked of the app: `link.routed("toast")`, `link.routed("prompt")` (a confirm),
   `link.routed("haptic")`; notifications are `link.of("notify")`; the store is `link.stored`.
 - `RecordingLink({"fetch": lambda args: {"status": 200, "text": "{}"}})` answers web requests.

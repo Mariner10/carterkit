@@ -373,20 +373,35 @@ def controls_of(layout: dict) -> list:
     return found
 
 
-def wire_by_id(layout: dict, pushed=(), patterns=()) -> list:
-    """Wire a hand-written layout to its layout logic by control id, the way ``send=`` / ``listen=`` do in the
-    Python form: an input with no ``action`` sends ``command(id)``; a control the logic pushes to (an id in
-    ``pushed``, or matching a ``patterns`` entry such as ``"cell-*"``) with no ``sync`` listens on ``listen(id)``.
-    Wiring a control already has is never touched. Changes ``layout`` in place; returns the ids it wired."""
-    pushed, patterns = set(pushed), list(patterns)
+def _matches(names, cid: str) -> bool:
+    """Is ``cid`` one of ``names``: an id, or a pattern such as ``"cell-*"``? A pattern must start with written
+    text (``"*_*"`` from ``f"{side}_{i}"`` says nothing about which controls it means)."""
+    for n in names:
+        if "*" not in n:
+            if n == cid:
+                return True
+        elif re.match(r"[A-Za-z0-9]", n) and _glob(n, cid):
+            return True
+    return False
+
+
+def wire_by_id(layout: dict, pushed=(), handled=()) -> list:
+    """Wire a hand-written layout to its layout logic by control id, the way ``listen=`` / ``send=`` do in the
+    Python form. A control the logic pushes to (``pushed``: ids, or patterns such as ``"cell-*"``) with no
+    ``sync`` listens on ``listen(id)``; a control it handles (``handled``, from ``@hub.on("id")``) with no
+    ``action`` sends ``command(id)``, its value riding as ``value``. Each key is filled only where the control
+    has none; a group or a control holding panels is never wired, and a control the logic never names keeps
+    working on its own. Changes ``layout`` in place; returns the ids it wired."""
+    pushed, handled = list(pushed), list(handled)
     wired = []
     for c in controls_of(layout):
         cid, did = c["id"], False
-        if c["type"] in INPUT_TYPES and "action" not in c:
+        if c["type"] == "group" or "children" in c or "panels" in c:
+            continue                                         # holds controls; never pushed or handled itself
+        if "action" not in c and _matches(handled, cid):
             c["action"] = command(cid)
             did = True
-        container = c["type"] == "group" or "children" in c        # holds controls; never pushed a value
-        if "sync" not in c and not container and (cid in pushed or any(_glob(p, cid) for p in patterns)):
+        if "sync" not in c and _matches(pushed, cid):
             c["sync"] = [listen(cid)]
             did = True
         if did:
@@ -395,39 +410,51 @@ def wire_by_id(layout: dict, pushed=(), patterns=()) -> list:
 
 
 def _id_shape(node):
-    """A control id written in the source: ``("id", text)``, ``("pattern", "cell-*")`` for an f-string, a ``%``
-    format or a ``+`` of text and values, or None when nothing of it is written out."""
+    """A control id written in the source: the text, or a pattern such as ``"cell-*"`` for an f-string, a ``%``
+    format, ``"cell-{}".format(i)`` or a ``+`` of text and values; None when nothing of it is written out."""
     import ast
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
-        return "id", node.value
+        return node.value
     if isinstance(node, ast.JoinedStr):
         text = "".join(v.value if isinstance(v, ast.Constant) else "*" for v in node.values)
     elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and isinstance(node.left, ast.Constant) \
             and isinstance(node.left.value, str):
         text = re.sub(r"%[-+ #0-9.]*[a-zA-Z]", "*", node.left.value)
+    elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "format" \
+            and isinstance(node.func.value, ast.Constant) and isinstance(node.func.value.value, str):
+        text = re.sub(r"\{[^{}]*\}", "*", node.func.value.value)
     elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
         a, b = _id_shape(node.left), _id_shape(node.right)
-        text = (a[1] if a else "*") + (b[1] if b else "*")
+        text = (a or "*") + (b or "*")
     else:
         return None
     while "**" in text:
         text = text.replace("**", "*")
-    return ("pattern", text) if text.strip("*") else None
+    return text if text.strip("*") else None
 
 
 def logic_refs(source: str) -> tuple:
-    """The controls a script pushes to by a written id: ``(ids, patterns)``. ``hub.push("t", v)`` gives ``"t"``,
-    ``hub.push(f"cell-{i}", v)`` gives the pattern ``"cell-*"``. An id held in a variable is not seen."""
+    """The controls a script names by a written id: ``(pushed, handled)``. ``hub.push("t", v)`` pushes ``"t"``,
+    ``hub.push(f"cell-{i}", v)`` the pattern ``"cell-*"``; ``@hub.on("go")`` handles ``"go"`` (not
+    ``hub.peers.on``, whose names are topics). An id held in a variable is not seen."""
     import ast
-    ids, patterns = set(), set()
+    pushed, handled = set(), set()
     try:
         tree = ast.parse(source)
     except SyntaxError:
-        return ids, patterns
+        return pushed, handled
     for node in ast.walk(tree):
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "push" \
-                and len(node.args) >= 2:
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+            continue
+        f, recv = node.func, node.func.value
+        peers = (isinstance(recv, ast.Attribute) and recv.attr == "peers") or \
+            (isinstance(recv, ast.Name) and recv.id == "peers")
+        if f.attr == "push" and len(node.args) >= 2:
             shape = _id_shape(node.args[0])
             if shape:
-                (ids if shape[0] == "id" else patterns).add(shape[1])
-    return ids, patterns
+                pushed.add(shape)
+        elif f.attr == "on" and len(node.args) == 1 and not peers:
+            shape = _id_shape(node.args[0])
+            if shape:
+                handled.add(shape)
+    return pushed, handled

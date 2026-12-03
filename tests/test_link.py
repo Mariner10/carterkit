@@ -126,7 +126,7 @@ def test_a_handler_that_raises_is_reported_and_the_script_lives():
 
 def test_run_that_raises_is_reported():
     async def go():
-        link = RecordingLink()
+        link = RecordingLink(errors=True)
         s = Session("async def run(hub):\n    raise RuntimeError('no')\n", link, layout={"tabs": []}).start()
         await s.finished.wait()
         assert link.of("error")[0]["where"] == "run" and s.failed is not None and not link.of("done")

@@ -140,7 +140,7 @@ def test_frames_are_not_delayed_by_a_failing_keep_save(monkeypatch):
         layout = Layout("T")
         k = layout.ui.statTile("Kept", value=0, keep=True)
         shown = layout.ui.statTile("Shown", value=0)
-        link = RecordingLink()
+        link = RecordingLink(errors=True)
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
         k.value = 1

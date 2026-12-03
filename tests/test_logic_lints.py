@@ -190,3 +190,70 @@ def test_a_guarded_fallback_and_a_command_the_script_sends_itself_are_fine():
            '    async def c(frame):\n'
            '        pass\n')
     assert lines(src) == []
+
+
+# -- the final review's findings (aif-r7532.13) ----------------------------------------------------------------
+
+def test_events_the_app_sends_are_handlers_too():
+    src = ('async def run(hub):\n'
+           '    @hub.on("sheet_closed")\n    async def a(f):\n        pass\n'
+           '    @hub.on("toast_reply")\n    async def b(f):\n        pass\n')
+    assert lines(src) == []
+
+
+def test_a_confirm_answer_tested_only_after_it_is_compared_or_elsewhere_is_fine():
+    src = ('async def run(hub):\n'
+           '    @hub.on("reset")\n'
+           '    async def r(frame):\n'
+           '        ok = await hub.confirm("Sure?")\n'
+           '        ok = ok == "confirm"\n'
+           '        if ok:\n'
+           '            pass\n'
+           '    def other(v):\n'
+           '        ok = v is not None\n'
+           '        if ok:\n'
+           '            pass\n'
+           '    for ok in [1, 2]:\n'
+           '        if ok:\n'
+           '            pass\n')
+    assert lines(src) == []
+
+
+def test_push_and_on_of_other_objects_are_not_judged():
+    src = ('class Stack:\n'
+           '    def push(self, *a):\n'
+           '        pass\n'
+           'async def run(hub):\n'
+           '    undo = Stack()\n'
+           '    undo.push(1)\n'
+           '    bus = Stack()\n'
+           '    bus.push("event", 1)\n'
+           '    @hub.peers.on("hello")\n'
+           '    async def h(d):\n'
+           '        pass\n'
+           '    await hub.push("total", 1)\n')
+    assert lines(src) == []
+
+
+def test_self_hub_is_the_hub():
+    src = ('class App:\n'
+           '    def __init__(self, hub):\n'
+           '        self.hub = hub\n'
+           '    async def show(self):\n'
+           '        await self.hub.push("totl", 1)\n'
+           '        self.hub.toast("a", "b")\n'
+           'async def run(hub):\n'
+           '    await App(hub).show()\n')
+    assert [n for n, _ in lines(src)] == [5, 6]
+
+
+def test_a_command_sent_from_another_script_file_counts():
+    src = 'async def run(hub):\n    @hub.on("row_tap")\n    async def t(f):\n        pass\n'
+    assert lines(src) != []
+    found = logic_problems(src, "main.py", LAYOUT, others='ROW = {"msg_type": "row_tap"}\n')
+    assert found == []
+
+
+def test_a_line_can_say_check_is_wrong():
+    src = 'def label(s):\n    return s.title()  # carterkit: ok\n'
+    assert lines(src) == []
