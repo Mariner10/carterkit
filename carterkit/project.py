@@ -1519,7 +1519,10 @@ def _check_semantics(project: Project, out: list) -> None:
     fetch = sorted(set((toml.get("script") or {}).get("fetch_hosts") or []) | set(getattr(project, "hosts", [])))
     addrs = [(n, c["address"]) for n, c in sorted(conns.items()) if c.get("address")]
     if "privacy" in toml:
-        sends = {_host(s) for s in toml["privacy"].get("sends") or []}
+        sends = set()
+        for entry in toml["privacy"].get("sends") or []:
+            sends.add(_host(entry))         # a bare host, or a sentence that names it: "Your city goes to x.com"
+            sends |= {h.lower().rstrip(".") for h in re.findall(r"[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+\.?", entry)}
         for h in fetch:
             if _host(h) not in sends:
                 if toml.get("script"):
@@ -1671,6 +1674,11 @@ def _shown_controls(layout: dict) -> list[dict]:
     return found
 
 
+def _shows(v) -> bool:
+    """Does a seed or a sample show something? `[]`, `{}` and `""` show nothing."""
+    return v is not None and v != "" and v != [] and v != {}
+
+
 def _check_samples(layout: dict, out: list) -> None:
     samples = layout.get("sampleValues") if isinstance(layout.get("sampleValues"), dict) else {}
     controls = _shown_controls(layout)
@@ -1684,14 +1692,18 @@ def _check_samples(layout: dict, out: list) -> None:
             isinstance(b, dict) and b.get("type") == "listen" for b in c["sync"])
         if not (typ in _DATA_TYPES or (listens and isinstance(typ, str) and typ not in _INPUT_TYPES)):
             continue
-        if any(f in c for f in ("defaultValue", "value")):
+        seeded = [f for f in ("defaultValue", "value") if _shows(c.get(f))]
+        if seeded and cid in samples:
+            _add(out, "warn", f"layout:sampleValues.{cid}", f"never shows: the control's own {seeded[0]} wins "
+                 "over a sample; keep one of the two")
+        if seeded:
             continue
         if typ == "label" and c.get("text") not in (None, ""):
             continue
         if typ in _SEED_ONLY:
             _add(out, "error", f"layout:{cid}", f"shows data but has nothing to show before data arrives: give the "
                  f"{typ} a defaultValue (a seed); a sampleValues entry does not show on a {typ}")
-        elif cid not in samples:
+        elif not _shows(samples.get(cid)):
             _add(out, "error", f"layout:{cid}", "shows data but has nothing to show before data arrives: give it a "
                  "defaultValue (a seed) or a sampleValues entry")
     ids = {c["id"] for c in controls}

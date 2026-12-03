@@ -755,3 +755,34 @@ def test_a_packaged_script_becomes_the_layouts_connection(tmp_path):
     kept = make(tmp_path / "own", lay=own, files={"main.py": "x = 1\n"})
     assert built_layout(kept)["connection"]["url"] == "ws://hub.example"
     assert any(f["where"] == "layout.connection" and f["severity"] == "warn" for f in project.check(kept))
+
+
+def test_an_empty_seed_is_not_a_seed(tmp_path):
+    """atlas-5f: `[]`, `{}` and `""` show nothing, so they do not satisfy the rule."""
+    lay = shows({"type": "list", "id": "rows", "defaultValue": []},
+                {"type": "keyValue", "id": "kv", "defaultValue": {}},
+                {"type": "sparkline", "id": "trend", "defaultValue": []},
+                {"type": "statTile", "id": "rate", "label": "Rate", "value": ""})
+    assert sorted(f["where"] for f in samples_found(tmp_path, lay)) == \
+        ["layout:kv", "layout:rate", "layout:rows", "layout:trend"]
+
+
+def test_a_sample_beside_a_seed_never_shows_and_is_a_warning(tmp_path):
+    lay = shows({"type": "gauge", "id": "temp", "min": 0, "max": 40, "defaultValue": 18},
+                sampleValues={"temp": 21})
+    found = samples_found(tmp_path, lay)
+    assert [(f["severity"], f["where"]) for f in found] == [("warn", "layout:sampleValues.temp")]
+    assert "never shows" in found[0]["detail"]
+
+
+def test_privacy_sends_may_say_what_goes_to_a_host_in_a_sentence(tmp_path):
+    toml = MIN_TOML + ('\n[script]\nentry = "main.py"\nfetch_hosts = ["api.open-meteo.com"]\n'
+                       '[privacy]\nreads = []\nsends = ["Your city goes to api.open-meteo.com for the forecast"]\n')
+    root = make(tmp_path, toml=toml, lay=shows({"type": "gauge", "id": "temp", "min": 0, "max": 40, "defaultValue": 18}),
+                files={"main.py": "async def run(hub):\n    pass\n"})
+    assert [f for f in project.check(root) if f["where"] == "privacy.sends"] == []
+    worse = toml.replace("api.open-meteo.com for", "the weather service for")
+    root = make(tmp_path / "b", toml=worse, lay=shows({"type": "gauge", "id": "temp", "min": 0, "max": 40,
+                                                       "defaultValue": 18}),
+                files={"main.py": "async def run(hub):\n    pass\n"})
+    assert [f["where"] for f in project.check(root) if f["severity"] == "error"] == ["privacy.sends"]
