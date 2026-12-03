@@ -949,7 +949,7 @@ def test_failing_action_does_not_stop_the_rest_and_names_the_control():
             "@bad.on\ndef after():\n    a.value = a.value * 10\n")
 
     async def go():
-        link = RecordingLink()
+        link = RecordingLink(errors=True)
         s = Session(body, link).start()
         await asyncio.sleep(0.05)
         a = s.script.namespace["a"]

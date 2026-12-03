@@ -191,6 +191,7 @@ def test_limits_and_a_handler_that_raises():
     async def go():
         room = PeerRoom()
         a, b = copy(room, "a"), copy(room, "b")
+        a.link.errors = b.link.errors = True             # this test is about the error a handler reports
         with pytest.raises(P.PeerError, match="at most 12 KB"):
             await a.peers.send("big", "x" * P.MAX_MESSAGE)
         with pytest.raises(P.PeerError, match="JSON"):

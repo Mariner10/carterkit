@@ -21,8 +21,8 @@ def water(keep=False, daily=False, store_seed=0):
     return layout, t, b
 
 
-async def start(layout, stored=None, answers=None):
-    link = RecordingLink(answers)
+async def start(layout, stored=None, answers=None, errors=False):
+    link = RecordingLink(answers, errors=errors)
     if stored:
         link.stored.update(stored)
     hub = LinkHub(layout.to_dict(), link)
@@ -183,7 +183,7 @@ def test_unconvertible_value_is_reported_and_not_called():
         s = layout.ui.slider("Level")
         seen = []
         s.on(lambda v: seen.append(v))
-        hub, link = await start(layout)
+        hub, link = await start(layout, errors=True)
         await press(hub, s, "abc")
         assert seen == []
         assert len(link.of("error")) == 1
@@ -264,7 +264,7 @@ def test_handler_error_keeps_running(caplog):
             if len(calls) == 1:
                 raise ValueError("boom")
             t.value = t.value + 1
-        hub, link = await start(layout)
+        hub, link = await start(layout, errors=True)
         await press(hub, b)
         await press(hub, b)
         assert t.value == 1
@@ -285,7 +285,7 @@ def test_same_error_is_reported_once():
         @b.on
         def add():
             raise ValueError("boom")
-        hub, link = await start(layout)
+        hub, link = await start(layout, errors=True)
         await press(hub, b)
         await press(hub, b)
         assert len(link.of("error")) == 1
@@ -522,7 +522,7 @@ def test_same_name_on_two_buttons_reports_both():
             def add():
                 raise ValueError("boom")
             ctl.on(add)
-        hub, link = await start(layout)
+        hub, link = await start(layout, errors=True)
         await press(hub, a)
         await press(hub, b)
         assert len(link.of("error")) == 2
@@ -538,7 +538,7 @@ def test_detach_timeout_is_reported():
 
     async def go(monkeypatch_wait):
         layout, t, b = water(keep=True)
-        link = Silent()
+        link = Silent(errors=True)
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
         await settle()
@@ -617,7 +617,7 @@ def test_feed_error_reaches_the_feed():
         @layout.feed("https://x.test/a", every=120)
         def parse(raw):
             raise KeyError("n")
-        link = RecordingLink({"fetch": {"status": 200, "headers": {}, "text": "{}"}})
+        link = RecordingLink({"fetch": {"status": 200, "headers": {}, "text": "{}"}}, errors=True)
         hub = LinkHub(layout.to_dict(), link, fetch_hosts=["x.test"])
         await smart_run.attach(layout, hub)
         for _ in range(200):
@@ -646,7 +646,7 @@ def test_raising_on_day_handler_still_lets_the_reset_run(monkeypatch):
         def archive(clock):
             raise ValueError("nope")
         monkeypatch.setattr(asyncio, "sleep", sleep)
-        hub, link = await start(layout, answers={"time.now": lambda args: dict(moment[0])})
+        hub, link = await start(layout, answers={"time.now": lambda args: dict(moment[0])}, errors=True)
         await press(hub, b)
         moment[0] = outside.clock(moment[0]["epoch"] + 120)
         await settle(200)
@@ -703,7 +703,7 @@ def test_on_start_error_is_reported_not_raised():
         @layout.on_start
         def boom():
             raise KeyError("x")
-        hub, link = await start(layout)
+        hub, link = await start(layout, errors=True)
         assert len(link.of("error")) == 1 and "boom" in link.of("error")[0]["text"]
         assert states(link)[0]["glasses_today"] == 0
         await smart_run.detach(layout)

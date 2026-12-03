@@ -9,10 +9,10 @@ from carterkit import HubError, outside, phone
 from carterkit.script import LinkHub, RecordingLink
 
 
-def make(answers=None):
+def make(answers=None, errors=False):
     with Layout("T", id="t", cols=1, rows=1) as ui:
         ui.label("n", listen="n")
-    return LinkHub(ui, RecordingLink(answers))
+    return LinkHub(ui, RecordingLink(answers, errors=errors))
 
 
 def test_now_is_the_clock_on_the_wall():
@@ -29,7 +29,7 @@ def test_now_is_the_clock_on_the_wall():
 
 def test_every_runs_again_and_again_and_survives_a_run_that_raises(monkeypatch):
     async def go():
-        hub = make()
+        hub = make(errors=True)
         ticks = []
         real_sleep = asyncio.sleep
         monkeypatch.setattr(asyncio, "sleep", lambda s: real_sleep(s / 100))     # a second lasts 10 ms here

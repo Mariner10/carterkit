@@ -29,7 +29,7 @@ async def run(hub):
 
 def test_wake_runs_the_handlers_and_says_when_they_are_done():
     async def go():
-        link = RecordingLink()
+        link = RecordingLink(errors=True)
         s = Session(SCRIPT, link).start()
         await s.finished.wait()
         await s.handle({"t": "wake", "reason": "refresh", "id": 7})

@@ -215,7 +215,7 @@ def test_failing_keep_save_does_not_stop_shared_values(monkeypatch, caplog):
 
     async def go():
         layout, k, s, b = kept_and_shared()
-        hub = LinkHub(layout.to_dict(), RecordingLink())
+        hub = LinkHub(layout.to_dict(), RecordingLink(errors=True))
         await smart_run.attach(layout, hub)
         await hub.handle({"t": "event", "frame": {"msg_type": b.id, "value": ""}})
         await settle()
@@ -235,7 +235,7 @@ def test_failing_broadcast_puts_the_frame_back_and_the_rest_goes_on(monkeypatch)
     monkeypatch.setattr(smart_run, "RETRY", ())              # this test is about one-shot behaviour: a failed step is retried by the next change
     async def go():
         layout, k, s, b = kept_and_shared()
-        hub = LinkHub(layout.to_dict(), RecordingLink())
+        hub = LinkHub(layout.to_dict(), RecordingLink(errors=True))
         await smart_run.attach(layout, hub)
         real = hub.broadcast
         fail = {"on": True}

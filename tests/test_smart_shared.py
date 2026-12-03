@@ -248,7 +248,7 @@ def test_an_input_too_big_to_share_is_reported_and_the_shared_value_comes_back()
     async def go():
         layout = Layout("Note")
         note = layout.ui.textInput("Note", value="hi", shared=True)
-        link = RecordingLink()
+        link = RecordingLink(errors=True)
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
         await settle()

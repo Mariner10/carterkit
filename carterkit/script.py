@@ -124,12 +124,21 @@ class RecordingLink(Link):
     dry runs. ``answers`` maps an op (``"fetch"``, ``"route"``) to a reply dict or a
     function of the args. The store ops work out of the box, kept in ``stored``. So does
     ``route``: every routed message is accepted with ``{"ok": True}``, and a ``confirm``
-    prompt is then answered with ``answer`` (None: nobody answers)."""
+    prompt is then answered with ``answer`` (None: nobody answers).
 
-    def __init__(self, answers: dict | None = None, *, answer="confirm"):
+    An error the script reports (a handler or ``run`` raised) raises :class:`ScriptError` in the test, so a
+    test cannot pass over a broken script; ``errors=True`` keeps them as ``{"t": "error"}`` messages instead,
+    for a test about the error itself."""
+
+    def __init__(self, answers: dict | None = None, *, answer="confirm", errors: bool = False):
+        for op in ("confirm", "prompt"):
+            if op in (answers or {}):
+                raise ValueError(f'answers has no "{op}": answer a confirm with RecordingLink(answer="cancel") '
+                                 '(or set link.answer before the tap)')
         self.posted = []
         self.answers = dict(answers or {})
         self.answer = answer
+        self.errors = errors
         self.stored = {}
         self.files = {}                          # path -> text: what hub.files reads
         self.hub = None
@@ -137,6 +146,8 @@ class RecordingLink(Link):
 
     def post(self, message: dict) -> None:
         self.posted.append(message)
+        if message.get("t") == "error" and not self.errors:
+            raise ScriptError(f"{message.get('where')}: {message.get('text')}\n{message.get('trace') or ''}")
         if message.get("t") == "call" and self.hub is not None:
             task = asyncio.create_task(self._reply(message))     # needs a running loop
             self._tasks.add(task)
@@ -484,8 +495,8 @@ class Session:
                 ui.apply_plan(built)            # the phone runs exactly what was built
             target = ui.to_dict(built)
         if target is None:
-            raise ScriptError(f"{name}: no layout to drive: define one with "
-                              "`with Layout(\"Name\") as ui:` or ship a layout.json")
+            raise ScriptError(f"{name}: no layout to drive: define one in the script, or pass the project's "
+                              'layout: Session(source, link, layout=json.load(open("layout.json")))')
         self.hub = LinkHub(target, link, name=name, fetch_hosts=fetch_hosts, peers=peers, woken=woken)
         self.finished = asyncio.Event()
         self.failed = None
@@ -520,14 +531,20 @@ class Session:
             raise
         except Exception as e:
             self.failed = e
-            self.link.post({"t": "error", "where": "run", "text": type(e).__name__ + ": " + str(e),
-                            "trace": format_error(e)})
+            try:
+                self.link.post({"t": "error", "where": "run", "text": type(e).__name__ + ": " + str(e),
+                                "trace": format_error(e)})
+            except ScriptError:
+                pass                             # a strict test link: the next handle() raises it
         finally:
             self.hub._run_over = True
             self.finished.set()
 
     async def handle(self, message: dict) -> None:
-        """One message from the outside (see :mod:`carterkit.script`)."""
+        """One message from the outside (see :mod:`carterkit.script`). With a test link that does not keep
+        errors (``RecordingLink()``), a ``run`` that failed raises here."""
+        if self.failed is not None and getattr(self.link, "errors", True) is False:
+            raise ScriptError("run() failed: " + type(self.failed).__name__ + ": " + str(self.failed))
         await self.hub.handle(message)
 
     async def stop(self) -> None:

@@ -111,7 +111,7 @@ def test_a_handler_that_raises_is_reported_and_the_script_lives():
     src = COUNTER.replace("n += 1", "n += 1\n        raise ValueError('boom')")
 
     async def go():
-        link = RecordingLink()
+        link = RecordingLink(errors=True)
         s = Session(src, link).start()
         await s.finished.wait()
         frame, _ = s.hub.sent_by("more")

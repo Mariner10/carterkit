@@ -82,7 +82,7 @@ def test_flush_retries_after_failure(monkeypatch):
 
     async def go():
         layout, k, shown, b = strand_layout()
-        link = RecordingLink()
+        link = RecordingLink(errors=True)
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
         await hub.handle({"t": "event", "frame": {"msg_type": b.id, "value": ""}})
@@ -116,7 +116,7 @@ def test_flush_retry_is_bounded_and_new_values_still_land(monkeypatch):
         layout = Layout("T")
         k = layout.ui.statTile("Kept", value=0, keep=True)
         shown = layout.ui.statTile("Shown", value=0)
-        link = RecordingLink()
+        link = RecordingLink(errors=True)
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
         k.value = 1
@@ -181,7 +181,7 @@ def test_change_during_the_last_try_is_not_stranded(monkeypatch):
     async def go():
         layout = Layout("T")
         shown = layout.ui.statTile("Shown", value=0)
-        link = RecordingLink()
+        link = RecordingLink(errors=True)
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
         real = hub.broadcast
@@ -223,7 +223,7 @@ def test_keep_change_during_the_last_try_is_saved(monkeypatch):
     async def go():
         layout = Layout("T")
         k = layout.ui.statTile("Kept", value=0, keep=True)
-        hub = LinkHub(layout.to_dict(), RecordingLink())
+        hub = LinkHub(layout.to_dict(), RecordingLink(errors=True))
         await smart_run.attach(layout, hub)
         k.value = 1
         while len(calls) < 4:
@@ -271,7 +271,7 @@ def test_detach_during_backoff_still_sends_the_last_frame(monkeypatch):
         k = layout.ui.statTile("Kept", value=0, keep=True)
         shown = layout.ui.statTile("Shown", value=0)
         s = layout.ui.statTile("Shared", value=0, shared=True)
-        link = RecordingLink()
+        link = RecordingLink(errors=True)
         hub = LinkHub(layout.to_dict(), link)
         await smart_run.attach(layout, hub)
         k.value = 1
