@@ -586,3 +586,42 @@ def test_a_script_that_never_waits_is_stopped(tmp_path):
     r = run(go())
     assert r.returncode == 3
     assert "ran too long without waiting" in r.errors[-1]["text"]
+
+
+def _store_project(tmp_path, main):
+    (tmp_path / "carter.toml").write_text('[package]\nid = "mariner.carter.test.store"\nname = "S"\n'
+                                          'version = "1.0.0"\nkind = "layout"\n[script]\nentry = "main.py"\n')
+    (tmp_path / "layout.json").write_text(json.dumps({"version": 1, "name": "S", "tabs": [
+        {"id": "m", "title": "M", "icon": "star", "grid": {"columns": 1, "rows": 1},
+         "children": [{"id": "n", "type": "label", "text": "-", "position": [0, 0], "span": [1, 1]}]}]}))
+    (tmp_path / "main.py").write_text(main)
+    return str(tmp_path)
+
+
+COUNT_RUNS = '''
+async def run(hub):
+    n = await hub.store.get("n", 0) + 1
+    await hub.store.set("n", n)
+    await hub.push("n", str(n))
+    await hub.push("n", str(n))
+'''
+
+
+def test_each_phone_run_starts_with_an_empty_store_unless_kept(tmp_path, capsys):
+    root = _store_project(tmp_path, COUNT_RUNS)
+    for _ in range(2):
+        assert cli.main(["run", "--phone", root, "--seconds", "0.3"]) == 0
+    out = capsys.readouterr().out
+    assert out.count('frame   {"n": "1"}') == 2 and '"2"' not in out
+    assert "skipped: identical" not in out
+    for _ in range(2):
+        assert cli.main(["run", "--phone", root, "--seconds", "0.3", "--keep-store"]) == 0
+    out = capsys.readouterr().out
+    assert 'frame   {"n": "2"}' in out and "store   kept in " in out
+
+
+def test_phone_run_answers_a_confirm_as_told_and_says_so(tmp_path, capsys):
+    root = _store_project(tmp_path, 'async def run(hub):\n    await hub.push("n", await hub.confirm("Sure?"))\n')
+    assert cli.main(["run", "--phone", root, "--seconds", "0.5", "--answer", "cancel"]) == 0
+    out = capsys.readouterr().out
+    assert "answer  cancel" in out and 'frame   {"n": "cancel"}' in out

@@ -331,7 +331,8 @@ def _cmd_run(args) -> int:
     if not args.phone:
         # the same script, served from this computer to a real phone
         for flag, given in (("--use", args.use), ("--seconds", args.seconds),
-                            ("--fetch-host", args.fetch_host), ("--allow-private", args.allow_private)):
+                            ("--fetch-host", args.fetch_host), ("--allow-private", args.allow_private),
+                            ("--keep-store", args.keep_store), ("--answer", args.answer)):
             if given:
                 print(f"carterkit run: {flag} goes with --phone", file=sys.stderr)
                 return 2
@@ -352,7 +353,8 @@ def _cmd_run(args) -> int:
     args.path = path or "."
     try:
         return asyncio.run(phone.run_cli(args.path, seconds=args.seconds, use=args.use, heap=args.heap,
-                                             fetch_hosts=args.fetch_host, allow_private=args.allow_private))
+                                             fetch_hosts=args.fetch_host, allow_private=args.allow_private,
+                                             keep_store=args.keep_store, answer=args.answer or "confirm"))
     except KeyboardInterrupt:
         return 0
 
@@ -746,6 +748,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="a host hub.fetch may reach, replacing the project's list (repeatable)")
     c.add_argument("--allow-private", action="store_true",
                    help="let hub.fetch reach this computer and the local network (the app never does)")
+    c.add_argument("--keep-store", action="store_true",
+                   help="keep hub.store between runs (default: every run starts with an empty store)")
+    c.add_argument("--answer", choices=("confirm", "cancel", "none"),
+                   help="how the person answers hub.confirm (default confirm; none: nobody answers)")
     c.set_defaults(fn=_cmd_run)
 
     c = sub.add_parser("new", help="write a starter: one NAME.py file (or, with --folder, "

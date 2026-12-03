@@ -716,9 +716,18 @@ class PhoneRun:
         return await self.event(frame, routed=routed, **kw)
 
 
+#: Lines a run does not print: they are true of nearly every frame and hide the rest.
+_QUIET_LOGS = ("skipped: identical to the last push",)
+
+
 async def run_cli(path: str, *, seconds: float | None = None, use: list | None = None,
-                  heap: str = "16M", out=print, fetch_hosts=None, allow_private: bool = False) -> int:
-    """``carterkit run --phone``: run, print what the script does, return an exit code."""
+                  heap: str = "16M", out=print, fetch_hosts=None, allow_private: bool = False,
+                  keep_store: bool = False, answer: str = "confirm") -> int:
+    """``carterkit run --phone``: run, print what the script does, return an exit code. Every run starts
+    with an empty store unless ``keep_store``; ``answer`` is how hub.confirm is answered ("none": not at all)."""
+    import tempfile
+    answer = None if answer == "none" else answer
+
     def show(m: dict) -> None:
         t = m["t"]
         if t == "frame":
@@ -728,10 +737,12 @@ async def run_cli(path: str, *, seconds: float | None = None, use: list | None =
         elif t == "call" and m.get("op") == "route":
             a = m.get("args") or {}
             out(f"route   {a.get('type')} " + json.dumps(a.get("payload"), ensure_ascii=False))
+            if a.get("type") == "prompt":
+                out(f"answer  {answer or 'none (nobody answers)'}")
         elif t == "call":
             a = m.get("args") or {}
             out(f"call    {m.get('op')} {a.get('url') or a.get('key') or ''}".rstrip())
-        elif t == "log":
+        elif t == "log" and m.get("text") not in _QUIET_LOGS:
             out(f"log     {m.get('level')}: {m.get('text')}")
         elif t == "print":
             out("print   " + m.get("text", ""))
@@ -742,11 +753,17 @@ async def run_cli(path: str, *, seconds: float | None = None, use: list | None =
         elif t == "done":
             out("done    run() returned")
 
+    scratch = None if keep_store else tempfile.TemporaryDirectory(prefix="carterkit-store-")
     try:
-        run = PhoneRun(path, heap=heap, on_message=show, fetch_hosts=fetch_hosts, allow_private=allow_private)
+        run = PhoneRun(path, heap=heap, on_message=show, fetch_hosts=fetch_hosts, allow_private=allow_private,
+                       answer=answer, store_path=None if scratch is None else os.path.join(scratch.name, "phone.json"))
+        if scratch is None:
+            out(f"store   kept in {run.store.path}")
         await run.start()
     except (PhoneError, ValueError) as e:
         out(f"carterkit run: {e}")
+        if scratch is not None:
+            scratch.cleanup()
         return 2
     try:
         from .hubcore import index_controls
@@ -777,4 +794,6 @@ async def run_cli(path: str, *, seconds: float | None = None, use: list | None =
         pass
     finally:
         await run.stop()
+        if scratch is not None:
+            scratch.cleanup()
     return 1 if run.errors else 0
