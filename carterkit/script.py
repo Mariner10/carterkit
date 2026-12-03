@@ -452,13 +452,14 @@ def _built_plan(ui, layout):
 def _wired(source: str, layout: dict) -> dict:
     """A copy of a hand-written layout wired to ``source`` by control id, as a build wires it (on a computer;
     in the app the layout comes from a built package, already wired)."""
+    from .bind import logic_refs, wire_by_id
     try:
-        from .bind import logic_refs, wire_by_id
-    except Exception:                    # the phone engine: no ast, and nothing to wire
+        refs = logic_refs(source)
+    except ImportError:                  # the phone engine has no ast; its layout comes built, already wired
         return layout
     import json
     layout = json.loads(json.dumps(layout))
-    wire_by_id(layout, *logic_refs(source))
+    wire_by_id(layout, *refs)
     return layout
 
 
