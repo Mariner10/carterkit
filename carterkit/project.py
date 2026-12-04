@@ -2254,6 +2254,27 @@ def _unpack_files(b: dict, warnings: list | None = None, trust: bool = False) ->
     return files, skipped, mode
 
 
+def _unpacked(raw: bytes, warnings: list | None, trust: bool) -> tuple[dict[str, bytes], list[str], str | None]:
+    """The project folder a package unpacks to, in memory: its files (carter.toml included), the skipped section
+    names and how it came back (`_unpack_files`' mode). Raises what `unpack` catches (`_CAUGHT`)."""
+    b = _bundle.read_bundle(raw, known=SECTIONS)   # carterkit understands its own sections, required or not
+    files, skipped, mode = _unpack_files(b, warnings, trust)
+    doc = _toml_from_manifest(b["manifest"])
+    if mode == "file":
+        beside = _parse_toml(files["carter.toml"].decode("utf-8")) if "carter.toml" in files else {}
+        check_doc = {k: dict(v) if isinstance(v, dict) else v for k, v in beside.items()}
+        check_doc["package"] = dict(doc["package"], **check_doc.get("package", {}))    # id, name, version: from the file
+    else:
+        if mode == "edited":
+            doc.pop("script", None)
+        check_doc = doc
+        files["carter.toml"] = to_toml(doc).encode()
+    problems = toml_problems(check_doc)
+    if problems:
+        raise ProjectError("the archive's project fields make no valid carter.toml: " + "; ".join(problems))
+    return files, skipped, mode
+
+
 def unpack(archive_path, dest, warnings: list | None = None, trust: bool = False) -> tuple[list[str], list[str]]:
     """An archive -> a project folder. `dest` must not exist or be empty. Returns (files written (relative),
     section names skipped because carterkit does not build them). The folder is built beside `dest` and renamed
@@ -2269,21 +2290,7 @@ def unpack(archive_path, dest, warnings: list | None = None, trust: bool = False
     if os.path.exists(dest) and (not os.path.isdir(dest) or os.listdir(dest)):
         raise ProjectError(f"{dest} exists and is not empty")
     try:
-        b = _bundle.read_bundle(raw, known=SECTIONS)   # carterkit understands its own sections, required or not
-        files, skipped, mode = _unpack_files(b, warnings, trust)
-        doc = _toml_from_manifest(b["manifest"])
-        if mode == "file":
-            beside = _parse_toml(files["carter.toml"].decode("utf-8")) if "carter.toml" in files else {}
-            check_doc = {k: dict(v) if isinstance(v, dict) else v for k, v in beside.items()}
-            check_doc["package"] = dict(doc["package"], **check_doc.get("package", {}))    # id, name, version: from the file
-        else:
-            if mode == "edited":
-                doc.pop("script", None)
-            check_doc = doc
-            files["carter.toml"] = to_toml(doc).encode()
-        problems = toml_problems(check_doc)
-        if problems:
-            raise ProjectError("the archive's project fields make no valid carter.toml: " + "; ".join(problems))
+        files, skipped, _ = _unpacked(raw, warnings, trust)
     except _CAUGHT as e:
         raise ProjectError(f"{archive_path}: {e}")
     parent = os.path.dirname(dest)
@@ -2305,6 +2312,36 @@ def unpack(archive_path, dest, warnings: list | None = None, trust: bool = False
         shutil.rmtree(tmp, ignore_errors=True)
         raise
     return sorted(files), skipped
+
+def folder_from_package(package: bytes) -> dict[str, str | bytes]:
+    """A built .carter back into the project files build_files takes: carter.toml rebuilt from carter.json
+    (package id/name/version/author, [script] entry/fetch_hosts/store/wake/files), layout.json, script/* at the
+    project paths the manifest names. ProjectError for a file that is not a package or carries no logic.
+
+    The files are exactly what `unpack(..., trust=True)` writes: text (str) when they read as UTF-8, else bytes.
+    A package built from one Layout file is refused (its layout logic is that file, not a folder); sections
+    carterkit does not build are left out, as unpack leaves them. The seal and provenance claims are not read."""
+    if not isinstance(package, (bytes, bytearray)):
+        raise ProjectError("not a package carterkit can read: a package is bytes")
+    try:
+        files, _, mode = _unpacked(bytes(package), None, trust=True)
+        toml = _parse_toml(files["carter.toml"].decode("utf-8")) if mode is None else {}
+    except _CAUGHT as e:
+        raise ProjectError(f"not a package carterkit can read: {e}") from None
+    if mode is not None:
+        raise ProjectError("this package was built from one Layout file; its layout logic is that file, not a "
+                           "folder (build it with build_source)")
+    script = toml.get("script")
+    entry = script.get("entry", "main.py") if isinstance(script, dict) else None
+    if not (isinstance(entry, str) and entry.endswith(".py") and entry in files):
+        raise ProjectError("this package carries no layout logic")
+    out: dict[str, str | bytes] = {}
+    for rel, blob in sorted(files.items()):
+        try:
+            out[rel] = blob.decode("utf-8")
+        except UnicodeDecodeError:
+            out[rel] = blob
+    return out
 
 
 if __name__ == "__main__":

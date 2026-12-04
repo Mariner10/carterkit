@@ -790,13 +790,16 @@ def test_privacy_sends_may_say_what_goes_to_a_host_in_a_sentence(tmp_path):
 
 # -- build_files (a folder given as files) ---------------------------------------------------------------------
 
+
 FOLDER_TOML = MIN_TOML + ('[script]\nentry = "main.py"\nfetch_hosts = ["api.example.com"]\nwake = ["daily"]\n'
                           '[privacy]\nsends = ["api.example.com"]\n')
+
 
 def folder_files(**more):
     return {"carter.toml": FOLDER_TOML, "layout.json": json.dumps(layout()),
             "main.py": "async def run(hub):\r\n    pass\r\n", "script/util.py": "X = 1\n",
             "script/words.txt": "\ufeffa\r\nb\n", **more}
+
 
 def test_build_files_builds_a_folder_given_as_text(tmp_path):
     files = folder_files()
@@ -813,9 +816,11 @@ def test_build_files_builds_a_folder_given_as_text(tmp_path):
                                                           "script/script/words.txt"]
     assert json.loads(b["layout"]) == got["layout"]
 
+
 def test_build_files_without_logic_says_so():
     got = project.build_files({"carter.toml": MIN_TOML, "layout.json": json.dumps(layout())}, sandbox="python")
     assert got["logic"] == {"needs_logic": False, "handlers": [], "controls": {}} and got["hosts"] == []
+
 
 def test_build_files_writes_text_and_bytes_exactly():
     files = folder_files(**{"assets/pic.png": png()})                  # bytes stay bytes
@@ -824,6 +829,7 @@ def test_build_files_writes_text_and_bytes_exactly():
     assert e["script/main.py"] == "async def run(hub):\r\n    pass\r\n".encode()
     assert e["script/script/words.txt"] == "\ufeffa\r\nb\n".encode("utf-8")
     assert dict(b["assets"])["pic.png"] == png()
+
 
 def test_build_files_refuses_bad_paths_and_values(tmp_path, monkeypatch):
     made = []
@@ -859,11 +865,13 @@ def test_build_files_errors_name_project_paths_only(tmp_path, monkeypatch):
         assert where in text and "carterkit-files-" not in text and not any(d in text for d in made)
     assert made and not [d for d in made if os.path.exists(d)]          # every private folder is gone
 
+
 def test_build_files_holds_the_folder_rules():
     lay = layout()
     lay["tabs"][0]["children"].append({"type": "gauge", "id": "g", "label": "G", "position": [1, 0]})
     with pytest.raises(ProjectError, match="layout:g: shows data but has nothing to show"):
         project.build_files({"carter.toml": MIN_TOML, "layout.json": json.dumps(lay)}, sandbox="python")
+
 
 def test_build_files_needs_the_engine_by_default(monkeypatch):
     from carterkit import phone
@@ -871,3 +879,69 @@ def test_build_files_needs_the_engine_by_default(monkeypatch):
     monkeypatch.setattr(phone.shutil, "which", lambda name: None)
     with pytest.raises(ProjectError, match="no phone engine"):
         project.build_files(folder_files())
+
+
+# -- folder_from_package (a package back into files) -------------------------------------------------------
+
+
+HANDLER = os.path.join(os.path.dirname(__file__), "..", "examples", "start", "counter_handler.py")
+
+
+def raw(path):
+    with open(path, "rb") as fh:
+        return fh.read()
+
+
+def test_folder_from_package_is_unpack_in_memory(tmp_path):
+    data = project.build_bytes(make_full(tmp_path), sandbox="python")
+    files = project.folder_from_package(data)
+    arc = tmp_path / "a.carter"
+    arc.write_bytes(data)
+    written, _ = project.unpack(str(arc), str(tmp_path / "u"), trust=True)
+    assert sorted(files) == written
+    for rel in written:
+        v = files[rel]
+        assert (v.encode("utf-8") if isinstance(v, str) else v) == raw(str(tmp_path / "u" / rel))
+    assert isinstance(files["main.py"], str) and isinstance(files["carter.toml"], str)
+    assert isinstance(files["assets/pic.png"], bytes) and isinstance(files["keyart/cover.png"], bytes)
+
+
+def test_folder_from_package_builds_back_the_same_package(tmp_path):
+    data = project.build_bytes(make_full(tmp_path), sandbox="python")
+    assert project.build_files(project.folder_from_package(data), sandbox="python")["package"] == data
+
+
+def test_folder_from_package_carter_toml_carries_the_manifest(tmp_path):
+    doc = tomllib.loads(project.folder_from_package(project.build_bytes(make_full(tmp_path), sandbox="python"))["carter.toml"])
+    assert doc["script"] == {"entry": "main.py", "fetch_hosts": ["api.example.com"], "wake": ["refresh"],
+                             "store_kb": 64, "required": False}
+    assert {k: doc["package"][k] for k in ("id", "name", "version", "author", "revision")} == {
+        "id": "net.example.demo", "name": "Demo", "version": "1.0.0", "author": "Carter", "revision": 3}
+
+
+def test_folder_from_package_reads_a_sealed_package(tmp_path):
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    data = project.build_bytes(make_full(tmp_path), sandbox="python")
+    assert project.folder_from_package(bundle.seal(data, Ed25519PrivateKey.generate())) == project.folder_from_package(data)
+
+
+def test_folder_from_package_refuses_one_file_packages():
+    pkg = project.build_source(open(HANDLER, encoding="utf-8").read(), sandbox="python")["package"]
+    swapped = bundle.with_layout(pkg, {**json.loads(bundle.read_bundle(pkg)["layout"]), "id": "other"})  # as the cloud seals
+    for p in (pkg, swapped):
+        with pytest.raises(ProjectError, match="built from one Layout file"):
+            project.folder_from_package(p)
+
+
+def test_folder_from_package_refuses_what_carries_no_logic(tmp_path):
+    sealed = os.path.join(os.path.dirname(__file__), "fixtures", "bundles", "python-sealed.carter")
+    for p in (project.build_bytes(make(tmp_path), sandbox="python"), raw(sealed)):
+        with pytest.raises(ProjectError, match="carries no layout logic"):
+            project.folder_from_package(p)
+    for p in (b"nope", b"", "a.carter", None):
+        with pytest.raises(ProjectError, match="not a package"):
+            project.folder_from_package(p)
+    for s in (sec(**{"script/.hidden": b"x"}), sec(**{"script/layout.json": b"x"})):
+        arc, _ = hostile(tmp_path, s)
+        with pytest.raises(ProjectError):
+            project.folder_from_package(raw(arc))
