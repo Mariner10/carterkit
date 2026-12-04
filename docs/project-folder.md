@@ -230,6 +230,11 @@ layout_edits = "keep"
   (a build never packs one) is kept as `<name>.py.txt`, with the layout as `layout.json`, and a recorded
   `carter.toml` a build could not have written is kept as `carter.toml.txt`.
 - `carterkit inspect <file>`: print what an archive holds.
+- For a server that builds what it is sent: `project.build_files(files)` builds a project folder given as
+  `{path: text or bytes}` the way `carterkit build` builds one on disk (inside the phone engine, held to the
+  folder rules) and answers like `project.build_source`; `project.folder_from_package(package)` gives a
+  package's folder back as those files (what `unpack --trust` writes). A package built from one Layout file,
+  or one with no layout logic, is refused.
 
 Build refuses to run when `check` finds any error. The archive is written atomically and is
 byte-for-byte the same when the folder has not changed.
