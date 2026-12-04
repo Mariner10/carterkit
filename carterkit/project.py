@@ -7,7 +7,8 @@ A project folder holds `carter.toml` (the project file), a layout (`layout.json`
 A project's Python (a one-file project, a `layout.py`, a script that defines a `Layout`) is run to get its layout:
 inside the phone engine when one is found (no files, no network, memory and step limits: safe for a file from
 anyone), else in a child Python on this computer with the person's rights. `sandbox="engine"` / `"python"` on the
-calls below, or `CARTERKIT_SANDBOX`, picks one. `build_source` builds a file given as text, for servers.
+calls below, or `CARTERKIT_SANDBOX`, picks one. `build_source` builds a file given as text and `build_files` a
+folder given as files, for servers.
 
 The old `layout.py` contract (Python only): `python layout.py` (cwd = the project folder, 60 s limit,
 PYTHONDONTWRITEBYTECODE=1) prints the layout JSON object to stdout and exits 0. Anything else is an error finding.
@@ -1877,6 +1878,25 @@ def build(path, out: str | None = None, warnings: list | None = None, sandbox: s
     return out
 
 
+def _answer(findings: list[dict], project: Project, data: bytes) -> dict:
+    """What `build_source` and `build_files` answer. A one-file build knows its handlers, controls and hosts; a
+    folder's layout logic is its `run(hub)` files, so it names none and its hosts are carter.toml's."""
+    got = getattr(project, "logic", None)
+    if got is not None:
+        logic = {"needs_logic": got["needs_logic"], "handlers": list(got["handlers"]),
+                 "controls": {k: dict(v) for k, v in got["controls"].items()}}
+    else:
+        logic = {"needs_logic": any(p.endswith(".py") for p, _ in project.files.get("script") or []),
+                 "handlers": [], "controls": {}}
+    script = project.toml.get("script") or {}
+    hosts = getattr(project, "hosts", None)
+    return {"package": data, "layout": project.layout, "logic": logic,
+            "hosts": list(hosts) if hosts is not None else sorted(set(script.get("fetch_hosts") or [])),
+            "wake": list(script.get("wake") or []),
+            "meta": {k: project.toml["package"][k] for k in ("id", "name", "version")},
+            "findings": [dict(f) for f in findings]}
+
+
 def build_source(source: str, *, name: str = "main.py", toml: str | None = None, sandbox: str = "engine") -> dict:
     """Build one Layout file given as text (for a server that builds what it is sent).
 
@@ -1901,15 +1921,47 @@ def build_source(source: str, *, name: str = "main.py", toml: str | None = None,
         if toml is not None:
             with open(os.path.join(tmp, "carter.toml"), "w", encoding="utf-8", newline="") as f:
                 f.write(toml)
-        findings, project, data = _built(os.path.join(tmp, name), sandbox)
-        got = project.logic  # type: ignore[attr-defined]
-        return {"package": data, "layout": project.layout,
-                "logic": {"needs_logic": got["needs_logic"], "handlers": list(got["handlers"]),
-                          "controls": {k: dict(v) for k, v in got["controls"].items()}},
-                "hosts": list(project.hosts),  # type: ignore[attr-defined]
-                "wake": list((project.toml.get("script") or {}).get("wake") or []),
-                "meta": {k: project.toml["package"][k] for k in ("id", "name", "version")},
-                "findings": [dict(f) for f in findings]}
+        return _answer(*_built(os.path.join(tmp, name), sandbox))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def build_files(files: dict[str, str | bytes], *, sandbox: str = "engine") -> dict:
+    """Build a project folder given as {project path: text or bytes} (carter.toml, layout.json, main.py, other
+    modules, data files). Same return shape and errors as build_source (package, layout, logic, hosts, wake,
+    meta, findings; ProjectError). Written to a private temp folder, removed again; engine sandbox as there.
+
+    A folder is held to the folder rules (sample values required); the layout logic of a folder is its
+    `run(hub)` files, so `logic` names no handlers or controls."""
+    if not isinstance(files, dict) or not files:
+        raise ProjectError("files: a project folder given as {path: text or bytes}")
+    raw: dict[str, bytes] = {}
+    for rel, blob in files.items():
+        if not isinstance(rel, str):
+            raise ProjectError(f"{rel!r}: a project path is text")
+        _target_ok(rel, script=True)
+        if not isinstance(blob, (str, bytes)):
+            raise ProjectError(f"{rel}: text or bytes")
+        try:
+            raw[rel] = blob.encode("utf-8") if isinstance(blob, str) else blob      # as written, no newline change
+        except UnicodeError:
+            raise ProjectError(f"{rel}: text that cannot be written as UTF-8") from None
+    _clash_free(raw)
+    if "carter.toml" not in files:
+        raise ProjectError("carter.toml: a folder build starts from its carter.toml")
+    if _sandbox(sandbox)[0] == "engine":
+        _need_engine()
+    tmp = tempfile.mkdtemp(prefix="carterkit-files-")          # 0700, ours alone
+    try:
+        for rel, blob in raw.items():
+            target = os.path.join(tmp, *rel.split("/"))
+            try:
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with open(target, "wb") as f:
+                    f.write(blob)
+            except OSError as e:
+                raise ProjectError(f"{rel}: cannot be written ({e.strerror})") from None   # names no temp folder
+        return _answer(*_built(tmp, sandbox))          # findings and errors name project paths, never tmp
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -2018,6 +2070,17 @@ def _target_ok(rel: str, script: bool = False) -> None:
         raise ProjectError(f"entry '{rel}' would leave the project folder or be hidden")
     if not (script or rel in _ROOT_FILES or (len(parts) > 1 and parts[0] in _ROOT_DIRS)):
         raise ProjectError(f"entry '{rel}' is not a place a project keeps files")
+
+
+def _clash_free(paths) -> None:
+    """Refuse a path that is a file and also the folder of another."""
+    paths = list(paths)
+    names = set(paths)
+    for target in paths:
+        parts = target.split("/")
+        for i in range(1, len(parts)):
+            if "/".join(parts[:i]) in names:
+                raise ProjectError(f"'{'/'.join(parts[:i])}' is both a file and a folder")
 
 
 def _one_file(b: dict) -> tuple[str, dict] | None:
@@ -2185,11 +2248,7 @@ def _unpack_files(b: dict, warnings: list | None = None, trust: bool = False) ->
             else:
                 target = path
             put(target, blob)
-    for target in files:
-        parts = target.split("/")
-        for i in range(1, len(parts)):
-            if "/".join(parts[:i]) in files:
-                raise ProjectError(f"'{'/'.join(parts[:i])}' is both a file and a folder")
+    _clash_free(files)
     if aside and warnings is not None:
         warnings.append(UNTRUSTED_TEXT)
     return files, skipped, mode

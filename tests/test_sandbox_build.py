@@ -354,3 +354,21 @@ def test_trusted_probe_archives_leave_no_marks_in_the_engine(tmp_path, monkeypat
         cli.main(["check", str(target)])
         cli.main(["build", str(target), "-o", str(tmp_path / "x.carter")])
     assert list(marks.iterdir()) == []
+
+
+def test_build_files_in_the_engine(tmp_path, monkeypatch):
+    no_python(monkeypatch)
+    made = []
+    real = project.tempfile.mkdtemp
+    monkeypatch.setattr(project.tempfile, "mkdtemp", lambda *a, **k: made.append(real(*a, **k)) or made[-1])
+    toml = '[package]\nid = "demo"\nname = "Demo"\nversion = "1.0.0"\n'
+    got = project.build_files({"carter.toml": toml, "layout.py": COUNTER})
+    assert got["layout"]["name"] == "Counter"
+    one = tmp_path / "one"
+    write(one, COUNTER, "layout.py")
+    write(one, toml, "carter.toml")
+    assert got["package"] == project.build_bytes(str(one), sandbox="engine")
+    mark = tmp_path / "MARK"
+    with pytest.raises(ProjectError, match="OSError"):
+        project.build_files({"carter.toml": toml, "layout.py": _hostile(mark)["open"]})
+    assert not mark.exists() and made and not [d for d in made if os.path.exists(d)]

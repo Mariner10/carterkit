@@ -786,3 +786,88 @@ def test_privacy_sends_may_say_what_goes_to_a_host_in_a_sentence(tmp_path):
                                                        "defaultValue": 18}),
                 files={"main.py": "async def run(hub):\n    pass\n"})
     assert [f["where"] for f in project.check(root) if f["severity"] == "error"] == ["privacy.sends"]
+
+
+# -- build_files (a folder given as files) ---------------------------------------------------------------------
+
+FOLDER_TOML = MIN_TOML + ('[script]\nentry = "main.py"\nfetch_hosts = ["api.example.com"]\nwake = ["daily"]\n'
+                          '[privacy]\nsends = ["api.example.com"]\n')
+
+def folder_files(**more):
+    return {"carter.toml": FOLDER_TOML, "layout.json": json.dumps(layout()),
+            "main.py": "async def run(hub):\r\n    pass\r\n", "script/util.py": "X = 1\n",
+            "script/words.txt": "\ufeffa\r\nb\n", **more}
+
+def test_build_files_builds_a_folder_given_as_text(tmp_path):
+    files = folder_files()
+    got = project.build_files(files, sandbox="python")
+    assert sorted(got) == ["findings", "hosts", "layout", "logic", "meta", "package", "wake"]
+    assert got["meta"] == {"id": "net.example.demo", "name": "Demo", "version": "1.0.0"}
+    assert got["hosts"] == ["api.example.com"] and got["wake"] == ["daily"]
+    assert got["logic"] == {"needs_logic": True, "handlers": [], "controls": {}}
+    assert [f for f in got["findings"] if f["severity"] == "error"] == []
+    root = make(tmp_path, FOLDER_TOML, files={k: v for k, v in files.items() if k not in ("carter.toml", "layout.json")})
+    assert got["package"] == project.build_bytes(root, sandbox="python")        # same bytes as the folder on disk
+    b = bundle.read_bundle(got["package"], known=project.SECTIONS)
+    assert sorted(b["sections"]["script"]["entries"]) == ["script/main.py", "script/script/util.py",
+                                                          "script/script/words.txt"]
+    assert json.loads(b["layout"]) == got["layout"]
+
+def test_build_files_without_logic_says_so():
+    got = project.build_files({"carter.toml": MIN_TOML, "layout.json": json.dumps(layout())}, sandbox="python")
+    assert got["logic"] == {"needs_logic": False, "handlers": [], "controls": {}} and got["hosts"] == []
+
+def test_build_files_writes_text_and_bytes_exactly():
+    files = folder_files(**{"assets/pic.png": png()})                  # bytes stay bytes
+    b = bundle.read_bundle(project.build_files(files, sandbox="python")["package"], known=project.SECTIONS)
+    e = b["sections"]["script"]["entries"]
+    assert e["script/main.py"] == "async def run(hub):\r\n    pass\r\n".encode()
+    assert e["script/script/words.txt"] == "\ufeffa\r\nb\n".encode("utf-8")
+    assert dict(b["assets"])["pic.png"] == png()
+
+def test_build_files_refuses_bad_paths_and_values(tmp_path, monkeypatch):
+    made = []
+    real = project.tempfile.mkdtemp
+    monkeypatch.setattr(project.tempfile, "mkdtemp", lambda *a, **k: made.append(real(*a, **k)) or made[-1])
+    base = folder_files()
+    for bad in ({"../x": "a"}, {"/etc/x": "a"}, {".git/config": "a"}, {"script/.x": "a"}, {"a\\b": "a"},
+                {"a//b": "a"}, {"": "a"}, {"carter.toml/x": "a"}, {"x.txt": 5}, {"x.txt": None}, {7: "a"},
+                {"x.txt": "\ud800"}):
+        with pytest.raises(ProjectError):
+            project.build_files({**base, **bad}, sandbox="python")
+    for not_files in ({}, [], "carter.toml", None):
+        with pytest.raises(ProjectError):
+            project.build_files(not_files, sandbox="python")
+    with pytest.raises(ProjectError, match="carter.toml"):
+        project.build_files({"layout.json": json.dumps(layout())}, sandbox="python")
+    assert made == []                                  # refused before any folder was made, so nothing was written
+
+
+def test_build_files_errors_name_project_paths_only(tmp_path, monkeypatch):
+    made = []
+    real = project.tempfile.mkdtemp
+    monkeypatch.setattr(project.tempfile, "mkdtemp", lambda *a, **k: made.append(real(*a, **k)) or made[-1])
+    cases = {"layout.json": {"carter.toml": MIN_TOML, "layout.json": "{nope"},
+             "script:main.py": folder_files(**{"main.py": "import os\n"}),
+             "carter.toml": {"carter.toml": "[package\n", "layout.json": "{}"},
+             "json.py": folder_files(**{"json.py": "X = 1\n"}),
+             "a" * 300 + ".txt": folder_files(**{"a" * 300 + ".txt": "x"})}       # a name the disk refuses
+    for where, files in cases.items():
+        with pytest.raises(ProjectError) as e:
+            project.build_files(files, sandbox="python")
+        text = str(e.value) + " ".join(getattr(e.value, "problems", None) or [])
+        assert where in text and "carterkit-files-" not in text and not any(d in text for d in made)
+    assert made and not [d for d in made if os.path.exists(d)]          # every private folder is gone
+
+def test_build_files_holds_the_folder_rules():
+    lay = layout()
+    lay["tabs"][0]["children"].append({"type": "gauge", "id": "g", "label": "G", "position": [1, 0]})
+    with pytest.raises(ProjectError, match="layout:g: shows data but has nothing to show"):
+        project.build_files({"carter.toml": MIN_TOML, "layout.json": json.dumps(lay)}, sandbox="python")
+
+def test_build_files_needs_the_engine_by_default(monkeypatch):
+    from carterkit import phone
+    monkeypatch.delenv("CARTERKIT_MICROPYTHON", raising=False)
+    monkeypatch.setattr(phone.shutil, "which", lambda name: None)
+    with pytest.raises(ProjectError, match="no phone engine"):
+        project.build_files(folder_files())
