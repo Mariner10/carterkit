@@ -2324,11 +2324,12 @@ def folder_from_package(package: bytes) -> dict[str, str | bytes]:
     if not isinstance(package, (bytes, bytearray)):
         raise ProjectError("not a package carterkit can read: a package is bytes")
     try:
+        one_file = any(n.startswith("source/") for n, _ in _bundle.read_zip(bytes(package))[0])
         files, _, mode = _unpacked(bytes(package), None, trust=True)
         toml = _parse_toml(files["carter.toml"].decode("utf-8")) if mode is None else {}
     except _CAUGHT as e:
         raise ProjectError(f"not a package carterkit can read: {e}") from None
-    if mode is not None:
+    if mode is not None or one_file:          # source/: the cloud's one-file packages (contract §1)
         raise ProjectError("this package was built from one Layout file; its layout logic is that file, not a "
                            "folder (build it with build_source)")
     script = toml.get("script")

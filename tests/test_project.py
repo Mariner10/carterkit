@@ -945,3 +945,12 @@ def test_folder_from_package_refuses_what_carries_no_logic(tmp_path):
         arc, _ = hostile(tmp_path, s)
         with pytest.raises(ProjectError):
             project.folder_from_package(raw(arc))
+
+
+def test_folder_from_package_refuses_a_package_carrying_source(tmp_path):
+    data = project.build_bytes(make_full(tmp_path), sandbox="python")
+    entries, comment = bundle.read_zip(data)
+    with_source = bundle.write_zip(list(entries) + [("source/layout.py", b"X = 1\n")])
+    with pytest.raises(ProjectError, match="built from one Layout file|not a package"):
+        project.folder_from_package(with_source)
+
