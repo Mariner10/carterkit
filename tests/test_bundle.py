@@ -558,6 +558,28 @@ def test_with_provenance_drops_the_seal():
     assert cb.read_zip(out)[1] == b'' and cb.verify_seal(out, [cb.raw_public(key)])[0] == 'unsigned'
 
 
+def test_with_author_sets_and_drops_the_maker():
+    pkg = bundle(bundle={'id': 'net.carterbeaudoin.templates.boiler-room', 'revision': 3, 'title': 'Boiler Room',
+                         'author': {'name': 'CAR-TER'}})
+    named = cb.with_author(pkg, {'name': 'Alex', 'keyId': 'k1'})
+    assert cb.read_bundle(named)['manifest']['bundle']['author'] == {'name': 'Alex', 'keyId': 'k1'}
+    assert 'author' not in cb.read_bundle(cb.with_author(pkg, None))['manifest']['bundle']
+    assert cb.with_author(pkg, {'name': 'Alex', 'keyId': 'k1'}) == named                 # same bytes
+    before, after = cb.read_zip(pkg)[0], cb.read_zip(named)[0]
+    assert [p for (p, d), (_, e) in zip(before, after) if d != e] == ['carter.json']      # only carter.json moved
+    assert [p for p, _ in before] == [p for p, _ in after]
+
+
+def test_with_author_drops_a_seal_and_refuses_bad_authors():
+    key, _ = _keys()
+    sealed = cb.seal(bundle(), key)
+    out = cb.with_author(sealed, None)
+    assert cb.read_zip(out)[1] == b'' and cb.verify_seal(out, [cb.raw_public(key)])[0] == 'unsigned'
+    for bad in ({'name': 'Alex'}, {'name': 1, 'keyId': 'k'}, {'name': 'A', 'keyId': 'k', 'x': 'y'}, 'Alex'):
+        with pytest.raises(cb.BundleError, match='author is'):
+            cb.with_author(sealed, bad)
+
+
 def test_seal_with_an_author_round_trip():
     publisher, author = _keys()
     trusted = [cb.raw_public(publisher)]

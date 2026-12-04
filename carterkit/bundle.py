@@ -742,6 +742,22 @@ def with_provenance(package, claims):
     return _rewritten(entries, manifest)
 
 
+def with_author(package, author):
+    """`package` with its manifest's `bundle.author` set to `author` ({"name": text, "keyId": text}) or removed
+    (None). Only carter.json changes; a seal is dropped (the caller seals again). Same input -> same bytes."""
+    if author is not None and not (isinstance(author, dict) and set(author) == {'name', 'keyId'}
+                                   and all(isinstance(v, str) for v in author.values())):
+        raise BundleError('author is {name, keyId}, each text')
+    entries, manifest = _opened(package)
+    block = manifest.get('bundle')
+    if not isinstance(block, dict):
+        raise BundleError("the package has no 'bundle' block to carry an author")
+    block.pop('author', None)
+    if author is not None:
+        block['author'] = {'name': author['name'], 'keyId': author['keyId']}
+    return _rewritten(entries, manifest)
+
+
 def with_layout(package, layout):
     """`package` with its layout.json replaced by `layout` (a dict: say, the built layout with a person's edits
     on top). The manifest follows: the entry's sha256, layoutId, layoutName, the size and the control types it
