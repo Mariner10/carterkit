@@ -582,6 +582,13 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
                    if k != "msg_type"}
             res = await self.client.studio_save(req, file=file, base=base,
                                                 route="layout-save")
+            # The app always replies with the id it saved under (a fresh one when the
+            # save was kept beside the original as a copy: renamed + name). Adopt it so
+            # the next save carries it. Older apps send no id: change nothing.
+            if isinstance(res, dict) and isinstance(res.get("id"), str) and res["id"]:
+                self.layout["id"] = res["id"]
+                if isinstance(res.get("name"), str) and res["name"]:
+                    self.layout["name"] = res["name"]
             return dict(res, route="layout-save")
         if base is not None:
             raise StudioError(f"save with base needs CAR-TER >= {STUDIO_SAVE_MIN_APP} "

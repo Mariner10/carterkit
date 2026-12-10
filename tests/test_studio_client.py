@@ -95,3 +95,33 @@ def test_save_layout_old_phone_installs_and_refuses_base():
     h = hub_with([], "2.0.1")
     with pytest.raises(StudioError, match="needs CAR-TER >= 2.1"):
         run(h.save_layout(base="v1"))
+
+
+DEV = {"clients": [{"id": "d", "name": "phone"}]}
+
+
+def test_save_layout_adopts_returned_id_and_name():
+    h = hub_with([DEV, {"ok": True, "version": "v1", "id": "copy-9", "renamed": True, "name": "A copy"},
+                  DEV, {"ok": True, "version": "v2", "id": "copy-9"}], "2.1")
+    h.layout["id"] = "orig"
+    res = run(h.save_layout())
+    assert res["id"] == "copy-9" and res["renamed"] is True and res["route"] == "layout-save"
+    assert h.layout["id"] == "copy-9" and h.layout["name"] == "A copy"
+    run(h.save_layout())
+    sent = h.client._sock.calls[-1][1]["payload"]
+    assert sent["id"] == "copy-9" and sent["name"] == "A copy"
+
+
+def test_save_layout_reply_without_id_changes_nothing():
+    h = hub_with([DEV, {"ok": True, "version": "v1"}], "2.1")
+    h.layout["id"] = "orig"
+    run(h.save_layout())
+    assert h.layout == {"name": "A", "children": [], "id": "orig"}
+
+
+def test_save_layout_failed_save_changes_nothing():
+    h = hub_with([DEV, {"ok": False, "error": "boom", "id": "x", "name": "Z"}], "2.1")
+    h.layout["id"] = "orig"
+    with pytest.raises(StudioError):
+        run(h.save_layout())
+    assert h.layout == {"name": "A", "children": [], "id": "orig"}
