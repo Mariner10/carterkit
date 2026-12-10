@@ -229,3 +229,58 @@ def test_encoded_and_plain_placeholder_urls_digest_alike():
     enc = {"sources": {"s": {"kind": "http", "url": "https://a.test/p?api_key=%7B%7Bsecret:k%7D%7D&units=metric"}}}
     plain = {"sources": {"s": {"kind": "http", "url": "https://a.test/p?api_key={{secret:k}}&units=metric"}}}
     assert c.content_digest(enc) == c.content_digest(plain)
+
+
+# ── aif-nmyzw: secret query items in an http slot's `path` ──────────────────
+
+@pytest.mark.parametrize("raw,want", [
+    ("/data?q=Paris&appid=AAAA&units=metric", "/data?q=Paris&units=metric"),
+    ("/data?q=1&appid=%7B%7Bsecret:k%7D%7D", "/data?q=1"),
+    ("/data?q=1&key={{secret:k}}", "/data?q=1"),
+    ("/data?API_KEY=x&q=1#f", "/data?q=1#f"),
+    ("/data?%6Bey=x&q", "/data?q"),
+    ("/data?q=1&appid=&key", "/data?q=1"),
+    ("/data?token=x", "/data"),
+    ("/data?token=x#frag", "/data#frag"),
+    ("/data?keyword=x&apikeys=2", "/data?keyword=x&apikeys=2"),
+    ("/data#?token=frag", "/data#?token=frag"),
+    ("/data", "/data"),
+    ("/data?", "/data?"),
+    ("//other.test/x?key=k", "//other.test/x"),
+    ("/login?next=https://x&key=K", "/login?next=https://x"),
+])
+def test_scrubbed_path_query(raw, want):
+    assert c.scrubbed_path_query(raw) == want
+
+
+def _slot_layout(path, method="http", key="sync", **extra):
+    slot = {"method": method, "source": "w", "path": path} if path is not None else {"method": method}
+    slot.update(extra)
+    return {"sources": {"w": {"kind": "http", "url": "https://api.test"}},
+            "tabs": [{"children": [{"id": "t", "type": "gauge", key: slot}]}]}
+
+
+def test_stashed_path_key_has_the_same_digest():
+    literal = _slot_layout("/weather?q=Paris&appid=abc12345&units=metric")
+    encoded = _slot_layout("/weather?q=Paris&appid=%7B%7Bsecret:temp_appid%7D%7D&units=metric")
+    encoded["secrets"] = [{"name": "temp_appid", "label": "appid", "kind": "apiKey"}]
+    plain = _slot_layout("/weather?q=Paris&appid={{secret:temp_appid}}&units=metric")
+    none = _slot_layout("/weather?q=Paris&units=metric")
+    assert c.content_digest(literal) == c.content_digest(encoded) == c.content_digest(plain) == c.content_digest(none)
+
+
+def test_path_changes_still_change_the_digest():
+    base = c.content_digest(_slot_layout("/weather?q=Paris&appid=a"))
+    assert c.content_digest(_slot_layout("/weather?q=Rome&appid=a")) != base      # non-secret item
+    assert c.content_digest(_slot_layout("/forecast?q=Paris&appid=a")) != base    # the path itself
+    assert c.content_digest(_slot_layout("/weather?q=Paris&appid=a#x")) != base   # fragment
+
+
+def test_slot_with_url_instead_of_path_behaves_as_before():
+    layout = _slot_layout(None, url="https://api.test/w?q=1&appid=a")
+    assert c.digest_scope(layout)["tabs"][0]["children"][0]["sync"]["url"] == "https://api.test/w?q=1"
+
+
+def test_non_http_slot_path_is_untouched():
+    layout = _slot_layout("/x?key=1&token=t", method="mqtt")
+    assert c.digest_scope(layout) == layout

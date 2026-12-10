@@ -85,6 +85,28 @@ def _with(base, **patch):
     return doc
 
 
+# aif-nmyzw: a secret query item in an http slot's `path` is outside the digest, whatever its value.
+PATH_TEMPLATE = _with(
+    TEMPLATE,
+    sources__weather={"kind": "http", "baseURL": "https://api.example.com", "interval": 600.0},
+    tabs=[{"title": "Plants", "grid": {"cols": 4, "rows": 6}, "children": [
+        {"id": "temp", "type": "gauge",
+         "sync": {"method": "http", "source": "weather", "path": "/data/2.5/weather?q=Paris&units=metric"}},
+        {"id": "refresh", "type": "button", "label": "Refresh",
+         "action": {"method": "http", "path": "/refresh?city=Paris#now", "httpMethod": "POST"}}]}],
+)
+
+
+def _path(base, sync=None, action=None, **patch):
+    doc = _with(base, **patch)
+    children = doc["tabs"][0]["children"]
+    if sync is not None:
+        children[0]["sync"]["path"] = sync
+    if action is not None:
+        children[1]["action"]["path"] = action
+    return doc
+
+
 HTTP_TEMPLATE = _with(
     TEMPLATE,
     tabs=[{"title": "Plants", "grid": {"cols": 4, "rows": 6}, "children": [
@@ -172,6 +194,29 @@ DIGEST = [
          {"id": "img", "type": "image", "url": "https://u:p@img.example.com/a.png?key=1"}]}])),
     ("template-extensions-kept", None, _with(TEMPLATE, extensions={"editor": {"z": 1}, "kiosk": {"on": True}})),
     ("template-edited-title", None, _with(TEMPLATE, title="Fern (mine)")),
+    # aif-nmyzw: secret query items in an http slot's `path` (plan: followup-plan.md, "carterkit").
+    ("path-plain", "same-path-template", PATH_TEMPLATE),
+    ("path-key-literal-a", "same-path-template",
+     _path(PATH_TEMPLATE, sync="/data/2.5/weather?q=Paris&appid=AAAA&units=metric",
+           action="/refresh?city=Paris&Token=t1#now")),
+    ("path-key-literal-b", "same-path-template",
+     _path(PATH_TEMPLATE, sync="/data/2.5/weather?q=Paris&api_key=BBBB&units=metric")),
+    ("path-key-placeholder-encoded", "same-path-template",
+     _path(PATH_TEMPLATE, sync="/data/2.5/weather?q=Paris&appid=%7B%7Bsecret:temp_appid%7D%7D&units=metric",
+           action="/refresh?city=Paris&Token=%7B%7Bsecret:refresh_token%7D%7D#now",
+           secrets=[{"name": "temp_appid", "label": "temp.sync appid", "kind": "apiKey"},
+                    {"name": "refresh_token", "label": "refresh.action Token", "kind": "apiKey"}])),
+    ("path-key-placeholder-plain-braces", "same-path-template",
+     _path(PATH_TEMPLATE, sync="/data/2.5/weather?q=Paris&appid={{secret:temp_appid}}&units=metric",
+           action="/refresh?city=Paris&Token={{secret:refresh_token}}#now")),
+    ("path-key-empty-and-bare", "same-path-template",
+     _path(PATH_TEMPLATE, sync="/data/2.5/weather?q=Paris&appid=&units=metric&key")),
+    ("path-non-secret-kept", None,
+     _path(PATH_TEMPLATE, sync="/data/2.5/weather?q=Paris&keyword=x&apikeys=2&units=metric")),
+    ("path-fragment-only-query", None, _path(PATH_TEMPLATE, action="/refresh#?token=EEEE")),
+    ("path-other-method-kept", None,
+     _with(PATH_TEMPLATE, tabs=[{"title": "Mesh", "children": [
+         {"id": "m", "type": "button", "action": {"method": "mqtt", "path": "/x?key=1"}}]}])),
 ]
 
 

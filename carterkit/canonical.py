@@ -29,7 +29,7 @@ Digest scope (decision carter-m7s.2 Q3): SHA-256 over JCS of the layout with eve
 credential removed (the app's ``LayoutRedaction`` wire flavour: ``connection.token``,
 ``connection.e2eeKey``, ``sources.*.{username,password,token,headers}``, userinfo and
 secret query items in ``sources.*.{url,baseURL}``, and in every ``http`` sync/action at
-any depth its ``headers`` plus its ``url``'s userinfo / secret query items) and minus
+any depth its ``headers`` plus its ``url``'s userinfo / secret query items and its ``path``'s secret query items) and minus
 ``provenance``, ``attestations`` and ``extensions.editor``. So two people who
 installed the same template with different tokens get the same digest.
 """
@@ -49,7 +49,7 @@ __all__ = [
     "canonical_json", "canonical_bytes", "loads", "DuplicateKeyError",
     "strip_credentials", "digest_scope", "content_digest",
     "DIGEST_PREFIX", "CONNECTION_SECRET_KEYS", "SOURCE_SECRET_KEYS",
-    "SOURCE_URL_KEYS", "SECRET_QUERY_NAMES", "scrubbed_url",
+    "SOURCE_URL_KEYS", "SECRET_QUERY_NAMES", "scrubbed_url", "scrubbed_path_query",
     "EXCLUDED_TOP_LEVEL_KEYS", "EXCLUDED_EXTENSION_KEYS",
 ]
 
@@ -247,6 +247,17 @@ def scrubbed_url(raw: str) -> str:
         at = result.rfind("@", start, end)
         if at >= 0:
             result = result[:start] + result[at + 1:]
+    return _scrubbed_query(result)
+
+
+def _scrubbed_query(raw: str) -> str:
+    """``raw`` without its secret query items: the query is the text after the first
+    ``?`` and before the first ``#``, whatever precedes it. An item whose
+    percent-decoded name, lower-cased, is in :data:`SECRET_QUERY_NAMES` goes, whatever
+    its value (literal, placeholder, empty, bare name). Edited in place: other items,
+    the text before ``?`` and the fragment stay byte for byte, and ``?`` is dropped when
+    no item is left. Nothing to scrub returns ``raw`` unchanged."""
+    result = raw
     frag_start = result.find("#")
     if frag_start < 0:
         frag_start = len(result)
@@ -266,6 +277,13 @@ def scrubbed_url(raw: str) -> str:
     return result[:q] + ("?" + "&".join(kept) if kept else "") + result[frag_start:]
 
 
+def scrubbed_path_query(raw: str) -> str:
+    """``raw`` (an http slot's ``path``) with every secret query item removed (the app's
+    ``LayoutRedaction.scrubbedQuery(_:marker: nil, keepPlaceholders: false)``). Same item
+    rule as :func:`scrubbed_url` but with no scheme gate: a path has none."""
+    return _scrubbed_query(raw)
+
+
 def _strip_inline_http(node: Any) -> None:
     """In place: every dict whose ``method`` is ``"http"`` loses ``headers`` and has
     its ``url`` scrubbed, at any depth (the app's generic inline-http walk)."""
@@ -278,6 +296,8 @@ def _strip_inline_http(node: Any) -> None:
                 node.pop("headers")
             if isinstance(node.get("url"), str):
                 node["url"] = scrubbed_url(node["url"])
+            if isinstance(node.get("path"), str):
+                node["path"] = scrubbed_path_query(node["path"])
     elif isinstance(node, list):
         for value in node:
             _strip_inline_http(value)
