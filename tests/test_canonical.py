@@ -197,3 +197,35 @@ def test_non_http_slots_keep_url_and_headers():
         {"action": {"method": "meshsocket", "url": "https://x/?token=t", "headers": {"k": "v"}}},
         {"type": "image", "url": "https://u:p@x/a.png?key=1"}]}]}
     assert c.digest_scope(layout) == layout
+
+
+TWIN_EXAMPLE = """
+{"title":"Fern","secrets":[{"name":"weather_key","label":"Weather key","kind":"token"},{"name":"hub_pw","label":"Hub","kind":"password"}],
+ "connection":{"token":"{{secret:connection.token}}","url":"wss://hub.example.net/ws"},
+ "sources":{"weather":{"kind":"http","url":"https://u:%7B%7Bsecret:hub_pw%7D%7D@api.example.com/v1?api_key=%7B%7Bsecret:weather_key%7D%7D&units=metric",
+                       "headers":{"Authorization":"Bearer {{secret:weather_key}}"}}},
+ "tabs":[{"title":"Plants","grid":{"cols":4,"rows":6},"children":[{"id":"w","type":"button","label":"Water",
+   "action":{"method":"http","url":"https://api.example.com/water?token=%7B%7Bsecret:weather_key%7D%7D","headers":{"X-Key":"{{secret:weather_key}}"}}}]}]}
+"""
+TWIN_DIGEST = "sha256:a6deaf5966888d9c4b02247370d5c8d61c6ddc12325cbb7ac1dd2e88599f8cea"
+
+
+def test_stashed_layout_has_the_same_digest():
+    """A layout whose credentials moved to the Keychain (secrets[] + placeholders)
+    digests like the one that held them literally (twin of the app's .current scope)."""
+    stashed = TWIN_EXAMPLE
+    literal = (stashed.replace("{{secret:connection.token}}", "TOKEN-abcdefgh")
+               .replace("%7B%7Bsecret:hub_pw%7D%7D", "pw1234567")
+               .replace("%7B%7Bsecret:weather_key%7D%7D", "k-abcdefgh")
+               .replace("{{secret:weather_key}}", "k-abcdefgh"))
+    literal = c.loads(literal)
+    literal["secrets"] = []
+    assert c.content_digest(stashed) == TWIN_DIGEST
+    assert c.content_digest(literal) == c.content_digest(stashed)
+    assert "secrets" not in c.digest_scope(c.loads(stashed))
+
+
+def test_encoded_and_plain_placeholder_urls_digest_alike():
+    enc = {"sources": {"s": {"kind": "http", "url": "https://a.test/p?api_key=%7B%7Bsecret:k%7D%7D&units=metric"}}}
+    plain = {"sources": {"s": {"kind": "http", "url": "https://a.test/p?api_key={{secret:k}}&units=metric"}}}
+    assert c.content_digest(enc) == c.content_digest(plain)

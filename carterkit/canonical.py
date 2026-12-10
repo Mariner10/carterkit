@@ -306,13 +306,14 @@ def strip_credentials(layout: dict) -> dict:
 
 def digest_scope(layout: dict) -> dict:
     """The part of a layout the digest covers: credentials stripped, minus
-    ``provenance``, ``attestations`` and ``extensions.editor`` (an ``extensions``
+    ``provenance``, ``attestations``, the top-level ``secrets`` array and ``extensions.editor`` (an ``extensions``
     object left empty by that is dropped too)."""
     if not isinstance(layout, dict):
         raise TypeError("a layout digest needs a JSON object")
     out = strip_credentials(layout)
     for key in EXCLUDED_TOP_LEVEL_KEYS:
         out.pop(key, None)
+    out.pop("secrets", None)  # the secret-slot declarations; their values live in the Keychain
     ext = out.get("extensions")
     if isinstance(ext, dict):
         for key in EXCLUDED_EXTENSION_KEYS:

@@ -151,6 +151,17 @@ DIGEST = [
      _http(HTTP_TEMPLATE, url="https://api.example.com/water?plant=fern&api_key=#now")),
     ("http-placeholder-header", "same-http-template",
      _http(HTTP_TEMPLATE, headers={"Authorization": "Bearer {{secret:water_key}}"})),
+    # aif-jsfoa (twin of the app's aif-z8hg7 scope): top-level `secrets` is outside the digest, and a
+    # placeholder URL part digests like the literal one, written plain or %7B%7B-encoded.
+    ("http-secrets-array", "same-http-template",
+     _with(HTTP_TEMPLATE, secrets=[{"name": "water_key", "label": "Water key", "kind": "token"},
+                                   {"name": "hub_pw", "label": "Hub", "kind": "password"}])),
+    ("http-placeholder-url-encoded", "same-http-template",
+     _http(HTTP_TEMPLATE, url="https://u:%7B%7Bsecret:hub_pw%7D%7D@api.example.com/water?plant=fern"
+                              "&api_key=%7B%7Bsecret:water_key%7D%7D#now")),
+    ("http-placeholder-url-plain-braces", "same-http-template",
+     _http(HTTP_TEMPLATE, url="https://u:{{secret:hub_pw}}@api.example.com/water?plant=fern"
+                              "&api_key={{secret:water_key}}#now")),
     ("http-bare-query", None, _http(HTTP_TEMPLATE, url="https://api.example.com/water?")),
     ("http-fragment-only-query", None,
      _http(HTTP_TEMPLATE, url="https://api.example.com/water#?api_key=EEEE")),
