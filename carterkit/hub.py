@@ -496,9 +496,15 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
         peer = await self._first_peer()
         if not peer:
             raise HubError("no device on the channel — have the phone connect first")
-        return await self.client._sock.request(
+        return await self._routed_request(peer, verb, payload, timeout)
+
+    async def _routed_request(self, peer, verb, payload, timeout):
+        """One routed request; sealed (and the reply opened) when the pairing carries an E2EE key."""
+        c = self.client
+        res = await c._sock.request(
             "route_msg", {"target_id": peer.get("id"), "type": verb,
-                          "payload": payload}, timeout=timeout)
+                          "payload": c._seal(payload)}, timeout=timeout)
+        return c._open(res) if res is not None else None
 
     async def push_layout(self, *, install: bool = False) -> dict:
         """Send this hub's layout to the paired device (routed apply-layout; the
@@ -663,9 +669,7 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
         peer = await self._first_peer()
         if not peer:
             raise HubError("no device on the channel — have the phone connect first")
-        res = await self.client._sock.request(
-            "route_msg", {"target_id": peer.get("id"), "type": verb, "payload": payload},
-            timeout=timeout)
+        res = await self._routed_request(peer, verb, payload, timeout)
         return res if isinstance(res, dict) else {}
 
     async def _hub_reserved(self, data: dict):

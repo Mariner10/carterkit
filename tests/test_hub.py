@@ -443,3 +443,26 @@ def test_caller_supplied_sent_at_is_kept():
     hub = _hub(ui)
     asyncio.run(hub.client.broadcast_frame({"msg_type": "x", "_sentAt": 123}))
     assert hub.client._sock.sent[-1] == ("broadcast_request", {"msg_type": "x", "_sentAt": 123})
+
+
+def test_route_sealed_when_pairing_has_e2ee_key():
+    import base64
+    from carterkit.client import CarterClient
+    from carterkit.e2ee import E2EESession
+    key = base64.b64encode(bytes(range(32))).decode()
+    ui, *_ = _thermostat()
+    hub = ui.serve()
+    hub.client._session = CarterClient("ws://x", "t", "ch", e2ee_key=key, role="controller")._session
+    dev = E2EESession(bytes(range(32)), is_device_side=True)
+    seen = []
+
+    class Dev(_PushSock):
+        async def request(self, t, payload=None, timeout=5.0):
+            if t != "route_msg":
+                return await super().request(t, payload, timeout)
+            assert E2EESession.is_envelope(payload["payload"]), "plaintext routed"
+            seen.append(dev.open(payload["payload"]))
+            return dev.seal({"ok": True, "echo": 1})
+    hub.client._sock = Dev({"ok": True})
+    res = asyncio.run(hub.route("ping", {"a": 1}))
+    assert res.get("echo") == 1 and seen[0]["a"] == 1
