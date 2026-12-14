@@ -11,6 +11,8 @@ import json
 import os
 import time
 
+from .hub import seal_request
+
 SECRET_KEYS = ("token", "refresh", "k", "validator")
 
 
@@ -29,7 +31,7 @@ async def _route(hub, verb: str, payload: dict, timeout: float):
     session = getattr(c, "_session", None)
     if session is None:
         return await hub.route(verb, payload, timeout=timeout)
-    res = await hub.route(verb, session.seal(payload), timeout=timeout)
+    res = await hub.route(verb, seal_request(session, payload), timeout=timeout)
     if isinstance(res, dict) and ("e2ee" in res or "ct" in res) and hasattr(c, "_open"):
         res = c._open(res)
     return res
