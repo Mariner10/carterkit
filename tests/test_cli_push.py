@@ -54,3 +54,30 @@ def test_provision_polls_until_credential():
             return {"ok": True, "status": "pending"} if H.n < 2 else {"ok": True, "credential": {"did": "d"}}
     r = asyncio.run(provision.provision(H(), "c", poll=0.01, out=lambda *_: None))
     assert r["credential"]["did"] == "d"
+
+
+def test_provision_sealed_only_device_replies():
+    import asyncio
+    from carterkit.e2ee import E2EESession
+    secret = b"k" * 32
+    phone = E2EESession(secret, is_device_side=True)
+    host = E2EESession(secret)
+
+    class C:
+        _session = host
+        def _open(self, p):
+            return host.open(p)
+
+    class H:
+        client = C()
+        n = 0
+        async def route(self, verb, payload=None, timeout=5.0):
+            if not E2EESession.is_envelope(payload):
+                return None  # fails closed, like the app
+            req = phone.open(payload)
+            if verb == "provision-device":
+                assert req["channel"] == "c"
+                return phone.seal({"ok": True, "request_id": "r"})
+            return phone.seal({"ok": True, "credential": {"did": "d"}})
+    r = asyncio.run(provision.provision(H(), "c", poll=0.01, out=lambda *_: None))
+    assert r["credential"]["did"] == "d"

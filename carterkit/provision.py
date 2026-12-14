@@ -18,12 +18,29 @@ class ProvisionError(RuntimeError):
     """The phone refused, timed out, or could not mint the credential."""
 
 
+def _client(hub):
+    return getattr(hub, "client", None)
+
+
+async def _route(hub, verb: str, payload: dict, timeout: float):
+    """Route a request, sealed with the pairing's E2EE session when it has one
+    (same cipher as the client's broadcast frames); plaintext otherwise."""
+    c = _client(hub)
+    session = getattr(c, "_session", None)
+    if session is None:
+        return await hub.route(verb, payload, timeout=timeout)
+    res = await hub.route(verb, session.seal(payload), timeout=timeout)
+    if isinstance(res, dict) and ("e2ee" in res or "ct" in res) and hasattr(c, "_open"):
+        res = c._open(res)
+    return res
+
+
 async def provision(hub, channel: str, *, role: str = "hub", reuse_room_key: bool = True,
                     timeout: float = 70.0, poll: float = 1.5, out=print) -> dict:
     """Run provision-device and poll for the result. Returns the full reply
     (``credential``, ``key_reuse``, ``expires_at``)."""
-    res = await hub.route("provision-device", {"channel": channel, "role": role,
-                                               "reuse_room_key": reuse_room_key}, timeout=5.0)
+    res = await _route(hub, "provision-device", {"channel": channel, "role": role,
+                                                  "reuse_room_key": reuse_room_key}, 5.0)
     if not isinstance(res, dict) or res.get("error") or res.get("ok") is False:
         why = (res or {}).get("reason") or (res or {}).get("error") or "no reply"
         raise ProvisionError(f"provision-device refused: {why}")
@@ -31,7 +48,7 @@ async def provision(hub, channel: str, *, role: str = "hub", reuse_room_key: boo
     out("Look at the phone and approve the new device (60 s).")
     deadline = time.monotonic() + timeout
     while True:
-        r = await hub.route("get-provision-result", {"request_id": rid}, timeout=5.0)
+        r = await _route(hub, "get-provision-result", {"request_id": rid}, 5.0)
         if isinstance(r, dict) and r.get("error"):
             raise ProvisionError(f"provisioning failed: {r['error']}"
                                  + (f" ({r['reason']})" if r.get("reason") else ""))
