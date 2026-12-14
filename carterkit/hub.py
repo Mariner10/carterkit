@@ -77,6 +77,13 @@ def describe_push_reply(res: dict | None, what: str = "the layout") -> str:
             "a newer CAR-TER links it and routes actions back)")
 
 
+def seal_request(session, request: dict):
+    """Seal a routed inner ``request`` with the pairing's ``session`` cipher (the one
+    used for broadcast frames, same as ``CarterClient._seal``). With no session the
+    plaintext request is returned unchanged."""
+    return session.seal(request) if (session and request is not None) else request
+
+
 _ROOM_PLACEHOLDERS = (("e2eeKey", "{{secret:room}}"), ("token", "{{secret:token}}"))
 
 
