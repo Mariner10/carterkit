@@ -9,9 +9,9 @@ fields:
     edit: data
     tab: advanced
     type: string
-    description: Transport method (meshsocket, mqtt, http, local, player)
+    description: Transport method (meshsocket, mqtt, http, local, player, open)
     summary: "How the action travels"
-    does: "Picks the wire the action goes out on: meshsocket, mqtt, http, local (the on-device store) or player (the layout's audio player)."
+    does: "Picks the wire the action goes out on: meshsocket, mqtt, http, local (the on-device store), player (the layout's audio player) or open (opens a link on the device)."
   - name: mode
     type: string
     description: Send mode (broadcast = fire and forget, request = await a reply; only route_msg replies) — meshsocket only
@@ -52,9 +52,9 @@ fields:
   - name: url
     edit: data
     type: string
-    description: Absolute request URL (http)
+    description: Absolute request URL (http), or the link to open (method open, required)
     summary: "The full web address"
-    does: "The absolute address an http action requests."
+    does: "The absolute address an http action requests, or the link an open action opens."
   - name: path
     type: string
     description: Path against the source's baseURL (http)
@@ -361,6 +361,10 @@ above): the pill reports a local write after it lands, the dialog stops an actio
 before it is sent. Shortcuts, widgets and Control Center do not offer an action that
 asks first: it fires only in the app.
 
+## Open a link (`method: "open"`)
+
+`{"method": "open", "url": "https://example.com"}` opens a link on the device (no transport, nothing is sent to the hub). `url` is required and must be a non-empty string; `{{...}}` substitution is allowed in it. Allowed schemes: `http`, `https` and other app schemes such as `mailto:` or `tel:`. Blocked schemes: `javascript`, `file`, `data`, `blob` and `about`; the validator rejects them as `bad_action`. An `http` or `https` url must have a host.
+
 ## Expand and collapse
 
 `{"expand": "<group id>"}`, `{"collapse": "<group id>"}` and `{"toggleExpand": "<group id>"}` act
@@ -423,6 +427,12 @@ Adds 1 to the saved count on the phone each time the control is tapped.
 Opens the expanded view of the group with this id, with no transport involved.
 ```json
 { "expand": "pkg" }
+```
+
+### Open a link
+Opens an https link in the browser.
+```json
+{ "method": "open", "url": "https://example.com/docs" }
 ```
 
 ## Related
