@@ -16,7 +16,7 @@ def _hub(session):
         raise asyncio.TimeoutError()
 
     h._first_peer = first_peer
-    h.client = types.SimpleNamespace(_session=session,
+    h.client = types.SimpleNamespace(_session=session, _seal=lambda p: p, _open=lambda r: r,
                                      _sock=types.SimpleNamespace(request=request))
     return h
 
