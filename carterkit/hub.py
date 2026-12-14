@@ -84,6 +84,11 @@ def seal_request(session, request: dict):
     return session.seal(request) if (session and request is not None) else request
 
 
+class E2EEMismatchError(HubError, asyncio.TimeoutError):
+    """A routed request timed out in an E2EE session: the device most likely did not
+    answer sealed. Still a TimeoutError, so existing handlers keep working."""
+
+
 _ROOM_PLACEHOLDERS = (("e2eeKey", "{{secret:room}}"), ("token", "{{secret:token}}"))
 
 
@@ -501,9 +506,17 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
     async def _routed_request(self, peer, verb, payload, timeout):
         """One routed request; sealed (and the reply opened) when the pairing carries an E2EE key."""
         c = self.client
-        res = await c._sock.request(
-            "route_msg", {"target_id": peer.get("id"), "type": verb,
-                          "payload": c._seal(payload)}, timeout=timeout)
+        try:
+            res = await c._sock.request(
+                "route_msg", {"target_id": peer.get("id"), "type": verb,
+                              "payload": c._seal(payload)}, timeout=timeout)
+        except asyncio.TimeoutError as e:
+            if getattr(c, "_session", None) is None:
+                raise
+            raise E2EEMismatchError(
+                f"routed '{verb}' got no reply in {timeout}s: likely E2EE mismatch (this "
+                "pairing has a room key k but the device did not answer sealed; re-pair "
+                "the device so both sides hold the same key)") from e
         return c._open(res) if res is not None else None
 
     async def push_layout(self, *, install: bool = False) -> dict:
