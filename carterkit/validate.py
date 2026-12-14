@@ -1460,6 +1460,10 @@ _PLAYER_VERBS = ("play", "pause", "toggle", "stop", "next", "previous", "seek", 
                  "like", "dislike", "shuffle", "repeat")
 
 
+#: Mirrors OpenActionTarget.blockedSchemes in the app (CAR-TER/Glance/OpenActionTarget.swift).
+_OPEN_BLOCKED_SCHEMES = {"javascript", "file", "data", "blob", "about"}
+
+
 def _validate_action_entry(a, ctype, akey, spot, findings, sources):
     method = a.get("method", "meshsocket")
     if method == "local":
@@ -1485,6 +1489,21 @@ def _validate_action_entry(a, ctype, akey, spot, findings, sources):
             findings.append(_f("error", "bad_action", spot,
                                f"{ctype}.{akey} player action needs a 'verb' "
                                f"({', '.join(_PLAYER_VERBS)}), got {verb!r}"))
+        return
+    if method == "open":              # app-local: open a URL (mirrors OpenActionTarget.blockedSchemes)
+        url = a.get("url")
+        if not (isinstance(url, str) and url.strip()):
+            findings.append(_f("error", "bad_action", spot,
+                               f"{ctype}.{akey} open action needs a 'url'"))
+            return
+        url = url.strip()
+        scheme = urlsplit(url).scheme.lower() if "{{" not in url else ""
+        if scheme in _OPEN_BLOCKED_SCHEMES:
+            findings.append(_f("error", "bad_action", spot,
+                               f"{ctype}.{akey} open url scheme {scheme!r} is not allowed"))
+        elif scheme in ("http", "https") and not urlsplit(url).hostname:
+            findings.append(_f("error", "bad_action", spot,
+                               f"{ctype}.{akey} open url has no host"))
         return
     for ek in _EXPAND_ACTIONS:        # app-local: acts on the expanded view, no transport
         if ek in a:
