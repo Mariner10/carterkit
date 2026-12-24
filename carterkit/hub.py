@@ -118,7 +118,7 @@ def fill_room_placeholders(layout, connection):
     return dict(layout, connection=new)
 
 
-from .peer_caps import BASELINE_APP, filter_layout  # noqa: E402
+from .peer_caps import BACKGROUND_EVENT, BASELINE_APP, background_unsupported, filter_layout  # noqa: E402
 from .validate import _is_app_version, _version_newer  # noqa: E402
 
 
@@ -550,6 +550,13 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
         if dropped:
             log.info("layout push: dropped %d field(s) newer than app %s: %s", len(dropped),
                      self.peer_app_version, ", ".join(sorted(set(dropped))[:8]))
+            unread = [d[len(BACKGROUND_EVENT):] for d in dropped if d.startswith(BACKGROUND_EVENT)]
+            if unread:
+                # Louder than a dropped field: the phone will never ask about these.
+                log.warning("layout push: left out background type(s) %s so the layout still loads: "
+                            "app %s does not have them, or its docs differ from this kit's "
+                            "(a test build needs the kit's controldocs pinned to its own)",
+                            ", ".join(unread), self.peer_app_version)
         if install:
             # Read by the app inside the apply-layout payload (CAR-TER aif-qu39o): keep it.
             req["install"] = True
@@ -603,6 +610,11 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
         if errs:
             raise HubError(f"layout has {len(errs)} error(s); nothing was sent")
         ver = await self.phone_app_version()
+        unread = background_unsupported(self.layout, ver, self.peer_manifest_hash)
+        if unread:
+            # A saved layout is kept whole or not at all: say why instead of sending one the app refuses.
+            raise HubError(f"this phone runs CAR-TER {ver}, which cannot read background type(s) "
+                           f"{', '.join(unread)}; update the app or take them out, nothing was saved")
         if ver is None or not _version_newer(STUDIO_SAVE_MIN_APP, ver):
             req = {k: v for k, v in fill_room_placeholders(self.layout, getattr(self, "connection", None)).items()
                    if k != "msg_type"}

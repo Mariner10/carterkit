@@ -62,6 +62,41 @@ def filter_control(ctrl: dict, app_version: Optional[str]) -> list:
     return dropped
 
 
+#: The capability id of a background event type (capabilities.json, from background.md `eventTypes`).
+BACKGROUND_EVENT = "background.event."
+
+
+def background_unsupported(layout: dict, app_version: Optional[str],
+                           manifest_hash: Optional[str] = None) -> list:
+    """The ``background`` types in ``layout`` the phone's app cannot read, in order, each once.
+
+    This matters more than an unread field: an app that meets a background type it does not know
+    refuses the whole layout. Empty when the version is unknown or the manifest hash matches ours."""
+    if not _is_app_version(app_version) or manifest_matches(manifest_hash):
+        return []
+    block = layout.get("background")
+    out: list = []
+    for entry in block if isinstance(block, list) else []:
+        kind = entry.get("type") if isinstance(entry, dict) else None
+        if isinstance(kind, str) and kind not in out and not field_supported(BACKGROUND_EVENT + kind, app_version):
+            out.append(kind)
+    return out
+
+
+def filter_background(layout: dict, app_version: Optional[str]) -> list:
+    """Drop, in place, the top-level ``background`` entries whose type the phone cannot read (the
+    key goes with its last entry). Returns the dropped ``background.event.<type>`` ids."""
+    gone = background_unsupported(layout, app_version)
+    if not gone:
+        return []
+    kept = [e for e in layout["background"] if not (isinstance(e, dict) and e.get("type") in gone)]
+    if kept:
+        layout["background"] = kept
+    else:
+        del layout["background"]
+    return [BACKGROUND_EVENT + kind for kind in gone]
+
+
 def filter_layout(layout: dict, app_version: Optional[str],
                   manifest_hash: Optional[str] = None) -> tuple:
     """(filtered copy, dropped ids). Returns the layout untouched when the version is
@@ -74,4 +109,5 @@ def filter_layout(layout: dict, app_version: Optional[str],
         for ch in tab.get("children") or []:
             if isinstance(ch, dict):
                 dropped += filter_control(ch, app_version)
+    dropped += filter_background(out, app_version)
     return out, dropped
