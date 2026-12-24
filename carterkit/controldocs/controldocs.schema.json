@@ -107,6 +107,7 @@
         "edit": { "type": "string", "pattern": "^[a-z][a-z-]*$" },
         "depth": { "enum": ["surface", "hold", "ai"] },
         "effect": { "enum": ["look", "behavior"] },
+        "context": { "enum": ["flow", "rows"], "description": "Where the field acts when that is narrower than everywhere the control sits (aif-nueyt.29): flow = only in a flow grid, rows = only on a list that draws rows. The editor offers it only there." },
         "under": { "$ref": "#/$defs/name" },
         "category": { "$ref": "#/$defs/categoryId" },
         "chip": { "type": "string", "pattern": "\\S" },

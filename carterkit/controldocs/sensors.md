@@ -129,8 +129,10 @@ against it, so a key added in code without a row here fails the tests.
   background, a sensor keeps running only if the layout registered it in a
   [[background]] block (`sensors.motion`, `.barometer`, `.heading`, `.device`)
   and the user allowed it, and then only while a keeper (such as
-  `audio.playback` or `location.continuous`) is active. Otherwise every
-  pipeline stops when the app is backgrounded.
+  `audio.playback`, `location.continuous` or `location.live`) is active. Otherwise every
+  pipeline stops when the app is backgrounded. The block's other passenger types
+  (`sensors.activity`, `.steps`, `.network`, `.headphones`) are background readings only:
+  there is no sensor to bind for them here.
 - `audio` measures loudness only. Samples never leave the audio tap. While the phone plays hub
   audio (see [[audio]]) the meter rests and says so, and starts again when the music stops:
   recording at the same time would lower the sound quality on AirPods and stop AirPlay.

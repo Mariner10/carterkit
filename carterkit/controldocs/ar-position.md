@@ -72,6 +72,7 @@ fields:
     does: Shows this text above the card in the label font size (8-24 pt, default 12); with no label no header row appears.
   - name: sendRate
     since: "2.0.2"
+    effect: behavior
     edit: scrub
     depth: hold
     title: Send every

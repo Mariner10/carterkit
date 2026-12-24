@@ -52,6 +52,7 @@ fields:
     summary: The name shown with the canvas
     does: Shows this text as the canvas header label.
   - name: controlHeight
+    context: flow
     effect: behavior
     edit: scrub
     depth: surface
@@ -63,7 +64,7 @@ fields:
     default: 560
     description: Rendered height in points (required in flow-mode grids)
     summary: How tall the canvas is
-    does: Sets the rendered height of the surface in points.
+    does: Sets the rendered height of the surface in points in a flow grid; in a 2-D grid the span sets it instead.
   - name: aspect
     edit: scrub
     depth: hold

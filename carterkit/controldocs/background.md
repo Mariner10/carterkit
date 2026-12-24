@@ -17,7 +17,7 @@ fields:
     type: object
     description: "Where readings go: { hub: the hub's target_name, event: the msg_type }"
     summary: Where readings are sent
-    does: Delivers each reading to a hub with the given message type.
+    does: Sends each reading to a hub with the given message type, the next time this layout is open in CAR-TER, or in a background refresh with Connect+.
   - name: store
     since: "2.0.1"
     type: string
@@ -50,11 +50,16 @@ eventTypes:
   - { type: location.travel, since: "2.0.1" }
   - { type: location.places, since: "2.0.1" }
   - { type: location.continuous, since: "2.0.1" }
+  - { type: location.live, since: next }
   - { type: audio.playback, since: "2.0.1" }
   - { type: sensors.motion, since: "2.0.1" }
   - { type: sensors.barometer, since: "2.0.1" }
   - { type: sensors.heading, since: "2.0.1" }
   - { type: sensors.device, since: "2.0.1" }
+  - { type: sensors.activity, since: next }
+  - { type: sensors.steps, since: next }
+  - { type: sensors.network, since: next }
+  - { type: sensors.headphones, since: next }
   - { type: hub.push, since: "2.0.1", deprecated: "2.0.1" }
   - { type: refresh, since: "2.0.1", deprecated: "2.0.1" }
 ---
@@ -77,6 +82,13 @@ decision is remembered per layout and destination.
 writes to a local-store collection; either or both. Each source runs once, in the
 lightest mode that satisfies every registration, and fans readings out to each layout.
 
+Readings for a hub are sent the next time this layout is open in CAR-TER, over its own
+connection, oldest first. With Connect+, a background refresh sends them too, through the
+relay, one request per hub (iOS picks the moment, often hours apart). Until one of those
+happens they wait on the phone: the last day of them, at most 500 per registration; older
+ones are dropped, not sent. A layout in an end-to-end encrypted room sends only while it is
+open. `store` writes at once, whether the app is open or not.
+
 ## The catalog
 
 | Type | iOS mechanism | Kind | Survives close | Location pill | Needs |
@@ -85,8 +97,10 @@ lightest mode that satisfies every registration, and fans readings out to each l
 | `location.travel` | significant-change monitoring | wake | yes (relaunch) | no | Always |
 | `location.places` | region monitoring, 20 regions app-wide | wake | yes (relaunch) | no | Always |
 | `location.continuous` | live updates + background activity session | keeper | no | **yes** | While Using or Always |
+| `location.live` | live updates held by a location service session | keeper | no | no | Always |
 | `audio.playback` | audio background mode | keeper | no | no | none |
 | `sensors.motion`, `.barometer`, `.heading`, `.device` | CoreMotion, altimeter, heading, device | passenger | no | no (heading needs location) | per sensor |
+| `sensors.activity`, `.steps`, `.network`, `.headphones` | motion history, pedometer, network path, headphone motion | passenger | no | no | Motion (network: none) |
 
 - **wake:** iOS wakes or relaunches the app for seconds; it collects, delivers, sleeps.
 - **keeper:** keeps the app running while active.
@@ -128,6 +142,14 @@ Keep visits in a local-store collection only, with nothing sent to a hub:
 - `keepAlive` applies to `audio.playback` and the `sensors.*` types; on any other type it is ignored.
 - A place that two layouts both list counts once toward the 20. A registration that would pass
   20 is refused whole, with the reason shown on its row; the others keep running.
+- `location.live` runs while the Location device service is set to Smart tracking (its Collection
+  mode). It delivers only the readings Smart tracking keeps, each with `motion_state` (still, walking,
+  driving) and `keep_reason`. Any number of layouts can register for it.
+- `sensors.activity` delivers the activities iOS recorded (walking, running, cycling, driving,
+  stationary) and `sensors.steps` the steps, distance and floors. Both arrive in batches about every
+  5 minutes, each covering the time since the one before. `sensors.network` delivers the network
+  type and the audio output. `sensors.headphones` delivers head motion, connection and activity from
+  compatible AirPods. Network and headphones stop while the app is in the background.
 
 ## Not shipped
 

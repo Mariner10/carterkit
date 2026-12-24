@@ -262,7 +262,7 @@
             "properties": {
               "method": {
                 "x-carter-type": "string",
-                "description": "Transport method (meshsocket, mqtt, http, local, player)"
+                "description": "Transport method (meshsocket, mqtt, http, local, player, open)"
               },
               "mode": {
                 "x-carter-type": "string",
@@ -290,7 +290,7 @@
               },
               "url": {
                 "x-carter-type": "string",
-                "description": "Absolute request URL (http)"
+                "description": "Absolute request URL (http), or the link to open (method open, required)"
               },
               "path": {
                 "x-carter-type": "string",
@@ -4869,7 +4869,7 @@
               },
               "accessory": {
                 "x-carter-type": "enum",
-                "description": "The mark at each row's trailing edge: none, chevron, checkmark or detail (an info mark). Default: chevron when the list has an action, else none.",
+                "description": "The mark at each row's trailing edge: none, chevron, checkmark or detail (an info mark). Default: chevron when the list has an action, else none. Rows only: a column table (listColumns with no title, subtitle or trailing field, no subtitle line and a dense or no rowStyle) draws no mark.",
                 "examples": [
                   "none",
                   "chevron",

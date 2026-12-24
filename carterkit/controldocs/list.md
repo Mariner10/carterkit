@@ -419,9 +419,10 @@ fields:
     depth: hold
     values: [none, chevron, checkmark, detail]
     type: enum
-    description: "The mark at each row's trailing edge: none, chevron, checkmark or detail (an info mark). Default: chevron when the list has an action, else none."
+    context: rows
+    description: "The mark at each row's trailing edge: none, chevron, checkmark or detail (an info mark). Default: chevron when the list has an action, else none. Rows only: a column table (listColumns with no title, subtitle or trailing field, no subtitle line and a dense or no rowStyle) draws no mark."
     summary: What sits at each row's end
-    does: "Adds a chevron, checkmark or info mark at the end of every row."
+    does: "Adds a chevron, checkmark or info mark at the end of every row, on a list that draws rows; a column table has no row mark."
     valueHelp: {"none": "no mark", "chevron": "a chevron, the row opens something", "checkmark": "a checkmark", "detail": "an info mark"}
     valueTitles: {"none": "None", "chevron": "Chevron", "checkmark": "Check", "detail": "Info"}
     valueSymbols: {"none": "minus", "chevron": "chevron.right", "checkmark": "checkmark", "detail": "info.circle"}

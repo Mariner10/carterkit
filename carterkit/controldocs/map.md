@@ -312,6 +312,7 @@ fields:
     summary: Show the map without its title row
     does: On hides the title row above the map even when a label is set; off shows it.
   - name: controlHeight
+    context: flow
     effect: behavior
     edit: scrub
     depth: hold
@@ -323,7 +324,7 @@ fields:
     type: number
     description: Map height in points in a flow-mode grid (2-D grids size it by rowSpan)
     summary: How tall the map is
-    does: Sets the map height from 120 to 1200 points when the grid flows; 2-D grids use row span instead.
+    does: Sets the map height from 120 to 1200 points in a flow grid; in a 2-D grid the span sets it instead.
 themeFields:
   - use: cornerRadius
     does: Rounds the map corners from square (0) to 30 points.

@@ -70,6 +70,7 @@ fields:
     summary: Title above the ring
     does: Shows this text as the title above the ring.
   - name: controlHeight
+    context: flow
     effect: behavior
     edit: scrub
     depth: surface
@@ -81,7 +82,7 @@ fields:
     default: 420
     description: Rendered height in points (required in flow-mode grids)
     summary: How tall the ring is
-    does: Sets the ring's height in points, which also sets its size since it is square.
+    does: Sets the ring's height in points in a flow grid, which also sets its size since it is square; in a 2-D grid the span sets it instead.
   - name: tolerance
     effect: behavior
     edit: scrub

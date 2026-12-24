@@ -423,6 +423,7 @@ fields:
     summary: The pad's highlight color
     does: Colors the hub's cursor and progress and a tapped zone, and the glow under the finger until a glow color is set.
   - name: controlHeight
+    context: flow
     edit: scrub
     depth: hold
     tab: style
@@ -434,7 +435,7 @@ fields:
     type: number
     description: Pad height in points; unset, the pad is a little wider than tall
     summary: How tall the pad is
-    does: Sets the pad's height; keep it shorter than the screen so the page can still be scrolled from above or below it.
+    does: Sets the pad's height in a flow grid (in a 2-D grid the span sets it instead); keep it shorter than the screen so the page can still be scrolled from above or below it.
   - name: hideLabel
     edit: part
     depth: hold

@@ -75,6 +75,7 @@ fields:
     summary: The title above the board
     does: Shows this text as the header of the board.
   - name: controlHeight
+    context: flow
     effect: behavior
     edit: scrub
     depth: surface
