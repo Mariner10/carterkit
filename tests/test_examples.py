@@ -12,7 +12,7 @@ from carterkit import Hub
 from test_hub import _FakeSock
 
 EX = pathlib.Path(__file__).resolve().parent.parent / "examples"
-NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "touchpad_remote", "wheel_dial", "music_folder", "phone_sensors"]
+NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "touchpad_remote", "wheel_dial", "music_folder", "phone_sensors", "live_location"]
 
 
 def _load(name):
@@ -133,6 +133,40 @@ def test_phone_sensors_shows_what_the_phone_publishes():
     asyncio.run(go())
     assert mod.seen == {"heading": 271.4, "battery": 80}
     assert _values(hub, "heading") == [271] and _values(hub, "battery") == [80]
+
+
+def test_live_location_keeps_each_reading_once_and_shows_it(tmp_path):
+    import json
+    mod = _load("live_location")
+    hub = mod.ui.serve(name=mod.HUB)
+    _fake(hub)
+    mod.TRAIL = tmp_path / "trail.jsonl"
+    mod.seen.update(state=None, speed=None, steps=0, activity=None)
+    mod._ids.clear()
+    assert hub.layout["background"] == [
+        {"type": kind, "send": {"hub": hub.name, "event": event}}
+        for kind, event in (("location.live", "live_location"), ("sensors.activity", "phone_activity"),
+                            ("sensors.steps", "phone_steps"))]
+    assert [f for f in hub.validate() if f["severity"] == "error"] == []
+    fix = {"latitude": 0.0, "longitude": 0.0, "speed": 13.4, "motion_state": "driving",
+           "keep_reason": "interval", "event_id": "a"}
+
+    async def go():
+        hub.push_layout = lambda: asyncio.sleep(0)
+        await mod.run(hub, forever=False)
+        # What the phone sends, as the hub's handlers get it; the first reading arrives twice.
+        for event, reading in (("live_location", fix), ("live_location", fix),
+                               ("phone_activity", {"activities": [{"activity": "automotive"}], "event_id": "b"}),
+                               ("phone_steps", {"steps": 40, "event_id": "c"}),
+                               ("phone_steps", {"steps": 2, "event_id": "d"})):
+            await hub.client._handlers[event](reading)
+    asyncio.run(go())
+    assert mod.seen == {"state": "driving", "speed": 48, "steps": 42, "activity": "automotive"}
+    lines = [json.loads(line) for line in mod.TRAIL.read_text(encoding="utf-8").splitlines()]
+    assert [line["kind"] for line in lines] == ["location", "activity", "steps", "steps"]
+    assert lines[0]["motion_state"] == "driving"
+    assert _values(hub, "state") == ["driving"] and _values(hub, "speed") == [48]
+    assert _values(hub, "steps") == [40, 42]
 
 
 def test_music_folder_serves_the_folder_and_its_layout_is_clean(tmp_path, capsys):

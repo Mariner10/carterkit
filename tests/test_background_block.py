@@ -39,6 +39,35 @@ def test_the_doc_examples_are_clean():
     assert _found([{"type": "location.visits", "store": "visits"}]) == []
 
 
+def test_every_example_in_the_doc_is_clean():
+    """background.md's own `## Examples`, read from the vendored doc: each is a block the app runs."""
+    import json
+    doc = Path(__file__).resolve().parent.parent / "carterkit" / "controldocs" / "background.md"
+    examples = catalog.extract_examples(doc.read_text(encoding="utf-8"))
+    assert len(examples) >= 6
+    named = set()
+    for example in examples:
+        block = json.loads("{" + example["json"] + "}")["background"]
+        assert _found(block) == [], example["name"]
+        named |= {entry["type"] for entry in block}
+    assert {"location.live", "sensors.activity", "sensors.steps", "sensors.network", "sensors.headphones"} <= named
+
+
+def test_the_guide_names_every_type_and_its_code_builds_a_clean_block():
+    """docs/background.md: no type missing from its table, and its first block is a layout the app runs."""
+    import re
+    guide = (Path(__file__).resolve().parent.parent / "docs" / "background.md").read_text(encoding="utf-8")
+    for kind in background.TYPES:
+        short = "." + kind.split(".", 1)[1]
+        assert f"`{kind}`" in guide or f"`sensors{short}`" in guide, kind
+    code = re.search(r"```python\n(.*?)\nasync def main", guide, re.S).group(1)
+    scope = {}
+    exec(code, scope)
+    layout = scope["ui"].serve(name="tracker").layout
+    assert [e["type"] for e in layout["background"]] == ["location.live", "sensors.activity", "sensors.steps"]
+    assert [f for f in validate(layout) if f["severity"] == "error"] == []
+
+
 def test_the_block_must_be_an_array_of_objects():
     assert any(f["kind"] == "bad_top_level" for f in validate(_layout({"type": "location.visits"})))
     assert _errors(["location.visits"])

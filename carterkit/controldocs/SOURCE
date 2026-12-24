@@ -3,4 +3,4 @@ repo: http://10.10.10.5:3000/Mariner10/CAR-TER.git
 path: CAR-TER/ControlDocs
 branch: kit/aif-v20yf.9-bundle-finish
 compare: commit
-commit: 2efa302c543cb966353f545c31729bba8353de0a
+commit: 916082f12c7811087309511c741408fbc6c20142

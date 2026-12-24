@@ -136,6 +136,101 @@ Keep visits in a local-store collection only, with nothing sent to a hub:
 "background": [{ "type": "location.visits", "store": "visits" }]
 ```
 
+### Live location to a hub
+
+Send the readings Smart tracking keeps to a hub, and keep a copy on the phone. It runs while
+the Location device service is set to Smart tracking, and shows no location pill:
+
+```json
+"background": [
+  { "type": "location.live", "send": { "hub": "tracker", "event": "live_location" }, "store": "trail" }
+]
+```
+
+### Activity and steps with live location
+
+A day's movement: where the phone went, what it was doing and how many steps. `location.live`
+is the keeper, so the two sensors keep reporting while the app is behind:
+
+```json
+"background": [
+  { "type": "location.live", "send": { "hub": "tracker", "event": "live_location" } },
+  { "type": "sensors.activity", "send": { "hub": "tracker", "event": "activity" } },
+  { "type": "sensors.steps", "send": { "hub": "tracker", "event": "steps" } }
+]
+```
+
+### Network and headphones while the layout is open
+
+What the phone is connected to and how the head moves, once a minute for the network and
+once a second for the headphones. Both stop while the app is in the background:
+
+```json
+"background": [
+  { "type": "sensors.network", "interval": 60, "send": { "hub": "tracker", "event": "network" } },
+  { "type": "sensors.headphones", "interval": 1, "store": "head_motion" }
+]
+```
+
+## What a reading carries
+
+A reading sent to a hub arrives as one message of the type named in `event`. Its payload is
+the reading's own fields plus five the app adds:
+
+| Field | Meaning |
+|---|---|
+| `event_id` | The id of this reading |
+| `service_id` | The id of the registration it came from |
+| `schema_version` | `1` |
+| `observed_at_ms` | When the phone took the reading (Unix time, milliseconds) |
+| `queued_at_ms` | When the phone queued it for sending |
+
+A reading written with `store` is one entry with the reading's fields and `observed_at_ms`.
+
+The reading's own fields, by type. A field marked "when known" is left out when the phone has
+no value for it:
+
+| Type | Fields |
+|---|---|
+| `location.visits` | `event` (`visit`), `latitude`, `longitude`, `horizontal_accuracy_m`; when known `arrival_ms`, `departure_ms` |
+| `location.places` | `event` (`enter` or `exit`), `place` (its name, when given), `latitude`, `longitude`, `radius_m` |
+| `location.travel`, `location.continuous`, `location.live` | The location fields below |
+| `location.live` also | `motion_state` (`still`, `walking` or `driving`), `keep_reason` (`first`, `trip start`, `trip end`, `turn`, `interval`, `distance` or `idle`) |
+| `sensors.motion`, `.barometer`, `.heading`, `.device` | That sensor's keys (see [[sensors]]) |
+| `sensors.activity` | `activities` (a list), `from_ms`, `to_ms`. Each activity: `activity` (`walking`, `running`, `cycling`, `automotive`, `stationary` or `unknown`), `confidence` (`low`, `medium` or `high`), `started_at_ms`, and one true/false field per activity name |
+| `sensors.steps` | `steps`, `from_ms`, `to_ms`; when known `distance_m`, `floors_up`, `floors_down` |
+| `sensors.network` | `available`, `interface` (`wifi`, `cellular`, `ethernet` or `other`), `expensive`, `constrained`, `audio_outputs` (a list of `{ name, type }`) |
+| `sensors.headphones` | `event` (`connection`, `activity` or `motion`) and `connected`. An `activity` reading adds `activity`, `confidence` and `started_at_ms`. A `motion` reading adds `pitch_deg`, `roll_deg`, `yaw_deg`, `quaternion` (`[x, y, z, w]`), `gravity_g`, `acceleration_g` and `rotation_rad_s` (each `[x, y, z]`) |
+
+The location fields:
+
+- Position: `latitude`, `longitude`, `coordinate_decimals`, `horizontal_accuracy_m`, `altitude_m`,
+  `vertical_accuracy_m`, `timestamp_ms`. The person chooses in the Location device service
+  whether coordinates are exact; `coordinate_decimals` says how many decimals this reading keeps
+  (8 when exact, otherwise 4, about 11 metres).
+- Movement: `speed` (metres per second, or null when iOS has none), `speed_accuracy`,
+  `course_accuracy`; when known `course`, `heading_deg`, `activity` with `activity_confidence`.
+- Phone: `batteryLevel` (0 to 100, or -1 when unknown), `batteryStatus` (`Charging` or
+  `NotCharging`), `lowPowerMode`, `network`, `thermal_state`, `app_state` (`foreground` or
+  `background`).
+- The day so far, when known: `steps_today`, `distance_today_m`, `floors_up_today`,
+  `floors_down_today`, `pressure_kpa`, `relative_altitude_m`.
+- `timezone`, `audio_route` and `cellular_radio` are included only when the person turned on
+  environment context for the Location device service.
+
+A `location.live` reading on a hub:
+
+```json
+{
+  "latitude": 0.0, "longitude": 0.0, "coordinate_decimals": 8,
+  "horizontal_accuracy_m": 6.2, "speed": 13.4, "course": 271.0, "timestamp_ms": 1700000000000,
+  "motion_state": "driving", "keep_reason": "interval",
+  "batteryLevel": 82, "batteryStatus": "NotCharging", "app_state": "background",
+  "event_id": "…", "service_id": "…", "schema_version": 1,
+  "observed_at_ms": 1700000000000, "queued_at_ms": 1700000000250
+}
+```
+
 ## Notes
 
 - `interval` is held to 1–3600 seconds; without one a sensor reads every 30 seconds.
@@ -144,12 +239,17 @@ Keep visits in a local-store collection only, with nothing sent to a hub:
   20 is refused whole, with the reason shown on its row; the others keep running.
 - `location.live` runs while the Location device service is set to Smart tracking (its Collection
   mode). It delivers only the readings Smart tracking keeps, each with `motion_state` (still, walking,
-  driving) and `keep_reason`. Any number of layouts can register for it.
+  driving) and `keep_reason`. Any number of layouts can register for it. Smart tracking needs iOS 18
+  or later; until it is on, the entry waits and its row says "needs Smart tracking".
 - `sensors.activity` delivers the activities iOS recorded (walking, running, cycling, driving,
   stationary) and `sensors.steps` the steps, distance and floors. Both arrive in batches about every
   5 minutes, each covering the time since the one before. `sensors.network` delivers the network
   type and the audio output. `sensors.headphones` delivers head motion, connection and activity from
   compatible AirPods. Network and headphones stop while the app is in the background.
+
+- A type has a first CAR-TER version (`since` in `eventTypes`, in this page's front matter). A
+  version that does not know a type in the block cannot open the layout, so name a new type only
+  for phones on a version that has it.
 
 ## Not shipped
 
