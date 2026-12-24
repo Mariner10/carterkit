@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from carterkit.layout import Layout
-from carterkit import catalog
+from carterkit import background, catalog
 from carterkit.validate import validate_layout
 
 CAT = catalog.build_catalog(Path(__file__).resolve().parent.parent / "carterkit" / "controldocs", include_theme=True)
@@ -85,6 +85,43 @@ def test_keep_alive_is_a_bool_for_music_and_sensors():
     assert _found([{"type": "sensors.device", "keepAlive": True, "send": send}]) == []
 
 
+#: The passengers after the first four: what the phone is doing, and what it is connected to.
+NEWER_SENSORS = ("sensors.activity", "sensors.steps", "sensors.network", "sensors.headphones")
+
+
+def test_live_location_and_the_newer_sensors_are_accepted_with_their_kind():
+    send = {"hub": "h", "event": "e"}
+    assert background.TYPES["location.live"] == "keeper"
+    assert _found([{"type": "location.live", "send": send}]) == []
+    assert _found([{"type": "location.live", "store": "fixes"}]) == []
+    for kind in NEWER_SENSORS:
+        assert background.TYPES[kind] == "passenger", kind
+        assert _found([{"type": kind, "send": send}]) == [], kind
+        assert [f["severity"] for f in _found([{"type": kind}])] == ["warn"], kind   # readings go nowhere
+
+
+def test_interval_and_keep_alive_apply_to_the_newer_sensors():
+    send = {"hub": "h", "event": "e"}
+    for kind in NEWER_SENSORS:
+        assert _found([{"type": kind, "interval": 60, "keepAlive": True, "send": send}]) == [], kind
+        assert _errors([{"type": kind, "interval": "60", "send": send}]), kind
+        for bad in (0.1, 7200):
+            found = _found([{"type": kind, "interval": bad, "send": send}])
+            assert [f["severity"] for f in found] == ["warn"], (kind, bad)
+        assert _errors([{"type": kind, "keepAlive": "yes", "send": send}]), kind
+
+
+def test_live_location_is_a_keeper_that_ignores_interval_and_keep_alive():
+    send = {"hub": "h", "event": "e"}
+    for key, value in (("interval", 30), ("keepAlive", True)):
+        found = _found([{"type": "location.live", key: value, "send": send}])
+        assert [f["severity"] for f in found] == ["info"], key
+        assert "'location.live' ignores it" in found[0]["detail"]
+    assert _errors([{"type": "location.live", "keepAlive": "yes", "send": send}])
+    found = _found([{"type": "location.live", "places": _places(1), "send": send}])   # places is for location.places
+    assert [f["severity"] for f in found] == ["warn"]
+
+
 def _places(n, first=0):
     return [{"name": f"p{i}", "latitude": float(i), "longitude": 0.0, "radius": 100} for i in range(first, first + n)]
 
@@ -124,6 +161,20 @@ def test_the_builder_writes_the_block():
                         "store": "motion", "interval": 30}
     assert block[2] == {"type": "audio.playback", "keepAlive": True}
     assert block[3]["places"][0]["name"] == "Home"
+    assert [f for f in validate(ui.layout) if f["kind"] == "bad_background"] == []
+
+
+def test_the_builder_writes_live_location_and_the_newer_sensors():
+    with Layout("Tracker", id="tracker", cols=2, rows=2) as ui:
+        ui.background("location.live", hub="tracker", event="fix")
+        ui.background("sensors.steps", store="steps", keep_alive=True)
+        for kind in ("sensors.activity", "sensors.network", "sensors.headphones"):
+            ui.background(kind, hub="tracker", event=kind.split(".")[1], interval=60)
+    block = ui.layout["background"]
+    assert block[0] == {"type": "location.live", "send": {"hub": "tracker", "event": "fix"}}
+    assert block[1] == {"type": "sensors.steps", "store": "steps", "keepAlive": True}
+    assert block[4] == {"type": "sensors.headphones", "send": {"hub": "tracker", "event": "headphones"},
+                        "interval": 60}
     assert [f for f in validate(ui.layout) if f["kind"] == "bad_background"] == []
 
 

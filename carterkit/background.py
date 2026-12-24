@@ -17,9 +17,11 @@ import math
 #: seconds, a keeper keeps it running, a passenger runs only beside a keeper or in front.
 TYPES = {
     "location.visits": "wake", "location.travel": "wake", "location.places": "wake",
-    "location.continuous": "keeper", "audio.playback": "keeper",
+    "location.continuous": "keeper", "location.live": "keeper", "audio.playback": "keeper",
     "sensors.motion": "passenger", "sensors.barometer": "passenger",
     "sensors.heading": "passenger", "sensors.device": "passenger",
+    "sensors.activity": "passenger", "sensors.steps": "passenger",
+    "sensors.network": "passenger", "sensors.headphones": "passenger",
 }
 #: Types the app decodes and ignores (background.md, "Not shipped").
 NOT_SHIPPED = {"hub.push", "refresh"}

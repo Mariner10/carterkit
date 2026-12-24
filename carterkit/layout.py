@@ -658,8 +658,9 @@ class Layout(ScopeControls):
         top-level `background` block (background.md). The person is asked once, in the app's
         top bar, and can allow each entry separately.
 
-        `type`: location.visits / .travel / .places / .continuous, audio.playback, or
-        sensors.motion / .barometer / .heading / .device. `hub` + `event` send each reading to
+        `type`: location.visits / .travel / .places / .continuous / .live, audio.playback, or
+        sensors.motion / .barometer / .heading / .device / .activity / .steps / .network /
+        .headphones. `hub` + `event` send each reading to
         that hub as a frame with that msg_type; `store` writes it to a local-store collection
         (either or both). `interval`: seconds between readings for sensors.* (1-3600, default
         30). `keep_alive`: keep audio.playback or a sensor going after the layout is closed
