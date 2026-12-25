@@ -50,16 +50,16 @@ eventTypes:
   - { type: location.travel, since: "2.0.1" }
   - { type: location.places, since: "2.0.1" }
   - { type: location.continuous, since: "2.0.1" }
-  - { type: location.live, since: next }
+  - { type: location.live, since: "2.0.4" }
   - { type: audio.playback, since: "2.0.1" }
   - { type: sensors.motion, since: "2.0.1" }
   - { type: sensors.barometer, since: "2.0.1" }
   - { type: sensors.heading, since: "2.0.1" }
   - { type: sensors.device, since: "2.0.1" }
-  - { type: sensors.activity, since: next }
-  - { type: sensors.steps, since: next }
-  - { type: sensors.network, since: next }
-  - { type: sensors.headphones, since: next }
+  - { type: sensors.activity, since: "2.0.4" }
+  - { type: sensors.steps, since: "2.0.4" }
+  - { type: sensors.network, since: "2.0.4" }
+  - { type: sensors.headphones, since: "2.0.4" }
   - { type: hub.push, since: "2.0.1", deprecated: "2.0.1" }
   - { type: refresh, since: "2.0.1", deprecated: "2.0.1" }
 ---
@@ -175,10 +175,14 @@ once a second for the headphones. Both stop while the app is in the background:
 ## What a reading carries
 
 A reading sent to a hub arrives as one message of the type named in `event`. Its payload is
-the reading's own fields plus five the app adds:
+the reading's own fields plus these the app adds:
 
 | Field | Meaning |
 |---|---|
+| `sensor` | Which sensor this is, by its name on the [[sensors]] page (`location` for every `location.*` type). Since 2.0.4 |
+| `value` | The sensor's headline reading, the same one a control bound to it shows, when this reading has it. Since 2.0.4 |
+| `device` | This phone's id. Since 2.0.4 |
+| `ts_ms` | The same time as `observed_at_ms`, under the name a [[publishers]] frame uses. Since 2.0.4 |
 | `event_id` | The id of this reading |
 | `service_id` | The id of the registration it came from |
 | `schema_version` | `1` |
@@ -197,7 +201,8 @@ no value for it:
 | `location.travel`, `location.continuous`, `location.live` | The location fields below |
 | `location.live` also | `motion_state` (`still`, `walking` or `driving`), `keep_reason` (`first`, `trip start`, `trip end`, `turn`, `interval`, `distance` or `idle`) |
 | `sensors.motion`, `.barometer`, `.heading`, `.device` | That sensor's keys (see [[sensors]]) |
-| `sensors.activity` | `activities` (a list), `from_ms`, `to_ms`. Each activity: `activity` (`walking`, `running`, `cycling`, `automotive`, `stationary` or `unknown`), `confidence` (`low`, `medium` or `high`), `started_at_ms`, and one true/false field per activity name |
+| every `location.*` type with a position, also | `accuracy`, `altitude`, `speedKmh`, `speedMph`: the names a control binds, beside the fields below. Since 2.0.4 |
+| `sensors.activity` | `activities` (a list), `from_ms`, `to_ms`, and the newest activity's own fields at the top too (since 2.0.4). Each activity: `activity` (`walking`, `running`, `cycling`, `automotive`, `stationary` or `unknown`), `confidence` (`low`, `medium` or `high`), `started_at_ms`, and one true/false field per activity name |
 | `sensors.steps` | `steps`, `from_ms`, `to_ms`; when known `distance_m`, `floors_up`, `floors_down` |
 | `sensors.network` | `available`, `interface` (`wifi`, `cellular`, `ethernet` or `other`), `expensive`, `constrained`, `audio_outputs` (a list of `{ name, type }`) |
 | `sensors.headphones` | `event` (`connection`, `activity` or `motion`) and `connected`. An `activity` reading adds `activity`, `confidence` and `started_at_ms`. A `motion` reading adds `pitch_deg`, `roll_deg`, `yaw_deg`, `quaternion` (`[x, y, z, w]`), `gravity_g`, `acceleration_g` and `rotation_rad_s` (each `[x, y, z]`) |
@@ -226,6 +231,8 @@ A `location.live` reading on a hub:
   "horizontal_accuracy_m": 6.2, "speed": 13.4, "course": 271.0, "timestamp_ms": 1700000000000,
   "motion_state": "driving", "keep_reason": "interval",
   "batteryLevel": 82, "batteryStatus": "NotCharging", "app_state": "background",
+  "sensor": "location", "value": 48.24, "speedKmh": 48.24, "speedMph": 29.98, "accuracy": 6.2,
+  "device": "carter-…", "ts_ms": 1700000000000,
   "event_id": "…", "service_id": "…", "schema_version": 1,
   "observed_at_ms": 1700000000000, "queued_at_ms": 1700000000250
 }
@@ -260,4 +267,5 @@ A `location.live` reading on a hub:
 - Keeping the microphone sensor off while `audio.playback` runs: not enforced.
 - Low Power Mode slows passengers; a serious thermal state stops them.
 - Readings wait on this iPhone until the hub can be reached.
-- See [[sensors]] and [[publishers]] for on-screen and streaming sensor use.
+- [[sensors]] is the one page for every sensor: its keys, what it asks for, and its name on a
+  control, in [[publishers]] and here.

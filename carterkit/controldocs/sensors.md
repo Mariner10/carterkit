@@ -13,9 +13,9 @@ fields:
     does: Set to sensor on a sync entry so the control reads this phone's own hardware instead of a server.
   - name: sensor
     type: string
-    description: Pipeline and key, e.g. "heading", "motion.roll", "device.battery"
+    description: Sensor and reading, e.g. "heading", "motion.roll", "device.battery", "steps"
     summary: Which reading to use
-    does: Names the hardware pipeline and optional key, e.g. heading or motion.roll, that feeds the control live.
+    does: Names the sensor and optional reading, e.g. heading, motion.roll or steps, that feeds the control live.
 keys:
   - { sensor: heading, name: Heading, valueType: measurement, unit: degrees }
   - { sensor: heading.magnetic, name: Magnetic heading, valueType: measurement, unit: degrees }
@@ -52,12 +52,54 @@ keys:
   - { sensor: location.altitude, name: Altitude, valueType: measurement, unit: meters }
   - { sensor: location.accuracy, name: Location accuracy, valueType: measurement, unit: meters }
   - { sensor: location.timestamp_ms, name: Location time, valueType: date }
+  - { sensor: activity, name: Activity, valueType: string }
+  - { sensor: activity.activity, name: Activity (explicit), valueType: string }
+  - { sensor: activity.confidence, name: Activity confidence, valueType: string }
+  - { sensor: activity.stationary, name: Still, valueType: bool }
+  - { sensor: activity.walking, name: Walking, valueType: bool }
+  - { sensor: activity.running, name: Running, valueType: bool }
+  - { sensor: activity.cycling, name: Cycling, valueType: bool }
+  - { sensor: activity.automotive, name: Driving, valueType: bool }
+  - { sensor: activity.started_at_ms, name: Activity since, valueType: date }
+  - { sensor: steps, name: Steps today, valueType: number }
+  - { sensor: steps.steps, name: Steps today (explicit), valueType: number }
+  - { sensor: steps.distance_m, name: Distance today, valueType: measurement, unit: meters }
+  - { sensor: steps.floors_up, name: Floors climbed today, valueType: number }
+  - { sensor: steps.floors_down, name: Floors descended today, valueType: number }
+  - { sensor: steps.from_ms, name: Counted from, valueType: date }
+  - { sensor: steps.to_ms, name: Counted to, valueType: date }
+  - { sensor: network, name: Online, valueType: bool }
+  - { sensor: network.available, name: Online (explicit), valueType: bool }
+  - { sensor: network.interface, name: Connection type, valueType: string }
+  - { sensor: network.expensive, name: Metered connection, valueType: bool }
+  - { sensor: network.constrained, name: Low Data Mode, valueType: bool }
+  - { sensor: network.audio_output, name: Audio output, valueType: string }
+  - { sensor: network.audio_outputs, name: Audio outputs, valueType: json }
+  - { sensor: headphones, name: Headphones connected, valueType: bool }
+  - { sensor: headphones.connected, name: Headphones connected (explicit), valueType: bool }
+  - { sensor: headphones.pitch_deg, name: Head pitch, valueType: measurement, unit: degrees }
+  - { sensor: headphones.roll_deg, name: Head roll, valueType: measurement, unit: degrees }
+  - { sensor: headphones.yaw_deg, name: Head yaw, valueType: measurement, unit: degrees }
+  - { sensor: headphones.quaternion, name: Head attitude, valueType: json }
+  - { sensor: headphones.activity, name: Headphone activity, valueType: string }
+  - { sensor: bluetooth, name: Accessory connected, valueType: bool }
+  - { sensor: bluetooth.connected, name: Accessory connected (explicit), valueType: bool }
+  - { sensor: bluetooth.heart_rate_bpm, name: Heart rate (bpm), valueType: number }
+  - { sensor: bluetooth.battery_percent, name: Accessory battery, valueType: measurement, unit: percent }
+  - { sensor: bluetooth.temperature_c, name: Accessory temperature, valueType: measurement, unit: celsius }
+  - { sensor: bluetooth.humidity_percent, name: Accessory humidity, valueType: measurement, unit: percent }
+  - { sensor: bluetooth.pressure_pa, name: Accessory pressure (Pa), valueType: number }
+  - { sensor: presence, name: At the place, valueType: string }
+  - { sensor: presence.state, name: At the place (explicit), valueType: string }
+  - { sensor: presence.distance_m, name: Distance to the place, valueType: measurement, unit: meters }
+  - { sensor: presence.accuracy_m, name: Presence accuracy, valueType: measurement, unit: meters }
 ---
 
-Bind controls to this device's own hardware — compass, motion, barometer, vitals,
-sound level, location — with no server and no network. A `sync` entry with
-`method: "sensor"` feeds the control live readings once the layout opens (a sensor that needs a
-permission you have not answered yet waits until its page is on screen, then asks).
+Bind controls to this device's own sensors, with no server and no network: compass, motion,
+barometer, device vitals, sound level, location, activity, steps, network, headphones, a
+Bluetooth accessory and place presence. A `sync` entry with `method: "sensor"` feeds the control
+live readings once the layout opens (a sensor that needs a permission you have not answered yet
+waits until its page is on screen, then asks).
 
 ## Definition
 
@@ -70,10 +112,25 @@ permission you have not answered yet waits until its page is on screen, then ask
 }
 ```
 
-The `sensor` string names a pipeline, optionally dotted with one of its reading
+The `sensor` string names a sensor, optionally dotted with one of its reading
 keys: `"heading"` is shorthand for `"heading.value"`, and `"motion.roll"` picks
 the roll angle. Any control that can listen — [[gauge]], [[label]],
 [[sparkline]], [[progress-ring]], [[status-light]], [[graph]] — can bind.
+
+## One sensor, one name, three uses
+
+Every sensor is one entry in one table, and its name is the same wherever a layout uses it:
+
+| To | Write | Where |
+|---|---|---|
+| show it on a control | `{ "method": "sensor", "sensor": "steps" }` | a control's `sync` (this page) |
+| send it to your hub | `{ "sensor": "steps" }` | the layout's [[publishers]] |
+| keep it going in the background | `{ "type": "sensors.steps" }` | the layout's [[background]] |
+
+The reading carries `sensor`, `value`, `device` and its time on all three, and the keys in
+the table below. A background reading may carry more beside them (a location fix has its
+battery and motion fields too; see [[background]]). A person sees and switches every sensor in
+one place: Permissions, Sensors & Services.
 
 ## Examples
 
@@ -95,44 +152,80 @@ Demonstrates `sensor: "motion.roll"`: a gauge that tilts with the phone's roll, 
 { "type": "gauge", "id": "roll", "position": [0, 0], "min": -90, "max": 90, "label": "Roll", "sync": [{ "method": "sensor", "sensor": "motion.roll" }] }
 ```
 
-## Pipelines & keys
+### Steps today
+Demonstrates `sensor: "steps"`: a label with today's step count, read again every few seconds.
+```json
+{ "type": "label", "id": "steps-today", "position": [0, 0], "label": "Steps today", "icon": "shoeprints.fill", "sync": [{ "method": "sensor", "sensor": "steps" }] }
+```
 
-| Pipeline | `value` means | Other keys |
-|---|---|---|
-| `heading` | Magnetic heading, 0–360° | `magnetic`, `trueHeading`, `accuracy`, `cardinal` ("WNW") |
-| `motion` | Pitch, degrees | `pitch`, `roll`, `yaw`, `accel` (g), `rotation` (°/s), `attitude` (quaternion) |
-| `barometer` | Pressure, kPa | `pressure`, `altitude` (relative m) |
-| `device` | Battery, 0–100 | `battery`, `state`, `thermal`, `lowPower`, `brightness` |
-| `audio` | Loudness, 0–100 rel. dB | `level`, `dbfs`, `peak` |
-| `location` | Speed, km/h | `latitude`, `longitude`, `speed` (m/s), `speedKmh`, `speedMph`, `course`, `altitude`, `accuracy`, `timestamp_ms` |
+### Online or not
+Demonstrates `sensor: "network.interface"`: a light that names how the phone is connected and changes with it.
+```json
+{ "type": "statusLight", "id": "link", "position": [0, 0], "label": "Network", "statusColors": { "wifi": "#34C759", "cellular": "#FF9500", "other": "#8E8E93" }, "sync": [{ "method": "sensor", "sensor": "network.interface" }] }
+```
+
+## Sensors & keys
+
+| Sensor | `value` means | Other keys | Asks for | In the background |
+|---|---|---|---|---|
+| `heading` | Magnetic heading, 0–360° | `magnetic`, `trueHeading`, `accuracy`, `cardinal` | nothing | `sensors.heading` |
+| `motion` | Pitch, degrees | `pitch`, `roll`, `yaw`, `accel`, `rotation`, `attitude` | nothing | `sensors.motion` |
+| `barometer` | Pressure, kPa | `pressure`, `altitude` | Motion & Fitness | `sensors.barometer` |
+| `device` | Battery, 0–100 | `battery`, `state`, `thermal`, `lowPower`, `brightness` | nothing | `sensors.device` |
+| `audio` | Loudness, 0–100 rel. dB | `level`, `dbfs`, `peak` | Microphone | no |
+| `location` | Speed, km/h | `speedKmh`, `speedMph`, `speed`, `latitude`, `longitude`, `course`, `altitude`, `accuracy`, `timestamp_ms` | Location While Using | `location.live` |
+| `activity` | What you are doing: `stationary`, `walking`, `running`, `cycling`, `automotive` | `activity`, `confidence`, `stationary`, `walking`, `running`, `cycling`, `automotive`, `started_at_ms` | Motion & Fitness | `sensors.activity` |
+| `steps` | Steps since midnight | `steps`, `distance_m`, `floors_up`, `floors_down`, `from_ms`, `to_ms` | Motion & Fitness | `sensors.steps` |
+| `network` | Online, true or false | `available`, `interface`, `expensive`, `constrained`, `audio_output`, `audio_outputs` | nothing | `sensors.network` |
+| `headphones` | Headphones connected, true or false | `connected`, `pitch_deg`, `roll_deg`, `yaw_deg`, `quaternion`, `activity` | Motion & Fitness | `sensors.headphones` |
+| `bluetooth` | Accessory connected, true or false | `connected`, `heart_rate_bpm`, `battery_percent`, `temperature_c`, `humidity_percent`, `pressure_pa` | Bluetooth | no |
+| `presence` | `inside`, `outside` or `uncertain` for the place you chose | `state`, `distance_m`, `accuracy_m` | Location While Using | `location.places` |
+
+- `heading`: `cardinal` is the wind name ("WNW").
+- `motion`: `accel` in g, `rotation` in °/s, `attitude` a quaternion.
+- `barometer`: `altitude` is relative, in m.
+- `location`: `speed` in m/s.
+- `activity`: `confidence` is `low`, `medium` or `high`.
+- `steps`: `distance_m`, `floors_up` and `floors_down` where the device measures them.
+- `network`: `interface` is `wifi`, `cellular`, `ethernet` or `other`; `audio_output` names where sound plays.
+- `headphones`: head angles and `activity` from AirPods that report them.
+- `bluetooth`: only what the chosen accessory reports.
+- `presence`: `distance_m` to the place.
 
 `motion.attitude` is the phone's whole turn as a quaternion `[x, y, z, w]` (Z up,
 the frame [[model3d]] uses), so `{ "method": "sensor", "sensor": "motion.attitude" }`
 turns a 3D model with the phone. It is a JSON array, not a number: a [[model3d]]
 reads it, a gauge or label does not.
 
+`steps` on a control is the day so far. The same sensor in [[publishers]] sends the day so far
+too; in a [[background]] block it sends what was walked since its last reading, with `from_ms`
+and `to_ms` saying over what time.
+
 Every key's friendly name, value type and unit is the `keys` table in this
-page's front matter (see [[values]]); the app's capability catalog is checked
-against it, so a key added in code without a row here fails the tests.
+page's front matter (see [[values]]). It is the app's one sensor table written out: the app
+checks the two against each other, so a sensor or a reading added in code without a row
+here fails the tests.
 
 ## Permissions & battery
 
-- `heading`, `motion`, and `device` need no permission.
-- `barometer` asks for Motion & Fitness; `audio` for the microphone; `location`
-  for While-Using access. iOS prompts once, on first use.
+- `heading`, `motion`, `device` and `network` need no permission.
+- `barometer`, `activity`, `steps` and `headphones` ask for Motion & Fitness; `audio` for the
+  microphone; `location` and `presence` for location; `bluetooth` for Bluetooth. iOS prompts
+  once, on first use.
 - A refused permission shows on the bound control: "Location is off — Open Settings",
-  "Microphone is off", or "Motion is off" for the barometer. The compass needs no
+  "Microphone is off", or "Motion is off". The compass needs no
   permission, but if iOS stops it because Location is refused it shows "Location is off" too.
   A device without the hardware says so ("This device has no barometer."), and a barometer
   that stops answering says "The barometer isn't answering right now."
+- `location` reads while the Location source is on in Sensors & Services. `presence` needs that
+  and a place chosen under Place Presence; `bluetooth` needs an accessory chosen under
+  Bluetooth Accessory. Until then the control says which is missing.
 - Hardware runs while a bound layout is on screen. When the app goes to the
-  background, a sensor keeps running only if the layout registered it in a
-  [[background]] block (`sensors.motion`, `.barometer`, `.heading`, `.device`)
-  and the user allowed it, and then only while a keeper (such as
-  `audio.playback`, `location.continuous` or `location.live`) is active. Otherwise every
-  pipeline stops when the app is backgrounded. The block's other passenger types
-  (`sensors.activity`, `.steps`, `.network`, `.headphones`) are background readings only:
-  there is no sensor to bind for them here.
+  background, a sensor keeps running only if the layout registered its background type (the
+  last column above) in a [[background]] block and the user allowed it. `sensors.*` types run
+  only while a keeper (such as `audio.playback`, `location.continuous` or `location.live`) is
+  active. Otherwise every sensor stops when the app is backgrounded. `audio` and `bluetooth`
+  never run there.
 - `audio` measures loudness only. Samples never leave the audio tap. While the phone plays hub
   audio (see [[audio]]) the meter rests and says so, and starts again when the music stops:
   recording at the same time would lower the sound quality on AirPods and stop AirPlay.
@@ -143,4 +236,4 @@ against it, so a key added in code without a row here fails the tests.
   another CAR-TER device, add a [[publishers]] block — that path is consent-gated.
 - The simulator has no compass/barometer and reports battery as unknown; test
   sensors on hardware.
-- Multiple controls can bind the same pipeline; it runs once.
+- Multiple controls can bind the same sensor; it runs once.

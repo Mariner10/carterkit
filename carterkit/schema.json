@@ -6049,7 +6049,7 @@
             "properties": {
               "sensor": {
                 "x-carter-type": "string",
-                "description": "Pipeline to stream (heading, motion, barometer, device, audio, location)"
+                "description": "Sensor to stream, by its name in the sensors page (heading, motion, barometer, device, audio, location, activity, steps, network, headphones, bluetooth, presence)"
               },
               "interval": {
                 "x-carter-type": "number",
@@ -6653,7 +6653,7 @@
               },
               "sensor": {
                 "x-carter-type": "string",
-                "description": "Pipeline and key, e.g. \"heading\", \"motion.roll\", \"device.battery"
+                "description": "Sensor and reading, e.g. \"heading\", \"motion.roll\", \"device.battery\", \"steps"
               }
             }
           }

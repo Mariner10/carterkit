@@ -7,9 +7,9 @@ category: system
 fields:
   - name: sensor
     type: string
-    description: Pipeline to stream (heading, motion, barometer, device, audio, location)
+    description: Sensor to stream, by its name in the sensors page (heading, motion, barometer, device, audio, location, activity, steps, network, headphones, bluetooth, presence)
     summary: "Which reading to share"
-    does: "Names the sensor pipeline this entry streams to the hub: heading, motion, barometer, device, audio or location."
+    does: "Names the sensor this entry streams to the hub: any sensor on the sensors page, by the same name."
   - name: interval
     min: 0.1
     max: 3600
@@ -22,7 +22,8 @@ fields:
 
 Turn this device into a telemetry source: a layout-level `publishers` array
 streams [[sensors]] readings over the layout's connection, so a hub device — or
-your server — can watch this phone's compass, speed, or sound level live.
+your server — can watch this phone's compass, speed, or sound level live. Every sensor
+on the [[sensors]] page can be sent, by the same name and with the same keys a control binds.
 
 ## Definition
 
@@ -40,8 +41,14 @@ routing fields:
 
 ```json
 { "msg_type": "sensor", "sensor": "heading", "device": "carters-iphone",
-  "ts_ms": 1782000000000, "value": 274.5, "cardinal": "W", "accuracy": 12.0 }
+  "ts_ms": 1782000000000, "observed_at_ms": 1782000000000,
+  "value": 274.5, "cardinal": "W", "accuracy": 12.0 }
 ```
+
+`sensor`, `device`, `value` and the time of the reading are on every reading this phone sends,
+whichever way it leaves: a publisher frame, a [[background]] registration or a device service.
+The time is there under two names with the same meaning, `ts_ms` and `observed_at_ms` (Unix
+time in milliseconds; `observed_at_ms` since CAR-TER 2.0.4), so a hub reads one field for all three.
 
 A hub layout subscribes with ordinary [[sync]] — no server code required:
 
@@ -154,5 +161,13 @@ display can ask for it itself with the top-level `keepAwake: true` field — see
 - Frames ride the layout's E2EE cipher when a key is set, like all traffic.
 - The identity should keep `can_broadcast: true` (role defaults usually do).
 - `interval` is clamped to a per-sensor floor so a typo can't flood the relay:
-  0.1 s for heading, motion and audio, 0.5 s for location, 1 s for barometer and device.
+  0.1 s for heading, motion and audio, 0.2 s for headphones, 0.5 s for location, 1 s for
+  barometer, device and bluetooth, 5 s for activity, network and presence, 10 s for steps.
+  Left out, it is 0.25 s for heading and motion, 0.5 s for audio, 1 s for headphones, 2 s for
+  location, 5 s for barometer and bluetooth, 10 s for device, 30 s for activity, network and
+  presence, 60 s for steps.
+- `activity`, `steps`, `network`, `headphones`, `bluetooth` and `presence` are sent from CAR-TER 2.0.4.
+  An older CAR-TER skips a publisher it does not know and sends the rest.
+- `bluetooth` sends what the accessory chosen in Sensors & Services reports, and `presence` the
+  state for the place chosen there. Until one is chosen the publisher sends nothing.
 - See [[privacy]] — readings go to your server, never to the developer.
