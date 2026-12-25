@@ -5,7 +5,7 @@ All notable changes to **carterkit** are documented here. This project follows
 
 ## [Unreleased]
 
-## [0.25.0] - 2026-12-25
+## [0.25.0] — 2026-12-25
 
 ### Added
 
