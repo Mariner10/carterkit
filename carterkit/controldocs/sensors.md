@@ -263,6 +263,10 @@ Broadcast that only for readings you have saved. A reading nobody acknowledges i
 so a receiver remembers the `event_id`s it has taken and ignores a repeat. Publisher frames and
 background readings need no answer.
 
+Sent to a relay, these readings are not end-to-end encrypted. The phone opens its own connection
+to that relay without a layout's room key, so the connection itself (TLS on a `wss://` relay)
+and the relay's token are what protect them, and the relay that carries them can read them.
+
 ## Notes
 
 - On-screen bindings stay on the device. To stream readings to your server or
