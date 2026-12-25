@@ -1,6 +1,6 @@
 # ControlDocs source pin (read by carter-cloud sync_controldocs.py)
 repo: http://10.10.10.5:3000/Mariner10/CAR-TER.git
 path: CAR-TER/ControlDocs
-branch: kit/aif-v20yf.15-sensor-table-2
+branch: kit/aif-v20yf.15-sensor-docs
 compare: commit
-commit: c0ea8f207714dd86fa4014b8049395dcb719eba8
+commit: b9e47d5cd5837308fbcd04712f1b6aa91cf19af1
