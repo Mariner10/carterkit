@@ -192,6 +192,8 @@ Demonstrates `sensor: "network.interface"`: a light that names how the phone is 
 | `bluetooth` | Accessory connected, true or false | `connected`, `heart_rate_bpm`, `battery_percent`, `temperature_c`, `humidity_percent`, `pressure_pa` | Bluetooth | no |
 | `presence` | `inside`, `outside` or `uncertain` for the place you chose | `state`, `distance_m`, `accuracy_m` | Location While Using | no |
 
+- `activity`, `steps`, `network`, `headphones`, `bluetooth` and `presence` need CAR-TER 2.0.4. An
+  older app does not know them: a control bound to one stays empty there.
 - `heading`: `cardinal` is the wind name ("WNW").
 - `motion`: `accel` in g, `rotation` in °/s, `attitude` a quaternion.
 - `barometer`: `altitude` is relative, in m.

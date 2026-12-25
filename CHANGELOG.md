@@ -5,6 +5,8 @@ All notable changes to **carterkit** are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-25
+
 ### Added
 
 - **Every phone sensor, from the app's own page** (CAR-TER aif-v20yf.15, for the app's 2.0.4). Six more sensors: `activity`, `steps`, `network`, `headphones`, `bluetooth` and `presence`, beside `heading`, `motion`, `barometer`, `device`, `audio` and `location`. New `carterkit.sensors` (`NAMES`, `readings`, `describe`, `problem`) reads a table generated from the vendored `sensors.md` (`sensor_table.py`, written by `scripts/gen-smart.py`), so the four lists kept by hand are gone; `bind.SENSOR_PIPELINES` and `drive.SENSOR_KINDS` are that list. ControlDocs re-vendored; `schema.json` regenerated.
