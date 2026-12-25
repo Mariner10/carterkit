@@ -70,8 +70,9 @@ def background_unsupported(layout: dict, app_version: Optional[str],
                            manifest_hash: Optional[str] = None) -> list:
     """The ``background`` types in ``layout`` the phone's app cannot read, in order, each once.
 
-    This matters more than an unread field: an app that meets a background type it does not know
-    refuses the whole layout. Empty when the version is unknown or the manifest hash matches ours."""
+    This matters more than an unread field: CAR-TER 2.0.1 to 2.0.3 refuse the whole layout when it
+    names a background type they do not know (later versions leave the entry alone). Empty when the
+    version is unknown or the manifest hash matches ours."""
     if not _is_app_version(app_version) or manifest_matches(manifest_hash):
         return []
     block = layout.get("background")

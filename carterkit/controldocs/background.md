@@ -248,8 +248,10 @@ A `location.live` reading on a hub:
   compatible AirPods. Network and headphones stop while the app is in the background.
 
 - A type has a first CAR-TER version (`since` in `eventTypes`, in this page's front matter). A
-  version that does not know a type in the block cannot open the layout, so name a new type only
-  for phones on a version that has it.
+  version that does not know a type leaves that entry alone: it is not asked about and not run,
+  and it stays in the layout when the layout is saved. CAR-TER 2.0.1 to 2.0.3 are stricter: they
+  cannot open a layout that names a type they do not know, so name a new type only for phones on
+  a version that has it.
 
 ## Not shipped
 

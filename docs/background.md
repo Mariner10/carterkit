@@ -132,9 +132,10 @@ later, in order, each reading with the time it was taken.
 
 ## Phones on an older app
 
-Each type came in with a CAR-TER version (`since`, in `carterkit doc background`). An app that
-does not know a type in the block cannot open the layout at all. The hub guards the two ways it
-hands a layout to a phone:
+Each type came in with a CAR-TER version (`since`, in `carterkit doc background`). CAR-TER 2.0.1
+to 2.0.3 cannot open a layout that names a type they do not know. Later versions open it and leave
+that entry alone: it is not asked about and not run, and it stays in the layout when the layout is
+saved. The hub guards the two ways it hands a layout to a phone:
 
 - `hub.push_layout()` leaves out the entries the paired phone's app cannot read and logs a
   warning that names them. The rest of the layout arrives.
