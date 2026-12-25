@@ -22,7 +22,7 @@ seen = []
 async def run(hub, forever=True):
     @hub.sensor("steps")
     async def steps(reading):
-        # {"sensor": "steps", "value": 4120, "ts_ms": ..., "device": "...", "route": "publisher", "values": {...}}
+        # {"sensor": "steps", "value": 4120, "device_id": "...", "observed_at_ms": ..., "route": "publisher", ...}
         seen.append((reading["route"], reading["value"]))
         print(reading["route"], reading["value"], "steps")
         if reading["route"] == "publisher":        # the day so far; the background counts since its last reading

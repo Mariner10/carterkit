@@ -54,7 +54,7 @@ A sensor has one name wherever you use it, and three ways to reach a hub:
 ```python
 @hub.sensor("steps")
 async def steps(reading):
-    print(reading["value"], reading["values"].get("distance_m"), reading["ts_ms"], reading["route"])
+    print(reading["value"], reading["values"].get("distance_m"), reading["observed_at_ms"], reading["route"])
 ```
 
 | Key | Meaning |
@@ -62,8 +62,10 @@ async def steps(reading):
 | `sensor` | The sensor's name |
 | `value` | Its main reading: the step count, the battery, km/h. `None` when this reading has none, as in a visit |
 | `values` | All of the sensor's own fields |
-| `ts_ms`, `observed_at_ms` | When it was taken (Unix time, milliseconds) |
-| `device` | The phone: the layout's identity name from a publisher, the phone's id from the other two |
+| `observed_at_ms` | When it was taken (Unix time, milliseconds) |
+| `ts_ms` | The same, except in a publisher's location frame: when the frame was made |
+| `device_id` | The phone's own id, the same on every route. Match one phone's readings by this. `None` from a publisher on CAR-TER 2.0.3 and older |
+| `device` | From a publisher, the layout's name for the phone; from the other two, the phone's id |
 | `route` | `"publisher"`, `"background"` or `"service"` |
 
 The fields the phone sent are there under their own names as well.
@@ -72,8 +74,10 @@ The fields the phone sent are there under their own names as well.
   `device`, `audio`, `location`, `activity`, `steps`, `network`, `headphones`, `bluetooth`, `presence`.
   Every `location.*` background type is `location`, visits and places too. `audio` and `bluetooth` have no
   background type.
-- `steps` counts the day so far from a publisher, and the time from `from_ms` to `to_ms` from the background.
-  Add up the background's; do not add the publisher's.
+- `presence` has no background type. Arriving and leaving with the app behind is `location.places`, which
+  sends `location` readings with `event` `enter` or `exit` and no `value`.
+- `steps` is always the count between `from_ms` and `to_ms`: the day so far from a publisher, the stretch
+  since the reading before from the background. Add up the background's; do not add the publisher's.
 - A reading that comes by two routes, or is sent again, is handed over once while the hub runs. To keep
   readings across restarts, keep them by `event_id` (a publisher frame has none).
 - `@hub.on(event)` still gets its message, untouched and every time; use either or both.
@@ -82,6 +86,28 @@ The fields the phone sent are there under their own names as well.
 - `hub.readings["steps"]` is the newest reading with a value.
 
 Without a `Hub`, `carterkit.sensors.receive(frame)` turns one frame into the same dict, or None.
+
+### Device-service readings need a receipt
+
+The phone keeps every device-service reading until a receiver says it has stored it, and **sends again
+those nobody answered for**. carterkit never answers by itself: the answer means "stored", and the phone
+then drops its copy. If you save them, answer once they are saved:
+
+```python
+from carterkit import sensors
+
+@hub.on("carter_telemetry")
+async def keep(frame):
+    reading = sensors.receive(frame)
+    if reading:
+        save(reading["event_id"], reading)                # yours: a second save of the same id changes nothing
+        await hub.broadcast("telemetry_ack", sensors.receipt([reading]))
+```
+
+Do this in `@hub.on("carter_telemetry")`, not in `@hub.sensor`. A repeat means the phone has no receipt yet,
+and it needs one also when you saved the reading the first time; `@hub.sensor` skips repeats, so it could
+not answer. It skips them by the last 8192 ids, in memory: after a restart, or that many readings later, an
+unanswered reading reaches `@hub.sensor` once more. Publisher frames and background messages need no answer.
 
 ## Where a reading goes
 
@@ -122,7 +148,7 @@ An `@hub.on(event)` handler gets one dict: the reading's own fields, and these t
 
 | Field | Meaning |
 |---|---|
-| `sensor`, `value`, `device`, `ts_ms` | As above. From CAR-TER 2.0.4 |
+| `sensor`, `value`, `device`, `device_id`, `ts_ms` | As above. From CAR-TER 2.0.4 |
 | `event_id` | The id of this reading. A reading can arrive twice, when the phone could not tell that the first send got through; keep by this id |
 | `service_id` | The entry it came from: `<layout id>#<type>` |
 | `schema_version` | `1` |

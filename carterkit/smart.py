@@ -688,7 +688,7 @@ class Layout:
         """`@layout.sensor("heading")`: run the function with each reading of a phone sensor while the layout runs.
 
         The reading is a dict: `reading["value"]` is the sensor's main reading (None when this one has none),
-        `reading["values"]` all of its fields, `reading["ts_ms"]` when it was taken, `reading["device"]` the phone.
+        `reading["values"]` all of its fields, `reading["observed_at_ms"]` when it was taken, `reading["device_id"]` the phone.
         It is the same however the reading left the phone; `reading["route"]` says which way.
 
         Registered when the layout starts, like `every`; use it at the top level, not inside a handler.

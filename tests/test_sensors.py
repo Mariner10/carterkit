@@ -77,9 +77,10 @@ def test_a_reading_is_the_same_by_every_route(name):
            for route in ("publisher", "background", "service")]
     assert [r["route"] for r in got] == ["publisher", "background", "service"]
     for r in got:
-        assert (r["sensor"], r["device"], r["ts_ms"], r["observed_at_ms"]) == (name, "phone", T, T)
+        assert (r["sensor"], r["device_id"], r["ts_ms"], r["observed_at_ms"]) == (name, "phone-id", T, T)
         assert set(r["values"]) == set(sensors.readings(name))
         assert r["value"] == r["values"][sensors.readings(name)[0]] is not None
+    assert [r["device"] for r in got] == ["phone", "phone-id", "phone-id"]
     assert got[0]["values"] == got[1]["values"] == got[2]["values"]
 
 
@@ -100,10 +101,12 @@ def test_an_older_phone_by_each_route():
     a background record that does not say which sensor it is."""
     old = sensors.receive({"msg_type": "sensor", "sensor": "heading", "device": "phone", "ts_ms": T, "value": 10.0})
     assert old and (old["value"], old["observed_at_ms"], old["route"]) == (10.0, T, "publisher")
+    assert old["device"] == "phone" and old["device_id"] is None         # its `device` is the layout's name
     fix = sensors.receive({"msg_type": "carter_telemetry", "sensor": "location", "device": "phone", "speed": 10.0,
                            "horizontal_accuracy_m": 6.0, "observed_at_ms": T + 0.6, "event_id": "a",
                            "service_id": "location"})
     assert fix and (fix["value"], fix["ts_ms"], fix["values"]["accuracy"]) == (36.0, T + 1, 6.0)
+    assert fix["device_id"] == "phone" and "device_id" not in fix["values"]
     batch = sensors.receive({"msg_type": "carter_telemetry", "sensor": "activity", "observed_at_ms": T,
                              "activities": [{"activity": "walking"}, {"activity": "running", "confidence": "low"}]})
     assert batch and (batch["value"], batch["values"]["confidence"], batch["device"]) == ("running", "low", None)
@@ -207,7 +210,7 @@ def test_a_reading_is_handed_over_once():
     hub, got = _hub(), []
     hub.sensor("steps", lambda r: got.append((r["route"], r["value"])))
     hub.sensor("location", lambda r: got.append((r["route"], r["value"])))
-    published = drive.sensor_frame("steps", device="layout-name")
+    published = drive.sensor_frame("steps")
 
     async def go():
         await _send(hub, published)
@@ -223,6 +226,64 @@ def test_a_reading_is_handed_over_once():
         await _send(hub, drive.sensor_frame("location", ts_ms=T + 400, timestamp_ms=T, latitude=0.1235))
         await _send(hub, drive.sensor_frame("location", route="background", latitude=0.123456), "fix")
         assert got == [("publisher", 5.4)]
+    asyncio.run(go())
+
+
+def _read(name="location", **kw):
+    reading = sensors.receive(drive.sensor_frame(name, **kw))
+    assert reading
+    return reading
+
+
+@pytest.mark.parametrize("other", ["background", "service"])
+def test_two_phones_are_told_apart_by_id_on_any_pair_of_routes(other):
+    mine = _read("network")
+    assert sensors.same(mine, _read("network", route=other))
+    assert not sensors.same(mine, _read("network", route=other, device_id="other-phone-id"))
+    # an older app's publisher frame has no id: the reading itself has to tell
+    assert sensors.same(_read("network", device_id=None), _read("network", route=other))
+    assert not sensors.same(_read("network", route="background"),
+                            _read("network", route="service", device_id="other-phone-id"))
+
+
+def test_the_moment_of_a_fix_is_when_it_was_taken():
+    frame = dict(drive.sensor_frame("location", ts_ms=T + 400, timestamp_ms=T), observed_at_ms=T)
+    fix = sensors.receive(frame)
+    assert fix and (sensors.moment(fix), fix["ts_ms"], fix["observed_at_ms"]) == (T, T + 400, T)
+    del frame["timestamp_ms"]
+    fix = sensors.receive(frame)
+    assert fix and sensors.moment(fix) == T                                  # observed_at_ms, not the frame's time
+    old = drive.sensor_frame("location", ts_ms=T + 400, timestamp_ms=T, device_id=None)
+    del old["observed_at_ms"]
+    fix = sensors.receive(old)
+    assert fix and sensors.moment(fix) == T                                  # an older app: only timestamp_ms has it
+
+
+def test_a_receipt_names_the_device_service_readings_only():
+    service = drive.sensor_frame("steps", route="service")
+    readings = [sensors.receive(f) for f in (service, service, drive.sensor_frame("steps", route="background"),
+                                             drive.sensor_frame("steps"))]
+    want = {"msg_type": "telemetry_ack", "status": "committed", "event_ids": [service["event_id"]]}
+    assert sensors.receipt(readings) == sensors.receipt([service]) == want
+    assert sensors.receipt([])["event_ids"] == []
+
+
+def test_the_hub_acknowledges_only_when_told_and_can_answer_a_repeat():
+    hub, got = _hub(), []
+    frame = drive.sensor_frame("steps", route="service")
+    acks = lambda: [p for t, p in hub.client._sock.sent if p.get("msg_type") == "telemetry_ack"]  # noqa: E731
+    hub.sensor("steps", got.append)
+
+    async def go():
+        await _send(hub, frame)
+        assert len(got) == 1 and acks() == []
+
+        @hub.on("carter_telemetry")
+        async def _(data):
+            await hub.broadcast("telemetry_ack", sensors.receipt([sensors.receive(data)]))
+        await _send(hub, frame)                              # the phone had no answer: it sends it again
+        assert len(got) == 1 and [a["event_ids"] for a in acks()] == [[frame["event_id"]]]
+        assert acks()[0]["status"] == "committed"
     asyncio.run(go())
 
 

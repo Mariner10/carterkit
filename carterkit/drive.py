@@ -97,11 +97,12 @@ class DriveError(ValueError):
 # --- the phone's sensors ---------------------------------------------------------------------------------------------
 
 def sensor_frame(name: str, *, route: str = "publisher", ts_ms: int = 1_700_000_000_000, device: str = "phone",
-                 **values) -> dict:
+                 device_id: Optional[str] = "phone-id", **values) -> dict:
     """One reading of the phone sensor ``name`` as the phone sends it, for tests and dry runs without a phone:
     ``await fake.dispatch(drive.sensor_frame("steps", steps=5000))``. It has every reading the sensors page lists, with
     a plausible value unless ``values`` gives one (None leaves it out). ``route``: ``"publisher"``, ``"background"``
-    (the payload of the message its ``event`` names) or ``"service"``; see :mod:`carterkit.sensors`."""
+    (the payload of the message its ``event`` names) or ``"service"``; see :mod:`carterkit.sensors`. ``device`` is the layout's name for the phone, in a publisher
+    frame; ``device_id`` the phone's own id, on every route (None leaves it out, as CAR-TER 2.0.3 and older do)."""
     wrong = _sensors.problem(name)
     if wrong or "." in name:
         raise ValueError(wrong or f"give the sensor alone, '{name.split('.')[0]}': a frame has all of its readings")
@@ -119,7 +120,10 @@ def sensor_frame(name: str, *, route: str = "publisher", ts_ms: int = 1_700_000_
             out[key] = value
     if keys[0] in out:
         out["value"] = out[keys[0]]
-    out.update({"sensor": name, "device": device, "ts_ms": ts_ms, "observed_at_ms": ts_ms})
+    out.update({"sensor": name, "device": device if route == _sensors.PUBLISHER or device_id is None else device_id,
+                "ts_ms": ts_ms, "observed_at_ms": ts_ms})
+    if device_id is not None:
+        out["device_id"] = device_id
     if route == _sensors.PUBLISHER:
         return merged({"msg_type": "sensor"}, out)
     if route not in (_sensors.BACKGROUND, _sensors.SERVICE):

@@ -127,10 +127,21 @@ Every sensor is one entry in one table, and its name is the same wherever a layo
 | send it to your hub | `{ "sensor": "steps" }` | the layout's [[publishers]] |
 | keep it going in the background | `{ "type": "sensors.steps" }` | the layout's [[background]] |
 
-The reading carries `sensor`, `value`, `device` and its time on all three, and the keys in
-the table below. A background reading may carry more beside them (a location fix has its
-battery and motion fields too; see [[background]]). A person sees and switches every sensor in
-one place: Permissions, Sensors & Services.
+A reading that leaves the phone carries the same fields on every route, beside the sensor's own
+keys from the table below:
+
+| Field | What it is |
+|---|---|
+| `sensor` | The sensor's name. |
+| `value` | The sensor's headline reading. Left out when this reading has none (a background location fix with no speed, an arrival at a place). |
+| `device_id` | The phone's own id, the same on every route (since CAR-TER 2.0.4). Match one phone's readings by this. |
+| `device` | In a publisher frame, the name this layout's hub knows the phone by. In a background or device-service reading, the phone's id. |
+| `observed_at_ms` | When the reading was taken (Unix time, milliseconds). |
+| `ts_ms` | In a publisher frame, when the frame was made: the same moment as `observed_at_ms` except for a location fix, which was taken a little earlier. In a background or device-service reading, the same as `observed_at_ms`. |
+
+A background reading may carry more beside them (a location fix has its battery and motion
+fields too; see [[background]]). A person sees and switches every sensor in one place:
+Permissions, Sensors & Services.
 
 ## Examples
 
@@ -175,31 +186,35 @@ Demonstrates `sensor: "network.interface"`: a light that names how the phone is 
 | `audio` | Loudness, 0–100 rel. dB | `level`, `dbfs`, `peak` | Microphone | no |
 | `location` | Speed, km/h | `speedKmh`, `speedMph`, `speed`, `latitude`, `longitude`, `course`, `altitude`, `accuracy`, `timestamp_ms` | Location While Using | `location.live` |
 | `activity` | What you are doing: `stationary`, `walking`, `running`, `cycling`, `automotive` | `activity`, `confidence`, `stationary`, `walking`, `running`, `cycling`, `automotive`, `started_at_ms` | Motion & Fitness | `sensors.activity` |
-| `steps` | Steps since midnight | `steps`, `distance_m`, `floors_up`, `floors_down`, `from_ms`, `to_ms` | Motion & Fitness | `sensors.steps` |
+| `steps` | Steps from `from_ms` to `to_ms`: since midnight on a control | `steps`, `distance_m`, `floors_up`, `floors_down`, `from_ms`, `to_ms` | Motion & Fitness | `sensors.steps` |
 | `network` | Online, true or false | `available`, `interface`, `expensive`, `constrained`, `audio_output`, `audio_outputs` | nothing | `sensors.network` |
 | `headphones` | Headphones connected, true or false | `connected`, `pitch_deg`, `roll_deg`, `yaw_deg`, `quaternion`, `activity` | Motion & Fitness | `sensors.headphones` |
 | `bluetooth` | Accessory connected, true or false | `connected`, `heart_rate_bpm`, `battery_percent`, `temperature_c`, `humidity_percent`, `pressure_pa` | Bluetooth | no |
-| `presence` | `inside`, `outside` or `uncertain` for the place you chose | `state`, `distance_m`, `accuracy_m` | Location While Using | `location.places` |
+| `presence` | `inside`, `outside` or `uncertain` for the place you chose | `state`, `distance_m`, `accuracy_m` | Location While Using | no |
 
 - `heading`: `cardinal` is the wind name ("WNW").
 - `motion`: `accel` in g, `rotation` in °/s, `attitude` a quaternion.
 - `barometer`: `altitude` is relative, in m.
-- `location`: `speed` in m/s.
+- `location`: `speed` in m/s. A fix with no speed reads 0 on a control and in a publisher frame; a
+  background fix leaves the speed keys and `value` out.
 - `activity`: `confidence` is `low`, `medium` or `high`.
 - `steps`: `distance_m`, `floors_up` and `floors_down` where the device measures them.
 - `network`: `interface` is `wifi`, `cellular`, `ethernet` or `other`; `audio_output` names where sound plays.
 - `headphones`: head angles and `activity` from AirPods that report them.
 - `bluetooth`: only what the chosen accessory reports.
-- `presence`: `distance_m` to the place.
+- `presence`: `distance_m` to the place. It has no background type. To be woken when the phone
+  arrives at or leaves a place, a layout names its own places with `location.places`
+  ([[background]]); those arrive as `location` readings with `event` `enter` or `exit` and no
+  `value`, not as `presence`.
 
 `motion.attitude` is the phone's whole turn as a quaternion `[x, y, z, w]` (Z up,
 the frame [[model3d]] uses), so `{ "method": "sensor", "sensor": "motion.attitude" }`
 turns a 3D model with the phone. It is a JSON array, not a number: a [[model3d]]
 reads it, a gauge or label does not.
 
-`steps` on a control is the day so far. The same sensor in [[publishers]] sends the day so far
-too; in a [[background]] block it sends what was walked since its last reading, with `from_ms`
-and `to_ms` saying over what time.
+`steps` is always the count between `from_ms` and `to_ms`. On a control and in [[publishers]]
+that is the day so far (`from_ms` is midnight). In a [[background]] block each reading covers
+the stretch since the one before it, so add them up for a total.
 
 Every key's friendly name, value type and unit is the `keys` table in this
 page's front matter (see [[values]]). It is the app's one sensor table written out: the app
@@ -225,10 +240,28 @@ here fails the tests.
   last column above) in a [[background]] block and the user allowed it. `sensors.*` types run
   only while a keeper (such as `audio.playback`, `location.continuous` or `location.live`) is
   active. Otherwise every sensor stops when the app is backgrounded. `audio` and `bluetooth`
-  never run there.
+  never run there, and `presence` has no background type for a layout to register.
 - `audio` measures loudness only. Samples never leave the audio tap. While the phone plays hub
   audio (see [[audio]]) the meter rests and says so, and starts again when the music stops:
   recording at the same time would lower the sound quality on AirPods and stop AirPlay.
+
+## Sent by the person: device services
+
+A person can also turn a sensor on in Sensors & Services and send it to a receiver of their
+choosing, with no layout involved. Those readings are messages of
+`msg_type: "carter_telemetry"`. They carry the fields above and the sensor's keys, and beside
+them `event_id` (the reading's own id, the same each time it is sent), `service_id`,
+`queued_at_ms` and `schema_version`.
+
+The phone keeps each of them until a receiver says it has stored it:
+
+```json
+{ "msg_type": "telemetry_ack", "status": "committed", "event_ids": ["<event_id>", "<event_id>"] }
+```
+
+Broadcast that only for readings you have saved. A reading nobody acknowledges is sent again,
+so a receiver remembers the `event_id`s it has taken and ignores a repeat. Publisher frames and
+background readings need no answer.
 
 ## Notes
 

@@ -67,7 +67,7 @@ def of_background(kind):
 # ─── one reading, whichever way it came ──────────────────────────────────────
 
 #: What the app adds around a sensor's own fields, on any route. Everything else is in ``values``.
-_ENVELOPE = ("msg_type", "sensor", "device", "value", "ts_ms", "observed_at_ms", "queued_at_ms", "event_id",
+_ENVELOPE = ("msg_type", "sensor", "device", "device_id", "value", "ts_ms", "observed_at_ms", "queued_at_ms", "event_id",
              "service_id", "schema_version", "layout_id", "layout_name", "usable", "importance", "freshness_s",
              "missing_optional_inputs")
 
@@ -112,10 +112,12 @@ def receive(frame):
     The answer is a new dict: the frame's own fields as they came, and on every route
 
     - ``sensor``: the sensor's name;
-    - ``device``: the phone's name for itself, or None. A publisher frame has the layout's identity
-      there and the other two the phone's id, so the same phone can have two;
+    - ``device_id``: the phone's own id, the same on every route: match one phone's readings by this. None on
+      a publisher frame of CAR-TER 2.0.3 and older, which does not have it;
+    - ``device``: on a publisher frame the layout's name for the phone, on the other two the phone's id, or None;
     - ``value``: the sensor's headline reading, or None when this reading does not have it;
-    - ``ts_ms`` and ``observed_at_ms``: when it was taken (Unix time, milliseconds), or None;
+    - ``observed_at_ms``: when it was taken (Unix time, milliseconds), or None;
+    - ``ts_ms``: the same, except on a publisher's location frame, where it is when the frame was made;
     - ``values``: the sensor's own fields, without what the app adds around them;
     - ``route``: ``"publisher"``, ``"background"`` or ``"service"``.
 
@@ -139,16 +141,21 @@ def receive(frame):
     if not _number(out.get("observed_at_ms")):
         out["observed_at_ms"] = out["ts_ms"]
     out.setdefault("device", None)
+    if out.get("device_id") is None:
+        out["device_id"] = None if route == PUBLISHER else out["device"]    # an older app: the id is in `device`
     out["values"] = {k: v for k, v in out.items() if k not in _ENVELOPE and k[:1] != "_"}
     out["route"] = route
     return out
 
 
 def moment(reading):
-    """The time two readings of one sample share: a location fix carries its own (a publisher frame's
-    ``ts_ms`` is when it was sent), any other reading has ``ts_ms``. None when it has no time."""
+    """The time two readings of one sample share: a location fix carries its own as ``timestamp_ms`` (an older
+    app's publisher frame has it nowhere else), any other reading has ``observed_at_ms``. None without a time."""
     fix = reading["values"].get("timestamp_ms")
-    return int(fix) if _number(fix) else reading["ts_ms"]
+    if _number(fix):
+        return int(fix)
+    taken = reading["observed_at_ms"]
+    return taken if taken is None or isinstance(taken, int) else int(taken + 0.5)
 
 
 #: Rounded on the way out by one route and not by another, so they do not tell two samples apart.
@@ -163,11 +170,26 @@ def same(a, b):
         return False
     if a["route"] == b["route"] and (a["route"] == PUBLISHER or a.get("service_id") == b.get("service_id")):
         return False
-    if PUBLISHER not in (a["route"], b["route"]) and a["device"] != b["device"]:
-        return False                        # both carry the phone's id
+    if a["device_id"] is not None and b["device_id"] is not None and a["device_id"] != b["device_id"]:
+        return False                        # two phones
     if (a["value"] is None) != (b["value"] is None):
         return False                        # a visit or an arrival beside a fix
     both = [k for k in a["values"] if k in b["values"] and k not in _ROUNDED]
     if not both:
         return a["value"] == b["value"]
     return all(a["values"][k] == b["values"][k] for k in both)
+
+
+def receipt(readings):
+    """The message that tells the phone its device-service readings are stored, so it stops sending them:
+    ``await hub.broadcast("telemetry_ack", sensors.receipt([reading]))``. Send it only for readings you have
+    saved: the phone then drops its copy. The kit never sends one by itself.
+
+    ``readings`` is a list of what :func:`receive` returns (or the frames themselves). Only device-service
+    readings need an answer; those of the other two routes are left out."""
+    ids = []
+    for reading in readings:
+        sent = reading.get("event_id")
+        if sent is not None and _route(reading) == SERVICE and sent not in ids:
+            ids.append(sent)
+    return {"msg_type": "telemetry_ack", "status": "committed", "event_ids": ids}

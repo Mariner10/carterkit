@@ -40,29 +40,33 @@ Each reading is broadcast with the pipeline's keys flattened alongside the
 routing fields:
 
 ```json
-{ "msg_type": "sensor", "sensor": "heading", "device": "carters-iphone",
+{ "msg_type": "sensor", "sensor": "heading", "device": "example-phone",
+  "device_id": "carter-00000000-0000-0000-0000-000000000000",
   "ts_ms": 1782000000000, "observed_at_ms": 1782000000000,
   "value": 274.5, "cardinal": "W", "accuracy": 12.0 }
 ```
 
-`sensor`, `device`, `value` and the time of the reading are on every reading this phone sends,
-whichever way it leaves: a publisher frame, a [[background]] registration or a device service.
-The time is there under two names with the same meaning, `ts_ms` and `observed_at_ms` (Unix
-time in milliseconds; `observed_at_ms` since CAR-TER 2.0.4), so a hub reads one field for all three.
+`sensor`, `value`, `device_id` and `observed_at_ms` are on every reading this phone sends,
+whichever way it leaves: a publisher frame, a [[background]] registration or a device service
+(both since CAR-TER 2.0.4; the table of fields is on [[sensors]]). `device_id` is the phone's
+own id. `observed_at_ms` is when the reading was taken, in Unix milliseconds. `ts_ms` is when
+this frame was made: the same moment, except for a location fix, which was taken a little
+earlier (its `timestamp_ms` says when, and so does `observed_at_ms`).
 
 A hub layout subscribes with ordinary [[sync]] — no server code required:
 
 ```json
 "sync": [{
   "method": "meshsocket", "type": "listen", "event": "broadcast",
-  "filter": { "msg_type": "sensor", "sensor": "heading", "device": "carters-iphone" },
+  "filter": { "msg_type": "sensor", "sensor": "heading", "device": "example-phone" },
   "valuePath": "value"
 }]
 ```
 
 `device` is the publishing layout's identity name (suffixed per device in a
 `room`), so several phones can stream side by side and the hub tells them apart
-by filter.
+by filter. It is a name for this layout's hub only: a [[background]] reading from the same
+phone has the phone's id there. `device_id` is that id on both.
 
 ## Batched publishing
 
@@ -82,11 +86,11 @@ location when location's 3 s comes round. Each kind's cadence is exactly what it
 declared; only the number of frames changes.
 
 ```json
-{ "msg_type": "sensor_batch", "device": "carters-iphone", "ts_ms": 1782000003000,
+{ "msg_type": "sensor_batch", "device": "example-phone", "ts_ms": 1782000003000,
   "count": 2,
   "readings": [
-    { "msg_type": "sensor", "sensor": "motion",   "device": "carters-iphone", "ts_ms": 1782000002990, "value": 12.4, "pitch": 12.4, "roll": -3.1, "yaw": 88.0, "accel": 0.02, "rotation": 1.1 },
-    { "msg_type": "sensor", "sensor": "location", "device": "carters-iphone", "ts_ms": 1782000002400, "value": 41.2, "latitude": 44.98, "longitude": -93.27, "speed": 11.4 }
+    { "msg_type": "sensor", "sensor": "motion",   "device": "example-phone", "ts_ms": 1782000002990, "value": 12.4, "pitch": 12.4, "roll": -3.1, "yaw": 88.0, "accel": 0.02, "rotation": 1.1 },
+    { "msg_type": "sensor", "sensor": "location", "device": "example-phone", "ts_ms": 1782000002400, "value": 41.2, "latitude": 12.34, "longitude": 56.78, "speed": 11.4 }
   ]
 }
 ```

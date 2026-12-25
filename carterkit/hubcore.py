@@ -801,12 +801,13 @@ class HubCore:
         hub=, event=)`` entry, and the device service of that name in the app. The person
         allows each of them once.
 
-        A reading is a dict: the fields the phone sent, and always ``sensor``, ``device``,
-        ``value`` (None when this reading has no headline), ``ts_ms``, ``values`` (the sensor's
-        own fields) and ``route`` (``"publisher"``, ``"background"`` or ``"service"``); see
+        A reading is a dict: the fields the phone sent, and always ``sensor``,
+        ``device_id`` (the phone's own id), ``value`` (None when this reading has no headline),
+        ``observed_at_ms``, ``values`` (the sensor's own fields) and ``route`` (``"publisher"``, ``"background"`` or ``"service"``); see
         :func:`carterkit.sensors.receive`. The same reading by two routes, or sent twice, is
         handed over once. An ``@hub.on(event)`` handler of a background entry still gets its
-        message as before. CAR-TER 2.0.3 and older does not name the sensor in a background
+        message as before. A device-service reading is sent again until something answers that it
+        is stored; the hub does not answer by itself (:func:`carterkit.sensors.receipt`). CAR-TER 2.0.3 and older does not name the sensor in a background
         message, so those only reach ``@hub.on(event)``.
 
         ``hub.readings[name]`` is the newest reading that has a value."""

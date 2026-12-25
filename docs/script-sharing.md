@@ -66,7 +66,7 @@ gets each reading:
 ui.publisher("heading")               # in the layout
 
 @hub.sensor("heading")
-async def _(reading):                 # {"sensor", "device", "value", "ts_ms", "values", "route", ...}
+async def _(reading):                 # {"sensor", "value", "values", "device_id", "observed_at_ms", "route", ...}
     await needle.push(reading["value"])
 ```
 

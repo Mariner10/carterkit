@@ -2,7 +2,7 @@
   "format": 1,
   "release": "2.0.4",
   "baseline": "2.0",
-  "docsRevision": "66357fe30bf31fd7",
+  "docsRevision": "a13526d34cce4ab0",
   "hash": "sha256:97fc08bf2f02f955d926eb730b84e0fdda51486a37fe956a8d371d6ef556c38d",
   "count": 2831,
   "tileKinds": ["value", "gauge", "ring", "bar", "light", "sparkline", "text", "icon", "spacer", "timer", "freshness", "toggle", "button", "step", "open", "image"],

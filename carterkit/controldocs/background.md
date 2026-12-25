@@ -179,9 +179,10 @@ the reading's own fields plus these the app adds:
 
 | Field | Meaning |
 |---|---|
-| `sensor` | Which sensor this is, by its name on the [[sensors]] page (`location` for every `location.*` type). Since 2.0.4 |
-| `value` | The sensor's headline reading, the same one a control bound to it shows, when this reading has it. Since 2.0.4 |
+| `sensor` | Which sensor this is, by its name on the [[sensors]] page. Every `location.*` type is `location`, `location.places` too: an arrival is a location reading, not a `presence` one. Since 2.0.4 |
+| `value` | The sensor's headline reading, when this reading has it: a visit, an arrival or a fix with no speed has none. For `sensors.steps` it is the steps of this reading's own stretch (`from_ms` to `to_ms`), where a control shows the day so far. Since 2.0.4 |
 | `device` | This phone's id. Since 2.0.4 |
+| `device_id` | This phone's id again, under the name a [[publishers]] frame has it too (there `device` is the layout's name). Match one phone's readings by this. Since 2.0.4 |
 | `ts_ms` | The same time as `observed_at_ms`, under the name a [[publishers]] frame uses. Since 2.0.4 |
 | `event_id` | The id of this reading |
 | `service_id` | The id of the registration it came from |
@@ -232,7 +233,7 @@ A `location.live` reading on a hub:
   "motion_state": "driving", "keep_reason": "interval",
   "batteryLevel": 82, "batteryStatus": "NotCharging", "app_state": "background",
   "sensor": "location", "value": 48.24, "speedKmh": 48.24, "speedMph": 29.98, "accuracy": 6.2,
-  "device": "carter-…", "ts_ms": 1700000000000,
+  "device": "carter-…", "device_id": "carter-…", "ts_ms": 1700000000000,
   "event_id": "…", "service_id": "…", "schema_version": 1,
   "observed_at_ms": 1700000000000, "queued_at_ms": 1700000000250
 }

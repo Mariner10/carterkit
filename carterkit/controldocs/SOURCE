@@ -3,4 +3,4 @@ repo: http://10.10.10.5:3000/Mariner10/CAR-TER.git
 path: CAR-TER/ControlDocs
 branch: kit/aif-v20yf.15-sensor-table
 compare: commit
-commit: 3d2f8025ec1eb2a9bf7fad07a309f73d502eea0d
+commit: 56090cdaa9908754b13d9e5295711d07daa6cf29
