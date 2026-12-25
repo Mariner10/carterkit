@@ -270,3 +270,6 @@ background readings need no answer.
 - The simulator has no compass/barometer and reports battery as unknown; test
   sensors on hardware.
 - Multiple controls can bind the same sensor; it runs once.
+- A name that is not in the table is not bound. The layout's connection log says which control
+  and which name ("This phone has no sensor named gps"), and the same for a name in
+  `publishers`.
