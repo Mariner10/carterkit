@@ -168,6 +168,9 @@ display can ask for it itself with the top-level `keepAwake: true` field — see
   presence, 60 s for steps.
 - `activity`, `steps`, `network`, `headphones`, `bluetooth` and `presence` are sent from CAR-TER 2.0.4.
   An older CAR-TER skips a publisher it does not know and sends the rest.
+- `activity`, `network` and `presence` are states: each is sent when it changes and again every
+  `interval`, so a hub that connects later learns the state without waiting for a change. A change
+  that comes sooner than `interval` after the last send goes out when the interval is up.
 - `bluetooth` sends what the accessory chosen in Sensors & Services reports, and `presence` the
   state for the place chosen there. Until one is chosen the publisher sends nothing.
 - See [[privacy]] — readings go to your server, never to the developer.
