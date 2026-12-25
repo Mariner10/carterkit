@@ -4,9 +4,13 @@ import json
 import os
 import struct
 import sys
-import tomllib
 
 import pytest
+
+try:
+    import tomllib
+except ModuleNotFoundError:   # Python 3.10: carter.toml needs the tomli backport, as carterkit.project says
+    tomllib = pytest.importorskip("tomli")
 
 from carterkit import bundle, project
 from carterkit.project import ProjectError

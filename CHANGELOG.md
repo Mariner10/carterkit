@@ -5,6 +5,8 @@ All notable changes to **carterkit** are documented here. This project follows
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-24
+
 ### Added
 
 - **Five more background types, documented with examples** (CAR-TER aif-v20yf, for the app's 2.0.4): `location.live`, a keeper that delivers the readings Smart tracking keeps and shows no location pill, and the passengers `sensors.activity`, `sensors.steps`, `sensors.network` and `sensors.headphones`. `ui.background` and `validate` accept them; the rules for `interval` and `keep_alive` are the ones the other `sensors.*` types have. New guide [docs/background.md](docs/background.md) (asking, receiving on a hub, what a reading carries, when readings arrive) and a runnable `examples/live_location.py`. ControlDocs re-vendored from the app's 2.0.4 line (the pin in `controldocs/SOURCE`): `background.md` gains examples for the new types and the fields of every type's reading, and the `open` action's text now comes from the app's own `actions.md`.
