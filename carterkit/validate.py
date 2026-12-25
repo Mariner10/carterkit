@@ -31,6 +31,7 @@ from . import grid as gridmod
 from . import local as localmod
 from . import palette as palettemod
 from . import sections as sectionsmod
+from . import sensors as _sensors
 from .bind import WIRE_VERBS, RELAY_SERVICE_VERBS
 from .conditions import check_condition, condition_refs, has_stale_leaf
 from .secrets_lint import is_placeholder_only, lint_secrets
@@ -1312,6 +1313,10 @@ def _validate_sync_entry(s, ctype, spot, i, findings, sources):
         if not s.get("sensor"):
             findings.append(_f("warn", "bad_sync", spot,
                                f"{ctype}.sync[{i}] method 'sensor' needs a 'sensor' name"))
+        elif "{{" not in str(s["sensor"]):
+            wrong = _sensors.problem(s["sensor"])
+            if wrong:
+                findings.append(_f("warn", "bad_sync", spot, f"{ctype}.sync[{i}]: {wrong}"))
         return
     if method == "mqtt":
         if not s.get("topic"):
@@ -1645,7 +1650,7 @@ def _lint_mirror_placement(sdef, kind, where, findings):
 
 #: AlertRule.validOperators: the relay's spellings, the raw Match ops and the aliases (`ne`, `is`, `isNot`)
 _ALERT_OPERATORS = {"eq", "neq", "gt", "lt", "gte", "lte", "ne", "is", "isNot"}
-_SENSOR_PIPELINES = {"heading", "motion", "barometer", "device", "audio", "location"}
+_SENSOR_PIPELINES = frozenset(_sensors.NAMES)
 
 
 # ── the document contract (controldocs/document-contract.md) ─────────────────
@@ -1934,8 +1939,7 @@ def _validate_top_level(layout, findings):
             base = str(pub["sensor"]).split(".", 1)[0]
             if base not in _SENSOR_PIPELINES:
                 findings.append(_f("warn", "bad_publisher", where,
-                                   f"sensor '{pub['sensor']}' base '{base}' is not a known "
-                                   f"pipeline {sorted(_SENSOR_PIPELINES)}"))
+                                   _sensors.problem(base) or "publisher needs a 'sensor'"))
 
 
 def _validate_device_shape(layout, findings):

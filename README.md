@@ -103,7 +103,8 @@ More: [docs/core-and-host.md](docs/core-and-host.md).
 | push, handle, confirm, page, show progress from your computer | [docs/driving.md](docs/driving.md), [docs/hub-surfaces.md](docs/hub-surfaces.md) |
 | start from a kit, generate a hub for a layout | [docs/starters.md](docs/starters.md) |
 | play audio from a hub, the touch pad and the wheel dial | [docs/hub-audio.md](docs/hub-audio.md), [docs/touchpad-and-wheel.md](docs/touchpad-and-wheel.md) |
-| get the phone's location, steps and sensors while the app is behind | [docs/background.md](docs/background.md) |
+| get the phone's sensors on a hub: compass, location, steps, network and eight more | [docs/background.md](docs/background.md#one-handler-for-a-sensor) |
+| keep them coming while the app is behind | [docs/background.md](docs/background.md) |
 | connect away from home, and what is protected | [docs/connections.md](docs/connections.md), [docs/direct-link.md](docs/direct-link.md) |
 | widgets, Live Activities, the Dynamic Island | [docs/ios-surfaces.md](docs/ios-surfaces.md), [docs/film-island.md](docs/film-island.md) |
 | approve Claude Code tool calls from the phone | [pager/](pager/README.md), a separate small package built on carterkit |

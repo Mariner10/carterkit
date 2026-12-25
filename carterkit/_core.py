@@ -29,7 +29,7 @@ CORE = (
     "grid", "derive", "local", "local_compute", "localdata", "contract", "links",
     "secrets_lint", "notifications", "glance", "palette", "buffer", "canonical", "patch",
     "validate", "layout", "dynamic", "peer_caps", "hubcore",
-    "peers", "script", "background",
+    "peers", "script", "background", "sensor_table", "sensors",
     "smart_kinds", "smart_ui", "smart_does", "smart", "smart_run",
 )
 

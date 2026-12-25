@@ -667,8 +667,15 @@ class Hub(HubExtras, HubSurfaces, HubHistory, HubDirect, HubAudio, HubCore):
         self.client.set_control_state(ctrl.get("id"), value)
         self.surfaces._note_push(ctrl, value)
 
+    #: A phone that was away sends up to a day of readings at once, some of them again.
+    sensor_memory = (8192, 512)
+
     def _hub_routed(self, msg_type: str, fn) -> None:
-        self.client.on(msg_type, fn)
+        self.client.on(msg_type, self._with_sensors(fn))
+
+    def _hub_listen(self, msg_type: str) -> None:
+        if msg_type not in self.client._handlers:
+            self.client.on(msg_type, self._with_sensors(lambda frame: None))
 
     def _hub_deck(self, children, owner):
         return self.deck_with_overlay(children, owner)

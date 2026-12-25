@@ -447,7 +447,7 @@ def test_a_push_fits_if_any_receive_takes_it():
 def test_status_sensors_are_the_apps_sensor_kinds_and_null_is_absent():
     assert problems(script(load={"status": [{"t": 0, "is": "permissionDenied", "sensor": "camera"}]})) == [
         "controls.load.status[0]: status permissionDenied: sensor 'camera' is not one of heading, motion, barometer, "
-        "device, audio, location"]
+        "device, audio, location, activity, steps, network, headphones, bluetooth, presence"]
     assert problems(script(load={"status": [{"t": 0, "is": "ok", "sensor": None, "text": None}]})) == []
 
 

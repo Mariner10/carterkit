@@ -82,7 +82,7 @@ the test's `match=` must follow (fix-forward, done in Step 2).
 | pollGroups | **ADD** | **ADD** | ok | ADD | ok | add `ui.poll_group()`; server answers the poll event |
 | dynamicTabs (top-level) | **ADD** | ADD | n-a | ADD | ok | dynamic *groups* exist (`dynamic=`); add top-level dynamicTabs authoring; `Hub.fill` |
 | **sources** (mqtt/http source defs) | **ADD** | **ADD** | ADD | **ADD** | n-a(app-side) | `ui.source_mqtt/http`; validate declared-source refs; explore feed = app-direct |
-| **sensors** (`method:"sensor"` sync) | **ADD** | **ADD** | n-a | ok | n-a(app-side) | `bind.sensor()`; validate sensor name vs `sensors.md`; contract already lists |
+| **sensors** (`method:"sensor"` sync) | **ADD** | **ADD** | n-a | ok | n-a(app-side) | `bind.sensor()`; validate sensor name and reading vs `sensors.md` (`sensor_table.py`, generated); contract already lists |
 | **publishers** (SensorPublisherDefinition) | **ADD** | **ADD** | n-a | ok | n-a(app-side) | `ui.publisher()`; contract already surfaces publishers |
 | **alerts** (relay-watcher rules) | **ADD** | **ADD** | n-a | ADD | ok | `ui.alert()`; validate broadcast+msg_type+valuePath+cmp; watcher payload |
 | **glance** (GlanceConfig) | **ADD** | **ADD** | n-a | ADD | n-a(app+relay) | `ui.glance()`; validate control ids/candidates; LA push doc |

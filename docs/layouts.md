@@ -53,6 +53,7 @@ with ui.tab("Home", icon="house"):
               action=bind.mqtt_publish("home/fan/set"))
     ui.gauge("cpu", label="CPU", sync=[bind.http("/status", interval=5, valuePath="cpu")])
     ui.compass("hdg", label="Heading", sensor="heading")   # device sensor, no backend
+    ui.label("walked", label="Walked today", sensor="steps.distance_m")   # one reading of a sensor
 ```
 
 Credentials stay out of the JSON: `ui.secret(...)` declares a `{{secret:name}}` the
@@ -95,7 +96,7 @@ it would refuse.
 Author the rest of the app's surface from Python too:
 
 ```python
-ui.publisher("heading", interval=0.25)                     # stream a sensor to a hub/server
+ui.publisher("heading", interval=0.25)                     # stream a sensor to a hub/server (@hub.sensor)
 ui.alert(event="broadcast", value_path="temp", operator="gt", value=30,
          title="Too hot", body="Greenhouse over 30°C")     # relay-watcher push rule
 ui.glance(hero="temp", slots=["fan"], live_activity=True)  # widgets / island / Control Center

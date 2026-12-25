@@ -14,6 +14,7 @@ import json
 
 from . import _resources
 from . import bind
+from . import sensors
 from .controls import control
 from .smart_kinds import KINDS, THEMES
 from . import smart_does
@@ -68,7 +69,7 @@ class LayoutError(ValueError):
 
 
 _FEED_KEYWORDS = ("every", "name", "text", "headers", "empty")     # what hub.feed takes
-_SENSORS = ("heading", "motion", "barometer", "device", "audio", "location")
+_SENSORS = sensors.NAMES
 _OLD_BUILDER = ("cols", "rows", "columns", "accent", "connection", "target_app")
 _OLD_BUILDER_SAYS = ("this is the new Layout; the builder you used is now carterkit.layout.Layout "
                      "(from carterkit.layout import Layout)")
@@ -686,10 +687,15 @@ class Layout:
     def sensor(self, name: str, fn: object = None, *, together: bool = False):
         """`@layout.sensor("heading")`: run the function with each reading of a phone sensor while the layout runs.
 
+        The reading is a dict: `reading["value"]` is the sensor's main reading (None when this one has none),
+        `reading["values"]` all of its fields, `reading["ts_ms"]` when it was taken, `reading["device"]` the phone.
+        It is the same however the reading left the phone; `reading["route"]` says which way.
+
         Registered when the layout starts, like `every`; use it at the top level, not inside a handler.
 
         Args:
-            name: The sensor: heading, motion, barometer, device, audio or location.
+            name: The sensor, by its name on the sensors page (`carterkit doc sensors`), like heading, location,
+                steps or network.
             fn: The function, when not used as a decorator.
             together: Let it run while another handler is running, instead of waiting its turn.
         """

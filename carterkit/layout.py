@@ -641,9 +641,10 @@ class Layout(ScopeControls):
 
     # ─── publishers (stream this device's sensors over the connection) ──────────
     def publisher(self, sensor: str, *, interval: float | None = None) -> "Layout":
-        """Stream a device [[sensors]] pipeline over the layout's connection, so a hub
-        device or server can watch this phone's compass/speed/sound live. `sensor` is a
-        pipeline name (heading, motion, barometer, device, audio, location). See publishers.md."""
+        """Stream one of the phone's [[sensors]] over the layout's connection, so a hub
+        device or server can watch this phone's compass/speed/steps live. `sensor` is its name
+        on the sensors page (`carterkit.sensors.NAMES`); a hub gets the readings with
+        `@hub.sensor(name)`. See publishers.md."""
         pub: dict = {"sensor": sensor}
         if interval is not None:
             pub["interval"] = interval

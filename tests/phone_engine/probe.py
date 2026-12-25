@@ -115,6 +115,16 @@ ops = patch.diff(layout, changed)
 line("patch.diff", ops)
 line("patch.apply", patch.apply(layout, ops).document["name"])
 
+from carterkit import sensors
+line("sensors", [sensors.NAMES, sensors.problem("steps.distance_m"), sensors.problem("steps.miles"),
+                 sensors.problem("compas"), sensors.describe("steps.distance_m")])
+for frame in ({"msg_type": "sensor", "sensor": "heading", "device": "phone", "ts_ms": 1700000000000, "value": 274.5},
+              {"sensor": "steps", "steps": 40, "event_id": "a", "service_id": "l#sensors.steps",
+               "observed_at_ms": 1700000000000.4},
+              {"msg_type": "carter_telemetry", "sensor": "location", "speed": 2.0, "observed_at_ms": 1700000000000.0}):
+    reading = sensors.receive(frame)
+    line("reading " + reading["route"], [reading[k] for k in ("sensor", "device", "value", "ts_ms")])
+
 # -- the builder itself: a layout made with carterkit, checked with carterkit -----------------
 import carterkit
 from carterkit.layout import Layout

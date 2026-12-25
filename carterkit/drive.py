@@ -47,11 +47,32 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional, Union
+from . import sensors as _sensors
 from ._compat import merged
 
 FORMAT_VERSION = 1
 STATUS_WORDS = ("ok", "loading", "permissionRequired", "permissionDenied", "error", "unavailable")
-SENSOR_KINDS = ("heading", "motion", "barometer", "device", "audio", "location")   # CARTERModels SensorKind
+SENSOR_KINDS = _sensors.NAMES                       # CARTERModels SensorKind
+#: Plausible values for :func:`sensor_frame`, by reading name. A reading the page gains without a line here gets a
+#: neutral value of its type, so a new sensor works before anyone writes one.
+_SENSOR_SAMPLES = {
+    "heading.magnetic": 274.5, "heading.trueHeading": 270.1, "heading.accuracy": 12.0, "heading.cardinal": "W",
+    "motion.pitch": 12.4, "motion.roll": -3.1, "motion.yaw": 88.0, "motion.accel": 0.02, "motion.rotation": 1.1,
+    "motion.attitude": [0.0, 0.0, 0.0, 1.0],
+    "barometer.pressure": 101.3, "device.battery": 82, "device.state": "unplugged", "device.thermal": "nominal",
+    "device.brightness": 50, "audio.level": 42, "audio.dbfs": -38.0, "audio.peak": 55,
+    "location.speed": 1.5, "location.speedKmh": 5.4, "location.speedMph": 3.35541, "location.course": 90.0,
+    "location.accuracy": 6.0,
+    "activity.activity": "walking", "activity.confidence": "high", "activity.walking": True,
+    "steps.steps": 4120, "steps.distance_m": 3015.5, "steps.floors_up": 3, "steps.floors_down": 2,
+    "network.available": True, "network.interface": "wifi", "network.audio_output": "Speaker",
+    "network.audio_outputs": [{"name": "Speaker", "type": "Speaker"}],
+    "headphones.connected": True, "headphones.pitch_deg": 4.0, "headphones.yaw_deg": 10.0,
+    "headphones.quaternion": [0.0, 0.0, 0.0, 1.0], "headphones.activity": "walking",
+    "bluetooth.connected": True, "bluetooth.heart_rate_bpm": 72, "bluetooth.battery_percent": 90,
+    "bluetooth.temperature_c": 21.5, "bluetooth.humidity_percent": 45, "bluetooth.pressure_pa": 101300,
+    "presence.state": "inside", "presence.distance_m": 12.0, "presence.accuracy_m": 6.0,
+}
 CONNECTION_WORDS = ("idle", "connecting", "connected", "failed", "reconnecting")
 _CONNECTION_FIELDS = {"idle": (), "reconnecting": (), "connecting": ("host",), "connected": ("role", "channel"),
                       "failed": ("code",)}
@@ -71,6 +92,41 @@ class DriveError(ValueError):
     def __init__(self, problems: list[str]):
         self.problems = problems
         super().__init__("; ".join(problems))
+
+
+# --- the phone's sensors ---------------------------------------------------------------------------------------------
+
+def sensor_frame(name: str, *, route: str = "publisher", ts_ms: int = 1_700_000_000_000, device: str = "phone",
+                 **values) -> dict:
+    """One reading of the phone sensor ``name`` as the phone sends it, for tests and dry runs without a phone:
+    ``await fake.dispatch(drive.sensor_frame("steps", steps=5000))``. It has every reading the sensors page lists, with
+    a plausible value unless ``values`` gives one (None leaves it out). ``route``: ``"publisher"``, ``"background"``
+    (the payload of the message its ``event`` names) or ``"service"``; see :mod:`carterkit.sensors`."""
+    wrong = _sensors.problem(name)
+    if wrong or "." in name:
+        raise ValueError(wrong or f"give the sensor alone, '{name.split('.')[0]}': a frame has all of its readings")
+    keys = _sensors.readings(name)
+    unknown = [k for k in values if k not in keys]
+    if unknown:
+        raise ValueError(_sensors.problem(f"{name}.{unknown[0]}"))
+    neutral = {"bool": False, "string": "", "json": [], "date": ts_ms}
+    out: dict[str, Any] = {}
+    for key in keys:
+        full = f"{name}.{key}"
+        value = values[key] if key in values else _SENSOR_SAMPLES.get(
+            full, neutral.get(_sensors.describe(full)["valueType"], 0.0))
+        if value is not None:
+            out[key] = value
+    if keys[0] in out:
+        out["value"] = out[keys[0]]
+    out.update({"sensor": name, "device": device, "ts_ms": ts_ms, "observed_at_ms": ts_ms})
+    if route == _sensors.PUBLISHER:
+        return merged({"msg_type": "sensor"}, out)
+    if route not in (_sensors.BACKGROUND, _sensors.SERVICE):
+        raise ValueError(f"route is publisher, background or service, not {route!r}")
+    out.update({"event_id": f"{route}-{name}-{ts_ms}", "schema_version": 1, "queued_at_ms": ts_ms,
+                "service_id": name if route == _sensors.SERVICE else f"layout#{name}"})
+    return merged({"msg_type": "carter_telemetry", "usable": True}, out) if route == _sensors.SERVICE else out
 
 
 # --- inputs --------------------------------------------------------------------------------------------------------

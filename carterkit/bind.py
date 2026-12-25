@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import re
 
+from . import sensors as _sensors
+
 #: The only frame types the relay forwards between peers. An action's `event`
 #: must be one of these (or be built by :func:`command`) to go anywhere.
 WIRE_VERBS = ("broadcast_request", "route_msg", "route_msg_noreply")
@@ -114,15 +116,19 @@ def command(name: str, *, payload: dict | None = None, method: str = "meshsocket
             "payload": body}
 
 
-#: Sensor pipelines the app can bind (see sensors.md). Dotted keys pick a field
+#: The phone's sensors a control can bind (see sensors.md). Dotted keys pick a reading
 #: (`motion.roll`); a bare name is shorthand for its `.value`.
-SENSOR_PIPELINES = ("heading", "motion", "barometer", "device", "audio", "location")
+SENSOR_PIPELINES = _sensors.NAMES
 
 
 def sensor(name: str, *, value_path: str | None = None) -> dict:
     """A `sync` entry bound to a device sensor — no backend needed (the app streams
-    the reading locally). `name` is a pipeline or dotted key (`"heading"`,
-    `"motion.roll"`, `"device.battery"`). See sensors.md."""
+    the reading locally). `name` is a sensor or one of its readings (`"heading"`,
+    `"motion.roll"`, `"steps.distance_m"`); one the page does not list is a ValueError
+    that names the valid ones. See sensors.md."""
+    wrong = _sensors.problem(name)
+    if wrong:
+        raise ValueError("sensor: " + wrong)
     s: dict = {"method": "sensor", "sensor": name}
     if value_path is not None:
         s["valuePath"] = value_path

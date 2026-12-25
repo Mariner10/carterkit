@@ -338,7 +338,7 @@ def test_every_example_hub_checks_clean():
         if any(f["severity"] == "info" and "runs as a hub" in f["detail"] for f in found):
             hubs += 1
             assert [f for f in found if f["severity"] == "error"] == [], p
-    assert hubs == 14
+    assert hubs == 15
 
 
 def test_old_builder_hub_checks_and_a_bad_one_fails(tmp_path):

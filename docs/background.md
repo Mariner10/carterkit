@@ -36,8 +36,52 @@ asyncio.run(main())
 ```
 
 Complete, runnable versions: [`examples/live_location.py`](../examples/live_location.py) (location,
-activity and steps, kept in a file) and [`examples/phone_sensors.py`](../examples/phone_sensors.py)
-(battery and compass).
+activity and steps, kept in a file), [`examples/phone_sensors.py`](../examples/phone_sensors.py)
+(battery and compass) and [`examples/one_sensor.py`](../examples/one_sensor.py) (one handler, below).
+
+## One handler for a sensor
+
+A sensor has one name wherever you use it, and three ways to reach a hub:
+
+| Way | You write | It arrives as |
+|---|---|---|
+| While the layout is open | `ui.publisher("steps")` | a `sensor` broadcast (or one of a `sensor_batch`) |
+| While the app is behind too | `ui.background("sensors.steps", hub=, event=)` | a message of the type `event` names |
+| The person's own collection | nothing: a device service in the app, Permissions, Sensors & Services | a `carter_telemetry` broadcast |
+
+`@hub.sensor(name)` receives all three, in one shape:
+
+```python
+@hub.sensor("steps")
+async def steps(reading):
+    print(reading["value"], reading["values"].get("distance_m"), reading["ts_ms"], reading["route"])
+```
+
+| Key | Meaning |
+|---|---|
+| `sensor` | The sensor's name |
+| `value` | Its main reading: the step count, the battery, km/h. `None` when this reading has none, as in a visit |
+| `values` | All of the sensor's own fields |
+| `ts_ms`, `observed_at_ms` | When it was taken (Unix time, milliseconds) |
+| `device` | The phone: the layout's identity name from a publisher, the phone's id from the other two |
+| `route` | `"publisher"`, `"background"` or `"service"` |
+
+The fields the phone sent are there under their own names as well.
+
+- The names are the twelve on the sensors page (`carterkit doc sensors`): `heading`, `motion`, `barometer`,
+  `device`, `audio`, `location`, `activity`, `steps`, `network`, `headphones`, `bluetooth`, `presence`.
+  Every `location.*` background type is `location`, visits and places too. `audio` and `bluetooth` have no
+  background type.
+- `steps` counts the day so far from a publisher, and the time from `from_ms` to `to_ms` from the background.
+  Add up the background's; do not add the publisher's.
+- A reading that comes by two routes, or is sent again, is handed over once while the hub runs. To keep
+  readings across restarts, keep them by `event_id` (a publisher frame has none).
+- `@hub.on(event)` still gets its message, untouched and every time; use either or both.
+- CAR-TER 2.0.3 and older does not say in a background message which sensor it is, so those reach only
+  `@hub.on(event)`. Their other two routes work.
+- `hub.readings["steps"]` is the newest reading with a value.
+
+Without a `Hub`, `carterkit.sensors.receive(frame)` turns one frame into the same dict, or None.
 
 ## Where a reading goes
 
@@ -74,10 +118,11 @@ layout that wants steps through the day asks for `location.live` too.
 
 ## What a reading carries
 
-The handler gets one dict: the reading's own fields, and five the app adds.
+An `@hub.on(event)` handler gets one dict: the reading's own fields, and these the app adds.
 
 | Field | Meaning |
 |---|---|
+| `sensor`, `value`, `device`, `ts_ms` | As above. From CAR-TER 2.0.4 |
 | `event_id` | The id of this reading. A reading can arrive twice, when the phone could not tell that the first send got through; keep by this id |
 | `service_id` | The entry it came from: `<layout id>#<type>` |
 | `schema_version` | `1` |

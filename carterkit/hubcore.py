@@ -25,6 +25,7 @@ import time
 
 from ._compat import (awaiting, cancel_task, date_of, day_number, is_awaitable, iso_utc, merged, monotonic,
                       random_hex)
+from . import sensors as _sensors
 from .contract import is_group
 
 log = logging.getLogger("carterkit.hub")
@@ -372,8 +373,10 @@ class HubCore:
         self._index = index_controls(layout)
         self._demux = {}                 # broadcast msg_type -> [handlers]
         self._sensor_handlers = {}       # phone sensor name -> [handlers]
-        #: The last reading of each phone sensor that arrived, by sensor name.
+        #: The newest reading of each phone sensor, by sensor name (`carterkit.sensors.receive` shape).
         self.readings = {}
+        self._sensor_ids = {}            # what sensor handlers were given: the ids of sent records,
+        self._sensor_seen = {}           # and the last readings, by sensor and moment
         self._user_broadcast = None
         self._last_frames = {}
 
@@ -792,17 +795,102 @@ class HubCore:
 
     def sensor(self, name: str, fn=None):
         """``@hub.sensor("heading")``: ``fn(reading)`` for each reading of that sensor of the
-        phone the layout runs on. The layout asks for it with ``ui.publisher("heading")``
-        (heading, motion, barometer, device, audio, location) and the person allows it once.
-        A reading is ``{"sensor", "device", "ts_ms", "value", ...}``; the newest of each
-        sensor is also in ``hub.readings``."""
+        phone the layout runs on, by its name on the sensors page (``carterkit.sensors.NAMES``).
+        It is called the same way for all three routes a reading can take: the layout's
+        ``ui.publisher("heading")`` while it is open, its ``ui.background("sensors.heading",
+        hub=, event=)`` entry, and the device service of that name in the app. The person
+        allows each of them once.
+
+        A reading is a dict: the fields the phone sent, and always ``sensor``, ``device``,
+        ``value`` (None when this reading has no headline), ``ts_ms``, ``values`` (the sensor's
+        own fields) and ``route`` (``"publisher"``, ``"background"`` or ``"service"``); see
+        :func:`carterkit.sensors.receive`. The same reading by two routes, or sent twice, is
+        handed over once. An ``@hub.on(event)`` handler of a background entry still gets its
+        message as before. CAR-TER 2.0.3 and older does not name the sensor in a background
+        message, so those only reach ``@hub.on(event)``.
+
+        ``hub.readings[name]`` is the newest reading that has a value."""
         def register(f):
-            wanted = [p.get("sensor") for p in (self.layout or {}).get("publishers") or [] if isinstance(p, dict)]
+            layout = self.layout or {}
+            wanted = [p.get("sensor") for p in layout.get("publishers") or [] if isinstance(p, dict)]
+            for entry in layout.get("background") or []:
+                send = entry.get("send") if isinstance(entry, dict) else None
+                if isinstance(send, dict) and _sensors.of_background(entry.get("type")) == name:
+                    wanted.append(name)
+                    if isinstance(send.get("event"), str):
+                        self._hub_listen(send["event"])
             if name not in wanted:
                 log.warning("hub.sensor(%r): the layout does not publish it; add ui.publisher(%r)", name, name)
             self._sensor_handlers.setdefault(name, []).append(f)
             return f
         return register if fn is None else register(fn)
+
+    #: How many record ids, and how many readings, are remembered so that no reading is handed to a
+    #: sensor handler twice. Small here: a script in the app hears its own phone's publishers only.
+    sensor_memory = (16, 16)
+
+    def _sensor_is_new(self, reading) -> bool:
+        """False when the sensor's handlers already had this reading; else it is remembered."""
+        ids, seen = self._sensor_ids, self._sensor_seen
+        sent = reading.get("event_id")
+        if sent is not None:
+            if str(sent) in ids:
+                return False
+            ids[str(sent)] = True
+            while len(ids) > self.sensor_memory[0]:
+                del ids[next(iter(ids))]
+        when = _sensors.moment(reading)
+        if when is not None:
+            key = (reading["sensor"], when)
+            for other in seen.get(key) or ():
+                if _sensors.same(other, reading):
+                    return False
+            seen[key] = (list(seen.get(key) or ()) + [reading])[-8:]
+            while len(seen) > self.sensor_memory[1]:
+                del seen[next(iter(seen))]
+        return True
+
+    async def _sensor_arrived(self, frame) -> bool:
+        """Hand a background or device-service frame to its sensor's handlers. One that raises is
+        reported: the message's own handlers and the phone's reply do not depend on it."""
+        reading = _sensors.receive(frame)
+        if reading is None or reading["route"] == _sensors.PUBLISHER:
+            return False
+        name = reading["sensor"]
+        last = self.readings.get(name)
+        if reading["value"] is not None and (last is None or (reading["ts_ms"] or 0) >= (last["ts_ms"] or 0)):
+            self.readings[name] = reading       # one that waited on the phone does not replace a newer one
+        handlers = list(self._sensor_handlers.get(name) or [])
+        if not handlers or not self._sensor_is_new(reading):
+            return False
+        for fn in handlers:
+            try:
+                r = fn(reading)
+                if is_awaitable(r):
+                    await r
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                from ._compat import format_error
+                self._hub_problem("sensor", "hub.sensor " + name + ": " + type(e).__name__ + ": " + str(e),
+                                  format_error(e))
+        return True
+
+    def _with_sensors(self, fn):
+        """``fn`` for a routed message, followed by the sensor handlers when the message is a
+        background reading. Any other message goes straight to ``fn``."""
+        def handle(frame):
+            if _sensors.receive(frame) is None:
+                return fn(frame)
+
+            async def both():
+                try:
+                    r = fn(frame)
+                    return await r if is_awaitable(r) else r
+                finally:
+                    await self._sensor_arrived(frame)
+            return both()
+        return handle
 
     def sent_by(self, target, value=None, *, long_press: bool = False):
         """What ``target`` sends when it is used: ``(frame, routed)``. ``value`` fills every
@@ -826,10 +914,11 @@ class HubCore:
         return payload, a.get("event")
 
     def reset_handlers(self) -> None:
-        """Forget every ``on()`` broadcast demux (a live reload re-registers the file's
-        handlers). Routed registrations (route_msg actions and raw command names) stay
-        until the same type is registered again."""
+        """Forget every ``on()`` broadcast demux and ``sensor()`` handler (a live reload
+        re-registers the file's handlers). Routed registrations (route_msg actions and raw
+        command names) stay until the same type is registered again."""
         self._demux.clear()
+        self._sensor_handlers.clear()
 
     def on_broadcast(self, fn):
         """Raw hook: every broadcast that no `on()` demux consumed."""
@@ -841,6 +930,7 @@ class HubCore:
         # layer gates command_ack on that, so a hub that matched nothing stays
         # silent (the raw on_broadcast hook is an observer, not a handler).
         handlers = None
+        given = False
         if isinstance(data, dict):
             reserved = await self._hub_reserved(data)
             if reserved is not None:
@@ -853,9 +943,22 @@ class HubCore:
                         ran = await self._dispatch(reading) or ran
                 return ran
             handlers = self._demux.get(mt)
-            if mt == "sensor" and isinstance(data.get("sensor"), str):
-                self.readings[data["sensor"]] = data
-                handlers = list(self._sensor_handlers.get(data["sensor"]) or []) + list(handlers or [])
+            reading = _sensors.receive(data)
+            if reading is not None and reading["route"] == _sensors.PUBLISHER:
+                name = reading["sensor"]
+                self.readings[name] = reading
+                mine = list(self._sensor_handlers.get(name) or [])
+                if mine:
+                    given = True
+                    for fn in (mine if self._sensor_is_new(reading) else ()):
+                        r = fn(reading)
+                        if is_awaitable(r):
+                            r = await r
+                        self._handled_value = r
+                    if not handlers:
+                        return True
+            elif reading is not None:
+                given = await self._sensor_arrived(data)     # and on() or on_broadcast below, as always
         if handlers:
             for fn in handlers:
                 r = fn(data)
@@ -867,7 +970,7 @@ class HubCore:
             r = self._user_broadcast(data)
             if is_awaitable(r):
                 await r
-        return False
+        return given
 
     # ─── what a transport supplies ───────────────────────────────────────────
     async def _hub_send(self, frame: dict) -> None:
@@ -879,6 +982,9 @@ class HubCore:
 
     def _hub_routed(self, msg_type: str, fn) -> None:
         """Register ``fn`` for routed frames of ``msg_type``."""
+
+    def _hub_listen(self, msg_type: str) -> None:
+        """Make routed frames of ``msg_type`` arrive here even when nothing handles that type."""
 
     def _hub_deck(self, children, owner):
         """A deck or tab's children as they should be sent (overlays applied)."""

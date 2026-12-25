@@ -12,7 +12,7 @@ from carterkit import Hub
 from test_hub import _FakeSock
 
 EX = pathlib.Path(__file__).resolve().parent.parent / "examples"
-NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "touchpad_remote", "wheel_dial", "music_folder", "phone_sensors", "live_location"]
+NAMES = ["push_value", "button_tap", "live_tab", "island", "notification", "touchpad_remote", "wheel_dial", "music_folder", "phone_sensors", "live_location", "one_sensor"]
 
 
 def _load(name):
@@ -167,6 +167,25 @@ def test_live_location_keeps_each_reading_once_and_shows_it(tmp_path):
     assert lines[0]["motion_state"] == "driving"
     assert _values(hub, "state") == ["driving"] and _values(hub, "speed") == [48]
     assert _values(hub, "steps") == [40, 42]
+
+
+def test_one_sensor_gets_every_route():
+    from carterkit import drive
+    mod = _load("one_sensor")
+    hub = mod.ui.serve(name=mod.HUB)
+    _fake(hub)
+    mod.seen.clear()
+    assert [f for f in hub.validate() if f["severity"] == "error"] == []
+
+    async def go():
+        hub.push_layout = lambda: asyncio.sleep(0)
+        await mod.run(hub, forever=False)
+        await hub.client._dispatch_broadcast(drive.sensor_frame("steps", ts_ms=1, steps=100))
+        await hub.client._handlers["phone_steps"](drive.sensor_frame("steps", route="background", ts_ms=2, steps=4))
+        await hub.client._dispatch_broadcast(drive.sensor_frame("steps", route="service", ts_ms=3, steps=5))
+    asyncio.run(go())
+    assert mod.seen == [("publisher", 100), ("background", 4), ("service", 5)]
+    assert _values(hub, "today") == [100]
 
 
 def test_music_folder_serves_the_folder_and_its_layout_is_clean(tmp_path, capsys):

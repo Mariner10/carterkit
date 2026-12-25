@@ -369,7 +369,7 @@ class LinkHub(CoreExtras, CoreSurfaces, HubCore):
             value = None
             fn = self._routed.get(message.get("routed") or "")
             if fn is not None:
-                value = fn(frame)
+                value = self._with_sensors(fn)(frame)
                 if is_awaitable(value):
                     value = await value
             else:

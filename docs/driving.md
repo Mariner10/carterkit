@@ -172,6 +172,20 @@ kinds (a control inside a list row names the list's id). A refused sheet (`not-h
 `invalid`, `not-found`, `busy`) raises `HubError`; sending `open_sheet(..., id=sid)` again
 replaces an open sheet in place.
 
+## Readings without a phone
+
+`drive.sensor_frame` makes a frame as the phone sends it, for a test or a dry run, by any of the three
+routes a reading can take ([background.md](background.md#one-handler-for-a-sensor)):
+
+```python
+from carterkit import drive
+from carterkit.testing import FakeHub
+
+fake = FakeHub(ui)
+await fake.dispatch(drive.sensor_frame("steps", steps=5000))
+await fake.dispatch(drive.sensor_frame("presence", route="service", state="outside"))
+```
+
 ## Hub history
 
 The hub can serve chart history to the phone. Register a provider, or just record values

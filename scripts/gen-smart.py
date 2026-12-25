@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Generate carterkit/smart_kinds.py (runtime table) and carterkit/smart_ui.pyi (editor stubs).
+"""Generate carterkit/smart_kinds.py (runtime table), carterkit/smart_ui.pyi (editor stubs) and
+carterkit/sensor_table.py (the phone's sensors, from the `keys:` of controldocs/sensors.md).
 
 Both come from the bundled ControlDocs, so every control and every keyword has a real
 hover text in VS Code (Pylance). `smart_kinds.py` is a phone-engine core module: plain
@@ -7,8 +8,8 @@ dict/tuple literals, no imports. `smart_ui.pyi` describes the `UI` object (`layo
 the `Control` base and one handle class per control type; the runtime classes live in
 `carterkit/smart_ui.py`.
 
-    python3 scripts/gen-smart.py            # rewrite both files
-    python3 scripts/gen-smart.py --check    # exit 1 if either is stale
+    python3 scripts/gen-smart.py            # rewrite the files
+    python3 scripts/gen-smart.py --check    # exit 1 if any is stale
 """
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ sys.path.insert(0, str(ROOT))
 from carterkit import peers as _peers  # noqa: E402  (the shared limits, read from the one place they live)
 KINDS_OUT = ROOT / "carterkit" / "smart_kinds.py"
 STUB_OUT = ROOT / "carterkit" / "smart_ui.pyi"
+SENSORS_OUT = ROOT / "carterkit" / "sensor_table.py"
 REF_OUT = ROOT / "docs" / "start" / "what-a-control-can-do.md"
 FIXTURES = ROOT / "tests" / "fixtures" / "does"
 
@@ -736,21 +738,35 @@ def reference() -> str:
     return "".join(out)
 
 
+def sensor_table() -> str:
+    """sensor_table.py: the rows of the sensors page, in page order, as a plain tuple."""
+    from carterkit import catalog, controldocs_dir
+    page = catalog.resolved_frontmatter((controldocs_dir() / "sensors.md").read_text(encoding="utf-8")) or {}
+    rows = ["    (%s, %s, %s, %s),\n" % tuple(
+        json.dumps(row[key], ensure_ascii=False) if row.get(key) else "None"
+        for key in ("sensor", "name", "valueType", "unit")) for row in page["keys"]]
+    return HEADER_KINDS + ("\n#: (sensor or sensor.reading, what it is called, value type, unit or None), in the order of the page.\n"
+                           "#: Read it through carterkit.sensors.\nROWS = (\n") + "".join(rows) + ")\n"
+
+
 def main() -> int:
     kinds, stub = generate()
+    sensors = sensor_table()
     ref = reference()
     if "--check" in sys.argv:
         if (not KINDS_OUT.exists() or KINDS_OUT.read_text() != kinds
                 or not STUB_OUT.exists() or STUB_OUT.read_text() != stub
+                or not SENSORS_OUT.exists() or SENSORS_OUT.read_text(encoding="utf-8") != sensors
                 or not REF_OUT.exists() or REF_OUT.read_text() != ref):
-            print("smart_kinds.py / smart_ui.pyi / what-a-control-can-do.md are stale: run python3 scripts/gen-smart.py", file=sys.stderr)
+            print("smart_kinds.py / smart_ui.pyi / sensor_table.py / what-a-control-can-do.md are stale: run python3 scripts/gen-smart.py", file=sys.stderr)
             return 1
-        print("smart_kinds.py, smart_ui.pyi and what-a-control-can-do.md are fresh")
+        print("smart_kinds.py, smart_ui.pyi, sensor_table.py and what-a-control-can-do.md are fresh")
         return 0
     KINDS_OUT.write_text(kinds)
     STUB_OUT.write_text(stub)
+    SENSORS_OUT.write_text(sensors, encoding="utf-8")
     REF_OUT.write_text(ref)
-    print(f"wrote {KINDS_OUT.relative_to(ROOT)}, {STUB_OUT.relative_to(ROOT)} and {REF_OUT.relative_to(ROOT)}")
+    print(f"wrote {KINDS_OUT.relative_to(ROOT)}, {STUB_OUT.relative_to(ROOT)}, {SENSORS_OUT.relative_to(ROOT)} and {REF_OUT.relative_to(ROOT)}")
     return 0
 
 

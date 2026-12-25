@@ -63,14 +63,21 @@ The layout asks for a sensor of the phone it runs on; the person allows it once.
 gets each reading:
 
 ```python
-ui.publisher("heading")               # in the layout: heading, motion, barometer, device, audio, location
+ui.publisher("heading")               # in the layout
 
 @hub.sensor("heading")
-async def _(reading):                 # {"sensor", "device", "ts_ms", "value", ...}
+async def _(reading):                 # {"sensor", "device", "value", "ts_ms", "values", "route", ...}
     await needle.push(reading["value"])
 ```
 
 `hub.readings["heading"]` is the newest reading at any time.
+
+There are twelve sensors: `heading`, `motion`, `barometer`, `device`, `audio`, `location`, `activity`,
+`steps`, `network`, `headphones`, `bluetooth` and `presence`. `carterkit doc sensors` has the readings of
+each and what it asks the person for; `carterkit.sensors.NAMES` and `carterkit.sensors.readings("steps")`
+have them in Python. The last six are sent from CAR-TER 2.0.4; an older app skips a publisher it does not
+know. A hub on a computer receives readings with the same handler, also those that come while the app is
+behind: [background.md](background.md#one-handler-for-a-sensor).
 
 ## Time: `hub.now`, `hub.every`, `hub.daily`
 
